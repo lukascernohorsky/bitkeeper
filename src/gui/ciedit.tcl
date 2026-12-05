@@ -330,7 +330,7 @@ proc edit_file {} \
 	set old [tmpfile ciedit]
 	catch [list exec bk get -qkp $filename > $old] err
 	#displayMessage "$sdiffw ($old) ($filename) err=($err)"
-	set d [open "| $sdiffw \"$old\" \"$filename\"" "r"]
+	set d [open "|[list {*}$sdiffw $old $filename]" r]
 	set f [open $filename "r"]
 	set start 1
 	set lineNo 1

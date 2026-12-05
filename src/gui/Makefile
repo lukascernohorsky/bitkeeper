@@ -24,7 +24,7 @@ endif
 
 REPO   := $(shell basename "`$(BK) -P root 2>/dev/null || echo ../..`")
 LIBDIR	= lib
-GUIS	= revtool helptool difftool csettool fmtool fm3tool \
+GUIS	= revtool citool helptool difftool csettool fmtool fm3tool \
 	  msgtool renametool setuptool installtool outputtool bugform \
 	  supportform
 DOIT	= ../t/doit
@@ -33,11 +33,7 @@ BK	= ../../src/bk
 T	= $(REPO)/src/t
 COMMON	= ../port/$(SYS)_platform.tcl config.tcl bktheme.tcl tooltip.tcl \
 	  common.tcl
-ifneq ($(wildcard citool.tcl),)
-	GUIS += citool
-endif
-LCOMMON = common-l.tcl search-l.tcl listbox.tcl
-SRC	= appState.tcl ciedit.tcl $(wildcard citool.tcl) \
+SRC	= appState.tcl ciedit.tcl citool.tcl \
 	  common.tcl config.tcl csettool.tcl difflib.tcl difftool.tcl \
 	  fm3tool.tcl fmtool.tcl helptool.tcl msgtool.tcl \
 	  renametool.tcl revtool.tcl search.tcl setuptool.tcl \
@@ -48,9 +44,6 @@ default: notes/BUILD
 
 .PHONY: ordered
 ordered: lib images
-ifeq ($(wildcard citool.tcl),)
-	$(Q)$(RM) $(LIBDIR)/citool
-endif
 	$(Q)$(MAKE) $(GUIS)
 
 gui guis: ordered
@@ -114,7 +107,7 @@ bugform: $(COMMON) search.tcl appState.tcl buglib.tcl bugform.tcl
 supportform: $(COMMON) search.tcl appState.tcl supportlib.tcl supportform.tcl
 	@(echo 'wm withdraw .' ;  cat $^)  > $(LIBDIR)/supportform
 
-citool: $(COMMON) appState.tcl ciedit.tcl $(LCOMMON) citool.tcl
+citool: $(COMMON) appState.tcl ciedit.tcl citool.tcl
 	@(echo "wm withdraw ." ; echo "set ::tool_name $@"; cat $^) > $(LIBDIR)/$@
 
 csettool: $(COMMON) search.tcl appState.tcl difflib.tcl csettool.tcl
