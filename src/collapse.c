@@ -301,10 +301,7 @@ do_cset(sccs *s, char *rev, char **nav)
 	/* BK_CSETLIST=/file/of/cset/keys */
 	csetfile = bktmp(0);
 	f = fopen(csetfile, "w");
-	{
-		ser_t d_arr[2] = {d, 0};
-		walkrevs_setup(&wr, s, d_arr, 0, 0);
-	}
+	walkrevs_setup(&wr, s, L(d), 0, 0);
 	while (d = walkrevs(&wr)) {
 		char    buf[MAXKEY];
 
@@ -492,9 +489,7 @@ do_file(char *file, char *tiprev)
 
 	/* save deltas to remove in rmdeltas */
 	{
-		ser_t tipd_arr[2] = {tipd, 0};
-		ser_t d_arr[2] = {d, 0};
-		if (range_walkrevs(s, tipd_arr, d_arr, 0, savedeltas, &rmdeltas)) {
+		if (range_walkrevs(s, L(tipd), L(d), 0, savedeltas, &rmdeltas)) {
 			goto done;
 		}
 	}
@@ -702,17 +697,8 @@ savedeltas(sccs *s, ser_t d, void *data)
 }
 
 /*
- * Write the SCCS/c.file will all the delta comments for deltas that
- * will be removed from this file.  Each delta will be seperated by
- * a line with '---' and any existing contents of that file will be
- * presevered at the end.
- */
-
-/*
- * Write the SCCS/c.file will all the delta comments for deltas that
- * will be removed from this file.  Each delta will be seperated by
- * a line with '---' and any existing contents of that file will be
- * presevered at the end.
+ * Save the removed deltas' comments in the c.file. Separate each delta
+ * with a line containing '---' and preserve existing comments at the end.
  */
 private int
 fix_setupcomments(sccs *s, ser_t *rmdeltas)
@@ -772,7 +758,8 @@ fix_setupcomments(sccs *s, ser_t *rmdeltas)
                  */
                 cmts = COMMENTS(s, d);
                 if ((strcnt(cmts, '\n') == 1) &&
-                    pcre2_match(re, (PCRE2_SPTR)cmts, strlen(cmts), 0, 0, match_data, NULL) < 0) {
+		    pcre2_match(re, (PCRE2_SPTR)cmts, strlen(cmts),
+		    0, 0, match_data, 0) >= 0) {
                         continue;
                 }
 

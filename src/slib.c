@@ -3016,11 +3016,7 @@ sccs_tagConflicts(sccs *s)
 
 	h = hash_new(HASH_U32HASH, sizeof(u32), sizeof(struct tcpair));
 	db = mdbm_mem();
-	{
-		ser_t l1_arr[2] = {l1, 0};
-		ser_t l2_arr[2] = {l2, 0};
-		walkrevs_setup(&wr, s, l1_arr, l2_arr, WR_EITHER);
-	}
+	walkrevs_setup(&wr, s, L(l1), L(l2), WR_EITHER);
 	sym = 0;
 	while (d = walktagrevs(&wr)) {
 	    /* Want active in two contexts, so disable active in walkTags */
@@ -6872,10 +6868,7 @@ _whodisabled(sccs *s, ser_t d, void *token)
 	 * become set and stop the first time it does.  So no reason to clear
 	 * whole list after each iteration.  Pretty slick.
 	 */
-	{
-		ser_t parent_arr[2] = {PARENT(s, d), 0};
-		symdiff_expand(s, parent_arr, d, who->slist);
-	}
+	symdiff_expand(s, L(PARENT(s, d)), d, who->slist);
 	if (who->slist[who->base]) {
 		who->base = d;
 		return (1);	/* found; terminate walkrevs */
@@ -6901,9 +6894,7 @@ whodisabled(sccs *s, ser_t tip, ser_t serial, u8 *slist)
 	who.base = serial;
 	who.slist = calloc(TABLE(s) + 1, 1);
 	{
-		ser_t serial_arr[2] = {serial, 0};
-		ser_t tip_arr[2] = {tip, 0};
-		if (range_walkrevs(s, serial_arr, tip_arr, 0, _whodisabled, &who)) {
+		if (range_walkrevs(s, L(serial), L(tip), 0, _whodisabled, &who)) {
 		free(who.slist);
 		return (who.base);
 	}
@@ -13133,10 +13124,7 @@ sccs_slowWeave(sccs *s)
 			rewind(diffs);
 		}
 		/* incremental serialmap() call */
-		{
-			ser_t prev_arr[2] = {prev, 0};
-			symdiff_expand(s, prev_arr, d, w.slist);
-		}
+		symdiff_expand(s, L(prev), d, w.slist);
 		prev = d;
 		unless (first) {
 			s->fh = fh[pingpong];
@@ -17151,9 +17139,7 @@ gca3(sccs *s, ser_t left, ser_t right, char **inc, char **exc)
 	unless (s && TABLE(s) && left && right) return (0);
 
 	{
-		ser_t left_arr[2] = {left, 0};
-		ser_t right_arr[2] = {right, 0};
-		glist = walkrevs_collect(s, left_arr, right_arr, WR_GCA);
+		glist = walkrevs_collect(s, L(left), L(right), WR_GCA);
 	}
 	count = nLines(glist);
 	assert(count);
