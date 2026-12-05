@@ -526,9 +526,13 @@ bkhelp.txt: $(BK) version FORCE
 html-docs: bkhelp.txt
 	$(MAKE) -C ../man/man2html BK="$(HERE)/bk$(EXE)" html
 
-../doc/bk_refcard.ps ../doc/bk_refcard.pdf &: FORCE
-	$(MAKE) -C ../doc all
-	test -s ../doc/bk_refcard.ps && test -s ../doc/bk_refcard.pdf
+../doc/bk_refcard.ps: FORCE
+	$(MAKE) -C ../doc bk_refcard.ps
+	test -s $@
+
+../doc/bk_refcard.pdf: ../doc/bk_refcard.ps
+	$(MAKE) -C ../doc bk_refcard.pdf
+	test -s $@
 
 docs: html-docs
 
