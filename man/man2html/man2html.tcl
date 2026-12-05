@@ -72,6 +72,11 @@ proc nav {out topic} {
 
 proc fixup {bufVar} {
     upvar 1 $bufVar buf
+    switch -- $buf {
+        popu- {set buf here}
+        re- {set buf resolve}
+        crypto {set buf base64}
+    }
     regsub -all {popu-late} $buf {populate} buf
     regsub -all {unpopulate} $buf {here} buf
     regsub -all {populate} $buf {here} buf
