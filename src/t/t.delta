@@ -168,7 +168,7 @@ echo OK
 
 echo $N Make sure delta -G works ....................................$NL
 echo "G change data" > init3
-tclsh -c "set tt [clock seconds]; set tt [expr {\$tt - 500}]; file mtime init \$tt \$tt"
+tcl_eval 'set tt [clock seconds]; set tt [expr {$tt - 500}]; file mtime init3 $tt; file atime init3 $tt'
 bk mtime init3 > CMP1
 bk delta $Q -i -G init3
 bk prs -Y -h -d':D: :T:\n' init3 > CMP2

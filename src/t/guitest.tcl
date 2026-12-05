@@ -278,7 +278,7 @@ proc test_evalScript {args} \
 
 	# turn off the trace so we don't enter this proc
 	# again
-	trace variable test_toplevel w {}
+	trace remove variable test_toplevel write test_evalScript
 
 	if {![winfo viewable $test_toplevel]} {
 		tkwait visibility $test_toplevel
@@ -569,7 +569,7 @@ set test_err [catch {
 		# this seems backwards, but citool does a vwait
 		# which will grigger the call to test_evalScript
 		# sometime after the source command happens..
-		trace variable test_toplevel w test_evalScript
+		trace add variable test_toplevel write test_evalScript
 		source $test_program
 	} else {
 		if {$test_tool ne ""} {source $test_program}

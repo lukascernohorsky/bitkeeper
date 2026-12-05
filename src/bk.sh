@@ -1256,41 +1256,33 @@ __sortmerge()
 }
 
 _tclsh() {
-	# Try to find system Tcl interpreter
-	for TCLSH in /usr/bin/tclsh /usr/local/bin/tclsh tclsh; do
-		if [ -x "$TCLSH" ]; then
-			test "X$OSTYPE" = "Xmsys" && TCLSH=`win2msys "$TCLSH"`
-			exec "$TCLSH" "$@"
-			return
+	local tcl
+	for tcl in tclsh tclsh8.6 tclsh9.0; do
+		if command -v "$tcl" >/dev/null 2>&1; then
+			exec "$tcl" "$@"
 		fi
 	done
 	echo "Cannot find system Tcl interpreter. Please install Tcl 8.6+." >&2
-	exit 1
+	return 126
 }
 
 _L() {
-_tclsh "$@"
+	_tclsh "$@"
 }
 
 _wish() {
-	BK_GUI="YES"
-	export BK_GUI
-
-	AQUAWISH="$BK_BIN/gui/bin/BitKeeper.app/Contents/MacOS/BitKeeper"
-	test -n "$DISPLAY" && {
-		echo $DISPLAY | grep -q "/tmp/[a-z.]*launch" || AQUAWISH=
-	}
-	if [ -n "$AQUAWISH" -a -x "$AQUAWISH" ] ; then
-		WISH="$AQUAWISH"
-	else
-		TCL_LIBRARY=$BK_BIN/gui/lib/tcl8.5
-		export TCL_LIBRARY
-		TK_LIBRARY=$BK_BIN/gui/lib/tk8.5
-		export TK_LIBRARY
-		WISH="$BK_BIN/gui/bin/bkgui"
+	local wish
+	export BK_GUI=YES
+	if [ -n "$BK_WISH" ]; then
+		exec "$BK_WISH" "$@"
 	fi
-	test "X$OSTYPE" = "Xmsys" && WISH=`win2msys "$WISH"`
-	exec "$WISH" "$@"
+	for wish in wish wish8.6 wish9.0; do
+		if command -v "$wish" >/dev/null 2>&1; then
+			exec "$wish" "$@"
+		fi
+	done
+	echo "Cannot find system Wish. Please install Tk." >&2
+	return 126
 }
 
 error() {

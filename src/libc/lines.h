@@ -55,10 +55,17 @@
 /* length of array (use nLines() in code) */
 #define	_LLEN(s)			(*(u32 *)(s) & LMASK)
 
-#define L(d) ({							\
-	typeof(d) _d = d;						\
-	(_d) ? (typeof(_d) []){(typeof(_d))1, (typeof(_d))_d} : 0;	\
-})
+/*
+ * The compound literal belongs to the caller's block. A literal inside a
+ * statement expression would expire before the receiving function used it.
+ */
+static inline u32 *
+singleLine(u32 *line)
+{
+	return (line[1] ? line : 0);
+}
+
+#define L(d) singleLine((u32[]){1, (d)})
 
 #define	EACH_START(x, s, i)				\
 	if ((i = (x)), (s)) for (; (u32)(i) <= _LLEN(s); i++)

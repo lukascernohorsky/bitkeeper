@@ -658,10 +658,7 @@ chk_pending(sccs *s, char *gfile, STATE state, MDBM *sDB, MDBM *gDB)
 		char	*data[2] = {state, gfile};
 
 		/* get the nodes not covered by D_CSET */
-		{
-			ser_t d_arr[2] = {d, 0};
-			range_walkrevs(s, 0, d_arr, 0, pending_print, data);
-		}
+		range_walkrevs(s, 0, L(d), 0, pending_print, data);
 		printed = 1;
 	} else if (opts.Cflg) {
 		do_print(state, gfile, REV(s, d));

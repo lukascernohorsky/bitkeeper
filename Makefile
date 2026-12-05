@@ -12,11 +12,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-all: 
+all:
 	$(MAKE) -C src all
 
-clean: 
+clean:
 	$(MAKE) -C src clean
 
 install:
-	$(MAKE) DESTDIR=$(DESTDIR) -C src install
+	$(MAKE) -C src install DESTDIR="$(DESTDIR)"
+
+.PHONY: all clean install

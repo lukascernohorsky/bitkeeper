@@ -47,8 +47,10 @@ proc runit {cmd} {
     set out ""
     set options {}
     if {[catch {set out [exec /bin/sh -c $cmd]} err options]} {
-        if {[dict exists $options -errorcode]
-            && [lindex [dict get $options -errorcode] 0] eq "CHILDSTATUS"} {
+        if {
+            [dict exists $options -errorcode]
+            && [lindex [dict get $options -errorcode] 0] eq "CHILDSTATUS"
+        } {
             set rc [lindex [dict get $options -errorcode] 2]
         } else {
             set rc 1
@@ -139,8 +141,10 @@ set instOut ""
 set instErr ""
 set instRc 0
 if {[catch {set instOut [exec /bin/sh -c "sudo -u '${user}' '${newbk}' installtool --installed"]} instErr instOpts]} {
-    if {[dict exists $instOpts -errorcode]
-        && [lindex [dict get $instOpts -errorcode] 0] eq "CHILDSTATUS"} {
+    if {
+        [dict exists $instOpts -errorcode]
+        && [lindex [dict get $instOpts -errorcode] 0] eq "CHILDSTATUS"
+    } {
         set instRc [lindex [dict get $instOpts -errorcode] 2]
     } else {
         set instRc 1

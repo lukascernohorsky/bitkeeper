@@ -37,7 +37,7 @@ bk ci $Q -i foo.c bar.c h.h
 BK="`bk bin`/bk"
 test $PLATFORM = WIN32 && BK="${BK}.exe"
 for i in 1 2 3
-do	tclsh -c "set buf [read stdin 2048000]; puts -nonewline stdout $buf" < $BK > bk$i
+do	dd bs=2048000 count=1 2>/dev/null < $BK > bk$i
 done
 bk new $Q bk?
 bk commit $Q -ycset1
@@ -128,13 +128,12 @@ echo OK
 
 echo $N Make sure that the log was auto-rotated .....................$NL
 # rotate threshold is defined in bk.c
-cat > "$HERE/test.tcl" <<EOF
-set FILE [open ">$HERE/LOG" w]
-seek $FILE [expr {100*1024*1024}]
-puts $FILE "AAAA"
-close $FILE
-EOF
-tclsh "$HERE/test.tcl"
+tcl_eval '
+	set log [open [lindex $argv 0] w]
+	seek $log [expr {100*1024*1024}]
+	puts $log "AAAA"
+	close $log
+' "$HERE/LOG" || fail
 # Do something, trigger the auto-rotate
 bk changes bk://localhost:$P > /dev/null || fail
 test -f "$HERE/LOG.old" || fail LOG.old missing

@@ -36,7 +36,7 @@ while {[gets $inChan line] >= 0} {
     if {($lineCount % 1000) == 0} {
         puts "DEBUG: Processed $lineCount lines"
     }
-    
+
     if {[regexp {^\.xx} $line]} {
         incr xxCount
         if {[gets $inChan line2] < 0} {

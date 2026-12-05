@@ -196,13 +196,15 @@ proc scrollMouseWheel {w dir x y delta} {
     } elseif {$::_bk(wm) eq "win32"} {
         set d [expr {($delta / 120) * -3}]
     }
-    if {[catch {
-        if {$dir eq "x"} {
-            Widget_xviewScroll $widg $d units
-        } else {
-            Widget_yviewScroll $widg $d units
-        }
-    }]} {
+    if {
+        [catch {
+            if {$dir eq "x"} {
+                Widget_xviewScroll $widg $d units
+            } else {
+                Widget_yviewScroll $widg $d units
+            }
+        }]
+    } {
         catch {
             if {$dir eq "x"} {
                 Widget_xviewScroll $w $d units
@@ -215,9 +217,11 @@ proc scrollMouseWheel {w dir x y delta} {
 
 proc scrollTextY {w i what} {
     if {$i != -1 && $i != 1 && ($what eq "page" || $what eq "pages")} {
-        set wh [expr {[Winfo_height $w]
+        set wh [expr {
+            [Winfo_height $w]
             - ([Text_cget $w pady:] * 2)
-            - ([Text_cget $w highlightthickness:] * 2)}]
+            - ([Text_cget $w highlightthickness:] * 2)
+        }]
         set lh [Font_metrics [Text_cget $w font:] linespace:]
         set i [expr {($wh / $lh) * $i}]
         set what units

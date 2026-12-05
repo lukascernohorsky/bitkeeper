@@ -1,6 +1,8 @@
 #!/usr/bin/env tclsh
 # Tcl translation of listbox.l using ttk::treeview
 
+namespace eval ::ListBox {}
+
 namespace eval ::ListBoxState {
     variable data
 }

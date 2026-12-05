@@ -27,7 +27,7 @@ svcmgr.exe: svcmgr.c $(RESREADY) usage.h
 
 usage.h: usage.txt Makefile
 	echo "\"\\" >"$@"
-	perl -n -p -e 's/\\/\\\\/g;s/$$/\\n\\/' <"$<" >>"$@"
+	sed 's/\\/\\\\/g; s/$$/\\n\\/' <"$<" >>"$@"
 	echo "\"" >>"$@"
 
 clean:

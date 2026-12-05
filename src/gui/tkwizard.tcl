@@ -24,7 +24,7 @@
 
 interp alias {} debug {} tk_messageBox -message
 
-package require Tk 8.0
+package require Tk 8.6-
 package provide tkwizard 1.00
 
 # create the package namespace, and do some basic initialization

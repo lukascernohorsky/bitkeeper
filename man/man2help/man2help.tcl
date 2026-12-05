@@ -1,7 +1,7 @@
 #!/usr/bin/env tclsh
 
 proc usage {} {
-    puts stderr "Usage: man2help.tcl [-debug] macros [prefix] page..."
+    puts stderr {Usage: man2help.tcl [-debug] macros [prefix] page...}
     exit 1
 }
 
@@ -28,14 +28,14 @@ proc writeBkverMacro {bkver} {
 
 proc detectBkver {} {
     global env
-    
+
     # First try to use BK environment variable
     if {[info exists env(BK)] && [file executable $env(BK)]} {
         if {![catch {set out [exec $env(BK) version -s]}]} {
             return [string trim $out]
         }
     }
-    
+
     # Fallback to original paths
     foreach candidate {../../src/bk ../../src/bk.exe bk} {
         if {[file executable $candidate]} {
@@ -66,10 +66,6 @@ proc man2help {page macros prefix bkver debug} {
         return
     }
     set output "$name-$section.fmt"
-    if {[file exists $output] && [file mtime $output] > [file mtime $page]} {
-        return
-    }
-
     if {$debug} {
         puts stderr "Format $page ( $name . $section )"
     }
@@ -92,7 +88,7 @@ proc man2help {page macros prefix bkver debug} {
             continue
         }
         puts $tmp $line
-        if {[regexp {^\."\s+help://(.*)} $line -> help]} {
+        if {[regexp {^\.\\"\s+help://(.*)} $line -> help]} {
             puts $out "help://$help"
         }
     }
@@ -126,7 +122,7 @@ proc man2help {page macros prefix bkver debug} {
     if {$nl} {
         puts $out ""
     }
-    puts $out "\\$"
+    puts $out {$}
 
     catch {close $g}
     close $out

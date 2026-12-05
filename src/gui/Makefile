@@ -24,7 +24,7 @@ endif
 
 REPO   := $(shell basename "`$(BK) -P root 2>/dev/null || echo ../..`")
 LIBDIR	= lib
-GUIS	= revtool citool helptool difftool csettool fmtool fm3tool \
+GUIS	= revtool helptool difftool csettool fmtool fm3tool \
 	  msgtool renametool setuptool installtool outputtool bugform \
 	  supportform
 DOIT	= ../t/doit
@@ -33,6 +33,9 @@ BK	= ../../src/bk
 T	= $(REPO)/src/t
 COMMON	= ../port/$(SYS)_platform.tcl config.tcl bktheme.tcl tooltip.tcl \
 	  common.tcl
+ifneq ($(wildcard citool.tcl),)
+	GUIS += citool
+endif
 LCOMMON = common-l.tcl search-l.tcl listbox.tcl
 SRC	= appState.tcl ciedit.tcl citool.tcl \
 	  common.tcl config.tcl csettool.tcl difflib.tcl difftool.tcl \
@@ -43,28 +46,19 @@ SRC	= appState.tcl ciedit.tcl citool.tcl \
 default: notes/BUILD
 	@cat notes/BUILD
 
-.PHONY: ordered
-ordered:
-	$(Q)$(MAKE) lib images
-	$(Q)$(MAKE) $(GUIS)
-
-gui guis:  lib images ordered
+.PHONY: gui guis images
+gui guis: images $(GUIS)
 	@echo GUIs are up-to-date
 
+$(GUIS): | lib
+
 lib:
-	$(Q)test -d lib || mkdir lib
+	$(Q)mkdir -p $@
 
-images: FORCE
-	$(Q)rm -rf images
-	$(Q)test -d images || mkdir images
-	$(Q)$(BK) -rimgsrc co -S 2>/dev/null || true
-	$(Q)if [ -d imgsrc ]; then cp -rp imgsrc/* images; fi
-	$(Q)test "X$(ICONS)" = X || cp $(ICONS) images 2>/dev/null || true
-	$(Q)chmod 664 images/*.gif 2>/dev/null || true
-
-tcltk: FORCE
-	$(Q)echo "Using system Tcl/Tk"
-	$(Q)mkdir -p bin lib share
+images:
+	$(Q)mkdir -p $@
+	$(Q)cp -R imgsrc/. $@/
+	$(Q)test -z "$(ICONS)" || cp $(ICONS) $@/
 
 test: lib $(GUIS) $(DOIT) $(GUITEST) ../t/setup
 	@$(BK) get -S ../t/SCCS/s.g.* 
@@ -75,16 +69,13 @@ $(DOIT):
 
 clean-here: FORCE
 	-rm -f $(GUIS) TAGS
-	-rm -rf bin lib images share
+	-rm -rf lib images
 
 clobber-here: clean-here FORCE
 	-$(BK) -r. clean
 
-clean: clean-here FORCE
-	# tcltk directory removed, using system Tcl/Tk
-
-clobber: clobber-here FORCE
-	# tcltk directory removed, using system Tcl/Tk
+clean: clean-here
+clobber: clobber-here
 
 install: $(GUIS)
 	echo "no installation required."
@@ -109,7 +100,7 @@ bugform: $(COMMON) search.tcl appState.tcl buglib.tcl bugform.tcl
 supportform: $(COMMON) search.tcl appState.tcl supportlib.tcl supportform.tcl
 	@(echo 'wm withdraw .' ;  cat $^)  > $(LIBDIR)/supportform
 
-citool: $(COMMON) appState.tcl ciedit.tcl $(LCOMMON)
+citool: $(COMMON) appState.tcl ciedit.tcl $(LCOMMON) citool.tcl
 	@(echo "wm withdraw ." ; echo "set ::tool_name $@"; cat $^) > $(LIBDIR)/$@
 
 csettool: $(COMMON) search.tcl appState.tcl difflib.tcl csettool.tcl
@@ -142,7 +133,7 @@ setuptool: $(COMMON) tkwizard.tcl setuptool.tcl
 installtool: ../port/$(SYS)_platform.tcl ../utils/installtool.tcl \
 	tkwizard.tcl bktheme.tcl common.tcl
 	@(echo 'wm withdraw .' ; echo 'set ::tool_name $@'; cat $^ ;\
-	 echo "image create photo bklogo -data {`$(BK) base64<../gui/imgsrc/bklogo.gif`}";\
+	 echo "image create photo bklogo -data {`$(BK) base64 < imgsrc/bklogo.gif`}";\
 	 echo 'main') > $(LIBDIR)/installtool
 
 outputtool: $(COMMON) outputtool.tcl

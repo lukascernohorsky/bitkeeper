@@ -12,7 +12,7 @@
 # Initiated: 28 October 1996
 
 
-package require Tk 8.4
+package require Tk 8.6-
 package require msgcat
 
 #------------------------------------------------------------------------

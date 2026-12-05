@@ -17,7 +17,7 @@
 # for a stand-alone repo, give no component names
 # for a product, include $PRODUCT
 chkoutput() {
-	msg=`tclsh "$HERE/chkoutput.tcl" $*`
+	msg=`tclsh "$HERE/chkoutput.tcl" "$@"`
 }
 
 BK_NO_HARDLINK_CLONE=1
@@ -60,13 +60,13 @@ chkpasses100() {
 
 # Check that there are exactly $2 full progress bars in the file $1.
 chknumbars() {
-	msg=`tclsh "$HERE/chknumbars.tcl" $*`
+	msg=`tclsh "$HERE/chknumbars.tcl" "$@"`
 }
 
 # Check that there are exactly $2 blank lines in the file $1.
 # This checks that we didn't inject an extraneous newline.
 chkblanks() {
-	msg=`tclsh "$HERE/chkblanks.tcl" $*`
+	msg=`tclsh "$HERE/chkblanks.tcl" "$@"`
 }
 
 # Create a new file and commit to repo.
@@ -174,7 +174,12 @@ set n 0
 
 # Convert \r's to # since otherwise tcl will treat
 # them like newlines when reading the file.
-exec perl -ne {s/\r/#/g;print} $filename > x
+set input [open $filename rb]
+set contents [string map [list "\r" "#"] [read $input]]
+close $input
+set tmp [open x wb]
+puts -nonewline $tmp $contents
+close $tmp
 
 # Read file and count progress bars
 set f [open "x" r]
@@ -196,7 +201,7 @@ EOF
 # Tcl script for sanity checking progress-bar output.
 cat - <<'EOF' >chkoutput.tcl
 # Check several aspects of the progress-bar output for correctness.
-if {$argc < 2} {
+if {$argc < 1} {
     puts "Usage: tclsh chkoutput.tcl <file> <component1> <component2> ..."
     exit 1
 }
@@ -212,7 +217,12 @@ foreach comp $components {
 
 # Convert \r's to # since otherwise tcl will treat
 # them like newlines when reading the file.
-exec perl -ne {s/\r/#/g;print} $filename > x
+set input [open $filename rb]
+set contents [string map [list "\r" "#"] [read $input]]
+close $input
+set tmp [open x wb]
+puts -nonewline $tmp $contents
+close $tmp
 
 # Read file and analyze progress bars
 set f [open "x" r]
@@ -284,7 +294,12 @@ set blanks 0
 
 # Convert \r's to # since otherwise tcl will treat
 # them like newlines when reading the file below.
-exec perl -ne {s/\r/#/g;print} $filename > x
+set input [open $filename rb]
+set contents [string map [list "\r" "#"] [read $input]]
+close $input
+set tmp [open x wb]
+puts -nonewline $tmp $contents
+close $tmp
 
 # Read file and count blank lines
 set f [open "x" r]

@@ -24,19 +24,19 @@
 # via `bk -R _lines -R-1M -n50 -u -t ChangeSet`.
 
 proc header {file} {
-    puts "digraph \"$file\" {"
+    puts "digraph \"$file\" \{"
     puts "\trankdir=LR"
     puts "\tranksep=.25"
-    puts "\tnode [height=.3,width=.3,shape=box,style=filled,regular=1,color=\".7 .3 1.0\"];"
+    puts "\tnode \[height=.3,width=.3,shape=box,style=filled,regular=1,color=\".7 .3 1.0\"\];"
 }
 
 proc footer {} {
     variable label
     puts "\n\t// Do labels\n"
     foreach lbl [lsort [array names label]] {
-        puts [format "\t%s [fontsize=10,label=\"%s\"];" $lbl $label($lbl)]
+        puts [format "\t%s \[fontsize=10,label=\"%s\"\];" $lbl $label($lbl)]
     }
-    puts "}"
+    puts "\}"
 }
 
 proc genGraph {chan file} {
@@ -92,13 +92,13 @@ proc genGraph {chan file} {
 set argvCount [llength $argv]
 if {$argvCount > 0} {
     set file [lindex $argv 0]
-    set cmd [list | bk _lines -u -t $file]
+    set cmd [list bk _lines -u -t $file]
 } else {
     set file "ChangeSet"
-    set cmd [list | bk -R _lines -R-1M -n50 -u -t $file]
+    set cmd [list bk -R _lines -R-1M -n50 -u -t $file]
 }
 
-set chan [open $cmd r]
+set chan [open "|$cmd" r]
 if {$chan eq ""} {
     puts stderr "Unable to open bk _lines"
     exit 1
@@ -108,9 +108,8 @@ if {$chan eq ""} {
 array set label {}
 array set mn {}
 
-catch {genGraph $chan $file} err
-close $chan
-if {[info exists err] && $err ne ""} {
-    puts stderr $err
-    exit 1
+try {
+    genGraph $chan $file
+} finally {
+    close $chan
 }

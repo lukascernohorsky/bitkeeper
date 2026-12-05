@@ -49,7 +49,6 @@ else
 	PROGRESS=
 	WINAPP=
 	SO=dll
-	BKGUI=$(BINDIR)/gui/bin/bkgui$(EXE)
 	DARWIN=NO
 	ifeq "$(shell uname)" "Darwin"
 		SO=dylib

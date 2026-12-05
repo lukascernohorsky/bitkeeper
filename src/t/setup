@@ -222,9 +222,17 @@ verbose() {
 }
 
 islink() {
-	# test -L is not portable - freebsd[34] and mac102 do not support
-	tclsh -c "exit [expr {[file type $1] eq \"link\" ? 0 : 1}]"
+	test -L "$1"
 }
+
+# Feed Tcl code from a file, leaving stdin available to the script.
+tcl_eval() (
+	script=$(mktemp "$TMPDIR/bk-tcl.XXXXXX") || exit 1
+	trap 'rm -f "$script"' EXIT
+	printf '%s\n' "$1" > "$script" || exit 1
+	shift
+	bk tclsh "$script" "$@"
+)
 
 _mtime() {
 	bk _stat "$1" | awk -F\| '{print $10}'
@@ -264,7 +272,12 @@ fail() {
 # path is a deep nest of 15 char dirs separated by / and a "xxx..." file
 # name at the end to get the right total size.
 longpath() {
-	tclsh -c "set x [expr {\$argv1 - [string length \$argv0]}]; set y [expr {int((\$x-1)/16)}]; puts -nonewline \$argv0; puts -nonewline [string repeat abcdefg12345679/ \$y]; puts -nonewline [string repeat x [expr {\$x - 16*\$y}]]; puts \"\"" "$1" $2
+	tcl_eval '
+		lassign $argv prefix size
+		set remaining [expr {$size - [string length $prefix]}]
+		set dirs [expr {max(0, ($remaining - 1) / 16)}]
+		puts "$prefix[string repeat abcdefg12345679/ $dirs][string repeat x [expr {$remaining - 16*$dirs}]]"
+	' "$1" "$2"
 }
 
 test_gui_result() {
@@ -318,9 +331,9 @@ mkBINs() {
 	# Make the binaries not too large, sco hangs on large diffs.
 	DOTBIN="$TST_DIR/.bin"
 	mkdir -p "$DOTBIN"
-	tclsh -c "set buf [read stdin 102400]; puts -nonewline stdout $buf" < "$B"/bk$EXE > "$DOTBIN/binary1"
-	tclsh -c "seek stdin 2056; set buf [read stdin 204900]; puts -nonewline stdout $buf" < "$B"/bk$EXE > "$DOTBIN/binary2"
-	tclsh -c "seek stdin 5564; set buf [read stdin 307200]; puts -nonewline stdout $buf" < "$B"/bk$EXE > "$DOTBIN/binary3"
+	dd bs=102400 count=1 2>/dev/null < "$B"/bk$EXE > "$DOTBIN/binary1"
+	dd bs=1 skip=2056 count=204900 2>/dev/null < "$B"/bk$EXE > "$DOTBIN/binary2"
+	dd bs=1 skip=5564 count=307200 2>/dev/null < "$B"/bk$EXE > "$DOTBIN/binary3"
 	BIN1="$DOTBIN/binary1"
 	BIN2="$DOTBIN/binary2"
 	BIN3="$DOTBIN/binary3"
