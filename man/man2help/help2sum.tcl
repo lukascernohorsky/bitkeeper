@@ -16,12 +16,10 @@ proc summary {section} {
     set out [open $roff w]
 
     set macros [open "../bk-macros" r]
-    puts -nonewline $out [read $macros]
+    set macroText [read $macros]
     close $macros
-    # Ensure the injected macros end with a separator so the following
-    # requests always start on a fresh line, even if bk-macros lacks a
-    # trailing newline.
-    puts $out ""
+    puts -nonewline $out $macroText
+    if {![string match "*\n" $macroText]} {puts $out ""}
 
     puts $out ".pl 1000i"
     puts $out ".TH \"$section\" sum \"\" \"\\*(BC\" \"\\*(UM\""

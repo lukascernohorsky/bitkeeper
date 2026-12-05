@@ -4,7 +4,8 @@ TCLSH ?= tclsh
 ../www/nested.html: nested.doc ../www/template.html ../bin/pod2html.tcl
 	$(TCLSH) ../bin/pod2html.tcl \
 		--title="BitKeeper Nested Overview" \
-		--template=../www/template.html -- nested.doc > ../www/nested.html
+		--template=../www/template.html -- nested.doc > $@.tmp
+	mv $@.tmp $@
 install: ../www/nested.html
 	-test -d "$(HTML)/images" || mkdir -p "$(HTML)/images"
 	cp ../www/images/*.gif ../www/images/*.jpg "$(HTML)/images"

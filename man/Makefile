@@ -37,11 +37,9 @@ manball: get
 	done
 
 install: manball
-	$(RM) -r $(BINDIR)/man
-	mkdir -p $(BINDIR)/man
-	cd bk-man && tar cf $(BINDIR)/man/TAR .
-	cd $(BINDIR)/man && tar xf TAR
-	rm -f $(BINDIR)/man/TAR
+	$(RM) -r "$(BINDIR)/man"
+	mkdir -p "$(BINDIR)/man"
+	cp -R -P bk-man/. "$(BINDIR)/man/"
 
 dist:
 	@rm -f PS PS2

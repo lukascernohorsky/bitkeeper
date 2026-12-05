@@ -1469,7 +1469,13 @@ proc bk_repogca {standalone url} {
 	set args {--only-one}
 	if {$standalone} {lappend args -S}
 	if {$url ne ""} {lappend args $url}
-	return [exec bk repogca {*}$args]
+	if {[catch {exec -keepnewline bk repogca {*}$args 2>@1} output options]} {
+		if {[string match "*\nchild process exited abnormally" $output]} {
+			regsub {child process exited abnormally$} $output {} output
+		}
+		return -options $options $output
+	}
+	return [string trimright $output "\n"]
 }
 
 proc bk_system {command} {

@@ -733,6 +733,7 @@ proc main {argv} {
 	set rev1 ""
 	set rev2 ""
 	set localUrl ""
+	set local 0
 	set standalone 0
 	set alias {}
 	set relative {}
@@ -760,15 +761,12 @@ proc main {argv} {
 			-S - --standalone {set standalone 1}
 			-L* {
 				if {$rev1 ne "" || $rev2 ne ""} {bk_usage}
+				set local 1
 				set localUrl [string range $arg 2 end]
 			}
 			-r* - -s* {
 				set value [string range $arg 2 end]
-				if {$value eq ""} {
-					if {![llength $argv]} {bk_usage}
-					set value [lindex $argv 0]
-					set argv [lrange $argv 1 end]
-				}
+				if {$value eq ""} {bk_usage}
 				if {[string index $arg 1] eq "s"} {
 					lappend relative -s$value
 					lappend alias -s[cleanAlias $value]
@@ -835,7 +833,7 @@ proc main {argv} {
 		} else {
 			cd2product
 		}
-		if {$localUrl ne ""} {
+		if {$local} {
 			if {[catch {bk_repogca $standalone $localUrl} rev1] || $rev1 eq ""} {
 				message "Could not get repo GCA:\n$rev1" -exit 1
 			}

@@ -682,11 +682,7 @@ proc main {argv} {
 			}
 			-f* - -r* {
 				set value [string range $arg 2 end]
-				if {$value eq ""} {
-					if {![llength $argv]} {usage}
-					set value [lindex $argv 0]
-					set argv [lrange $argv 1 end]
-				}
+				if {$value eq ""} {usage}
 				if {[string index $arg 1] eq "f"} {
 					set file_rev $value
 				} else {
