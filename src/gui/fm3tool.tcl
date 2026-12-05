@@ -2671,7 +2671,7 @@ proc fm3tool {} \
 
 	# whenever the current diff changes make sure the data honors
 	# the "gca" checkbutton
-	trace variable ::lastDiff w [list toggleGCA 0]
+	trace add variable ::lastDiff write [list toggleGCA 0]
 
 	wm protocol . WM_DELETE_WINDOW exit
 	bind fm3tool <Destroy> {saveState fm3}

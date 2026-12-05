@@ -197,11 +197,13 @@ proc refreshFile {} \
 proc readInput {fp} \
 {
 	if {[gets $fp line] == -1} {
-		if {[catch { close $fp } err]} {
+		if {![eof $fp]} {return}
+		if {[catch {close $fp} err]} {
 			puts $err
 			exit 1
 		}
 		set ::read_done 1
+		return
 	}
 
 	if {$line eq ""} { return }
@@ -725,219 +727,139 @@ proc init {} \
 	set longestFile ""
 }
 
-#lang L
-extern string	lfile;
-extern string	rfile;
-extern string	files[];
-extern int	read_done;
+proc main {argv} {
+	global lfile rfile files read_done
 
-void
-main(int argc, string argv[])
-{
-	FILE	fp;
-	string	rsetOpts = "-H --elide";
-	string	arg, rev1, rev2, path1, path2, localUrl;
-	int	dashs = 0;
-	string	relative = "", alias = "", tmp;
-	string	lopts[] = {"standalone"};
+	set rev1 ""
+	set rev2 ""
+	set localUrl ""
+	set local 0
+	set standalone 0
+	set alias {}
+	set relative {}
+	set paths {}
+	if {[llength $argv] > 4} {bk_usage}
 
-	if (argc > 4) bk_usage();
+	wm title . "Diff Tool - Looking for Changes..."
+	bk_init
+	init
+	loadState diff
+	getConfig diff
+	widgets
+	restoreGeometry diff
 
-	Wm_title(".", "Diff Tool - Looking for Changes...");
+	.diffs.status.middle configure -text "Looking for Changes..."
+	wm deiconify .
+	update
 
-	bk_init();
-
-	init();
-	loadState("diff");
-	getConfig("diff");
-	widgets();
-	restoreGeometry("diff");
-
-	Label_configure((widget)".diffs.status.middle",
-	    text: "Looking for Changes...");
-
-	Wm_deiconify(".");
-	update();
-
-	while (arg = getopt(argv, "bwL|r;Ss;", lopts)) {
-		switch (arg) {
-		    case "b":
-			gc("ignoreWhitespace", 1);
-			break;
-		    case "L":
-			if (rev1 || rev2) bk_usage();
-			rev1 = "";
-			rev2 = "";
-			localUrl = optarg ? optarg : "";
-			break;
-		    case "r":
-			if (rev2) bk_usage();
-			if (optarg =~ /(.*)\.\.(.*)/) {
-				if (rev1) bk_usage();
-				rev1 = $1;
-				rev2 = $2;
-			} else unless (rev1) {
-				rev1 = optarg;
-			} else {
-				rev2 = optarg;
+	while {[llength $argv]} {
+		set arg [lindex $argv 0]
+		set argv [lrange $argv 1 end]
+		switch -glob -- $arg {
+			-b {gc ignoreWhitespace 1}
+			-w {gc ignoreAllWhitespace 1}
+			-S - --standalone {set standalone 1}
+			-L* {
+				if {$rev1 ne "" || $rev2 ne ""} {bk_usage}
+				set local 1
+				set localUrl [string range $arg 2 end]
 			}
-			break;
-		    case "s":
-			relative .= " -s${optarg}";
-			tmp = cleanAlias(optarg);
-			alias .= " -s${tmp}";
-			break;
-		    case "S":
-		    case "standalone":
-			dashs = 1;
-			rsetOpts .= " -S";
-			break;
-		    case "w":
-			gc("ignoreAllWhitespace", 1);
-			break;
-		    case "":
-			bk_usage();
-			break;
+			-r* - -s* {
+				set value [string range $arg 2 end]
+				if {$value eq ""} {bk_usage}
+				if {[string index $arg 1] eq "s"} {
+					lappend relative -s$value
+					lappend alias -s[cleanAlias $value]
+				} elseif {$rev2 ne ""} {
+					bk_usage
+				} elseif {[regexp {(.*)\.\.(.*)} $value -> first last]} {
+					if {$rev1 ne ""} {bk_usage}
+					set rev1 $first
+					set rev2 $last
+				} elseif {$rev1 eq ""} {
+					set rev1 $value
+				} else {
+					set rev2 $value
+				}
+			}
+			-- {set paths $argv; break}
+			- {set paths [linsert $argv 0 $arg]; break}
+			-* {bk_usage}
+			default {set paths [linsert $argv 0 $arg]; break}
 		}
 	}
-	if ((length(alias)) > 0 && dashs) bk_usage();
-	path1 = argv[optind];
-	path2 = argv[++optind];
-
-	if (path1 && path2) {
-		// bk difftool <file1> <file2>
-		if (rev1) bk_usage();
-		lfile = normalizePath(path1);
-		rfile = normalizePath(path2);
-		if (isdir(path2)) {
-			// bk difftool <path/to/file1> <dir>
-			rfile = File_join(rfile, basename(lfile));
-			unless (exists(rfile)) {
-				bk_system("bk get -q '${rfile}'");
-			}
+	if {[llength $paths] > 2 || ([llength $alias] && $standalone)} {bk_usage}
+	lassign $paths path1 path2
+	set fp ""
+	if {$path2 ne ""} {
+		if {$rev1 ne ""} {bk_usage}
+		set lfile [normalizePath $path1]
+		set rfile [normalizePath $path2]
+		if {[file isdirectory $path2]} {
+			set rfile [file join $rfile [file tail $lfile]]
+			if {![file exists $rfile]} {bk_system [list bk get -q $rfile]}
 		}
-		if (checkFiles(lfile, rfile)) {
-			addFile(lfile, rfile, lfile);
-		}
-	} else if (path1) {
-		if (path1 == "-") {
-			// bk difftool -
-			if (rev1) bk_usage();
-			fp = stdin;
-		} else if (rev1 && rev2) {
-			// bk difftool -r<rev1> -r<rev2> <file>
-			string	file = normalizePath(path1);
-
-			lfile = getRev(file, rev1, 0);
-			rfile = getRev(file, rev2, 0);
-			if (checkFiles(lfile, rfile)) {
-				addFile(lfile, rfile, file, rev1, rev2);
+		if {[checkFiles $lfile $rfile]} {addFile $lfile $rfile $lfile}
+	} elseif {$path1 eq "-"} {
+		if {$rev1 ne ""} {bk_usage}
+		set fp stdin
+	} elseif {$path1 ne ""} {
+		set file [normalizePath $path1]
+		if {$rev1 ne "" && $rev2 ne ""} {
+			set lfile [getRev $file $rev1 0]
+			set rfile [getRev $file $rev2 0]
+			if {[checkFiles $lfile $rfile]} {addFile $lfile $rfile $file $rev1 $rev2}
+		} elseif {$rev1 ne ""} {
+			set lfile [getRev $file $rev1 0]
+			set rfile $file
+			if {![file exists $file] && [exec bk gfiles $file] ne ""} {
+				bk_system [list bk get -q $file]
 			}
-		} else if (rev1) {
-			// bk difftool -r<rev> <file>
-			string	file = normalizePath(path1);
-
-			lfile = getRev(file, rev1, 0);
-			rfile = file;
-
-			// If this is a BK file, and it's not checked out,
-			// check it out.
-			if (`bk gfiles '${file}'` != "" && !exists(file)) {
-				bk_system("bk get -q '${file}'");
-			}
-			if (checkFiles(lfile, rfile)) {
-				addFile(lfile, rfile, file, rev1);
-			}
-			unless (exists(file)) bk_usage();
-		} else if (isdir(path1)) {
-			// bk difftool <dir>
-			chdir(path1);
-			fp = popen("bk -Ur. --gfiles-opts=-c", "r");
+			if {[checkFiles $lfile $rfile]} {addFile $lfile $rfile $file $rev1}
+			if {![file exists $file]} {bk_usage}
+		} elseif {[file isdirectory $path1]} {
+			cd $path1
+			set fp [open {| bk -Ur. --gfiles-opts=-c} r]
 		} else {
-			// bk difftool <file>
-			string	file = normalizePath(path1);
-
-			lfile = getRev(file, "+", 1);
-			rfile = file;
-			if (checkFiles(lfile, rfile)) {
-				addFile(lfile, rfile, file, "+", "checked_out");
-			}
+			set lfile [getRev $file + 1]
+			set rfile $file
+			if {[checkFiles $lfile $rfile]} {addFile $lfile $rfile $file + checked_out}
 		}
 	} else {
-		if (dashs) {
-			cd2root();
+		set scope {}
+		if {$standalone} {
+			cd2root
+			set scope {-S}
 		} else {
-			cd2product();
+			cd2product
 		}
-		if (localUrl) {
-			// bk difftool -L[<URL>]
-			string	err, S = "";
-
-			rev1 = bk_repogca(dashs, localUrl, &err);
-			unless (rev1) {
-				message("Could not get repo GCA:\n${err}",
-				    exit: 1);
+		if {$local} {
+			if {[catch {bk_repogca $standalone $localUrl} rev1] || $rev1 eq ""} {
+				message "Could not get repo GCA:\n$rev1" -exit 1
 			}
-			if (dashs) S = "-S";
-			fp = popen("bk _sfiles_local "
-				   "${alias} --elide ${S} -r${rev1}", "r");
-		} else if (rev1) {
-			// bk difftool -r<@cset1> -r<@cset2>
-			unless (rev2) bk_usage();
-			rsetOpts .= " -r${rev1}..${rev2}";
-			fp = popen("bk rset ${alias} ${rsetOpts}", "r");
+			set fp [open "|[list bk _sfiles_local {*}$alias --elide {*}$scope -r$rev1]" r]
+		} elseif {$rev1 ne ""} {
+			if {$rev2 eq ""} {bk_usage}
+			set fp [open "|[list bk rset {*}$alias -H --elide {*}$scope -r$rev1..$rev2]" r]
 		} else {
-			// bk difftool [-S] [-salias]
-			if (dashs) relative = "-s.";
-			fp = popen("bk -U ${relative} --gfiles-opts=-c", "r");
+			if {$standalone} {set relative {-s.}}
+			set fp [open "|[list bk -U {*}$relative --gfiles-opts=-c]" r]
 		}
 	}
-
-	if (fp) {
-		fconfigure(fp, blocking: 0, buffering: "line");
-		fileevent(fp, "readable", {"readInput", fp});
-		vwait(&read_done);
+	if {$fp ne ""} {
+		fconfigure $fp -blocking 0 -buffering line
+		fileevent $fp readable [list readInput $fp]
+		vwait read_done
 	}
-
-	if (length(files) == 0) {
-		message("No files found with differences", exit: 0);
-	}
+	if {![llength $files]} {message "No files found with differences" -exit 0}
 }
 
-// 2 things: see if all the components in the alias are here, and
-// take a relative path and make it from the repo root.
-// If alias is not all here, the command still returns true, just
-// with nothing in the output.  It is meant as a filter: give it
-// N aliases, and it will return the ones that are here.
-// Examples in BK repo in src/ dir:
-//   $ bk here -h BOGUS_ALIAS || echo fail
-//   alias: BOGUS_ALIAS must be either a glob, key, alias, or component.
-//   fail
-//
-//   $ bk here -h t || echo fail
-//   ./src/t
-//
-//   $ bk here -h default || echo fail
-//   default
-//
-//   $ bk here -h ALL || echo fail
-//   
-string
-cleanAlias(string alias)
-{
-	string	out, err;
-
-	switch (system("bk alias -h ${alias}", undef, &out, &err)) {
-	    case undef:
-		bk_usage();
-		break;
-	    case 0:
-		if (out) return (out);	// is a valid alias
-		err = "alias: ${alias} not present";
-		/*FALLTHROUGH*/
-	    default:
-		message(err, exit: 1);
-		break;
+proc cleanAlias {alias} {
+	if {[catch {exec bk alias -h $alias 2>@1} output]} {
+		message $output -exit 1
 	}
+	if {$output eq ""} {message "alias: $alias not present" -exit 1}
+	return $output
 }
-#lang tcl
+
+main $argv

@@ -37,12 +37,13 @@ foreach f $argv {
     set desc ""
     if {[gets $fh line] >= 0} {
         set desc $line
+        if {![eof $fh]} { append desc "\n" }
     }
     close $fh
 
     puts "\t<td>$desc</td>"
 
-    set stamp [string trimright [exec bk prs -hnd':D: :T:' $f] "\n"]
+    set stamp [exec bk prs {-hnd:D: :T:} $f]
     puts "\t<td>$stamp</td>"
     puts "</tr>"
 }

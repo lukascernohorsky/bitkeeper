@@ -24,7 +24,7 @@ endif
 
 REPO   := $(shell basename "`$(BK) -P root 2>/dev/null || echo ../..`")
 LIBDIR	= lib
-GUIS	= revtool citool helptool difftool csettool fmtool fm3tool \
+GUIS	= revtool helptool difftool csettool fmtool fm3tool \
 	  msgtool renametool setuptool installtool outputtool bugform \
 	  supportform
 DOIT	= ../t/doit
@@ -33,8 +33,11 @@ BK	= ../../src/bk
 T	= $(REPO)/src/t
 COMMON	= ../port/$(SYS)_platform.tcl config.tcl bktheme.tcl tooltip.tcl \
 	  common.tcl
+ifneq ($(wildcard citool.tcl),)
+	GUIS += citool
+endif
 LCOMMON = common-l.tcl search-l.tcl listbox.tcl
-SRC	= appState.tcl ciedit.tcl citool.tcl \
+SRC	= appState.tcl ciedit.tcl $(wildcard citool.tcl) \
 	  common.tcl config.tcl csettool.tcl difflib.tcl difftool.tcl \
 	  fm3tool.tcl fmtool.tcl helptool.tcl msgtool.tcl \
 	  renametool.tcl revtool.tcl search.tcl setuptool.tcl \
@@ -44,11 +47,13 @@ default: notes/BUILD
 	@cat notes/BUILD
 
 .PHONY: ordered
-ordered:
-	$(Q)$(MAKE) lib images
+ordered: lib images
+ifeq ($(wildcard citool.tcl),)
+	$(Q)$(RM) $(LIBDIR)/citool
+endif
 	$(Q)$(MAKE) $(GUIS)
 
-gui guis:  lib images ordered
+gui guis: ordered
 	@echo GUIs are up-to-date
 
 lib:
@@ -66,7 +71,7 @@ tcltk: FORCE
 	$(Q)echo "Using system Tcl/Tk"
 	$(Q)mkdir -p bin lib share
 
-test: lib $(GUIS) $(DOIT) $(GUITEST) ../t/setup
+test: ordered $(DOIT) $(GUITEST) ../t/setup
 	@$(BK) get -S ../t/SCCS/s.g.* 
 	@(cd ../t && ./doit -g g.*)
 
@@ -86,7 +91,7 @@ clean: clean-here FORCE
 clobber: clobber-here FORCE
 	# tcltk directory removed, using system Tcl/Tk
 
-install: $(GUIS)
+install: ordered
 	echo "no installation required."
 
 tags TAGS: $(SRC)
@@ -109,7 +114,7 @@ bugform: $(COMMON) search.tcl appState.tcl buglib.tcl bugform.tcl
 supportform: $(COMMON) search.tcl appState.tcl supportlib.tcl supportform.tcl
 	@(echo 'wm withdraw .' ;  cat $^)  > $(LIBDIR)/supportform
 
-citool: $(COMMON) appState.tcl ciedit.tcl $(LCOMMON)
+citool: $(COMMON) appState.tcl ciedit.tcl $(LCOMMON) citool.tcl
 	@(echo "wm withdraw ." ; echo "set ::tool_name $@"; cat $^) > $(LIBDIR)/$@
 
 csettool: $(COMMON) search.tcl appState.tcl difflib.tcl csettool.tcl

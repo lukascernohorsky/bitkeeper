@@ -46,17 +46,10 @@ proc bk_toplevel {} {
 
 proc bk_initTheme {} \
 {
-	switch -- [tk windowingsystem] {
-		"aqua" {
-			set bg "systemSheetBackground"
-		}
-
-		"x11" {
-			ttk::setTheme bk
-		}
-	}
-
 	set bg [ttk::style lookup . -background]
+	if {[tk windowingsystem] eq "aqua"} {
+		set bg systemSheetBackground
+	}
 
 	. configure -background $bg
 	option add *background	$bg
@@ -1092,818 +1085,439 @@ proc ::tk_textPaste {w} \
 	}
 }
 
-#lang L
-typedef struct hunk {
-	int	li, ri;		/* left/right indices */
-	int	ll, rl;		/* left/right lengths */
-} hunk;
-
-
-/*
- *    chg   index
- *    0
- *    0
- *    1 <--- a
- *    1
- *    1
- *    0 <--- b
- *    0
- *    0 <--- c
- *    1
- *    1
- *    1 <--- d
- *    0
- */
-void
-shrink_gaps(string S, int &chg[])
-{
-	int	i, n;
-	int	a, b, c, d;
-	int	a1, b1, c1, d1;
-
-	n = length(chg);
-	i = 0;
-	/* Find find non-zero line for 'a' */
-	while ((i < n) && (chg[i] == 0)) i++;
-	if (i == n) return;
-	a = i;
-	/* Find next zero line for 'b' */
-	while ((i < n) && (chg[i] == 1)) i++;
-	if (i == n) return;
-	b = i;
-
-	while (1) {
-		/* The line before the next 1 is 'c' */
-		while ((i < n) && (chg[i] == 0)) i++;
-		if (i == n) return;
-		c = i - 1;
-
-		/* The last '1' is 'd' */
-		while ((i < n) && (chg[i] == 1)) i++;
-		/* hitting the end here is OK */
-		d = i - 1;
-
-	again:
-		/* try to close gap between b and c */
-		a1 = a; b1 = b; c1 = c; d1 = d;
-		while ((b1 <= c1) && (S[a1] == S[b1])) {
-			a1++;
-			b1++;
+# Close gaps between edit blocks whenever matching edge characters allow it.
+proc shrink_gaps {text marksVar} {
+	upvar 1 $marksVar marks
+	set n [llength $marks]
+	set a [lsearch -exact $marks 1]
+	if {$a < 0} {return}
+	set b $a
+	while {$b < $n && [lindex $marks $b]} {incr b}
+	while {$b < $n} {
+		set next [lsearch -start $b -exact $marks 1]
+		if {$next < 0} {return}
+		set c [expr {$next - 1}]
+		set d $next
+		while {$d + 1 < $n && [lindex $marks $d+1]} {incr d}
+		while {1} {
+			lassign [list $a $b $c $d] a1 b1 c1 d1
+			while {$b1 <= $c1 && [string index $text $a1] eq [string index $text $b1]} {
+				incr a1
+				incr b1
+			}
+			while {$b1 <= $c1 && [string index $text $c1] eq [string index $text $d1]} {
+				incr c1 -1
+				incr d1 -1
+			}
+			if {$b1 <= $c1} {
+				set a [expr {$c + 1}]
+				set b [expr {$d + 1}]
+				break
+			}
+			for {set i $a} {$i < $b} {incr i} {lset marks $i 0}
+			for {set i $a1} {$i < $b1} {incr i} {lset marks $i 1}
+			for {set i $d} {$i > $c} {incr i -1} {lset marks $i 0}
+			for {set i $d1} {$i > $c1} {incr i -1} {lset marks $i 1}
+			set d $d1
+			set c [expr {$a1 - 1}]
+			set a $c
+			while {$a >= 0 && ![lindex $marks $a]} {incr a -1}
+			if {$a < 0} {
+				set a $a1
+				set b [expr {$d + 1}]
+				break
+			}
+			set b [expr {$a + 1}]
+			while {$a > 0 && [lindex $marks $a-1]} {incr a -1}
 		}
-		while ((b1 <= c1) && (S[c1] == S[d1])) {
-			c1--;
-			d1--;
+	}
+}
+
+# Prefer edit blocks aligned to whitespace boundaries.
+proc align_blocks {text marksVar} {
+	upvar 1 $marksVar marks
+	set n [llength $marks]
+	set a 0
+	while {$a < $n} {
+		set a [lsearch -start $a -exact $marks 1]
+		if {$a < 0} {return}
+		set b $a
+		while {$b < $n && [lindex $marks $b]} {incr b}
+		set up 0
+		while {$a-$up > 0 &&
+		    ![lindex $marks [expr {$a-1-$up}]] &&
+		    [string index $text [expr {$a-1-$up}]] eq [string index $text [expr {$b-1-$up}]]} {
+			incr up
 		}
+		set down 0
+		while {$b+$down < $n &&
+		    ![lindex $marks $b+$down] &&
+		    [string index $text $a+$down] eq [string index $text $b+$down]} {
+			incr down
+		}
+		set shift 0
+		if {$up + $down > 0} {
+			set best Inf
+			for {set i [expr {-$up}]} {$i <= $down} {incr i} {
+				set segment [string range $text $a+$i [expr {$b+$i-1}]]
+				set middle [string trimleft $segment]
+				set cost [expr {2 * ([string length $segment] - [string length $middle])}]
+				set segment [string trimright $middle]
+				incr cost [expr {[string length $middle] - [string length $segment]}]
+				incr cost [expr {3 * [regexp -all {\s} $segment]}]
+				if {$cost <= $best} {
+					set best $cost
+					set shift $i
+				}
+			}
+			if {$shift} {
+				for {set i $a} {$i < $b} {incr i} {lset marks $i 0}
+				for {set i [expr {$a+$shift}]} {$i < $b+$shift} {incr i} {
+					lset marks $i 1
+				}
+			}
+		}
+		set a [expr {$b+$shift}]
+	}
+}
 
-		if (b1 > c1) {
-			/* Bingo! commit it */
-			while (a < b) chg[a++] = 0;  /* erase old block */
-			a = a1;
-			while (a < b1) chg[a++] = 1;  /* write new block */
-			a = a1;
-			b = b1;
-			while (d > c) chg[d--] = 0;
-			d = d1;
-			while (d > c1) chg[d--] = 1;
-			c = c1;
-			d = d1;
+proc align_hunks {left right hunks} {
+	set x 0
+	set y 0
+	set lastLeft 0
+	set lastRight 0
+	set result {}
+	foreach hunk $hunks {
+		lassign $hunk li ri ll rl
+		set gapLeft [expr {$li - $x}]
+		set gapRight [expr {$ri - $y}]
+		if {($gapLeft <= $ll && $gapLeft <= $lastLeft &&
+		    [string is alpha -strict [string range $left $x $li-1]]) ||
+		    ($gapRight <= $rl && $gapRight <= $lastRight &&
+		    [string is alpha -strict [string range $right $y $ri-1]])} {
+			lappend result [list $x $y [expr {$gapLeft+$ll}] [expr {$gapRight+$rl}]]
+			set lastLeft [expr {$gapLeft+$ll}]
+			set lastRight [expr {$gapRight+$rl}]
+		} else {
+			lappend result $hunk
+			set lastLeft $ll
+			set lastRight $rl
+		}
+		set x [expr {$li+$ll}]
+		set y [expr {$ri+$rl}]
+	}
+	return $result
+}
 
-			/*
-			 * now search back for previous block and start over.
-			 * The last gap "might" be closable now.
-			 */
-			--a;
-			c = a;
-			while ((a > 0) && (chg[a] == 0)) --a;
-			if (chg[a] == 1) {
-				/* found a previous block */
-				b = a+1;
-				while ((a > 0) && (chg[a] == 1)) --a;
-				if (chg[a] == 0) ++a;
-				/*
-				 * a,b nows points at the previous block
-				 * and c,d points at the newly merged block
-				 */
-				goto again;
+# Wu, Manber and Myers' O(NP) shortest edit script algorithm.
+proc diff {left right} {
+	set reverse [expr {[string length $left] > [string length $right]}]
+	if {$reverse} {lassign [list $right $left] left right}
+	set m [string length $left]
+	set n [string length $right]
+	set delta [expr {$n-$m}]
+	set furthest [lrepeat [expr {$m+$n+3}] -1]
+	set paths $furthest
+	set edits {}
+	set offset [expr {$m+1}]
+
+	for {set p 0} {1} {incr p} {
+		set diagonals {}
+		for {set k [expr {-$p}]} {$k < $delta} {incr k} {lappend diagonals $k}
+		for {set k [expr {$delta+$p}]} {$k > $delta} {incr k -1} {lappend diagonals $k}
+		lappend diagonals $delta
+		foreach k $diagonals {
+			set index [expr {$offset+$k}]
+			set fromLeft [expr {[lindex $furthest $index-1]+1}]
+			set fromRight [lindex $furthest $index+1]
+			if {$fromLeft > $fromRight} {
+				set y $fromLeft
+				set path [lindex $paths $index-1]
 			} else {
-				/*
-				 * We were already in the first block so just 
-				 * go on.
-				 */
-				a = a1;
-				b = d+1;
+				set y $fromRight
+				set path [lindex $paths $index+1]
 			}
-		} else {
-			a = c+1;
-			b = d+1;
-		}
-	}
-
-}
-
-/*
- * Move any remaining diff blocks align to whitespace boundaries if
- * possible. Adapted from code by wscott in another RTI.
- */
-void
-align_blocks(string S, int &chg[])
-{
-	int	a, b;
-	int	n;
-
-	n = length(chg);
-	a = 0;
-	while (1) {
-		int	up, down;
-
-		/*
-		 * Find a sections of 1's bounded by 'a' and 'b'
-		 */
-		while ((a < n) && (chg[a] == 0)) a++;
-		if (a >= n) return;
-		b = a;
-		while ((b < n) && (chg[b] == 1)) b++;
-		/* b 'might' be at end of file */
-
-		/* Find the maximum distance it can be shifted up */
-		up = 0;
-		while ((a-up > 0) && (S[a-1-up] == S[b-1-up]) &&
-		    (chg[a-1-up] == 0)) {
-			++up;
-		}
-		/* Find the maximum distance it can be shifted down */
-		down = 0;
-		while ((b+down < n) && (S[a+down] == S[b+down]) &&
-		    (chg[b+down] == 0)) {
-			++down;
-		}
-		if (up + down > 0) {
-			int	best = 65535;
-			int	bestalign = 0;
-			int	i;
-
-			/* for all possible alignments ... */
-			for (i = -up; i <= down; i++) {
-				int	a1 = a + i;
-				int	b1 = b + i;
-				int	cost = 0;
-
-				/* whitespace at the beginning costs 2 */
-				while (a1 < b1 && isspace(S[a1])) {
-					cost += 2;
-					++a1;
-				}
-
-				/* whitespace at the end costs only 1 */
-				while (b1 > a1 && isspace(S[b1-1])) {
-					cost += 1;
-					--b1;
-				}
-				/* Any whitespace in the middle costs 3 */
-				while (a1 < b1) {
-					if (isspace(S[a1])) {
-						cost += 3;
-					}
-					++a1;
-				}
-				/*
-				 * Find the alignment with the lowest cost and
-				 * if all things are equal shift down as far as
-				 * possible.
-				 */
-				if (cost <= best) {
-					best = cost;
-					bestalign = i;
-				}
+			set x [expr {$y-$k}]
+			while {$x < $m && $y < $n &&
+			    [string index $left $x] eq [string index $right $y]} {
+				incr x
+				incr y
 			}
-			if (bestalign != 0) {
-				int	a1 = a + bestalign;
-				int	b1 = b + bestalign;
-
-				/* remove old marks */
-				while (a < b) chg[a++] = 0;
-				/* add new marks */
-				while (a1 < b1) chg[a1++] = 1;
-				b = b1;
-			}
+			lset furthest $index $y
+			lset paths $index [llength $edits]
+			lappend edits [list $x $y $path]
 		}
-		a = b;
+		if {$y == $n} {break}
 	}
-}
-
-/*
- * Align the hunks such that if we find one char in common between
- * changed regions that are longer than one char, we mark the single
- * char as changed even though it didn't. This prevents the sl highlight
- * from matching stuff like foo|b|ar to a|b|alone #the b is common.
- */
-hunk[]
-align_hunks(string A, string B, hunk[] hunks)
-{
-	hunk	h, h1, nhunks[];
-	int	x, y, lastrl, lastll;
-
-	x = y = lastll = lastrl = 0;
-	foreach (h in hunks) {
-		if ((((h.li - x) <= h.ll) && ((h.li - x) <= lastll) &&
-			isalpha(A[x..h.li - 1])) ||
-		    (((h.ri - y) <= h.rl) && ((h.ri - y) <= lastrl) &&
-			 isalpha(B[y..h.ri - 1]))) {
-			h1.li = x;
-			h1.ri = y;
-			h1.ll = (h.li - x) + h.ll;
-			h1.rl = (h.ri - y) + h.rl;
-		} else {
-			h1.li = h.li;
-			h1.ri = h.ri;
-			h1.ll = h.ll;
-			h1.rl = h.rl;
-		}
-		lastll = h1.ll;
-		lastrl = h1.rl;
-		x = h.li + h.ll;
-		y = h.ri + h.rl;
-		push(&nhunks, h1);
-	}
-	return (nhunks);
-}
-
-/*
- * Compute the shortest edit distance using the algorithm from
- * "An O(NP) Sequence Comparison Algorithm" by Wu, Manber, and Myers.
- */
-hunk[]
-diff(string A, string B)
-{
-	int	M = length(A);
-	int	N = length(B);
-	int	D;
-	int	reverse = (M > N) ? 1: 0;
-	int	fp[], path[];
-	struct {
-		int	x;
-		int	y;
-		int	k;
-	}	pc[];
-	struct {
-		int	x;
-		int	y;
-	}	e[];
-	int	x, y, ya, yb;
-	int	ix, iy;
-	int	i, k, m, p, r;
-	int	chgA[], chgB[], itmp[];
-	string	tmp;
-	hunk	hunks[], h;
-
-	if (reverse) {
-		tmp = A;
-		A = B;
-		B = tmp;
-		M = length(A);
-		N = length(B);
+	set path [lindex $paths $offset+$delta]
+	set endpoints {}
+	while {$path != -1} {
+		lassign [lindex $edits $path] x y path
+		lappend endpoints [list $x $y]
 	}
 
-	p = -1;
-	fp = lrepeat(M+N+3, -1);
-	path = lrepeat(M+N+3, -1);
-	m = M + 1;
-	D = N - M;
-
-	do {
-		p++;
-		for (k = -p; k <= (D - 1); k++) {
-			ya = fp[m+k-1] + 1;
-			yb = fp[m+k+1];
-			if (ya > yb) {
-				fp[m+k] = y = snake(A, B, k, ya);
-				r = path[m+k-1];
+	set marksLeft [lrepeat $m 0]
+	set marksRight [lrepeat $n 0]
+	set x 0
+	set y 0
+	foreach endpoint [lreverse $endpoints] {
+		lassign $endpoint targetX targetY
+		while {$x < $targetX || $y < $targetY} {
+			if {$targetY-$targetX > $y-$x} {
+				lset marksRight $y 1
+				incr y
+			} elseif {$targetY-$targetX < $y-$x} {
+				lset marksLeft $x 1
+				incr x
 			} else {
-				fp[m+k] = y = snake(A, B, k, yb);
-				r = path[m+k+1];
-			}
-			path[m+k] = length(pc);
-			push(&pc, {y - k, y, r});
-		}
-		for (k = D + p; k >= (D + 1); k--) {
-			ya = fp[m+k-1] + 1;
-			yb = fp[m+k+1];
-			if (ya > yb) {
-				fp[m+k] = y = snake(A, B, k, ya);
-				r = path[m+k-1];
-			} else {
-				fp[m+k] = y = snake(A, B, k, yb);
-				r = path[m+k+1];
-			}
-			path[m+k] = length(pc);
-			push(&pc, {y - k, y, r});
-		}
-		ya = fp[m+D-1] + 1;
-		yb = fp[m+D+1];
-		if (ya > yb) {
-			fp[m+D] = y = snake(A, B, D, ya);
-			r = path[m+D-1];
-		} else {
-			fp[m+D] = y = snake(A, B, D, yb);
-			r = path[m+D+1];
-		}
-		path[m+D] = length(pc);
-		push(&pc, {y - D, y, r});
-	} while (fp[m+D] < N);
-	r = path[m+D];
-	e = {};
-	while (r != -1) {
-		push(&e, {pc[r].x, pc[r].y});
-		r = pc[r].k;
-	}
-
-	ix = iy = 0;
-	x = y = 0;
-	chgA = lrepeat(M, 0);
-	chgB = lrepeat(N, 0);
-	for (i = length(e)-1; i >= 0; i--) {
-		while (ix < e[i].x || iy < e[i].y) {
-			if (e[i].y - e[i].x > y - x) {
-				chgB[iy] = 1;
-				iy++; y++;
-			} else if (e[i].y - e[i].x < y - x) {
-				chgA[ix] = 1;
-				ix++; x++;
-			} else {
-				ix++; x++; iy++; y++;
+				incr x
+				incr y
 			}
 		}
 	}
-	if (reverse) {
-		tmp = A;
-		A = B;
-		B = tmp;
-		itmp = chgA;
-		chgA = chgB;
-		chgB = itmp;
+	if {$reverse} {
+		lassign [list $right $left] left right
+		lassign [list $marksRight $marksLeft] marksLeft marksRight
+		lassign [list $n $m] m n
 	}
-	M = length(A);
-	N = length(B);
+	shrink_gaps $left marksLeft
+	shrink_gaps $right marksRight
+	align_blocks $left marksLeft
+	align_blocks $right marksRight
 
-	/* Now we need to minimize the changes by closing gaps */
-	shrink_gaps(A, &chgA);
-	shrink_gaps(B, &chgB);
-	align_blocks(A, &chgA);
-	align_blocks(B, &chgB);
-
-	/* edit script length: D + 2 * p */
-	for (x = 0, y = 0; (x < M) || (y < N); x++, y++) {
-		if (((x < M) && chgA[x]) || ((y < N) && chgB[y])) {
-			h.li = x;
-			h.ri = y;
-			for (; (x < M) && chgA[x]; x++);
-			for (; (y < N) && chgB[y]; y++);
-			h.ll = x - h.li;
-			h.rl = y - h.ri;
-			push(&hunks, h);
+	set hunks {}
+	for {set x 0; set y 0} {$x < $m || $y < $n} {incr x; incr y} {
+		if {($x < $m && [lindex $marksLeft $x]) || ($y < $n && [lindex $marksRight $y])} {
+			set li $x
+			set ri $y
+			while {$x < $m && [lindex $marksLeft $x]} {incr x}
+			while {$y < $n && [lindex $marksRight $y]} {incr y}
+			lappend hunks [list $li $ri [expr {$x-$li}] [expr {$y-$ri}]]
 		}
 	}
-	hunks = align_hunks(A, B, hunks);
-	return(hunks);
+	return [align_hunks $left $right $hunks]
 }
 
-int
-snake(string A, string B, int k, int y)
-{
-	int	x;
-	int	M = length(A);
-	int	N = length(B);
-
-	x = y - k;
-	while ((x < M) && (y < N) && (A[x] == B[y])) {
-		x++;
-		y++;
-	}
-	return (y);
+proc slhSkip {hunks llen left rlen right} {
+	set hlfactor [gc hlPercent]
+	set chopfactor [gc chopPercent]
+	return [expr {$llen > $hlfactor*[string length $left] ||
+	    $rlen > $hlfactor*[string length $right] ||
+	    [llength $hunks] > $chopfactor*[string length $left] ||
+	    [llength $hunks] > $chopfactor*[string length $right]}]
 }
 
-int
-slhSkip(hunk hunks[], int llen, string left, int rlen, string right)
-{
-	/* 
-	 * If the subline highlight is more than this fraction
-	 * of the line length, skip it. 
-	 */
-	float	hlfactor = gc("hlPercent");
-	/*
-	 * If the choppiness is more than this fraction of 
-	 * line length, skip it.
-	 */
-	float	chopfactor = gc("chopPercent");
-
-	/*
-	 * Highlighting too much? Don't bother.
-	 */
-	if (llen > (hlfactor*length(left)) ||
-	    rlen > (hlfactor*length(right))) {
-		return (1);
-	}
-	/*
-	 * Too choppy? Don't bother
-	 */
-	if ((length(hunks) > (chopfactor*length(left))) ||
-	    (length(hunks) > (chopfactor*length(right)))) {
-		return (1);
-	}
-	return (0);
-}
-
-// Do subline highlighting on two side-by-side diff widgets.
-void
-highlightSideBySide(widget left, widget right, string start, string stop, int prefix)
-{
-	int	i, line;
-	string	llines[] = split(/\n/, (string)Text_get(left, start, stop));
-	string	rlines[] = split(/\n/, (string)Text_get(right, start, stop));
-	hunk	hunks[], h;
-	int	llen, rlen;
-	int	loff, roff;
-	int	allspace;
-	string	sl, sr;
-
-	line = idx2line(start);
-	for (i = 0; i < length(llines); ++i, ++line) {
-		if ((llines[i][0..prefix] == " ") ||
-		    (rlines[i][0..prefix] == " ")) continue;
-		hunks = diff(llines[i][prefix..END], rlines[i][prefix..END]);
-		unless (defined(hunks)) continue;
-		llen = rlen = 0;
-		allspace = 1;
-		foreach (h in hunks) {
-			llen += h.ll;
-			rlen += h.rl;
-			sl = llines[i][prefix+h.li..prefix+h.li+h.ll-1];
-			sr = rlines[i][prefix+h.ri..prefix+h.ri+h.rl-1];
-			if (sl != "") allspace = allspace && isspace(sl);
-			if (sr != "") allspace = allspace && isspace(sr);
+proc highlightSideBySide {left right start stop prefix} {
+	set leftlines [split [$left get $start $stop] \n]
+	set rightlines [split [$right get $start $stop] \n]
+	set line [idx2line $start]
+	foreach ll $leftlines rl $rightlines {
+		if {[string range $ll 0 $prefix] ne " " &&
+		    [string range $rl 0 $prefix] ne " "} {
+			set hunks [diff [string range $ll $prefix end] [string range $rl $prefix end]]
+			highlightHunks $left $line $ll $right $line $rl $prefix $hunks 1
 		}
-		unless (allspace) {
-			if (slhSkip(hunks,
-			    llen, llines[i], rlen, rlines[i])) continue;
-			foreach (h in hunks) {
-				Text_tagAdd(left, "highlightold",
-				    "${line}.${prefix + h.li}",
-				    "${line}.${prefix + h.li + h.ll}");
-				Text_tagAdd(right, "highlightnew",
-				    "${line}.${prefix + h.ri}",
-				    "${line}.${prefix + h.ri + h.rl}");
+		incr line
+	}
+}
+
+proc highlightStacked {w start stop prefix} {
+	set lines [split [$w get $start $stop] \n]
+	set left {}
+	set right {}
+	set line [idx2line $start]
+	set first $line
+	foreach text [concat $lines [list ""]] {
+		switch -- [string index $text 0] {
+			- {lappend left [string range $text $prefix end]}
+			+ {lappend right [string range $text $prefix end]}
+			default {
+				set x $first
+				set y [expr {$first+[llength $left]}]
+				foreach ll $left rl $right {
+					if {$ll eq "" || $rl eq "" ||
+					    [string length $ll] > 1000 || [string length $rl] > 1000} {break}
+					set hunks [diff $ll $rl]
+					highlightHunks $w $x $ll $w $y $rl $prefix $hunks 0
+					incr x
+					incr y
+				}
+				set left {}
+				set right {}
+				set first [expr {$line+1}]
+			}
+		}
+		incr line
+	}
+}
+
+proc highlightHunks {left x ll right y rl prefix hunks showSpace} {
+	if {![llength $hunks]} {return}
+	set llen 0
+	set rlen 0
+	set spaces 1
+	foreach hunk $hunks {
+		lassign $hunk li ri lc rc
+		incr llen $lc
+		incr rlen $rc
+		if {$showSpace && (![string is space [string range $ll [expr {$prefix+$li}] [expr {$prefix+$li+$lc-1}]]] ||
+		    ![string is space [string range $rl [expr {$prefix+$ri}] [expr {$prefix+$ri+$rc-1}]]])} {
+			set spaces 0
+		}
+	}
+	set spaces [expr {$spaces && $showSpace}]
+	if {!$spaces && [slhSkip $hunks $llen $ll $rlen $rl]} {return}
+	set leftOffset $prefix
+	set rightOffset $prefix
+	foreach hunk $hunks {
+		lassign $hunk li ri lc rc
+		set lstart "$x.[expr {$leftOffset+$li}]"
+		set lend "$x.[expr {$leftOffset+$li+$lc}]"
+		set rstart "$y.[expr {$rightOffset+$ri}]"
+		set rend "$y.[expr {$rightOffset+$ri+$rc}]"
+		if {$spaces} {
+			foreach widget [list $left $right] start [list $lstart $rstart] \
+			    end [list $lend $rend] offset {leftOffset rightOffset} {
+				set visible [string map [list " " "\u2423"] [$widget get $start $end]]
+				incr $offset [string length $visible]
+				$widget tag add userData $start $end
+				$widget insert $end $visible {highlightsp bkMetaData}
 			}
 		} else {
-			loff = roff = 0;
-			foreach (h in hunks) {
-				h.li += loff;
-				h.ri += roff;
-				sl = Text_get(left,
-				    "${line}.${prefix + h.li}",
-				    "${line}.${prefix + h.li + h.ll}");
-				sl = String_map({" ", "\u2423"}, sl);
-				loff += length(sl);
-				Text_tagAdd(left, "userData",
-				    "${line}.${prefix + h.li}",
-				    "${line}.${prefix + h.li + h.ll}");
-				Text_insert(left,
-				    "${line}.${prefix + h.li + h.ll}",
-				    sl, "highlightsp bkMetaData");
-				sr = Text_get(right,
-				    "${line}.${prefix + h.ri}",
-				    "${line}.${prefix + h.ri + h.rl}");
-				sr = String_map({" ", "\u2423"}, sr);
-				roff += length(sr);
-				Text_tagAdd(right, "userData",
-				    "${line}.${prefix + h.ri}",
-				    "${line}.${prefix + h.ri + h.rl}");
-				Text_insert(right,
-				    "${line}.${prefix + h.ri + h.rl}",
-				    sr, "highlightsp bkMetaData");
-			}
+			$left tag add highlightold $lstart $lend
+			$right tag add highlightnew $rstart $rend
 		}
 	}
 }
 
-// Do subline highlighting on stacked diff output in a single text widget.
-void
-highlightStacked(widget w, string start, string stop, int prefix)
-{
-	string	line;
-	string	lines[];
-	int	l = 0, hunkstart = 0;
-	string	addlines[], sublines[];
-
-	lines = split(/\n/, (string)Text_get(w, start, stop));
-	/*
-	 * Since the diffs are stacked, we don't want to highlight regions
-	 * that are too big.
-	 */
-	//	if (length(lines) > 17) return;
-	foreach (line in lines) {
-		++l;
-		if (line[0] == "+") {
-			push(&addlines, line[prefix..END]);
-			if (!hunkstart) hunkstart = l;
-			if (l < length(lines)) continue;
-		}
-		if (line[0] == "-") {
-			push(&sublines, line[prefix..END]);
-			if (!hunkstart) hunkstart = l;
-			if (l < length(lines)) continue;
-		}
-		if (defined(addlines) && defined(sublines)) {
-			int	i;
-			hunk	h, hunks[];
-			int	lineA, lineB;
-			int	llen, rlen;
-
-			for (i = 0; hunkstart < l; ++hunkstart, ++i) {
-				unless (defined(addlines[i])) break;
-				unless (defined(sublines[i])) break;
-				if (strlen(sublines[i]) > 1000 ||
-				    strlen(addlines[i]) > 1000) break;
-				hunks = diff(sublines[i], addlines[i]);
-				lineA = hunkstart;
-				lineB = hunkstart + length(sublines);
-				unless (defined(hunks)) continue;
-				llen = rlen = 0;
-				foreach (h in hunks) {
-					llen += h.ll;
-					rlen += h.rl;
-				}
-
-				if (slhSkip(hunks,
-				    llen, sublines[i], rlen, addlines[i])) {
-					continue;
-				}
-
-				foreach (h in hunks) {
-					Text_tagAdd(w, "highlightold",
-					    "${lineA}.${h.li+prefix}",
-					    "${lineA}.${h.li + h.ll +prefix}");
-					Text_tagAdd(w, "highlightnew",
-					    "${lineB}.${h.ri + prefix}",
-					    "${lineB}.${h.ri + h.rl +prefix}");
-				}
-			}
-		}
-		hunkstart = 0;
-		addlines = undef;
-		sublines = undef;
+proc getUserText {w first last} {
+	$w tag configure userData -elide 0
+	$w tag configure bkMetaData -elide 1
+	try {
+		return [$w get -displaychars $first $last]
+	} finally {
+		$w tag configure userData -elide 1
+		$w tag configure bkMetaData -elide 0
 	}
 }
 
-// getUserText
-//
-// Get data from a text widget as it actually is from the user. This means
-// hiding any special characters or other bits we've inserted into the user's
-// view and just returning them the real data.
-//
-// Currently this is only used for highlighted spaces as a result of the
-// subline highlighting code, but this is where we want to add stuff in
-// the future anytime we alter the user's view of the data.
-string
-getUserText(widget w, string idx1, string idx2)
-{
-	string	data;
-
-	// Hide any BK characters we've inserted into the view and
-	// show the actual user data as it was inserted.
-	Text_tagConfigure(w, "userData", elide: 0);
-	Text_tagConfigure(w, "bkMetaData", elide: 1);
-	data = Text_get(w, displaychars: idx1, idx2);
-	Text_tagConfigure(w, "userData", elide: 1);
-	Text_tagConfigure(w, "bkMetaData", elide: 0);
-	return (data);
+proc idx2line {index} {
+	return [lindex [split $index .] 0]
 }
 
-/*
- * Windows gui doesn't have a stdout and stderr.
- * A straight system("foo") won't run foo because of this.
- * So put in a string and let the user know it happened.
- */
-int
-bk_system(string cmd)
-{
-	string	out, err;
-	int	rc;
-
-	if (!defined(rc = system(cmd, undef, &out, &err))) {
-		tk_messageBox(title: "bk system",
-			      message: "command: ${cmd}\n" . stdio_lasterr);
-		return (undef);
+proc configureDiffWidget {app w {which ""}} {
+	foreach {tag kind} {oldDiff old newDiff new} {
+		$w tag configure $tag -font [gc $app.${kind}Font] -background [gc $app.${kind}Color]
 	}
-	if ((defined(out) && (out != "")) ||
-	    (defined(err) && (err != ""))) {
-		if (defined(out)) out = "stdout:\n" . out;
-		if (defined(err)) err = "stderr:\n" . err;
-		if (rc) {
-			bk_error("bk system",
-				 "command:\n${cmd}\n"
-				 "${out}"
-				 "${err}");
-		} else {
-			bk_message("bk system",
-				 "command:\n${cmd}\n"
-				 "${out}"
-				 "${err}");
+	set active [expr {$which ne "" && (![gc $app.activeNewOnly] || $which eq "new")}]
+	if {$which ne ""} {
+		$w tag configure diff -font [gc $app.${which}Font] -background [gc $app.${which}Color]
+		foreach tag {minus plus} {
+			$w tag configure $tag -background [gc $app.${which}Color]
+		}
+		if {$active} {
+			set kind [string totitle $which]
+			$w tag configure d -font [gc $app.active${kind}Font] \
+			    -background [gc $app.active${kind}Color]
+			$w tag raise d
 		}
 	}
-	return (rc);
-}
-
-/*
- * given "line.col" return just line
- */
-int
-idx2line(string idx)
-{
-	return ((int)split(/\./, idx)[0]);
-}
-
-void
-configureDiffWidget(string app, widget w, ...args)
-{
-	string	which = args[0];
-
-	// Old diff tag.
-	Text_tagConfigure(w, "oldDiff",
-	    font: gc("${app}.oldFont"),
-	    background: gc("${app}.oldColor"));
-
-	// New diff tag.
-	Text_tagConfigure(w, "newDiff",
-	    font: gc("${app}.newFont"),
-	    background: gc("${app}.newColor"));
-
-	if (defined(which)) {
-		string	oldOrNew = which;
-
-		// Standard diff tag.
-		Text_tagConfigure(w, "diff",
-		    font: gc("${app}.${oldOrNew}Font"),
-		    background: gc("${app}.${oldOrNew}Color"));
-
-		// Active diff tag.
-		if (!gc("${app}.activeNewOnly") || oldOrNew == "new") {
-			oldOrNew[0] = String_toupper(oldOrNew[0]);
-			Text_tagConfigure(w, "d",
-			    font: gc("${app}.active${oldOrNew}Font"),
-			    background: gc("${app}.active${oldOrNew}Color"));
-		}
+	foreach {tag option} {
+		select selectColor highlightold highlightOld highlightnew highlightNew
+		highlightsp highlightsp warning warnColor notice noticeColor
+		empty emptyBG same sameBG space spaceBG changed changedBG
+	} {
+		$w tag configure $tag -background [gc $app.$option]
 	}
-
-	// Highlighting tags.
-	Text_tagConfigure(w, "select", background: gc("${app}.selectColor"));
-	Text_tagConfigure(w, "highlightold",
-			  background: gc("${app}.highlightOld"));
-	Text_tagConfigure(w, "highlightnew",
-			  background: gc("${app}.highlightNew"));
-	Text_tagConfigure(w, "highlightsp",
-	    background: gc("${app}.highlightsp"));
-	Text_tagConfigure(w, "userData", elide: 1);
-	Text_tagConfigure(w, "bkMetaData", elide: 0);
-
-	// Message tags.
-	Text_tagConfigure(w, "warning", background: gc("${app}.warnColor"));
-	Text_tagConfigure(w, "notice", background: gc("${app}.noticeColor"));
-
-	// Various other diff tags.
-	Text_tagConfigure(w, "empty", background: gc("${app}.emptyBG"));
-	Text_tagConfigure(w, "same", background: gc("${app}.sameBG"));
-	Text_tagConfigure(w, "space", background: gc("${app}.spaceBG"));
-	Text_tagConfigure(w, "changed", background: gc("${app}.changedBG"));
-
-	if (defined(which)) {
-		Text_tagConfigure(w, "minus",
-		    background: gc("${app}.${which}Color"));
-		Text_tagConfigure(w, "plus",
-		    background: gc("${app}.${which}Color"));
-		if (!gc("${app}.activeNewOnly") || which == "new") {
-			Text_tagRaise(w, "d");
-		}
-	}
-
-	Text_tagRaise(w, "highlightold");
-	Text_tagRaise(w, "highlightnew");
-	Text_tagRaise(w, "highlightsp");
-	Text_tagRaise(w, "sel");
+	$w tag configure userData -elide 1
+	$w tag configure bkMetaData -elide 0
+	foreach tag {highlightold highlightnew highlightsp sel} {$w tag raise $tag}
 }
 
-private int	debug{string};
-private	FILE	debugf = undef;
-
-void
-debug_enter(string cmd, string op)
-{
-	unless (cmd) return;
-
-	op = op;
-	debug{cmd} = Clock_microseconds();
-	fprintf(debugf, "ENTER ${cmd}\n");
-	flush(debugf);
+proc debug_init {destination} {
+	if {$destination eq ""} {return}
+	set ::bkDebugChannel stderr
+	if {[file pathtype $destination] eq "absolute"} {
+		catch {set ::bkDebugChannel [open $destination w]}
+	}
+	foreach name [info procs ::*] {
+		if {[string match ::auto_* $name] || [string match ::debug_* $name] ||
+		    $name eq "::unknown"} {continue}
+		trace add execution $name enter debug_enter
+		trace add execution $name leave debug_leave
+	}
 }
 
-void
-debug_leave(string cmd, int code, string result, string op)
-{
-	float	t;
+proc debug_enter {command op} {
+	set ::bkDebugStart($command) [clock microseconds]
+	puts $::bkDebugChannel "ENTER $command"
+	flush $::bkDebugChannel
+}
 
-	unless (cmd) return;
-
-	op = op;
-	code = code;
-	result = result;
-	if (defined(debug{cmd})) {
-		t = Clock_microseconds() - debug{cmd};
-		undef(debug{cmd});
-	}
-
-	if (defined(t)) {
-		fprintf(debugf, "LEAVE ${cmd} (${t} usecs)\n");
+proc debug_leave {command code result op} {
+	if {[info exists ::bkDebugStart($command)]} {
+		set elapsed [expr {[clock microseconds]-$::bkDebugStart($command)}]
+		unset ::bkDebugStart($command)
+		puts $::bkDebugChannel "LEAVE $command ($elapsed usecs)"
 	} else {
-		fprintf(debugf, "LEAVE ${cmd}\n");
+		puts $::bkDebugChannel "LEAVE $command"
 	}
-	flush(debugf);
+	flush $::bkDebugChannel
 }
 
-void
-debug_init(string var)
-{
-	string	proc, procs[];
-
-	unless (defined(var) && length(var)) return;
-	if (var =~ m|^/|) debugf = fopen(var, "w");
-	unless (defined(debugf)) debugf = stderr;
-
-	procs = Info_procs("::*");
-	foreach (proc in procs) {
-		if (proc =~ /^::auto_/) continue;
-		if (proc =~ /^::debug_/) continue;
-		if (proc =~ /^::unknown/) continue;
-		if (proc =~ /^::fprintf/) continue;
-		Trace_addExec(proc, "enter", &debug_enter);
-		Trace_addExec(proc, "leave", &debug_leave);
+proc bk_repogca {standalone url} {
+	set args {--only-one}
+	if {$standalone} {lappend args -S}
+	if {$url ne ""} {lappend args $url}
+	if {[catch {exec -keepnewline bk repogca {*}$args 2>@1} output options]} {
+		if {[string match "*\nchild process exited abnormally" $output]} {
+			regsub {child process exited abnormally$} $output {} output
+		}
+		return -options $options $output
 	}
+	return [string trimright $output "\n"]
 }
 
-string
-bk_repogca(int standalone, string url, string &err)
-{
-	string	gca;
-	string	opts = "--only-one";
-
-	if (standalone) opts .= " -S";
-	if (url && length(url)) opts .= " '${url}'";
-	if (system("bk repogca ${opts}", undef, &gca, &err) != 0) {
-		return (undef);
+proc bk_system {command} {
+	set code [catch {exec {*}$command 2>@1} output]
+	if {$output ne ""} {
+		set message "command:\n$command\n$output"
+		if {$code} {
+			bk_error "bk system" $message
+		} else {
+			bk_message "bk system" $message
+		}
 	}
-	return (trim(gca));
+	return $code
 }
 
-void
-bk_message(string title, string message)
-{
-	if (defined(getenv("BK_REGRESSION"))) {
-		puts("stdout", message);
+proc bk_message {title message} {
+	if {[info exists ::env(BK_REGRESSION)]} {
+		puts stdout $message
 	} else {
-		tk_messageBox(title: title, message: message);
+		tk_messageBox -title $title -message $message
 	}
 }
 
-void
-bk_error(string title, string message)
-{
-	if (defined(getenv("BK_REGRESSION"))) {
-		puts("stderr", message);
+proc bk_error {title message} {
+	if {[info exists ::env(BK_REGRESSION)]} {
+		puts stderr $message
 	} else {
-		tk_messageBox(title: title, message: message);
+		tk_messageBox -title $title -icon error -message $message
 	}
 }
 
-void
-bk_die(string message, int exitCode)
-{
-	bk_message("BitKeeper", message);
-	exit(exitCode);
+proc bk_die {message exitCode} {
+	bk_message "BitKeeper" $message
+	exit $exitCode
 }
 
-void
-bk_dieError(string message, int exitCode)
-{
-	bk_error("BitKeeper Error", message);
-	exit(exitCode);
+proc bk_dieError {message exitCode} {
+	bk_error "BitKeeper Error" $message
+	exit $exitCode
 }
 
-void
-bk_usage()
-{
-	string	usage;
-	string	tool = basename(Info_script());
-
-	system("bk help -s ${tool}", undef, &usage, undef);
-	puts(usage);
-	exit(1);
+proc bk_usage {} {
+	puts [exec bk help -s [bk_toolname]]
+	exit 1
 }
-#lang tcl

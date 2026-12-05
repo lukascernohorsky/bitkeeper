@@ -52,7 +52,6 @@ while {[gets $in line] >= 0} {
     }
 }
 close $in
-puts ""
 
 if {[catch {set in [open $srcFile r]}]} {
     puts stderr "Can't open source file"
@@ -69,21 +68,15 @@ set srcline 0
 set text {}
 set totlines 0
 
-proc emitWrapped {out prefix textVar wlineVar} {
-    upvar 1 $textVar textLine $wlineVar wlines
-    set col 0
+proc emitWrapped {out prefix textLine wlineVar} {
+    upvar 1 $wlineVar wlines
     puts -nonewline $out $prefix
-    foreach ch [split $textLine {}] {
-        puts -nonewline $out $ch
-        incr col
-        if {$col == 76} {
-            puts $out ""
-            puts -nonewline $out "      "
-            incr wlines
-            set col 0
-        }
+    if {[string length $textLine] >= 76} {
+        puts $out [string range $textLine 0 75]
+        set textLine "      [string range $textLine 76 end]"
+        incr wlines
     }
-    puts $out ""
+    puts $out $textLine
     incr wlines
 }
 
@@ -100,13 +93,13 @@ while {[gets $in line] >= 0} {
             puts stderr "Error:$srcline:Can't open source file $fileName"
             exit 1
         }
-        puts "$srcline:Inserting $fileName:"
+        puts -nonewline "$srcline:Inserting $fileName:"
         set text {}
         set lineNo 0
         set inline 0
         set tmp $fileName
         regsub -all {_} $tmp {\\_} tmp
-        puts $out "\\vspace{+3mm}\\begin{small}\n\\hspace{-5.1mm}{\\bf File}: $tmp\n\\vspace{-3mm}\n\\begin{alltt}\n"
+        puts $out "\\vspace{+3mm}\\begin{small}\n\\hspace{-5.1mm}{\\bf File}: $tmp\n\\vspace{-3mm}\n\\begin{alltt}"
         incr wroteline 5
 
         if {$skipheader} {
@@ -125,17 +118,13 @@ while {[gets $in line] >= 0} {
             lappend text $sline
             incr lineNo
             incr inline
-            set mod $sline
-            regsub -all {\t} $mod {    } mod
-            regsub -all {\{} $mod {^{ } mod
-            regsub -all {\}} $mod {^}} mod
-            regsub -all {\\} $mod {'\symbol{92}'} mod
-            regsub -all {\^} $mod {\\} mod
+            set mod [string map [list "\t" "    " "\\" {\symbol{92}} \
+                "\{" "\\\{" "\}" "\\\}" "^" "\\"] $sline]
             set prefix [format "%03d   " $lineNo]
-            emitWrapped $out $prefix mod wroteline
+            emitWrapped $out $prefix $mod wroteline
         }
         set totlines $lineNo
-        puts $out "\\end{alltt}\n\\end{small}\n"
+        puts $out "\\end{alltt}\n\\end{small}"
         close $src
         puts "$inline lines"
         incr wroteline 2
@@ -149,12 +138,12 @@ while {[gets $in line] >= 0} {
             set foundline1 0
             set foundline2 0
             for {set i $ref} {$i < $totlines && !$foundline1} {incr i} {
-                if {[string match *$needle* [lindex $text $i]]} {
+                if {[string first $needle [lindex $text $i]] >= 0} {
                     set foundline1 [expr {$i + 1}]
                 }
             }
             for {set i [expr {$ref - 1}]} {$i >= 0 && !$foundline2} {incr i -1} {
-                if {[string match *$needle* [lindex $text $i]]} {
+                if {[string first $needle [lindex $text $i]] >= 0} {
                     set foundline2 [expr {$i + 1}]
                 }
             }
@@ -173,10 +162,8 @@ while {[gets $in line] >= 0} {
             if {$foundline} {
                 set delta [expr {$ref - $foundline}]
                 puts "Found replacement tag for \"$needle\" on line $srcline which refers to line $foundline (delta $delta)"
-                set needleEsc $needle
-                regsub -all {([][$.^*+?{}()|\\])} $needleEsc {\\\1} needleEsc
-                set pattern [format {@%s,%s@} $ref $needleEsc]
-                regsub -- $pattern $line $foundline line
+                set tag "@[lindex $m 1]@"
+                set line [string map [list $tag $foundline] $line]
             } else {
                 puts "ERROR:  The tag \"$needle\" on line $srcline was not found in the most recently parsed source!"
             }
@@ -209,7 +196,7 @@ while {[gets $in line] >= 0} {
                     if {$b != 0 && $c == 0} {set str "section $str"}
                     if {$b != 0 && $c != 0} {set str "sub-section $str"}
                 }
-                regsub ~${word}~ $line $str line
+                set line [string map [list ~$word~ $str] $line]
                 puts "Found replacement tag for marker \"$word\" on line $srcline which refers to $str"
             }
             set txt [join [lrange $m 2 end] ~]
@@ -218,17 +205,17 @@ while {[gets $in line] >= 0} {
         incr wroteline
     } elseif {[string match *FIGU* $line]} {
         set parts [split [string trim $line] ,]
-        set figHeader [format {\\begin{center}
-\\begin{figure}[here]
-\\includegraphics{pics/%s%s}
+        set figHeader [format {\begin{center}
+\begin{figure}[here]
+\includegraphics{pics/%s%s}
 } [lindex $parts 1] $graph]
-        puts $out $figHeader
-        set figFooter [format {\\caption{%s}
-\\label{pic:%s}
-\\end{figure}
-\\end{center}
+        puts -nonewline $out $figHeader
+        set figFooter [format {\caption{%s}
+\label{pic:%s}
+\end{figure}
+\end{center}
 } [lindex $parts 2] [lindex $parts 1]]
-        puts $out $figFooter
+        puts -nonewline $out $figFooter
         incr wroteline 4
     } else {
         puts $out $line

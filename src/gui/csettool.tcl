@@ -656,106 +656,85 @@ proc finish_gui {} \
 	after idle [list focus -force .]
 }
 
-#lang L
-extern	int	dashs;
-extern	int	local;
-extern	int	showAnnotations;
-void
-main(string argv[])
-{
-	int	useStdin;
-	string	arg, revs, file_rev, localUrl;
-	string	lopts[] = {"standalone"};
+proc main {argv} {
+	global dashs local showAnnotations
 
-	Wm_title(".", "Cset Tool");
-	Wm_withdraw(".");
-	bk_init();
+	wm title . "Cset Tool"
+	wm withdraw .
+	bk_init
 
-	dashs = 0;
-	local = 0;
-	useStdin = 0;
-	revs = "";
-	file_rev = "";
-	localUrl = "";
+	set dashs 0
+	set local 0
+	set useStdin 0
+	set revs ""
+	set file_rev ""
+	set localUrl ""
+	set paths {}
 
-	while (arg = getopt(argv, "f;L|r;S", lopts)) {
-		switch (arg) {
-		    case "f":
-			file_rev = optarg;
-			break;
-		    case "L":
-			local = 1;
-			if (optarg) localUrl = optarg;
-			break;
-		    case "r":
-			revs = optarg;
-			break;
-		    case "S":
-		    case "standalone":
-			dashs = 1;
-			break;
-		    case "":
-			usage();
-			break;
+	while {[llength $argv]} {
+		set arg [lindex $argv 0]
+		set argv [lrange $argv 1 end]
+		switch -glob -- $arg {
+			-S - --standalone {set dashs 1}
+			-L* {
+				set local 1
+				set localUrl [string range $arg 2 end]
+			}
+			-f* - -r* {
+				set value [string range $arg 2 end]
+				if {$value eq ""} {usage}
+				if {[string index $arg 1] eq "f"} {
+					set file_rev $value
+				} else {
+					set revs $value
+				}
+			}
+			-- {set paths $argv; break}
+			- {set paths [linsert $argv 0 $arg]; break}
+			-* {usage}
+			default {set paths [linsert $argv 0 $arg]; break}
 		}
 	}
-
-	if (argv[optind]) {
-		arg = argv[optind];
-		if (arg == "-") {
-			useStdin = 1;
-		} else if (length(file_rev) || (chdir(arg) == -1)) {
-			usage();
+	if {[llength $paths]} {
+		set path [lindex $paths 0]
+		if {$path eq "-"} {
+			set useStdin 1
+		} elseif {$file_rev ne "" || [catch {cd $path}]} {
+			usage
 		}
 	}
-
-	if (local && (useStdin || length(revs) || length(file_rev))) {
-		message("-L can only be combined with -S", exit: 1);
+	if {$local && ($useStdin || $revs ne "" || $file_rev ne "")} {
+		message "-L can only be combined with -S" -exit 1
 	}
-	if (useStdin && (length(revs) || length(file_rev))) {
-		message("Can't use - option with any other options", exit: 1);
+	if {$useStdin && ($revs ne "" || $file_rev ne "")} {
+		message "Can't use - option with any other options" -exit 1
 	}
-
-	if (revs == "") {
-		revs = "+";
-	}
-
-	if (dashs) {
-		if (cd2root(dirname(file_rev)) == -1) {
-			message("CsetTool must be run in a repository", exit:0);
+	if {$revs eq ""} {set revs +}
+	if {$dashs} {
+		if {[cd2root [file dirname $file_rev]] == -1} {
+			message "CsetTool must be run in a repository" -exit 0
 		}
-	}  else {
-		cd2product(file_rev);
-	}
-
-	loadState("cset");
-	widgets();
-	restoreGeometry("cset");
-
-	if (gc("cset.annotation") != "") {
-		showAnnotations = 1;
-	}
-
-	if (useStdin) {
-		getFiles("-");
 	} else {
-		if (local) {
-			string	err;
-			string	gca = bk_repogca(dashs, localUrl, &err);
-
-			unless (length(gca)) {
-				message("Could not get repo GCA:\n${err}",
-				    exit: 1);
-			}
-			if (dashs) {
-				revs = "@@${gca}..";
-			} else {
-				revs = "@${gca}..";
-			}
-		}
-		getFiles(revs, file_rev);
+		cd2product $file_rev
 	}
 
-	finish_gui();
+	loadState cset
+	widgets
+	restoreGeometry cset
+	if {[gc cset.annotation] ne ""} {set showAnnotations 1}
+
+	if {$useStdin} {
+		getFiles -
+	} else {
+		if {$local} {
+			if {[catch {bk_repogca $dashs $localUrl} gca] || $gca eq ""} {
+				message "Could not get repo GCA:\n$gca" -exit 1
+			}
+			set revs [expr {$dashs ? "@@${gca}.." : "@${gca}.."}]
+		}
+		getFiles $revs $file_rev
+	}
+	finish_gui
 }
-#lang tcl
+
+main $argv

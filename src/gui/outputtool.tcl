@@ -3,7 +3,7 @@
 # Tcl rewrite of outputtool.l
 
 proc usage {} {
-    puts stderr "usage: outputtool [-t title|--title title] [-w|--wait] command..."
+    puts stderr {usage: outputtool [-t title|--title title] [-w|--wait] command...}
     exit 1
 }
 
@@ -16,15 +16,14 @@ proc read_output {wait} {
     global fp
 
     if {[eof $fp]} {
-        close $fp
+        catch {close $fp}
         unset fp
         .close configure -state normal
         after 20000 [list quit $wait]
         return
     }
 
-    set output ""
-    read $fp output
+    set output [read $fp]
 
     set y [lindex [.text yview] 1]
     .text insert end $output
@@ -54,12 +53,14 @@ proc main {argv} {
     while {$idx < [llength $argv]} {
         set arg [lindex $argv $idx]
         switch -- $arg {
-            -t --title {
+            -t -
+            --title {
                 incr idx
-                if {$idx >= [llength $argv]} { usage }
+                if {$idx >= [llength $argv]} {usage}
                 set title [lindex $argv $idx]
             }
-            -w --wait {
+            -w -
+            --wait {
                 set wait 1
             }
             -- {
@@ -77,7 +78,7 @@ proc main {argv} {
         incr idx
     }
 
-    if {[llength $cmd] == 0} { exit }
+    if {[llength $cmd] == 0} {exit}
     if {$title eq ""} {
         set title [join $cmd " "]
     }
@@ -105,8 +106,8 @@ proc main {argv} {
     wm deiconify .
     update
 
-    set cmdline [join [concat $cmd {2>@1}] " "]
-    if {[catch {open "|$cmdline" r} fp]} {
+    set cmdline "|[list {*}$cmd 2>@1]"
+    if {[catch {open $cmdline r} fp]} {
         puts stderr $fp
         exit 1
     }

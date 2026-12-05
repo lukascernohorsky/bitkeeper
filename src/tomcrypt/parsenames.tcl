@@ -8,13 +8,13 @@ if {[llength $argv] != 2} {
 }
 
 set name [lindex $argv 0]
-set items [split [lindex $argv 1]]
+set items [regexp -all -inline {\S+} [lindex $argv 1]]
 set output "$name="
 set lineLen [string length $output]
 puts -nonewline $output
 
 foreach obj $items {
-    set clean [string map {* $} $obj]
+    regsub {\*} $obj {$} clean
     set lineLen [expr {$lineLen + [string length $clean]}]
     if {$lineLen > 100} {
         puts "\\"

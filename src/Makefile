@@ -295,14 +295,14 @@ SCRIPTS	= bk.script import \
 PSCR	= t/doit t/guitest
 PROGS	= libc/mtst$(EXE)
 LIBS	= libc/libc.a
-DATA	= bkmsg.txt version \
+DATA	= bkmsg.txt bkhelp.txt version \
 	../doc/bk_refcard.ps ../doc/bk_refcard.pdf ../RELEASE-NOTES.md \
 	dspec-changes dspec-changes-3.2 dspec-changes-4.0 dspec-changes-h \
 	dspec-changes-hv dspec-changes-json dspec-changes-json-v \
 	dspec-changes-vv dspec-log dspec-prs
 
 CONTRIB = gui/ide/emacs/vc-bk.el contrib/git2bk.tcl
-DOCS	= doc-clean GUI L-doc bkhelp.txt
+DOCS	= GUI bkhelp.txt
 ALL	= PCRE $(LIBS) $(BINS) $(SCRIPTS) $(PSCR) $(XTRA) \
 	$(PROGS) $(DOCS) $(DATA)
 
@@ -515,33 +515,22 @@ doc-clean: FORCE
 	@cd ../man/man2help && $(MAKE) clean
 	@rm -f bkhelp.txt
 
-# Generate documentation using Tcl tools (requires bk to be built first)
-L-doc L-docs: $(BK) GUI FORCE
-	@echo "Generating documentation using Tcl..."
-	@cd ../man/man2help && $(MAKE) BK=$(HERE)/bk$(EXE) pages
-	@cd ../man/man2help && $(MAKE) BK=$(HERE)/bk$(EXE) summaries
-	@echo "Documentation generation complete"
+# Keep the historical documentation targets as aliases.
+.PHONY: L-doc L-docs html-docs docs
+L-doc L-docs: bkhelp.txt
 
-bkhelp.txt: $(BK) version L-docs FORCE
-	@echo "Generating bkhelp.txt using Tcl script..."
-	@BK=$(HERE)/bk$(EXE) tclsh generate_bkhelp.tcl
-	@echo "bkhelp.txt generation complete"
+bkhelp.txt: $(BK) version FORCE
+	$(MAKE) -C ../man/man2help BK="$(HERE)/bk$(EXE)" helptxt
+	cp ../man/man2help/helptxt $@
 
-html-docs: L-doc  # Depends on documentation generation
-	@echo "Generating HTML documentation..."
-	@cd ../man/man2html && $(MAKE) BK=$(HERE)/bk$(EXE)
-	@echo "HTML documentation generation complete"
+html-docs: bkhelp.txt
+	$(MAKE) -C ../man/man2html BK="$(HERE)/bk$(EXE)" html
 
-../doc/bk_refcard.ps: $(BK) FORCE
-	$(Q)echo building $@
-	$(Q)-$(BK) -r../doc co -qS
-	$(Q)$(MAKE) -C ../doc BK=$(HERE)/bk$(EXE) all
+../doc/bk_refcard.ps ../doc/bk_refcard.pdf &: FORCE
+	$(MAKE) -C ../doc all
+	test -s ../doc/bk_refcard.ps && test -s ../doc/bk_refcard.pdf
 
-../doc/bk_refcard.pdf: ../doc/bk_refcard.ps
-
-# Generate all documentation (L-doc + bkhelp.txt + HTML)
-docs: L-doc bkhelp.txt html-docs
-	@echo "All documentation generated successfully"
+docs: html-docs
 
 # This must be rebuilt every time because it includes the build time
 bkver.c: utils/bk_version FORCE
@@ -577,38 +566,31 @@ GUI: PCRE $(BK)
 	@$(MAKE) -Cgui BK=$(HERE)/bk$(EXE) gui
 
 install: installdir
-	tmp/bitkeeper/bk _install -d -f $(DESTDIR)$(BINDIR)
-	@echo BitKeeper is installed in $(BINDIR)
-	@echo We suggest you run:
-	@echo
-	@echo sudo $(BINDIR)/bk links /usr/local/bin
-	@echo
-	@echo to create the bk symlink.
+ifneq ($(DESTDIR),)
+	install -d -m 0755 "$(DESTDIR)$(BINDIR)"
+	cp -R -P "$(IMGDIR)/." "$(DESTDIR)$(BINDIR)/"
+else
+	"$(IMGDIR)/bk$(EXE)" _install -d -f "$(BINDIR)"
+	@echo "BitKeeper is installed in $(BINDIR)"
+endif
 
-installdir: utils/registry.tcl
-	rm -rf $(IMGDIR) || exit 1
-	mkdir -p $(IMGDIR)/contrib
-	mkdir -p $(IMGDIR)/lscripts
-	-$(BK) -rwww get -S
-	-cp -f -r www $(IMGDIR)
-	-$(BK) get -S $(CONTRIB)
-	tar cf - $(BINS) $(SCRIPTS) lscripts gui/bin gui/lib gui/images \
-		| (cd $(IMGDIR) && tar xf -)
-	cp -f $(DATA) $(IMGDIR)
-	cp -f $(CONTRIB) $(IMGDIR)/contrib
-	(cd ../doc/nested && $(MAKE) install HTML=$(IMGDIR)/html)
-	if [ $(SYS) = unix ]; \
-	then	$(BK) get -S ../man/Makefile; \
-		cd ../man && $(MAKE) install BINDIR=$(IMGDIR) ;\
-	else \
-		(cd win32 && $(MAKE) BINDIR=$(IMGDIR) install); \
-		cp utils/registry.tcl $(IMGDIR)/gui/lib; \
-	fi
-	cd $(IMGDIR); \
-	    find . -type l | \
-		sed 's/.* -> \(.*\)$/\1/' > symlinks; \
-	    test -s symlinks || rm -f symlinks
-	@true
+.PHONY: install installdir
+installdir: all utils/registry.tcl
+	rm -rf "$(IMGDIR)"
+	mkdir -p "$(IMGDIR)/contrib"
+	cp -R -P www $(BINS) $(SCRIPTS) lscripts "$(IMGDIR)/"
+	mkdir -p "$(IMGDIR)/gui"
+	cp -R -P gui/lib gui/images "$(IMGDIR)/gui/"
+	cp -f $(DATA) "$(IMGDIR)/"
+	cp -f $(CONTRIB) "$(IMGDIR)/contrib/"
+	$(MAKE) -C ../doc/nested install HTML="$(IMGDIR)/html"
+ifeq ($(SYS),unix)
+	$(MAKE) -C ../man install BINDIR="$(IMGDIR)"
+else
+	$(MAKE) -C win32 install BINDIR="$(IMGDIR)"
+	cp utils/registry.tcl "$(IMGDIR)/gui/lib/"
+endif
+	chmod -R a+rX "$(IMGDIR)"
 
 image:  ## Build the installer (left in src/utils/bk-*)
 	$(MAKE) p

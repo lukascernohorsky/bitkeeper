@@ -1,7 +1,7 @@
 #!/usr/bin/env tclsh
 
 proc usage {} {
-    puts stderr "Usage: man2help.tcl [-debug] macros [prefix] page..."
+    puts stderr {Usage: man2help.tcl [-debug] macros [prefix] page...}
     exit 1
 }
 
@@ -27,21 +27,13 @@ proc writeBkverMacro {bkver} {
 }
 
 proc detectBkver {} {
-    global env
-    
-    # First try to use BK environment variable
-    if {[info exists env(BK)] && [file executable $env(BK)]} {
-        if {![catch {set out [exec $env(BK) version -s]}]} {
-            return [string trim $out]
-        }
+    set candidates {../../src/bk ../../src/bk.exe bk}
+    if {[info exists ::env(BK)] && $::env(BK) ne ""} {
+        set candidates [linsert $candidates 0 $::env(BK)]
     }
-    
-    # Fallback to original paths
-    foreach candidate {../../src/bk ../../src/bk.exe bk} {
-        if {[file executable $candidate]} {
-            if {![catch {set out [exec $candidate version -s]}]} {
-                return [string trim $out]
-            }
+    foreach candidate $candidates {
+        if {![catch {exec -- $candidate version -s} out]} {
+            return [string trimright $out "\r\n"]
         }
     }
     puts stderr "Unable to determine bk version"
@@ -49,14 +41,10 @@ proc detectBkver {} {
 }
 
 proc normalizeBkver {bkver} {
-    if {[regexp {^([0-9]{4})([0-9]{2})([0-9]{2})$} $bkver -> y m d]} {
+    if {[regexp {^([0-9]{4})([0-9]{2})([0-9]{2})} $bkver -> y m d]} {
         return "$y-$m-$d"
     }
     return $bkver
-}
-
-proc groffAvailable {} {
-    return [expr {![catch {exec sh -c {command -v groff >/dev/null 2>&1}}]}]
 }
 
 proc man2help {page macros prefix bkver debug} {
@@ -66,73 +54,58 @@ proc man2help {page macros prefix bkver debug} {
         return
     }
     set output "$name-$section.fmt"
-    if {[file exists $output] && [file mtime $output] > [file mtime $page]} {
-        return
-    }
-
     if {$debug} {
         puts stderr "Format $page ( $name . $section )"
     }
 
-    set out [open $output w]
+    set aliases {}
     if {$prefix ne "" && [string first $prefix $name] == 0} {
         set tail [string range $name [string length $prefix] end]
-        puts $out "help://$tail"
-        puts $out "help://$tail.$section"
+        lappend aliases $tail $tail.$section
     }
-    puts $out "help://$name"
-    puts $out "help://$name.$section"
+    lappend aliases $name $name.$section
 
+    set input ".pl 10000i\n$macros"
     set din [open $page r]
-    set tmp [open "tmp" w]
-    puts $tmp ".pl 10000i"
-    puts -nonewline $tmp $macros
-    while {[gets $din line] >= 0} {
-        if {[string match "*bk-macros*" $line]} {
-            continue
+    try {
+        while {[gets $din line] >= 0} {
+            if {[string match "*bk-macros*" $line]} {
+                continue
+            }
+            append input $line "\n"
+            if {[regexp {^\.\\"\s+help://(.*)} $line -> help]} {
+                lappend aliases $help
+            }
         }
-        puts $tmp $line
-        if {[regexp {^\."\s+help://(.*)} $line -> help]} {
-            puts $out "help://$help"
-        }
+    } finally {
+        close $din
     }
-    close $din
-    close $tmp
-
-    if {[groffAvailable]} {
-        set cmd "groff -I.. -dBKVER=$bkver -rhelpdoc=1 -rNESTED=1 -P-u -P-b -Tascii < tmp"
-    } else {
-        if {$debug} {
-            puts stderr "groff not found, copying man page content for $basename"
-        }
-        set cmd "cat tmp"
+    set formatted [exec groff -I.. -dBKVER=$bkver -rhelpdoc=1 -rNESTED=1 \
+        -P-u -P-b -Tascii << $input 2>@ stderr]
+    if {[string trim $formatted "\n"] eq ""} {
+        file delete -- $output
+        return
     }
 
-    set g [open "|$cmd" r]
-    set nl 0
-    set lines 0
-    while {[gets $g line] >= 0} {
-        if {$line eq ""} {
-            set nl 1
-            continue
+    set out [open $output w]
+    try {
+        foreach alias $aliases {
+            puts $out "help://$alias"
         }
-        incr lines
-        if {$nl} {
-            puts $out ""
+        set blank 0
+        foreach line [split $formatted "\n"] {
+            if {$line eq ""} {
+                set blank 1
+                continue
+            }
+            if {$blank} { puts $out "" }
+            puts $out $line
+            set blank 0
         }
-        puts $out $line
-        set nl 0
-    }
-    if {$nl} {
-        puts $out ""
-    }
-    puts $out "\\$"
-
-    catch {close $g}
-    close $out
-
-    if {$lines <= 0} {
-        file delete -force $output
+        if {$blank} { puts $out "" }
+        puts $out {$}
+    } finally {
+        close $out
     }
 }
 
