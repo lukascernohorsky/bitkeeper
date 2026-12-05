@@ -568,7 +568,7 @@ GUI: PCRE $(BK)
 
 install: installdir
 ifneq ($(DESTDIR),)
-	mkdir -p "$(DESTDIR)$(BINDIR)"
+	install -d -m 0755 "$(DESTDIR)$(BINDIR)"
 	cp -R -P "$(IMGDIR)/." "$(DESTDIR)$(BINDIR)/"
 else
 	"$(IMGDIR)/bk$(EXE)" _install -d -f "$(BINDIR)"

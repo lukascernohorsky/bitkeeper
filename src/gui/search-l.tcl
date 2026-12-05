@@ -40,8 +40,10 @@ proc bk_initSearch {} {
 
 proc toggleSearchBar {widget force search} {
     global _bk
-    if {!$force && [winfo class $widget] in {Entry TEntry Text} &&
-        [$widget cget -state] eq "normal"} {return}
+    if {
+        !$force && [winfo class $widget] in {Entry TEntry Text} &&
+        [$widget cget -state] eq "normal"
+    } {return}
 
     set bar $_bk(w_searchBar)
     if {$search} {
