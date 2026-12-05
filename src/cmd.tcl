@@ -404,6 +404,7 @@ sccstool => revtool
 
 # shell scripts
 import shell
+git2bk shell
 uuwrap shell
 unuuwrap shell
 b64wrap shell

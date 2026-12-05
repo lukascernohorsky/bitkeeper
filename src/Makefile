@@ -289,7 +289,7 @@ OBJ =	bkver.o cmd.o \
 	utils.o uu.o what.o which.o \
 	xfile.o xflags.o \
 	zone.o
-SCRIPTS	= bk.script import \
+SCRIPTS	= bk.script import git2bk \
 	uuwrap unuuwrap gzip_uuwrap ungzip_uuwrap \
 	b64wrap unb64wrap gzip_b64wrap ungzip_b64wrap
 PSCR	= t/doit t/guitest
@@ -322,7 +322,7 @@ HDRS	= bam.h bkd.h bk-features.h config.h configvars.def diff.h fsfuncs.h \
 	  cmd.h poly.h proj.h redblack.h libc/system.h xfile.h
 
 # list of non-C sources in bk
-SCRSRCS	= bk.sh import.sh uuwrap.sh unuuwrap.sh \
+SCRSRCS	= bk.sh import.sh git2bk.sh uuwrap.sh unuuwrap.sh \
 	  port/unix_platform.sh port/win32_platform.sh \
 	  gzip_uuwrap.sh ungzip_uuwrap.sh \
 	  substvars.sh b64wrap.sh gzip_b64wrap.sh \
