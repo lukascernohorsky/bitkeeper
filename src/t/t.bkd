@@ -128,13 +128,12 @@ echo OK
 
 echo $N Make sure that the log was auto-rotated .....................$NL
 # rotate threshold is defined in bk.c
-cat > "$HERE/test.tcl" <<EOF
-set FILE [open ">$HERE/LOG" w]
-seek $FILE [expr {100*1024*1024}]
-puts $FILE "AAAA"
-close $FILE
-EOF
-tclsh "$HERE/test.tcl"
+tcl_eval '
+	set log [open [lindex $argv 0] w]
+	seek $log [expr {100*1024*1024}]
+	puts $log "AAAA"
+	close $log
+' "$HERE/LOG" || fail
 # Do something, trigger the auto-rotate
 bk changes bk://localhost:$P > /dev/null || fail
 test -f "$HERE/LOG.old" || fail LOG.old missing
