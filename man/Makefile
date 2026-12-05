@@ -17,7 +17,7 @@ PS4:
 	a2ps -4 -o PS4 < PS
 
 get:
-	@$(BK) -r. get -Sq
+	@if test -d ../.bk; then $(BK) -r. get -Sq; fi
 
 manball: get
 	rm -rf bk-man; mkdir -p bk-man/man1

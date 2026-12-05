@@ -55,10 +55,10 @@ proc getargs {str} {
 }
 
 proc shouldBreak {w} {
-    if {[regexp {^.\.$} $w]} { return 0 }
-    if {[regexp {^\.\.\.$} $w]} { return 0 }
-    if {[regexp -nocase {^mr\.$} $w]} { return 0 }
-    if {[regexp -nocase {^ms\.$} $w]} { return 0 }
+    if {[regexp {^.\.$} $w]} {return 0}
+    if {[regexp {^\.\.\.$} $w]} {return 0}
+    if {[regexp -nocase {^mr\.$} $w]} {return 0}
+    if {[regexp -nocase {^ms\.$} $w]} {return 0}
     return 1
 }
 
@@ -374,7 +374,7 @@ set inChan [open $outFile r]
 set blank 0
 while {[gets $inChan l] >= 0} {
     if {![regexp {^$} $l]} {
-        if {$blank} { set blank 0 }
+        if {$blank} {set blank 0}
     } elseif {$blank} {
         continue
     } else {

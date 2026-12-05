@@ -80,7 +80,7 @@ foreach line $prototypes {
 # Ensure previously generated artifacts are writable even if a prior run
 # set them read-only, so regeneration from non-root users succeeds.
 set outputs [list fslayer.h fslayer.makefile]
-foreach f $fcns { lappend outputs [format "fslayer_%s_stub.c" $f] }
+foreach f $fcns {lappend outputs [format "fslayer_%s_stub.c" $f]}
 foreach fname $outputs {
     if {[file exists $fname]} {
         catch {file attributes $fname -permissions 0644}

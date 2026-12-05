@@ -54,8 +54,8 @@ if {[catch {exec diff $definitive $links > $diffs 2>@1} err]} {
 }
 
 if {$diffStatus != 0} {
-    set msg "KEYWORDS list and help:// links differ in bk-log.1:"\n
-    append msg "diff $definitive $links"\n
+    set msg "KEYWORDS list and help:// links differ in bk-log.1:\n"
+    append msg "diff $definitive $links\n"
     if {[file exists $diffs]} {
         set diffChan [open $diffs r]
         append msg [read $diffChan]

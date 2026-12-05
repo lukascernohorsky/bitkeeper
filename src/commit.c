@@ -785,12 +785,8 @@ updateCsetChecksum(sccs *cset, ser_t d, char **keys)
 		 * to add to todo, as well as look for non merged tips.
 		 */
 		cset->rstart = 0;
-		{
-			ser_t parent_arr[2] = {PARENT(cset, d), 0};
-			ser_t merge_arr[2] = {MERGE(cset, d), 0};
-			range_walkrevs(cset,
-			    parent_arr, merge_arr, WR_EITHER, 0, 0);
-		}
+		range_walkrevs(cset,
+			    L(PARENT(cset, d)), L(MERGE(cset, d)), WR_EITHER, 0, 0);
 		if (cset->rstart) {
 			merge = 1;
 			todo++;

@@ -32,7 +32,7 @@ proc build_nav_cache {} {
         while {[gets $fp line] >= 0} {
             if {![regexp {\s+bk(.*?) -} $line -> topic]} continue
             set topic [string trim $topic]
-            if {$topic eq ""} { set topic "bk" }
+            if {$topic eq ""} {set topic "bk"}
             dict lappend topics $topic $toplevel
             dict lappend sections $toplevel $topic
         }
@@ -58,9 +58,7 @@ proc nav {out topic} {
     if {$section eq ""} return
 
     puts $out "<div id='sidebar'>"
-    puts $out "<a href='index.html' border='0'>" \
-        "<img src='BitKeeper_SN_Blue.png' width='50'>" \
-        "</a>"
+    puts $out "<a href='index.html' border='0'><img src='BitKeeper_SN_Blue.png' width='50'></a>"
     puts $out "<div><strong>${section}</strong></div>"
     puts $out "<ul>"
     foreach t $items {
@@ -83,7 +81,7 @@ proc fixup {bufVar} {
         {make\(1\)} -
         {diff\(1\)} -
         {diff3\(1\)} -
-        {notes/rfc934\.txt} { return 1 }
+        {notes/rfc934\.txt} {return 1}
     }
     return 0
 }
@@ -157,7 +155,7 @@ proc html {file} {
 
     set topic [file tail $file]
     regsub {^bk-} $topic {} topic
-    regsub {-1\.fmt$} $topic {} topic
+    regsub -- {-1\.fmt$} $topic {} topic
 
     set done 0
     set desc ""
@@ -253,7 +251,7 @@ proc html {file} {
             }
         }
 
-        if {[regexp {SEE ALSO} $buf]} { incr see_also }
+        if {[regexp {SEE ALSO} $buf]} {incr see_also}
         if {[regexp {^CATEGORY} $buf]} {
             while {[gets $in buf] >= 0} {
                 if {[regexp {^\s*$} $buf]} break
@@ -283,7 +281,7 @@ set index [open "www/index.html" w]
 puts $index "<html>"
 puts $index "<body bgcolor=white>"
 set buf ""
-for {set i 0} {$i < 20} {incr i} { append buf "&nbsp;" }
+for {set i 0} {$i < 20} {incr i} {append buf "&nbsp;"}
 puts $index "<table>"
 puts $index "<table><tr><td style='width:6em;'><a href=index.html border=0><img src=BitKeeper_SN_Blue.png width=50></a></td><td><b>BitKeeper Documentation</b></td></tr>"
 
@@ -296,7 +294,7 @@ set toplevels {All Overview Common Admin Compat File GUI-tools Nested Repository
 build_nav_cache
 
 set files [lsort [glob -nocomplain ../man2help/*.fmt]]
-foreach file $files { html $file }
+foreach file $files {html $file}
 
 foreach file $first {
     html "../man2help/${file}.done"
@@ -309,7 +307,7 @@ foreach file [lsort [glob -nocomplain ../man2help/*.done]] {
             set skip 1
         }
     }
-    if {!$skip} { html $file }
+    if {!$skip} {html $file}
 }
 
 puts $index "</table>"

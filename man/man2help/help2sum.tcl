@@ -26,7 +26,7 @@ proc summary {section} {
     puts $out ".pl 1000i"
     puts $out ".TH \"$section\" sum \"\" \"\\*(BC\" \"\\*(UM\""
     puts $out ".SH NAME"
-    puts -nonewline $out "$section \\\\- summary of "
+    puts -nonewline $out "$section \\- summary of "
     if {[regexp {^[0-9a-zA-Z]$} $section]} {
         puts $out "commands in section $section"
     } elseif {$section eq "All"} {
@@ -74,10 +74,10 @@ proc summary {section} {
         puts $done $line
         set nl 0
     }
-    puts $done "\\$"
+    puts $done {$}
     # The Perl version ignored groff's exit status; mirror that behavior so
     # warnings don't break the build.
-    catch { close $g }
+    catch {close $g}
     close $done
 }
 
@@ -102,7 +102,7 @@ while {[gets $in line] >= 0} {
         }
         append current "\n"
         regsub -all {Bit- Keeper} $current {BitKeeper} current
-        regsub -all {\s+\n} $current {\n} current
+        regsub -all {\s+\n} $current "\n" current
         puts -nonewline $all $current
     }
 

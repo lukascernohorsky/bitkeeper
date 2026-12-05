@@ -54,48 +54,37 @@ pretty easy port.
 
 ### Building BitKeeper
 
-BitKeeper requires the following prerequisites to build:
+BitKeeper builds with a C compiler, GNU make 4.3 or later, and Tcl 8.6
+or later. The build uses groff for the manual pages and gperf for the
+command tables. On Debian, install these packages:
 
-* GNU make
-* GNU gperf
-* GNU bison
-* some lex
-* GNU groff
-* X libraries for Tk
-* tomcrypt (*)
-* tommath (*)
-* pcre (*)
-* zlib (*)
-* lz4 (*)
+```sh
+sudo apt-get install build-essential pkg-config gperf groff tcl tk \
+    libpcre2-dev libtomcrypt-dev libtommath-dev liblz4-dev zlib1g-dev
+```
 
-The requirement marked with (*) are optional, if not installed locally
-and BitKeeper is currently installed and we are building from a
-BitKeeper repository then local copies of these requirements will be
-automatically populated and included.
+On Fedora, use `gcc make pkgconf-pkg-config gperf groff tcl tk
+pcre2-devel libtomcrypt-devel libtommath-devel lz4-devel zlib-devel`.
 
-If you are building on a Debian based Linux then the following
-packages are required:
+The build discovers the development libraries with `pkg-config` or
+compiler probes. It prefers the system libraries. The bundled
+LibTomCrypt, LibTomMath, LZ4 and zlib sources provide a fallback.
+Set `BK_SYSTEM_LIBS=1` from the first build to require system libraries.
+Use `src/conf.mk.local` for library flag overrides and `TCLSH` to select
+the build interpreter.
 
-  sudo apt-get install make gperf groff bison flex libxft-dev libtommath-dev libtomcrypt-dev zlib1g-dev liblz4-dev
+To stage a distribution package from a clean checkout:
 
-For Fedora and related versions of Linux the following works:
+```sh
+BK_SYSTEM_LIBS=1 make -j8 install DESTDIR="$PWD/pkgroot" BINDIR=/usr/lib/bitkeeper
+mkdir -p "$PWD/pkgroot/usr/bin"
+ln -s ../lib/bitkeeper/bk "$PWD/pkgroot/usr/bin/bk"
+```
 
-  sudo yum install gcc make gperf bison flex groff pcre-devel libtomcrypt-devel libtommath-devel lz4-devel zlib-devel libXft-devel 
-
-Build using the following sequence (we build on 12 core systems;
-hence the -j12 sprinkled here and there):
-
-	cd src
-	make -j12 p		# 'p'roduction build
-	make image		# create install image (at src/utils)
-	./utils/bk-*.bin	# run installer created above
-
-(make *must* be GNU make)
-
-If bk fails to locate your pre-installed libraries then edit the file
-src/conf.mk.local to provide the needed information.  If you want to
-share the config with others please label it like "# Macos with homebrew"
-and put the configs commented out in there and send us a patch.
+Keep the files installed under `BINDIR` together. The `bk` executable
+locates its scripts, help and Tcl/Tk applications relative to its
+resolved location. Declare the shared libraries and Tcl as runtime
+dependencies. GUI packages also need Tk (`wish`).
 
 Building on Windows requires msys and is more involved. See the thread
 on the

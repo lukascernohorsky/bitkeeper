@@ -17,23 +17,18 @@
 # generate the `bk bin`/version file for the current directory
 
 ./bk repotype -q
-if [ $? -eq 3 ]
-then
-	if [ -f bkvers.txt ]
-	then
+if [ "$?" -eq 3 ]; then
+	if [ -f bkvers.txt ]; then
 		cat bkvers.txt
 	else
-		cat <<EOF
-@VERS
-none
-@UTC
-19700101010101
-@TIME
-0
-@TAG
-none
+		stamp=${SOURCE_DATE_EPOCH:-$(git log -1 --format=%ct 2>/dev/null)}
+		stamp=${stamp:-$(date +%s)}
+		utc=$(BK_BUILD_EPOCH="$stamp" "${TCLSH:-tclsh}" <<'EOF'
+puts [clock format $::env(BK_BUILD_EPOCH) -gmt 1 -format %Y%m%d%H%M%S]
 EOF
-fi
+		) || exit 1
+		printf '@VERS\nnone\n@UTC\n%s\n@TIME\n%s\n@TAG\nnone\n' "$utc" "$stamp"
+	fi
 
 else
 	echo @VERS

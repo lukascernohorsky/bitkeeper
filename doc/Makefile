@@ -13,13 +13,15 @@ ps: bk_refcard.ps
 
 pdf: bk_refcard.pdf
 
-bk_refcard.ps: bk_refcard.tr flip
-	groff -P-g -P-l bk_refcard.tr | perl flip > bk_refcard.ps
+TCLSH ?= tclsh
 
-bk_refcard.pdf: bk_refcard.tr bk_refcard.ps
-	-ps2pdf bk_refcard.ps
-	-test -f bk_refcard.pdf || \
-	    $(BK) co -p bk_refcard.pdf.preformatted > bk_refcard.pdf
+bk_refcard.ps: bk_refcard.tr flip.tcl
+	groff -P-g -P-l $< > $@.tmp
+	$(TCLSH) flip.tcl < $@.tmp > $@
+	$(RM) $@.tmp
+
+bk_refcard.pdf: bk_refcard.pdf.preformatted
+	cp $< $@
 
 gv: bk_refcard.tr
 	groff -P-g -P-l bk_refcard.tr > bk_refcard.ps

@@ -37,7 +37,7 @@ bk ci $Q -i foo.c bar.c h.h
 BK="`bk bin`/bk"
 test $PLATFORM = WIN32 && BK="${BK}.exe"
 for i in 1 2 3
-do	tclsh -c "set buf [read stdin 2048000]; puts -nonewline stdout $buf" < $BK > bk$i
+do	dd bs=2048000 count=1 2>/dev/null < $BK > bk$i
 done
 bk new $Q bk?
 bk commit $Q -ycset1

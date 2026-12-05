@@ -4,7 +4,7 @@
 # Reports size metrics for pending pulls in nested products.
 
 proc usage {prog} {
-    puts stderr "usage: $prog [-r<range>]"
+    puts stderr "usage: $prog \[-r<range>\]"
     exit 1
 }
 
@@ -20,7 +20,7 @@ while {$idx < [llength $argv]} {
             set revs "-r[string range $arg 2 end]"
         } else {
             incr idx
-            if {$idx >= [llength $argv]} { usage [file tail [info script]] }
+            if {$idx >= [llength $argv]} {usage [file tail [info script]]}
             set revs "-r[lindex $argv $idx]"
         }
     } else {
@@ -67,7 +67,7 @@ foreach file $allfiles {
         } else {
             dict set comps $cpath 0
         }
-        if {$file eq "ChangeSet"} { incr total_prod_csets }
+        if {$file eq "ChangeSet"} {incr total_prod_csets}
         incr total_comp_csets
     } else {
         if {[info exists deltas_x_file($file)]} {

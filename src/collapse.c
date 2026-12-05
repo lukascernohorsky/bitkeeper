@@ -301,10 +301,7 @@ do_cset(sccs *s, char *rev, char **nav)
 	/* BK_CSETLIST=/file/of/cset/keys */
 	csetfile = bktmp(0);
 	f = fopen(csetfile, "w");
-	{
-		ser_t d_arr[2] = {d, 0};
-		walkrevs_setup(&wr, s, d_arr, 0, 0);
-	}
+	walkrevs_setup(&wr, s, L(d), 0, 0);
 	while (d = walkrevs(&wr)) {
 		char    buf[MAXKEY];
 
@@ -492,9 +489,7 @@ do_file(char *file, char *tiprev)
 
 	/* save deltas to remove in rmdeltas */
 	{
-		ser_t tipd_arr[2] = {tipd, 0};
-		ser_t d_arr[2] = {d, 0};
-		if (range_walkrevs(s, tipd_arr, d_arr, 0, savedeltas, &rmdeltas)) {
+		if (range_walkrevs(s, L(tipd), L(d), 0, savedeltas, &rmdeltas)) {
 			goto done;
 		}
 	}

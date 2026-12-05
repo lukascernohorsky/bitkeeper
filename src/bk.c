@@ -1665,63 +1665,29 @@ out:
 private int
 launch_L(char *script, char **av)
 {
-	int	ret, j;
-	int	i = 0;
-	pid_t	pid;
+	int	ac, ret;
 	char	*argv[MAXARGS];
-	char	tclcmd[MAXPATH];
-	char	cmd[MAXPATH];
-	const char *tclsh_paths[] = {
-		"/usr/bin/tclsh",
-		"/usr/local/bin/tclsh",
-		"tclsh",
-		NULL
-	};
 
-	/* Try to find system Tcl interpreter */
-	int found = 0;
-	for (int k = 0; tclsh_paths[k]; k++) {
-		strcpy(tclcmd, tclsh_paths[k]);
-		if (executable(tclcmd)) {
-			found = 1;
-			break;
-		}
-	}
-	if (!found) {
-		fprintf(stderr, "Cannot find system Tcl interpreter. Please install Tcl 8.6+.\n");
-		exit(1);
-	}
-
-        sprintf(cmd, "%s/lscripts/%s.tcl", bin, script);
-
-        argv[i++] = tclcmd;
-        argv[i++] = cmd;
-	for (j = 0; av[j]; i++, j++) {
-		if (i >= (MAXARGS-10)) {
+	argv[0] = 0;
+	argv[1] = aprintf("%s/lscripts/%s.tcl", bin, script);
+	for (ac = 2; *av; ac++, av++) {
+		if (ac >= MAXARGS - 1) {
 			fprintf(stderr, "bk: too many args\n");
+			free(argv[1]);
 			return (1);
 		}
-		argv[i] = av[j];
+		argv[ac] = *av;
 	}
-	argv[i] = 0;
-	spawn_tcl = 1;
-	if ((pid = spawnvp(_P_NOWAIT, argv[0], argv)) < 0) {
-		fprintf(stderr, "bk: cannot spawn %s\n", argv[0]);
-	}
-	spawn_tcl = 0;
-	if (waitpid(pid, &ret, 0) < 0) {
-		return (126);
-	} else if (!WIFEXITED(ret)) {
-		return (127);
-	} else {
-		return (WEXITSTATUS(ret));
-	}
+	argv[ac] = 0;
+	ret = tclsh_main(ac, argv);
+	free(argv[1]);
+	return (ret);
 }
 
 int
 launch_wish(char *script, char **av)
 {
-	char	*path;
+	char	*path, *systemWish = 0;
 	int	i, j, ac, ret, wret;
 	pid_t	pid;
 	struct	{
@@ -1746,29 +1712,16 @@ launch_wish(char *script, char **av)
 	char	cmd_path[MAXPATH];
 	char	*argv[MAXARGS];
 
-	/* If they set this, they can set TCL_LIB/TK_LIB as well */
-	unless ((path = getenv("BK_WISH")) && executable(path)) path = 0;
-	unless (path) {
-		if (gui_useAqua()) {
-			path = aprintf(
-			    "%s/gui/bin/BitKeeper.app/Contents/MacOS/BitKeeper",
-			    bin);
-		} else {
-			path = aprintf("%s/gui/bin/bkgui", bin);
-			if (executable(path)) {
-				safe_putenv("TCL_LIBRARY=%s/gui/lib/tcl8.6",
-				    bin);
-				safe_putenv("TK_LIBRARY=%s/gui/lib/tk8.6",
-				    bin);
-			} else {
-				free(path);
-				path = 0;
-			}
-		}
+	path = getenv("BK_WISH");
+	unless (path && *path) {
+		path = which("wish");
+		unless (path) path = which("wish8.6");
+		unless (path) path = which("wish9.0");
+		systemWish = path;
 	}
 	unless (path) {
-		fprintf(stderr, "Cannot find the graphical interpreter.\n");
-		exit(1);
+		fprintf(stderr, "Cannot find system Wish. Please install Tk.\n");
+		return (1);
 	}
 	putenv("BK_GUI=YES");
 	unless (gui_useDisplay()) {
@@ -1784,14 +1737,15 @@ launch_wish(char *script, char **av)
 	}
 	argv[ac=0] = path;
 	if (strchr(script, '/')) {
-		strcpy(cmd_path, script);
+		snprintf(cmd_path, sizeof(cmd_path), "%s", script);
 	} else {
-                sprintf(cmd_path, "%s/gui/lib/%s", bin, script);
+		snprintf(cmd_path, sizeof(cmd_path), "%s/gui/lib/%s", bin, script);
 	}
 	argv[++ac] = cmd_path;
 	unless (exists(cmd_path)) {
 		fprintf(stderr, "bk: %s command not found\n", script);
-		exit(1);
+		free(systemWish);
+		return (1);
 	}
 
 	/*
@@ -1805,7 +1759,16 @@ launch_wish(char *script, char **av)
 		for (j = 0; wishargs[j].name; j++) {
 			if (streq(wishargs[j].name, av[i])) {
 				argv[++ac] = av[i];
-				if (wishargs[j].hasarg) argv[++ac] = av[++i];
+				if (wishargs[j].hasarg) {
+					unless (av[i+1]) {
+						fprintf(stderr,
+						    "bk: %s needs an argument\n",
+						    av[i]);
+						free(systemWish);
+						return (1);
+					}
+					argv[++ac] = av[++i];
+				}
 				break;
 			}
 		}
@@ -1833,10 +1796,13 @@ launch_wish(char *script, char **av)
 	argv[ac+1] = 0;
 	if (streq(argv[ac], "--")) argv[ac] = 0;
 	spawn_tcl = 1;
-	if ((pid = spawnvp(_P_NOWAIT, argv[0], argv)) < 0) {
-		fprintf(stderr, "bk: cannot spawn %s\n", argv[0]);
-	}
+	pid = spawnvp(_P_NOWAIT, argv[0], argv);
 	spawn_tcl = 0;
+	free(systemWish);
+	if (pid < 0) {
+		fprintf(stderr, "bk: cannot spawn graphical interpreter\n");
+		return (126);
+	}
 #ifdef	WIN32
 	/*
 	 * If we are about to call a GUI command hide the console

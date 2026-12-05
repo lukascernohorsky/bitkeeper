@@ -8,7 +8,7 @@ proc uppercase_define {filename} {
 
 set deplist {}
 set class [open "tommath_class.h" w]
-puts $class "#if !(defined(LTM1) && defined(LTM2) && defined(LTM3))\n#if defined(LTM2)\n#define LTM3\n#endif\n#if defined(LTM1)\n#define LTM2\n#endif\n#define LTM1\n\n#if defined(LTM_ALL)";
+puts $class "#if !(defined(LTM1) && defined(LTM2) && defined(LTM3))\n#if defined(LTM2)\n#define LTM3\n#endif\n#if defined(LTM1)\n#define LTM2\n#endif\n#define LTM1\n\n#if defined(LTM_ALL)"
 
 # first pass: wrap bn*.c files with conditional includes and collect defines
 foreach filename [lsort [glob -nocomplain "bn*.c"]] {

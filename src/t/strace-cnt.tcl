@@ -76,7 +76,7 @@ foreach syscall {read write} {
 
 proc compareNew {a b} {
     global newCounts
-    return [expr {$newCounts($b) <=> $newCounts($a)}]
+    return [expr {$newCounts($b) - $newCounts($a)}]
 }
 
 set cumm 0

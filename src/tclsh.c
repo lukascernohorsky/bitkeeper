@@ -27,36 +27,26 @@
 int
 tclsh_main(int ac, char **av)
 {
-	char	cmd[MAXPATH];
+	char	*cmd, *saved = av[0];
 	int	ret;
 	pid_t	pid;
-	const char *tclsh_paths[] = {
-		"/usr/bin/tclsh",
-		"/usr/local/bin/tclsh",
-		"tclsh",
-		NULL
-	};
 
-	/* Try to find system Tcl interpreter */
-	for (int i = 0; tclsh_paths[i]; i++) {
-		strcpy(cmd, tclsh_paths[i]);
-		if (executable(cmd)) {
-			break;
-		}
-		if (tclsh_paths[i+1] == NULL) {
-			/* Last attempt failed */
-			fprintf(stderr, "Cannot find system Tcl interpreter. Please install Tcl 8.6+.\n");
-			exit(1);
-		}
+	cmd = which("tclsh");
+	unless (cmd) cmd = which("tclsh8.6");
+	unless (cmd) cmd = which("tclsh9.0");
+	unless (cmd) {
+		fprintf(stderr,
+		    "Cannot find system Tcl interpreter. Please install Tcl 8.6+.\n");
+		return (126);
 	}
-
 	av[0] = cmd;
 	spawn_tcl = 1;
-	if ((pid = spawnvp(_P_NOWAIT, av[0], av)) < 0) {
-		fprintf(stderr, "bk: cannot spawn %s\n", av[0]);
-	}
+	pid = spawnvp(_P_NOWAIT, cmd, av);
 	spawn_tcl = 0;
-	if (waitpid(pid, &ret, 0) < 0) {
+	if (pid < 0) fprintf(stderr, "bk: cannot spawn %s\n", cmd);
+	av[0] = saved;
+	free(cmd);
+	if ((pid < 0) || (waitpid(pid, &ret, 0) < 0)) {
 		return (126);
 	} else if (!WIFEXITED(ret)) {
 		return (127);

@@ -1440,11 +1440,8 @@ fetch_changeset(int forceCsetFetch)
 		fprintf(stderr, "TIP %s %s\n", REV(s, d), delta_sdate(s, d));
 	}
 	s->hasgone = 1;
-	{
-		ser_t d_arr[2] = {d, 0};
-		range_gone(s, d_arr, D_SET);
-	}
-	i = stripdel_fixTable(s, &i);
+	range_gone(s, L(d), D_SET);
+	(void)stripdel_fixTable(s, &i);
 	unless (i) {
 		locked_free(s);
 		goto done;
@@ -1478,11 +1475,7 @@ color_merge(sccs *s, ser_t trunk, ser_t branch)
 		unless (branch = MERGE(s, trunk)) return (trunk);
 		trunk = PARENT(s, trunk);
 	}
-	{
-		ser_t branch_arr[2] = {branch, 0};
-		ser_t trunk_arr[2] = {trunk, 0};
-		(void)range_walkrevs(s, branch_arr, trunk_arr, WR_EITHER, 0, 0);
-	}
+	(void)range_walkrevs(s, L(branch), L(trunk), WR_EITHER, 0, 0);
 	return (s->rstart);
 }
 
@@ -1635,12 +1628,8 @@ next:		if (color) {
 		} else if (nLines(branches) == 2) {
 			wrdata	wr;
 
-			{
-				ser_t branch1_arr[2] = {branches[1], 0};
-				ser_t branch2_arr[2] = {branches[2], 0};
-				walkrevs_setup(&wr, s,
-				    branch1_arr, branch2_arr, WR_GCA);
-			}
+			walkrevs_setup(&wr, s,
+				    L(branches[1]), L(branches[2]), WR_GCA);
 			while ((d = walkrevs(&wr))) {
 				sccs_sdelta(s, d, key);
 				if (FLAGS(s, d) & D_CSET) {
@@ -2308,11 +2297,8 @@ stripdelFile(sccs *s, rkdata *rkd __attribute__((unused)), char *tip)
 	int	errors;
 
 	assert(s);
-	{
-		ser_t tip_arr[2] = {sccs_findKey(s, tip), 0};
-		range_gone(s, tip_arr, D_SET);
-	}
-	i = stripdel_fixTable(s, &i);
+	range_gone(s, L(sccs_findKey(s, tip)), D_SET);
+	(void)stripdel_fixTable(s, &i);
 	if (verbose > 2) {
 		fprintf(stderr, "Rolling back %d deltas in %s\n", i, s->gfile);
 	}

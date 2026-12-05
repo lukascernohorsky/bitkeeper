@@ -3,7 +3,7 @@
 # preserving CLI and output formatting for regression tests.
 
 proc usage {} {
-    puts stderr "usage: synth.l [-q][-s<size>] file"
+    puts stderr {usage: synth [-q][-s<size>] file}
     exit 1
 }
 
@@ -61,10 +61,10 @@ proc closedsize {table parent merge} {
             set pGraph [dict get $table $pIdx]
             set pRed [dict get $pGraph red]
             set pBlue [dict get $pGraph blue]
-            if {$pRed && !$pBlue} { incr marked -1 }
-            if {$red} { set pRed 1 }
-            if {$blue} { set pBlue 1 }
-            if {$pRed && !$pBlue} { incr marked }
+            if {$pRed && !$pBlue} {incr marked -1}
+            if {$red} {set pRed 1}
+            if {$blue} {set pBlue 1}
+            if {$pRed && !$pBlue} {incr marked}
             if {[dict get $pGraph serial] < $lowest} {
                 set lowest [dict get $pGraph serial]
             }
@@ -77,10 +77,10 @@ proc closedsize {table parent merge} {
             set mGraph [dict get $table $mIdx]
             set mRed [dict get $mGraph red]
             set mBlue [dict get $mGraph blue]
-            if {$mRed && !$mBlue} { incr marked -1 }
-            if {$red} { set mRed 1 }
-            if {$blue} { set mBlue 1 }
-            if {$mRed && !$mBlue} { incr marked }
+            if {$mRed && !$mBlue} {incr marked -1}
+            if {$red} {set mRed 1}
+            if {$blue} {set mBlue 1}
+            if {$mRed && !$mBlue} {incr marked}
             if {[dict get $mGraph serial] < $lowest} {
                 set lowest [dict get $mGraph serial]
             }
@@ -228,7 +228,7 @@ proc bkify {table size} {
 
         set include [lsort -integer -decreasing [dict get $graph include]]
         set seen {}
-        foreach x $include { dict set seen $x 1 }
+        foreach x $include {dict set seen $x 1}
         set filtered {}
         foreach x [lsort -integer -decreasing [dict get $graph exclude]] {
             if {![dict exists $seen $x]} {
@@ -321,13 +321,13 @@ proc main {argv} {
                 set quiet 1
             }
             -s {
-                if {![llength $argv]} { usage }
+                if {![llength $argv]} {usage}
                 set size [lindex $argv 0]
                 set argv [lrange $argv 1 end]
             }
             -s* {
                 set size [string range $arg 2 end]
-                if {$size eq ""} { usage }
+                if {$size eq ""} {usage}
             }
             -* {
                 usage
@@ -339,8 +339,8 @@ proc main {argv} {
         }
     }
 
-    if {$file eq ""} { usage }
-    if {[catch {set size [expr {int($size)}]}]} { usage }
+    if {$file eq ""} {usage}
+    if {[catch {set size [expr {int($size)}]}]} {usage}
 
     set table [mkGraph $size]
     set table [bkify $table $size]

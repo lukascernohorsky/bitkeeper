@@ -324,8 +324,7 @@ err:				if (revsDB) mdbm_close(revsDB);
 			goto err;
 		}
 		{
-			ser_t d_arr[2] = {d, 0};
-			range_walkrevs(cset, 0, d_arr, 0,
+			range_walkrevs(cset, 0, L(d), 0,
 		    walkrevs_setFlags,(void*)D_RED);
 	}
 		left = 0;

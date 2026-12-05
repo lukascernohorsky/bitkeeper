@@ -42,7 +42,7 @@ foreach f $argv {
 
     puts "\t<td>$desc</td>"
 
-    set stamp [string trimright [exec bk prs -hnd':D: :T:' $f] "\n"]
+    set stamp [string trimright [exec bk prs {-hnd:D: :T:} $f] "\n"]
     puts "\t<td>$stamp</td>"
     puts "</tr>"
 }

@@ -31,19 +31,49 @@ patchcount() {
 # use this to make an sfile shorter
 # Usage: chopfile template sfile lines-in-sfile-after-^AT
 chopfile() {
-	bk _cat $1 | tclsh -c "set count 0; while {[gets stdin line] >= 0} {puts \$line; if {[regexp {^.T} \$line]} {for {set i 0} {\$i < \$argv} {incr i} {puts [gets stdin]}}; incr count} if {\$count >= 3} break" $3 | bk undos > temp4324
-	bk _mv temp4324 $2
-	bk _chmod 444 $2
-	bk admin -z $2
+	bk _cat "$1" | tcl_eval '
+		set left [lindex $argv 0]
+		while {[gets stdin line] >= 0} {
+			puts $line
+			if {[string match "\u0001T*" $line]} {break}
+		}
+		while {$left > 0 && [gets stdin line] >= 0} {
+			puts $line
+			incr left -1
+		}
+	' "$3" | bk undos > temp4324
+	bk _mv temp4324 "$2"
+	bk _chmod 444 "$2"
+	bk admin -z "$2"
 }
 
 patchdump() {
-	bk _cat $1 | perl -e \
-	    "set found 0; while {[gets stdin line] >= 0} {if {\$found == 0 && [regexp {== \$argv} \$line]} {set found 1; continue}; if {\$found == 1 && \$line eq {F}} {set found 2; puts \$line; continue}; if {\$found == 2} {puts \$line; if {\$line eq {K}} break}}" $2
+	bk _cat "$1" | tcl_eval '
+		set wanted "== [lindex $argv 0]"
+		set found 0
+		while {[gets stdin line] >= 0} {
+			if {!$found && [string first $wanted $line] == 0} {
+				set found 1
+			} elseif {$found && $line eq "F"} {
+				puts $line
+				while {[gets stdin line] >= 0} {
+					puts $line
+					if {[string match K* $line]} {break}
+				}
+				break
+			}
+		}
+	' "$2"
 }
 
 weavedump() {
-	bk _heapdump $1 | tclsh -c "set in_weave 0; while {[gets stdin line] >= 0} {set line [regsub {^\\u0001} \$line {}]; if {!\$in_weave && [regexp {^weave:} \$line]} {set in_weave 1}; if {!\$in_weave} {puts \$line}}"
+	bk _heapdump "$1" | tcl_eval '
+		set found 0
+		while {[gets stdin line] >= 0} {
+			if {$found} {puts [regsub {^\^A} $line {}]}
+			if {[string match weave:* $line]} {set found 1}
+		}
+	'
 }
 
 

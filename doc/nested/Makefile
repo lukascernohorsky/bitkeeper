@@ -1,5 +1,5 @@
 HTML=html # default to be replaced when makefile is called
-TCLSH?=$(shell if [ -x ../../src/gui/bin/tclsh ]; then echo ../../src/gui/bin/tclsh; else echo tclsh; fi)
+TCLSH ?= tclsh
 
 ../www/nested.html: nested.doc ../www/template.html ../bin/pod2html.tcl
 	$(TCLSH) ../bin/pod2html.tcl \

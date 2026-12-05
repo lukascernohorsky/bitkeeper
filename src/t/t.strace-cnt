@@ -19,11 +19,6 @@
 # to reset the baseline
 
 DO_CNT="`bk bin`"/t/strace-cnt.tcl
-<<<<<<< HEAD
-test -x "$DO_CNT" || {
-        echo "missing strace-cnt.tcl in \`bk bin\`" >&2
-        exit 1
-}
 FILE="$HERE"/OUT
 
 echo $N Create initial repository ...................................$NL
@@ -35,7 +30,7 @@ bk version | grep -q " for x86-glibc23-linux" || {
 	echo skipped
 	exit 0
 }
-bk get -Sq "$DO_CNT" || fail
+test -r "$DO_CNT" || fail
 export BK_CONFIG
 echo y | bk clone --hide-sccs-dirs $Q $TESTDATA/perf project > OUT 2>&1 || {
 	cat OUT
@@ -78,7 +73,7 @@ echo OK
 echo $N "Count the syscalls for a 'bk clone'.........................."$NL
 rm -f "$FILE"
 BK_STRACE="$FILE" bk clone -j1 $Q ../project ../copy || fail
-"$DO_CNT" clone "$FILE" || fail
+bk tclsh "$DO_CNT" clone "$FILE" || fail
 echo OK
 
 echo $N "Count the syscalls for a 'bk commit' ........................"$NL
@@ -93,20 +88,20 @@ EOF
 bk ci -yignore2 -u $Q BitKeeper/etc/ignore
 rm -f "$FILE"
 BK_STRACE="$FILE" bk commit $Q -ycommit || fail
-"$DO_CNT" commit "$FILE" || fail
+bk tclsh "$DO_CNT" commit "$FILE" || fail
 echo OK
 
 echo $N "Count the syscalls for a 'bk changes -L' ...................."$NL
 cd ../copy
 rm -f "$FILE"
 BK_STRACE="$FILE" bk changes -L > OUT || fail
-"$DO_CNT" changes-l "$FILE" || fail
+bk tclsh "$DO_CNT" changes-l "$FILE" || fail
 echo OK
 
 echo $N "Count the syscalls for a 'bk changes -R' ...................."$NL
 rm -f "$FILE"
 BK_STRACE="$FILE" bk changes -R > OUT || fail
-"$DO_CNT" changes-r "$FILE" || fail
+bk tclsh "$DO_CNT" changes-r "$FILE" || fail
 echo OK
 
 echo $N "Count the syscalls for a 'bk pull' .........................."$NL
@@ -120,13 +115,13 @@ bk ci -yignore3 -u $Q BitKeeper/etc/ignore
 bk commit $Q -yignore1 || fail
 rm -f "$FILE"
 BK_STRACE="$FILE" bk pull $Q || fail
-"$DO_CNT" pull "$FILE" || fail
+bk tclsh "$DO_CNT" pull "$FILE" || fail
 echo OK
 
 echo $N "Count the syscalls for a 'bk unpull' ........................"$NL
 rm -f "$FILE"
 BK_STRACE="$FILE" bk unpull -f $Q || fail
-"$DO_CNT" unpull "$FILE" || fail
+bk tclsh "$DO_CNT" unpull "$FILE" || fail
 echo OK
 
 echo $N "Count the syscalls for a 'bk pull -R' ......................."$NL
@@ -140,19 +135,19 @@ bk ci -yignore3 -u $Q BitKeeper/etc/ignore
 bk commit $Q -yignore1 || fail
 rm -f "$FILE"
 BK_STRACE="$FILE" bk pull -R $Q || fail
-"$DO_CNT" pull-r "$FILE" || fail
+bk tclsh "$DO_CNT" pull-r "$FILE" || fail
 echo OK
 
 echo $N "Count the syscalls for a 'bk resolve' ......................."$NL
 rm -f "$FILE"
 BK_STRACE="$FILE" bk resolve $Q || fail
-"$DO_CNT" resolve "$FILE" || fail
+bk tclsh "$DO_CNT" resolve "$FILE" || fail
 echo OK
 
 echo $N "Count the syscalls for a 'bk push' .........................."$NL
 rm -f "$FILE"
 BK_STRACE="$FILE" bk push $Q || fail
-"$DO_CNT" push "$FILE" || fail
+bk tclsh "$DO_CNT" push "$FILE" || fail
 echo OK
 
 echo $N Count the calls in a large sccs_init ........................$NL
@@ -165,6 +160,6 @@ bk renumber -q slib.c
 rm -f "$FILE"
 BK_STRACE="$FILE" bk prs slib.c > OUT || fail
 grep -q '^D.* 2008/02/20 11:26:19-05:00' OUT || fail
-"$DO_CNT" mkgraph "$FILE" || fail
+bk tclsh "$DO_CNT" mkgraph "$FILE" || fail
 bk _rm -f SCCS/s.slib.c
 echo OK

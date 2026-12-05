@@ -4,7 +4,7 @@
 # Emits a git-describe-style string using BitKeeper tags.
 
 proc usage {} {
-    puts stderr "bk release [--brief]"
+    puts stderr {bk release [--brief]}
     exit 1
 }
 
@@ -16,20 +16,20 @@ set idx 0
 while {$idx < [llength $argv]} {
     set arg [lindex $argv $idx]
     switch -- $arg {
-        --bk { set bk 1 }
-        --brief { set brief 1 }
-        --dirty { set dirty 1 }
-        default { usage }
+        --bk {set bk 1}
+        --brief {set brief 1}
+        --dirty {set dirty 1}
+        default {usage}
     }
     incr idx
 }
 
-if {[catch {exec bk repotype -q} repotype] || $repotype == 3} {
+if {[catch {exec bk root}]} {
     exit 1
 }
 
 if {$bk} {
-    if {[catch {exec bk changes -ar+ -nd:TAG:} tagList] == 0} {
+    if {[catch {exec bk changes -ar+ {-nd$first(:TAG:)}} tagList] == 0} {
         set firstTag [lindex [split [string trim $tagList]] 0]
         if {$firstTag ne "" && [regexp {^bk-[0-9.]+$} $firstTag]} {
             set brief 1
@@ -49,20 +49,20 @@ if {$dirty} {
     }
 }
 
-set tagOutput [string trim [exec bk changes -t -1 -nd:TAG:]]
+set tagOutput [string trim [exec bk changes -t -1 {-nd$first(:TAG:)}]]
 set tag [lindex [split $tagOutput] 0]
 if {$tag ne ""} {
     set revLines [split [exec bk changes -er${tag}.. -nd:REV:] "\n"]
     set csets 0
     foreach line $revLines {
-        if {[string trim $line] ne ""} { incr csets }
+        if {[string trim $line] ne ""} {incr csets}
     }
 } else {
     set tag "1.0"
     set revLines [split [exec bk changes -er.. -nd:REV:] "\n"]
     set csets 0
     foreach line $revLines {
-        if {[string trim $line] ne ""} { incr csets }
+        if {[string trim $line] ne ""} {incr csets}
     }
 }
 

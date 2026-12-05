@@ -26,7 +26,7 @@ bk delta $Q -ycheckout BitKeeper/etc/config
 # Force BAM data into the repo to test those code paths.
 BK="`bk bin`/bk"
 test $PLATFORM = WIN32 && BK=${BK}.exe
-tclsh -c "set buf [read stdin 81920]; puts -nonewline stdout $buf" < $BK > data
+dd bs=81920 count=1 2>/dev/null < $BK > data
 bk new $Q data
 #
 bk commit $Q -ycheckout
