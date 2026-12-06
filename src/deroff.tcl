@@ -7,8 +7,8 @@ set format 1
 set formatcountdown -1
 set lineList {}
 
-set outFile "/tmp/deroff_[pid]"
-set outChan [open $outFile w]
+set outChan [file tempfile]
+fconfigure $outChan -translation binary
 
 proc getargs {str} {
     set chars [split $str {}]
@@ -97,12 +97,12 @@ proc flush {} {
 
 proc fmt {str} {
     global lineList outChan
-    if {$str eq ""} {
+    if {$str in {"" "\n"}} {
         flush
         puts $outChan ""
         return
     }
-    set words [split $str]
+    set words [split [regsub -all {\s+} [string trimright $str " \t\n\r\v\f"] " "] " "]
     set count [llength $words]
     for {set i 0} {$i < $count} {incr i} {
         set w [lindex $words $i]
@@ -119,15 +119,16 @@ proc fmt {str} {
     }
 }
 
+fconfigure stdin -translation binary
 set files [expr {[llength $argv] ? $argv : {"-"}}]
 foreach f $files {
     if {$f eq "-"} {
         set chan stdin
     } else {
-        set chan [open $f r]
+        set chan [open $f rb]
     }
     while {[gets $chan line] >= 0} {
-        set line [string trimright $line "\n"]
+        if {![eof $chan]} {append line "\n"}
 
         if {[regexp {^\.\s*\.} $line]} {
             set ignore 0
@@ -141,7 +142,7 @@ foreach f $files {
 
         if {[regexp {^\.\s*SA\s*} $line]} {
             set line [regsub {^\.\s*SA\s*} $line ""]
-            set line [string trim $line]
+            set line [string trimright $line "\n"]
             if {$sa ne ""} {
                 append sa ", bk $line"
             } else {
@@ -183,7 +184,7 @@ foreach f $files {
         regsub -all {\\\*\[BK]} $line {BitKeeper} line
         regsub -all {\\\*\(BM} $line {BitMover} line
         regsub -all {\\\*\[BM]} $line {BitMover} line
-        regsub -all {\\\*\[ATT]} $line {AT&T SCCS} line
+        regsub -all {\\\*\[ATT]} $line {AT\&T SCCS} line
         regsub -all {\\\*\(UN} $line {UNIX} line
         regsub -all {\\\*\[UN]} $line {UNIX} line
         regsub -all {\\\*\[UNIX]} $line {UNIX} line
@@ -194,7 +195,7 @@ foreach f $files {
         regsub -all {\\\*\(CV} $line {CVS} line
         regsub -all {\\\*\[CV]} $line {CVS} line
 
-        if {[regexp {^\.\s*(?:\\"|Id|TH|\}|_SA|ad|box|ce|ds|fi|ft|hy|if|in|ne|nh|nr|ns|so|sp|ta|ti|xx)} $line]} {
+        if {[regexp {^\.(?:\\"|\s*(?:Id|TH|\}|_SA|ad|box|ce|ds|fi|ft|hy|if|in|ne|nh|nr|ns|so|sp|ta|ti|xx))} $line]} {
             continue
         }
 
@@ -265,7 +266,7 @@ foreach f $files {
         if {[regexp {^\.\s*OPTopt\s*} $line]} {
             set line [regsub {^\.\s*OPTopt\s*} $line ""]
             set args [getargs $line]
-            set line "[lindex $args 0]\[<[lindex $args 1>]\]\n"
+            set line "[format {%s[<%s>]} [lindex $args 0] [lindex $args 1]]\n"
         }
         if {[regexp {^\.\s*OPTreq\s*} $line]} {
             set line [regsub {^\.\s*OPTreq\s*} $line ""]
@@ -276,7 +277,7 @@ foreach f $files {
         if {[regexp {^\.\s*\[ARGc]\s*} $line]} {
             set line [regsub {^\.\s*\[ARGc]\s*} $line ""]
             set args [getargs $line]
-            set line "\[<[lindex $args 0]>[lindex $args 1]]\\c"
+            set line "\[<[lindex $args 0]>][lindex $args 1]\\c"
         }
 
         if {[regexp {^\.\s*\[ARG]\s*} $line]} {
@@ -284,17 +285,17 @@ foreach f $files {
             set args [getargs $line]
             set line "\[<[lindex $args 0]>[lindex $args 1]]\n"
         }
-        regsub {^\.\s*\[B]\s*(.*)} $line {[\1]} line
+        regsub {^\.\s*\[B]\s*([^\n]*)} $line {[\1]} line
 
         if {[regexp {^\.\s*\[OPTequal]\s*} $line]} {
             set line [regsub {^\.\s*\[OPTequal]\s*} $line ""]
             set args [getargs $line]
-            set line "\[[lindex $args 0]<[lindex $args 1]>=<[lindex $args 2>]]\n"
+            set line "\[[lindex $args 0]<[lindex $args 1]>=<[lindex $args 2]>]\n"
         }
         if {[regexp {^\.\s*\[OPTopt]\s*} $line]} {
             set line [regsub {^\.\s*\[OPTopt]\s*} $line ""]
             set args [getargs $line]
-            set line "\[[lindex $args 0]\[<[lindex $args 1>]]]\n"
+            set line "\[[lindex $args 0]\[<[lindex $args 1]>]]\n"
         }
         if {[regexp {^\.\s*\[OPTreq]\s*} $line]} {
             set line [regsub {^\.\s*\[OPTreq]\s*} $line ""]
@@ -338,9 +339,9 @@ foreach f $files {
         regsub {^\.\s*SB\s*} $line "" line
         regsub {^\.\s*SM\s*} $line "" line
 
-        regsub {^\.\s*Q\s*(.*)} $line {"\1"} line
+        regsub {^\.\s*Q\s*([^\n]*)} $line {"\1"} line
 
-        if {[regexp {^\.\s*(SH|SS)\s*} $line]} {
+        if {[regsub {^\.\s*(SH|SS)\s*} $line "" line]} {
             regsub -all {\"} $line "" line
             set line "\n$line"
             set format 0
@@ -353,7 +354,7 @@ foreach f $files {
         if {$format} {
             fmt $line
         } else {
-            puts -nonewline $outChan "$line\n"
+            puts -nonewline $outChan $line
             if {$formatcountdown == 0} {
                 set format 1
                 set formatcountdown -1
@@ -368,9 +369,9 @@ foreach f $files {
 }
 
 flush
-close $outChan
-
-set inChan [open $outFile r]
+seek $outChan 0
+set inChan $outChan
+fconfigure stdout -translation binary
 set blank 0
 while {[gets $inChan l] >= 0} {
     if {![regexp {^$} $l]} {
@@ -380,7 +381,7 @@ while {[gets $inChan l] >= 0} {
     } else {
         set blank 1
     }
-    puts $l
+    if {![eof $inChan]} {append l "\n"}
+    puts -nonewline $l
 }
 close $inChan
-file delete $outFile
