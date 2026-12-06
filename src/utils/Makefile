@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-BK=../bk
+BK=$(abspath ../bk$(EXE))
 
 
 # Override Solaris make.rules
@@ -112,11 +112,17 @@ _data.o: sfio$(EXE) munge$(EXE) zz$(EXE) sfioball.zz
 	@./munge sfio.zz sfioball.zz
 	@$(RM) -f sfio.zz sfioball.zz
 
-sfioball.zz: installtool $(BINDIR) zz$(EXE)
-	@echo Creating sfioball.zz from BK in $(BINDIR) ...
-	@cp installtool $(BINDIR)/gui/lib/installtool
-	@(cd $(BINDIR)/.. && find `basename $(BINDIR)` -type f | \
-	    $(BK) sfio -mqo) | ./zz sfioball.zz
+sfioball.zz: Makefile installtool $(BINDIR) zz$(EXE)
+	@echo "Creating sfioball.zz from BK in $(BINDIR) ..."
+	@cp installtool "$(BINDIR)/gui/lib/installtool"
+	@set -e; \
+	tmp=$$(mktemp -d "$${TMPDIR:-/tmp}/bk-image.XXXXXX"); \
+	trap 'rm -rf "$$tmp" "$@.tmp"' 0; \
+	(cd "$(BINDIR)/.." && \
+	    find "$$(basename "$(BINDIR)")" -type f > "$$tmp/files" && \
+	    "$(BK)" sfio -mqo < "$$tmp/files" > "$$tmp/data"); \
+	./zz "$@.tmp" < "$$tmp/data"; \
+	mv -f "$@.tmp" "$@"
 
 resources.o: resources.rc ../win32/data/box_software.ico rcver.h
 	windres -o $@ resources.rc
@@ -183,3 +189,5 @@ clobber: clean
 
 .PHONY: FORCE
 FORCE:
+
+.DELETE_ON_ERROR:
