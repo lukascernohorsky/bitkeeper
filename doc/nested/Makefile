@@ -1,8 +1,8 @@
 HTML=html # default to be replaced when makefile is called
-TCLSH ?= tclsh
+include ../../src/host.mk
 
 ../www/nested.html: nested.doc ../www/template.html ../bin/pod2html.tcl
-	$(TCLSH) ../bin/pod2html.tcl \
+	"$(TCLSH)" ../bin/pod2html.tcl \
 		--title="BitKeeper Nested Overview" \
 		--template=../www/template.html -- nested.doc > $@.tmp
 	mv $@.tmp $@

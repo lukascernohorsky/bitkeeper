@@ -363,13 +363,15 @@ shell(void)
 	 * Search for BK_LIMITPATH
 	 */
 #ifndef	WIN32
-	if (sh = getenv("BK_SHELL")) return (sh);
-	if (sh = which("bash")) return (sh);
-	if (sh = which("ksh")) return (sh);
+	if ((sh = getenv("BK_SHELL")) && *sh) return (sh);
 #endif
 	if (sh = which("sh")) return (sh);
+#ifndef	WIN32
+	return ("/bin/sh");
+#else
 	assert("No shell" == 0);
-	return (0);	/* Windows warns otherwise */
+	return (0);
+#endif
 }
 
 extern int	popensystem_main(int ac, char **av);

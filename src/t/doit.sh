@@ -20,11 +20,15 @@ bk _timestamp >/dev/null 2>&1
 if [ $? -eq 0 ]
 then
 	TS="bk _timestamp"
-	ET="bk _sec2hms "
+	ET="bk _sec2hms"
 else
 	TS="date +%s"
-	ET='TZ=GMT date +%T --date=@'
+	ET=sec2hms
 fi
+
+sec2hms() {
+	printf '%02d:%02d:%02d\n' "$(($1 / 3600))" "$((($1 / 60) % 60))" "$(($1 % 60))"
+}
 
 # Tell tests if we are a tagged cset, some tests use internal features
 # like --trace=fs
@@ -34,9 +38,9 @@ test -x "`which bk`" -a "`bk changes -r+ -t`" && {
 }
 
 update_elapsed() {
-	eval $TS > $END
-	END_TS=`cat $END`
-	eval ${ET}$((END_TS - BEGIN_TS)) > $ELAPSED
+	$TS > "$END"
+	END_TS=$(cat "$END")
+	$ET "$((END_TS - BEGIN_TS))" > "$ELAPSED"
 }
 
 win32_common_setup()
@@ -123,11 +127,9 @@ unix_common_setup()
 	mkdir "$BK_BIN"
 	if [ X"$RUNBK_LEVEL" = X ]; then
 		ln -s "`cd .. && pwd`/bk" "$BK_BIN/bk"
-		ln -s "`which tclsh`" "$BK_BIN/tcltest"
 	else
 		echo "RUNBK_LEVEL is set, using `bk bin`"
 		ln -s "`bk bin`/bk" "$BK_BIN/bk"
-		ln -s "`which tclsh`" "$BK_BIN/tcltest"
 	fi
 	test `uname` != SunOS && PATH=/bin:/usr/bin:$PATH:/usr/local/bin:/usr/freeware/bin:/usr/gnu/bin
 	#if [ -d /usr/xpg4/bin ]; then PATH=/usr/xpg4/bin:$PATH; fi
@@ -144,7 +146,7 @@ unix_common_setup()
 	BK_LIMITPATH="$TST_DIR/.bktools $USER"
 	rm -rf "$BK_LIMITPATH"
 	mkdir "$BK_LIMITPATH"
-	for f in awk expr sh ksh grep egrep sed env test [ sleep getopts \
+	for f in awk expr sh grep egrep sed env test [ sleep getopts \
 	    basename dirname cat cp cut ln mkdir mv rm rmdir touch wc xargs \
 	    co rcs ssh rsh gzip gunzip remsh rcmd uname xterm vi tar \
 	    chmod perl ls gdb bkdcp git realpath diff diff3 patch dd mktemp \
@@ -164,11 +166,6 @@ unix_common_setup()
 		fi
 	done
 	export BK_LIMITPATH
-
-	# on MacOS, ...
-	test "X`uname`" = XDarwin -o "X`uname`" = XSunOS &&
-		# Use bash; their ksh is broken.
-		test -x /bin/bash && ln -s /bin/bash "$BK_LIMITPATH/bash"
 }
 
 bad_mount()
@@ -205,7 +202,7 @@ check_path()
 {
 	# Note this test must be done this way to be portable
 	# between NT and WIN98
-	if [ "." != `find . -maxdepth 0` ]
+	if [ "." != "$(find . -prune -print)" ]
 	then
 		echo "======================================================="
 		echo "Your \"find\" command failed to produce the expected"
@@ -263,9 +260,10 @@ EOF
 # setup env variables for regression test
 setup_env()
 {
-	test "X$OSTYPE" = X && OSTYPE=`uname -s`
-	case X$OSTYPE in
-	    Xcygwin|Xcygwin32|XCYGWIN*|Xmsys)
+	HOSTNAME=$(uname -n)
+	export HOSTNAME
+	case $(uname -s) in
+	    CYGWIN*|MINGW*|MSYS*)
 		BK_BIN=$(win2msys $(cd .. && ./bk pwd -s))
 		PATH=$BK_BIN:/bin:$PATH
 		win32_common_setup
@@ -359,7 +357,7 @@ setup_env()
 	START=$TST_DIR/.start-$USER
 	END=$TST_DIR/.end-$USER
 	ELAPSED=$TST_DIR/.elapsed-$USER
-	trap "rm -f $START $END" 0 
+	trap 'rm -f "$START" "$END"' 0
 }
 
 clean_up()
@@ -549,7 +547,7 @@ get_options()
 	fi
 }
 
-get_options $@
+get_options "$@"
 
 # if -j then find default number of machines
 if [ X$PARALLEL = X-j ]
@@ -561,9 +559,12 @@ fi
 test "$PARALLEL" = -j0 && PARALLEL=
 
 # if -j# then run doit via make
-if [ X$PARALLEL != X ]
-then	test $MAKE || MAKE=make
-	$MAKE clean
+if [ -n "$PARALLEL" ]
+then
+	if [ -z "$MAKE" ]; then
+		MAKE=$(command -v gmake || command -v make) || exit 1
+	fi
+	"$MAKE" clean || exit 1
 	MARGS=
 	test $KEEP_GOING = YES && MARGS=-k
 	test "$list" && {
@@ -572,7 +573,7 @@ then	test $MAKE || MAKE=make
 		done
 	}
 	#echo $MAKE $PARALLEL $MARGS
-	$MAKE $PARALLEL $MARGS
+	"$MAKE" $PARALLEL $MARGS
 	EXIT=$?
 	if [ $EXIT -eq 0 ]
 	then	echo All requested tests passed, must be my lucky day
@@ -593,14 +594,14 @@ CUR=0
 
 setup_env
 
-if [ -f $START ]
+if [ -f "$START" ]
 then
 	# Created by remote.sh
-	BEGIN_TS=`cat $START`
+	BEGIN_TS=$(cat "$START")
 else
 	# we are being run via direct, ie. make test
-	eval $TS > $START
-	BEGIN_TS=`cat $START`
+	$TS > "$START"
+	BEGIN_TS=$(cat "$START")
 fi
 
 if [ "$GUI_TEST" = YES ]
@@ -621,7 +622,7 @@ FAILCNT=0
 for i in $list
 do
 	CUR=`expr $CUR + 1`
-	test -f $TST_DIR/die && {
+	test -f "$TST_DIR/die" && {
 		echo Forced shutdown, dieing.
 		test $PLATFORM = WIN32 && bk bkd -R
 		exit 1

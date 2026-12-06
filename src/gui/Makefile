@@ -13,8 +13,9 @@
 # limitations under the License.
 # Makefile for BitKeeper GUIs
 
-OSTYPE  := $(shell bash -c 'echo $$OSTYPE')
-ifeq "$(OSTYPE)" "msys"
+include ../host.mk
+
+ifneq ($(BK_WINDOWS),)
 	SYS=win32
 	ICONS=../win32/data/bk.ico
 else

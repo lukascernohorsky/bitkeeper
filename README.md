@@ -54,43 +54,39 @@ pretty easy port.
 
 ### Building BitKeeper
 
-BitKeeper requires the following prerequisites to build:
+The build requires a C compiler, GNU make, GNU gperf, GNU bison, lex,
+GNU groff, Tcl 8.6 or newer, and PCRE2. The graphical tools also need
+Tk. The build looks for system LibTomCrypt, LibTomMath, LZ4, and zlib
+before falling back to the copies in the source tree. Install
+`pkg-config` or `pkgconf` so the build can find packages outside the
+compiler's default search paths.
 
-* GNU make
-* GNU gperf
-* GNU bison
-* some lex
-* GNU groff
-* X libraries for Tk
-* tomcrypt (*)
-* tommath (*)
-* pcre (*)
-* zlib (*)
-* lz4 (*)
+On Debian-based Linux:
 
-The requirement marked with (*) are optional, if not installed locally
-and BitKeeper is currently installed and we are building from a
-BitKeeper repository then local copies of these requirements will be
-automatically populated and included.
+	sudo apt-get install build-essential gperf groff bison flex pkg-config tcl tk libpcre2-dev libtommath-dev libtomcrypt-dev zlib1g-dev liblz4-dev
 
-If you are building on a Debian based Linux then the following
-packages are required:
+On Fedora:
 
-  sudo apt-get install make gperf groff bison flex libxft-dev libtommath-dev libtomcrypt-dev zlib1g-dev liblz4-dev
+	sudo dnf install gcc make gperf groff bison flex pkgconf-pkg-config tcl tk pcre2-devel libtomcrypt-devel libtommath-devel lz4-devel zlib-devel
 
-For Fedora and related versions of Linux the following works:
+On FreeBSD:
 
-  sudo yum install gcc make gperf bison flex groff pcre-devel libtomcrypt-devel libtommath-devel lz4-devel zlib-devel libXft-devel 
+	pkg install gmake gperf groff bison flex pkgconf tcl86 tk86 pcre2 libtomcrypt libtommath liblz4
 
-Build using the following sequence (we build on 12 core systems;
-hence the -j12 sprinkled here and there):
+Use `gmake` on BSD systems. The build, installer, and test harness use
+POSIX `sh` syntax. For an alternate POSIX-compatible runtime shell,
+set `BK_SHELL` to its executable path when invoking `bk` on Unix.
+
+Build an installer with:
 
 	cd src
 	make -j12 p		# 'p'roduction build
 	make image		# create install image (at src/utils)
 	./utils/bk-*.bin	# run installer created above
 
-(make *must* be GNU make)
+Distribution packaging can stage the installation with:
+
+	make install DESTDIR=/path/to/staging BINDIR=/usr/local/bitkeeper
 
 If bk fails to locate your pre-installed libraries then edit the file
 src/conf.mk.local to provide the needed information.  If you want to

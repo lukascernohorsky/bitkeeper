@@ -16,7 +16,9 @@ all: svcmgr msys populate
 	cd pub/winctl && unset MAKEFLAGS && make
 
 .PHONY: clean
-ifeq "$(OSTYPE)" "msys"
+include ../host.mk
+
+ifneq ($(BK_WINDOWS),)
 clean:
 	for sub in svcmgr pub/blat pub/winctl; \
 	do	$(MAKE) -C $$sub clean; \

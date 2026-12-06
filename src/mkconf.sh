@@ -35,14 +35,14 @@ test "X$RANLIB" = X && RANLIB=ranlib
 case "X`uname -s`" in
 	XAIX)	CCXTRA="-DHAVE_LOCALZONE -DNOPROC -mminimal-toc"
 		;;
-	XCYGWIN*|XMINGW*)
+	XCYGWIN*|XMINGW*|XMSYS*)
 		ms_env;
 		;;
 	XDarwin)
 		CCXTRA="-Qunused-arguments -DHAVE_GMTOFF -DNOPROC -no-cpp-precomp"
 		XLIBS="-lresolv"
 		;;
-	XFreeBSD)
+	XFreeBSD|XDragonFly)
 		CCXTRA="-DNOPROC -DHAVE_GMTOFF"
 		;;
 	XHP-UX)
@@ -56,8 +56,6 @@ case "X`uname -s`" in
 		CCXTRA=-DHAVE_GMTOFF
 		;;
 	XNetBSD)
-		CC=gcc
-		LD=gcc
 		CCXTRA="-DHAVE_GMTOFF -DNOPROC -DRLIMIT_DEFAULT_SUCKS"
 		;;
 	XOpenBSD)
@@ -86,6 +84,9 @@ case "X`uname -s`" in
 		;;
 esac
 
+probe=$(mktemp -d "${TMPDIR:-/tmp}/bk-conf.XXXXXX") || exit 1
+trap 'rm -rf "$probe"' 0
+
 if [ "$CHECK" ]; then
 	# check to see if the system we're building on has tm_gmtoff,
 	# or altzone/localzone
@@ -93,19 +94,19 @@ if [ "$CHECK" ]; then
 
 	# then look for tm_gmtoff, and if that doesn't exist, altzone/localzone
 	#
-	echo "#include <time.h>" 	            > $$.c
-	echo "main() { struct tm *now; now->tm_gmtoff; }" >> $$.c
+	echo "#include <time.h>" 	            > "$probe/test.c"
+	echo "int main(void) { struct tm now = {0}; return now.tm_gmtoff != 0; }" >> "$probe/test.c"
 
-	if $CC -o $$ $$.c 1>/dev/null 2>/dev/null; then
+	if $CC -o "$probe/test" "$probe/test.c" 1>/dev/null 2>/dev/null; then
 		CCXTRA="$CCXTRA -DHAVE_GMTOFF"
 	else
-		echo "main() { extern int localzone, altzone;" > $$.c
-		echo "         localzone; altzone; }"          >> $$.c
-		if $CC -o $$ $$.c 1>/dev/null 2>/dev/null; then
+		echo "int main(void) { extern int localzone, altzone;" > "$probe/test.c"
+		echo "         return localzone != altzone; }"          >> "$probe/test.c"
+		if $CC -o "$probe/test" "$probe/test.c" 1>/dev/null 2>/dev/null; then
 			CCXTRA="$CCXTRA -DHAVE_LOCALZONE"
 		fi
 	fi
-	rm -f $$ $$.c
+
 	test -d /proc || CCXTRA="$CCXTRA -DNOPROC"
 fi
 
@@ -125,78 +126,63 @@ fi
 # load any local settings needed to override
 test -f ./conf.mk.local && . ./conf.mk.local
 
-set_libcfg() {
-	NAME=$1      # name of config
-	PC=$2        # name of pkg-config package
-	COMPONENT=$3 # name of bk component (might be empty if no component)
-	local LDFLAGS=${NAME}_LDFLAGS
-	local CPPFLAGS=${NAME}_CPPFLAGS
-	local testfcn=${NAME}_test
-	local builtin=${NAME}_builtin
-	local SYSTEM=1
+PKG_CONFIG=${PKG_CONFIG:-pkg-config}
 
-	if [ -z "$BK_CRANK" -a "$(eval echo \$$LDFLAGS)" ]; then
-		# the user already defined XXX_LDFLAGS in the environment
-		true
-	elif [ -z "$BK_CRANK" ] && pkg-config --exists $PC 2>/dev/null; then
-		# pkg-config thinks it knows
-		eval "$CPPFLAGS=\"$(pkg-config --cflags $PC)\""
-		eval "$LDFLAGS=\"$(pkg-config --libs $PC)\""
-	elif [ -z "$BK_CRANK" ] && eval $testfcn; then
-		# our test function worked
-		true
-	elif [ -z "$BK_CRANK" ]; then
-		echo "Failed to detect system $NAME, use local copy in bk source tree!" 1>&2
-		eval $builtin
-		SYSTEM=0
+set_libcfg() (
+	NAME=$1
+	PC=$2
+	COMPONENT=$3
+	ldflags=${NAME}_LDFLAGS
+	cppflags=${NAME}_CPPFLAGS
+	SYSTEM=1
+
+	eval "flags=\${$ldflags-}"
+	if [ -z "$BK_CRANK" ] && [ -n "$flags" ]; then
+		# The user already supplied linker flags for this library.
+		:
+	elif [ -z "$BK_CRANK" ] && "$PKG_CONFIG" --exists "$PC" 2>/dev/null; then
+		flags=$("$PKG_CONFIG" --cflags "$PC") || exit 1
+		eval "$cppflags=\$flags"
+		flags=$("$PKG_CONFIG" --libs "$PC") || exit 1
+		eval "$ldflags=\$flags"
+	elif [ -z "$BK_CRANK" ] && "${NAME}_test"; then
+		:
 	else
-		# no library found, build our own.
-		test "$BK_NO_AUTOCLONE" && {
-			echo $NAME required to build bk 1>&2
-			exit 1
-		}
-		test "$COMPONENT" && {
-			bk here add $COMPONENT || {
-				echo failed to add $COMPONENT component 1>&2
+		if [ -z "$BK_CRANK" ]; then
+			echo "Could not detect system $NAME via pkg-config or the compiler" >&2
+		else
+			if [ "$BK_NO_AUTOCLONE" ]; then
+				echo "$NAME required to build bk" >&2
 				exit 1
-			}
-		}
-		eval $builtin
+			fi
+			if [ -n "$COMPONENT" ] && ! bk here add "$COMPONENT"; then
+				echo "Failed to add $COMPONENT component" >&2
+				exit 1
+			fi
+		fi
+		"${NAME}_builtin" || exit 1
 		SYSTEM=0
 	fi
-	echo ${NAME}_SYSTEM=$SYSTEM
-	echo export ${NAME}_SYSTEM
-	echo ${NAME}_CPPFLAGS=$(eval echo \$$CPPFLAGS)
-	echo export ${NAME}_CPPFLAGS
-	echo ${NAME}_LDFLAGS=$(eval echo \$$LDFLAGS)
-	echo export ${NAME}_LDFLAGS
-	echo
-}
+	printf '%s\n' "${NAME}_SYSTEM=$SYSTEM" "export ${NAME}_SYSTEM"
+	eval "flags=\${$cppflags-}"
+	printf '%s\n' "$cppflags=$flags" "export $cppflags"
+	eval "flags=\${$ldflags-}"
+	printf '%s\n' "$ldflags=$flags" "export $ldflags" ""
+)
 
 PCRE_test() {
-	# test for pcre2 library using pkg-config, pcre2-config or direct compilation
-	if pkg-config --exists libpcre2-8 > /dev/null 2>&1
-	then
-		PCRE_CPPFLAGS=`pkg-config --cflags libpcre2-8`
-		PCRE_LDFLAGS=`pkg-config --libs libpcre2-8`
-		true
-	elif pcre2-config --8 --libs > /dev/null 2>&1
-	then
-		PCRE_CPPFLAGS=`pcre2-config --8 --cflags`
-		PCRE_LDFLAGS=`pcre2-config --8 --libs`
-		true
+	if pcre2-config --8 --libs >/dev/null 2>&1; then
+		PCRE_CPPFLAGS=$(pcre2-config --8 --cflags)
+		PCRE_LDFLAGS=$(pcre2-config --8 --libs)
 	else
-		# fallback test for FreeBSD where headers might be in /usr/local/include
-		echo "#define PCRE2_CODE_UNIT_WIDTH 8" > $$.c
-		echo "#include <pcre2.h>" >> $$.c
-		echo "main() { pcre2_compile(0,0,0,0,0,0); }" >> $$.c
-		if $CC $CCXTRA -I/usr/local/include -o $$ $$.c -L/usr/local/lib -lpcre2-8 >/dev/null 2>&1; then
-			PCRE_CPPFLAGS="-I/usr/local/include"
-			PCRE_LDFLAGS="-L/usr/local/lib -lpcre2-8"
-			true
-		else
-			false
-		fi
+		# FreeBSD packages install headers and libraries under /usr/local.
+		printf '%s\n' '#define PCRE2_CODE_UNIT_WIDTH 8' '#include <pcre2.h>' \
+		    'int main(void) { uint32_t v; return pcre2_config(PCRE2_CONFIG_UNICODE, &v) < 0; }' \
+		    > "$probe/test.c"
+		$CC $CCXTRA -I/usr/local/include -o "$probe/test" "$probe/test.c" \
+		    -L/usr/local/lib -lpcre2-8 >/dev/null 2>&1 || return 1
+		PCRE_CPPFLAGS="-I/usr/local/include"
+		PCRE_LDFLAGS="-L/usr/local/lib -lpcre2-8"
 	fi
 }
 
@@ -210,14 +196,13 @@ PCRE_builtin() {
 	fi
 }
 
-set_libcfg PCRE libpcre2-8 PCRE
+set_libcfg PCRE libpcre2-8 PCRE || exit 1
 
-trap "rm -f $$ $$.c" 0
 TOMCRYPT_test() {
 	# test for system tomcrypt library
-	echo "#include <tomcrypt.h>" > $$.c
-	echo "main(){ find_hash(\"foo\");}" >> $$.c
-	if $CC $CCXTRA -o $$ $$.c -ltomcrypt >/dev/null 2>&1; then
+	echo "#include <tomcrypt.h>" > "$probe/test.c"
+	echo 'int main(void) { return find_hash("sha1") < 0; }' >> "$probe/test.c"
+	if $CC $CCXTRA -o "$probe/test" "$probe/test.c" -ltomcrypt >/dev/null 2>&1; then
 		TOMCRYPT_CPPFLAGS=
 		TOMCRYPT_LDFLAGS="-ltomcrypt"
 		true
@@ -231,13 +216,13 @@ TOMCRYPT_builtin() {
 	TOMCRYPT_LDFLAGS="`pwd`/tomcrypt/libtomcrypt.a"
 }
 
-set_libcfg TOMCRYPT libtomcrypt TOMCRYPT
+set_libcfg TOMCRYPT libtomcrypt TOMCRYPT || exit 1
 
 TOMMATH_test() {
 	# test for system tomcrypt library
-	echo "#include <tommath.h>" > $$.c
-	echo "main(){ mp_int a; mp_init(&a);}" >> $$.c
-	if $CC $CCXTRA -o $$ $$.c -ltommath >/dev/null 2>&1; then
+	echo "#include <tommath.h>" > "$probe/test.c"
+	echo 'int main(void) { mp_int a; return mp_init(&a); }' >> "$probe/test.c"
+	if $CC $CCXTRA -o "$probe/test" "$probe/test.c" -ltommath >/dev/null 2>&1; then
 		TOMMATH_CPPFLAGS=
 		TOMMATH_LDFLAGS="-ltommath"
 		true
@@ -251,13 +236,13 @@ TOMMATH_builtin() {
 	TOMMATH_LDFLAGS="`pwd`/tommath/libtommath.a"
 }
 
-set_libcfg TOMMATH libtommath TOMMATH
+set_libcfg TOMMATH libtommath TOMMATH || exit 1
 
 LZ4_test() {
 	# test for system lz4 library
-	echo "#include <lz4.h>" > $$.c
-	echo "main() { char buf[1000]; LZ4_compress_limitedOutput(\"hello\", buf, 5, 1000); }" >> $$.c
-	if $CC $CCXTRA -o $$ $$.c -llz4 >/dev/null 2>&1; then
+	echo "#include <lz4.h>" > "$probe/test.c"
+	echo 'int main(void) { char buf[1000]; return LZ4_compress_default("hello", buf, 5, sizeof(buf)) == 0; }' >> "$probe/test.c"
+	if $CC $CCXTRA -o "$probe/test" "$probe/test.c" -llz4 >/dev/null 2>&1; then
 		LZ4_CPPFLAGS=
 		LZ4_LDFLAGS="-llz4"
 		true
@@ -271,13 +256,13 @@ LZ4_builtin() {
 	LZ4_LDFLAGS=""
 }
 
-set_libcfg LZ4 liblz4
+set_libcfg LZ4 liblz4 || exit 1
 
 ZLIB_test() {
 	# test for system zlib library
-	echo "#include <zlib.h>" > $$.c
-	echo "main() { adler32(0, buf, 100); }" >> $$.c
-	if $CC $CCXTRA -o $$ $$.c -lz >/dev/null 2>&1; then
+	echo "#include <zlib.h>" > "$probe/test.c"
+	echo 'int main(void) { return zlibVersion() == 0; }' >> "$probe/test.c"
+	if $CC $CCXTRA -o "$probe/test" "$probe/test.c" -lz >/dev/null 2>&1; then
 		ZLIB_CPPFLAGS=
 		ZLIB_LDFLAGS="-lz"
 		true
@@ -293,7 +278,7 @@ ZLIB_builtin() {
 	ZLIB_LDFLAGS=""
 }
 
-set_libcfg ZLIB zlib
+set_libcfg ZLIB zlib || exit 1
 
 test "x$BK_VERBOSE_BUILD" != "x" && { echo V=1; }
 echo CC="$CC $CCXTRA"

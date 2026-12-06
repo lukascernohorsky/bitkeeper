@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/bin/sh
 # Copyright 2003-2010,2012-2016 BitMover, Inc
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -19,8 +19,11 @@ umask 002
 # logic
 export BK_CRANK=1
 
-test X$OSTYPE != Xcygwin && {
-	if [ `uname` = SunOS ]
+host_os=$(uname -s)
+case $host_os in
+CYGWIN*) ;;
+*)
+	if [ "$host_os" = SunOS ]
 	then
 		# Modern Solaris/OpenIndiana/illumos
 		PATH=/usr/gnu/bin:/bin:/usr/bin
@@ -30,7 +33,8 @@ test X$OSTYPE != Xcygwin && {
 		PATH=$PATH:/usr/freeware/bin:/usr/ccs/bin
 	fi
 	export PATH
-}
+	;;
+esac
 BK_NOTTY=YES
 export BK_NOTTY
 BK_NO_CCACHE=YES
@@ -43,7 +47,8 @@ BKDIR=${REPO}-${BK_USER}
 CMD=$1
 test X$CMD = X && CMD=build
 
-host=`uname -n | sed 's/\.bitkeeper\.com//'`
+hostname=$(uname -n)
+host=${hostname%.bitkeeper.com}
 START="/build/.start-$BK_USER"
 ELAPSED="/build/.elapsed-$BK_USER"
 
@@ -62,10 +67,7 @@ failed() {
 		__outfile=$2
 		shift;shift;
 	}
-	case "X$BASH_VERSION" in
-		X[234]*) eval 'echo failed in line $((${BASH_LINENO[0]} - $BOS))';;
-		*) echo failed ;;
-	esac
+	echo failed
 	test "$*" && echo $*
 	test "$__outfile" && {
 		echo ----------
@@ -195,10 +197,10 @@ case $CMD in
 		DEST="/home/bk/images/$TAG"
 		test $CMD = trial && DEST="$DEST-trial"
 		test $CMD = nightly && DEST="/home/bk/images/nightly"
-		if [ X$OSTYPE = Xmsys -o X$OSTYPE = Xcygwin ] ; 
-		then	# we're on Windows
+		case $host_os in
+		MSYS*|MINGW*|CYGWIN*)
 			# We only want images done on win7-vm
-			test $HOSTNAME = win7-vm || {
+			test "$host" = win7-vm || {
 				test $CMD = save || rm -rf /build/$BKDIR
 				rm -rf /build/.tmp-$BK_USER
 				exit 0
@@ -218,17 +220,19 @@ case $CMD in
 				echo "Could not find image /build/.images/$IMG"
 				exit 1
 			}
-		else
+			;;
+		*)
 			IMG=$TAG-$ARCH.bin
 			test -d $DEST || mkdir $DEST
 			CP=cp
 			if [ `uname -s` = Darwin ]
 			then	# we're on Mac OS X
 				# but we only want the pkg from macos109
-				test $HOSTNAME = macos109.bitkeeper.com || exit 0
+				test "$hostname" = macos109.bitkeeper.com || exit 0
 				IMG="$TAG-$ARCH.pkg"
 			fi
-		fi
+			;;
+		esac
 		test -f /build/.images/$IMG || {
 			echo "Could not find image /build/.images/$IMG"
 			exit 1
@@ -245,7 +249,10 @@ case $CMD in
 		rm -rf /build/$BKDIR
 		# XXX - I'd like to remove /build/.bk-3.0.x.regcheck.lm but I
 		# can't on windows, we have it open.
-		test X$OSTYPE = Xcygwin || rm -f /build/.${BKDIR}.$BK_USER
+		case $host_os in
+		CYGWIN*) ;;
+		*) rm -f "/build/.${BKDIR}.$BK_USER";;
+		esac
 	}
 	rm -rf /build/.tmp-$BK_USER
 	test $CMD = nightly && {

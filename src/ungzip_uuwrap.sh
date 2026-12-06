@@ -16,10 +16,12 @@
 # gzip_unuuwrap - the receiving side of a gzip | uuencode stream
 
 bk="${BK_BIN:+$BK_BIN/}bk"
-if [ "$OSTYPE" = msys ]
-then
+case $(uname -s) in
+MSYS*|MINGW*|CYGWIN*)
     GZIP=${BK_BIN:+$BK_BIN/gnu/bin/}gzip
-else
+	;;
+*)
     GZIP=gzip
-fi
+	;;
+esac
 "$bk" uudecode | "$GZIP" -d

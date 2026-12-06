@@ -17,14 +17,16 @@
 
 PATH="$PATH:/usr/local/bin:/usr/freeware/bin"
 bk="${BK_BIN:+$BK_BIN/}bk"
-if [ "$OSTYPE" = msys ]
-then
+case $(uname -s) in
+MSYS*|MINGW*|CYGWIN*)
 	GZIP="${BK_BIN:+$BK_BIN/gnu/bin/}gzip"
 	test -x "$GZIP" || {
 		"$bk" b64wrap
 		exit 1
 	}
-else
+	;;
+*)
 	GZIP=gzip
-fi
+	;;
+esac
 "$GZIP" | "$bk" b64wrap

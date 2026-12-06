@@ -34,22 +34,20 @@
 #   $^  all sources
 #   $<  first source
 
-INSTALLED_BK	?= $(shell bash -c "cd / && command -v bk")
-INREPO  ?= $(shell bash -c "test -d ../.bk && echo true || echo false")
+include host.mk
+
+INSTALLED_BK	?= $(shell cd / && command -v bk)
+INREPO  ?= $(shell test -d ../.bk && printf true || printf false)
 HERE    := $(shell pwd)
 ROOT	:= $(shell dirname $(HERE))
 REPO    := $(notdir $(ROOT))
 URL     := $(shell echo bk://work/$(ROOT) | sed s,/home/bk/,,)
 LOG	= $(shell echo LOG-`bk getuser`)
-OSTYPE  := $(shell bash -c 'echo $$OSTYPE')
 
-# Zjištění dostupné verze tclsh (zkouší tclsh, tclsh8.6, tclsh9.0)
-TCLSH := $(shell command -v tclsh || command -v tclsh8.6 || command -v tclsh9.0 2>/dev/null)
-TCL_VERSION := $(shell echo 'puts [info tclversion]' | $(TCLSH) 2>/dev/null)
-
-# Kontrola verze (akceptuje 8.6, 8.7 nebo 9.x)
-ifeq ($(shell echo "$(TCL_VERSION)" | awk '{if ($$1 >= 8.6) print "OK"}'),)
-$(error System Tcl/Tk version 8.6 or higher is required (found: '$(TCL_VERSION)'))
+# Export the selected interpreter to the documentation and libc builds.
+export TCLSH
+ifneq ($(shell printf '%s\n' 'puts [expr {[package vcompare [info patchlevel] 8.6] >= 0}]' | "$(TCLSH)" 2>/dev/null),1)
+$(error System Tcl/Tk 8.6 or higher is required)
 endif
 
 include conf.mk
@@ -57,7 +55,7 @@ include conf.mk
 ## Which hosts are used for producing nightly builds
 NIGHTLY_HOSTS	:= macos106 win7-vm debian40 debian40-64
 
-ifeq "$(OSTYPE)" "msys"
+ifneq ($(BK_WINDOWS),)
 	SYS=win32
 	EXE=.exe
 	XTRA=win32
@@ -384,7 +382,7 @@ clean: doc-clean FORCE  ## Remove object files and executables
 		t/doit t/guitest kw2val_lookup.c bkres.o svcmgr.exe \
 		conf.mk
 	$(Q)$(RM) -r tmp
-ifeq "$(OSTYPE)" "msys"
+ifneq ($(BK_WINDOWS),)
 	$(Q)$(RM) -rf gnu/bin gnu/doc gnu/etc gnu/share
 	$(Q)$(RM) -f gnu/m.ico gnu/msys.bat gnu/msys.ico
 	$(Q)-rmdir gnu/tmp
@@ -547,7 +545,7 @@ bkver.c: utils/bk_version FORCE
 	$(Q)mv -f bk.v bkver.c
 
 version: version.sh $(BK) utils/bk_version GUI FORCE
-	bash version.sh > $@
+	$(SHELL) version.sh > $@
 
 %: %.sh
 	$(if $(Q),@echo Building $@,)
@@ -605,13 +603,13 @@ _image:
 	${MAKE} -Cutils BINDIR=$(IMGDIR) "CC=$(CC)" "BK=$(HERE)/bk$(EXE)" "CFLAGS=$(CFLAGS)" image
 
 crankturn: crank.sh remote.sh  ## Run a clean-build + regressions in cluster
-	REPO=$(REPO) URL=$(URL) REMOTE=remote.sh LOG=$(LOG) bash crank.sh
+	REPO=$(REPO) URL=$(URL) REMOTE=remote.sh LOG=$(LOG) $(SHELL) crank.sh
 
 cranksave: crank.sh remote.sh  ## Run a crankturn but save the built images
-	REPO=$(REPO) URL=$(URL) REMOTE=remote.sh LOG=$(LOG) bash crank.sh save
+	REPO=$(REPO) URL=$(URL) REMOTE=remote.sh LOG=$(LOG) $(SHELL) crank.sh save
 
 crankstatus: crank.sh remote.sh  ## See how the crank is going
-	REPO=$(REPO) URL=$(URL) REMOTE=remote.sh LOG=$(LOG) bash crank.sh status
+	REPO=$(REPO) URL=$(URL) REMOTE=remote.sh LOG=$(LOG) $(SHELL) crank.sh status
 
 crankrelease nightly: $(BK) crank.sh remote.sh  ## Do a BitKeeper release (or nightly build)
 	@(TAG=$(shell $(BK) changes -r+ -d:TAG:) ; \
@@ -630,7 +628,7 @@ crankrelease nightly: $(BK) crank.sh remote.sh  ## Do a BitKeeper release (or ni
 	esac ; \
 	test -d $$DIR || mkdir -p $$DIR ; \
 	REPO=$(REPO) URL=$(URL) HOSTS=$$HOSTS REMOTE=remote.sh \
-	    LOG=$(LOG) bash crank.sh $$TYPE ; \
+	    LOG=$(LOG) $(SHELL) crank.sh $$TYPE ; \
 	$(BK) -R get -qS ../RELEASE-NOTES.md ; \
 	cp ../RELEASE-NOTES.md $$DIR ; \
 	SAVED_WD=$(shell pwd) ; \
@@ -649,7 +647,7 @@ crankrelease nightly: $(BK) crank.sh remote.sh  ## Do a BitKeeper release (or ni
 	esac)
 
 crankclean: crank.sh remote.sh
-	REPO=$(REPO) URL=$(URL) REMOTE=remote.sh LOG=$(LOG) bash crank.sh clean
+	REPO=$(REPO) URL=$(URL) REMOTE=remote.sh LOG=$(LOG) $(SHELL) crank.sh clean
 
 # This target assumes a bk repository
 .PHONY: src-tar
@@ -700,16 +698,20 @@ PCRE:
 
 $(OBJ) bk.o: $(HDRS)
 
-cmd.c cmd.h: cmd.tcl bk.sh $(filter bkd_%,$(SRCS))
+# One interpreter writes both files. Serialize generation in parallel builds.
+cmd.h: cmd.tcl bk.sh $(filter bkd_%,$(SRCS))
 	$(if $(Q),@echo Building $@,)
-	$(Q)tclsh cmd.tcl || (rm -f cmd.c cmd.h; exit 1)
+	$(Q)"$(TCLSH)" cmd.tcl || (rm -f cmd.c cmd.h; exit 1)
+
+cmd.c: cmd.h
+	$(Q)test -f $@ || { "$(TCLSH)" cmd.tcl || { rm -f cmd.c cmd.h; exit 1; }; }
 
 # This parses slib.c and extracts the meta-data keywords expanded
 # by kw2val() and passes them to gperf to generate hash lookup code.
 slib.o:	kw2val_lookup.c
 kw2val_lookup.c: slib.c kw2val.tcl
 	$(if $(Q),@echo Building $@,)
-	$(Q)tclsh kw2val.tcl slib.c || (rm -f kw2val_lookup.c; exit 1)
+	$(Q)"$(TCLSH)" kw2val.tcl slib.c || (rm -f kw2val_lookup.c; exit 1)
 
 check-syntax:
 	$(CC) $(CFLAGS) $(CPPFLAGS) -c -S ${CHK_SOURCES} -o /dev/null

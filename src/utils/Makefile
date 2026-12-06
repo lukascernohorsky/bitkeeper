@@ -19,8 +19,9 @@ BK=../bk
 .SCCS_GET:
 	$(BK) get -q $@
 
-OSTYPE  := $(shell bash -c 'echo $$OSTYPE')
-ifeq "$(OSTYPE)" "msys"
+include ../host.mk
+
+ifneq ($(BK_WINDOWS),)
         SYS=win32
 	EXE=.exe
 	EXT=-setup.exe
@@ -76,7 +77,7 @@ all image: $(BINDIR)/bk$(EXE) $(IMAGE)
 $(IMAGE): $(MANIFEST) $(EXTRACT_OBJ) $(SYSTEM_OBJS) $(IMAGEDEPS)
 	$(LD) $(LDFLAGS) extractor.o $(SYSTEM_OBJS) _data.o \
 	    $(RESOURCES) $(PROGRESS) -o $@ $(WINAPP) $(LIBS)
-ifeq ("$(OSTYPE)","msys")
+ifneq ($(BK_WINDOWS),)
 	@echo Building Windows Console Image
 	$(LD) $(LDFLAGS) extractor-console.o $(SYSTEM_OBJS) _data.o \
 	    $(RESOURCES) -o $(CONSOLE_IMAGE) $(LIBS)

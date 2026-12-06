@@ -141,6 +141,5 @@ else	echo "c:/build /build" > $D/etc/fstab
 fi
 
 echo PS1=\'BUILD \\W \\$ \' >> $D/etc/profile
-cp $D/bin/sh.exe $D/bin/bash.exe
 
 mv $BUILD/HASH.want $D/HASH

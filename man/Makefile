@@ -1,19 +1,21 @@
+include ../src/host.mk
+
 FILES=man1/*.1
-VER=`./bkver.tcl`
+VER=$$("$(TCLSH)" ./bkver.tcl)
 BK=../src/bk
 SOELIM?=$(shell command -v soelim)
 
 PS:
-	@make get
+	@$(MAKE) get
 	cat $(FILES) | grep -v bk-macros > ALL
 	groff -man bk-macros -d BKVER=$(VER) ALL > PS
 
 PS2:
-	@make PS
+	@$(MAKE) PS
 	a2ps -r -2 -o PS2 < PS
 
 PS4:
-	@make PS
+	@$(MAKE) PS
 	a2ps -4 -o PS4 < PS
 
 get:
@@ -43,7 +45,7 @@ install: manball
 
 dist:
 	@rm -f PS PS2
-	@make manball PS PS2
+	@$(MAKE) manball PS PS2
 	tar czf /home/lm/ht/bitkeeper/bk-manpages.tgz bk-man
 	cp PS /home/lm/ht/bitkeeper/bk-manpages.ps
 	ps2pdf PS /home/lm/ht/bitkeeper/bk-manpages.pdf
