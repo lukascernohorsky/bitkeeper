@@ -390,6 +390,7 @@ proc citool::setPreview {text {isDiff 0}} {
         }
     }
     $preview configure -state disabled
+    searchResetPreview
 }
 
 proc citool::notice {text} {
@@ -649,7 +650,9 @@ proc citool::move {step} {
 proc citool::focusComments {window} {
     variable editor
     variable preview
-    if {$window ne $editor && $window ne $preview} { focus $editor }
+    if {$window eq [focus] && $window ni [list $editor $preview $::_bk(w_searchBar).e]} {
+        focus $editor
+    }
 }
 
 proc citool::saveDrafts {} {
@@ -1057,6 +1060,7 @@ proc citool::gui {} {
     ttk::label .citool.status -anchor w
     pack .citool.panes -fill both -expand 1
     pack .citool.status -fill x -padx 5
+    bk_initSearch .citool $preview .citool.status
     grid $tree .citool.upper.scroll -sticky nsew
     grid .citool.upper.comments -row 1 -column 0 -columnspan 2 -sticky nsew
     grid $buttons -row 0 -column 2 -rowspan 2 -sticky ne -padx 5
