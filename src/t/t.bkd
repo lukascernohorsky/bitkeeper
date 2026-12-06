@@ -128,13 +128,12 @@ echo OK
 
 echo $N Make sure that the log was auto-rotated .....................$NL
 # rotate threshold is defined in bk.c
-cat > "$HERE/test.tcl" <<EOF
-set FILE [open ">$HERE/LOG" w]
-seek $FILE [expr {100*1024*1024}]
-puts $FILE "AAAA"
-close $FILE
-EOF
-bk tclsh "$HERE/test.tcl"
+tcl_eval '
+	set log [open [lindex $argv 0] w]
+	seek $log [expr {100 * 1024 * 1024}]
+	puts $log "AAAA"
+	close $log
+' "$HERE/LOG" || fail
 # Do something, trigger the auto-rotate
 bk changes bk://localhost:$P > /dev/null || fail
 test -f "$HERE/LOG.old" || fail LOG.old missing
@@ -325,9 +324,9 @@ echo OK
 
 echo $N "check when server can't write to BitKeeper/tmp"...............$NL
 bk unpull $Q -f|| fail
-chmod -w "$HERE/project/BitKeeper/tmp"
+chmod a-w "$HERE/project/BitKeeper/tmp"
 bk pull $Q bk://localhost:$P/ || fail
-chmod +w "$HERE/project/BitKeeper/tmp"
+chmod u+w "$HERE/project/BitKeeper/tmp"
 echo OK
 
 echo $N check http clone from bkd ...................................$NL
@@ -473,9 +472,8 @@ bk clone $Q "bk://localhost:$P" "$HERE/copy3" || {
 	fail "bk clone bk://localhost:$P should have succeeded, but failed"
 }
 # Make sure we can't clone from $HOSTNAME
-HOST=`bk gethost -r`
-IP=`bk gethost -nr`
-if [ $IP != "127.0.0.1" ]
+HOST=$(bk gethost -r)
+if IP=$(bk gethost -nr 2>/dev/null) && [ -n "$IP" ] && [ "$IP" != 127.0.0.1 ]
 then
 	bk clone $Q "bk://$HOST:$P" "$HERE/copy4" 2> ERR && {
 		fail "bk clone bk://$HOST:$P should have failed, but succeeded"

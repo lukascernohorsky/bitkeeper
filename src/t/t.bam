@@ -369,6 +369,8 @@ cd someclient || {
 	bk _kill bk://localhost:$P
 	fail failed no copy
 }
+# Keep the fixture on loopback even if the system hostname is not resolvable.
+bk parent -qns "bk://localhost:$P/servmaster" || fail
 echo foo > binfile
 bk new $Q -b binfile || fail
 bk commit $Q -ybinfile || fail

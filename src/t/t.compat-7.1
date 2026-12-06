@@ -21,12 +21,13 @@ OLDBK=/build/bitkeeper-$OLDVER
 _BK_FSTYPE=nfs
 export _BK_FSTYPE
 
-# kill any uniq_server that may be running out of ~/.bk
-BK_DOTBK="$HOME/.bk" bk uniq_server $Q --dir="$HOME/.bk/bk-keys-db/`bk gethost -r`" --quit
-
 echo $N Check bitkeeper 7.1 installation ............................$NL
 
 if [ -n "$BK_DEV_SKIPTEST" ]; then echo skipped; exit 0; fi
+
+# kill any uniq_server that may be running out of ~/.bk
+BK_DOTBK="$HOME/.bk" bk uniq_server $Q --dir="$HOME/.bk/bk-keys-db/`bk gethost -r`" --quit
+
 # Skip this test for Windows VISTA
 test -d $OLDBK || {
 	case $(uname -s) in

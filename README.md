@@ -101,8 +101,9 @@ about Windows builds.
 ## Testing BitKeeper
 
 An extensive regression suite is found in `src/t` and can be run using
-the doit script in that directory.  The test harness can be run in
-parallel using multiple cores like so:
+the doit script in that directory. Run it from a non-root account and
+give the test machine a resolvable, fully qualified hostname. The test
+harness can run in parallel using multiple cores:
 
 	cd src
 	make p
