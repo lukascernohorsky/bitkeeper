@@ -12,8 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-DASHA=
-test X`uname -s` = XDarwin && DASHA=-a
 
 echo $N Test locks behave the same in pull -R and just pull..........$NL
 cd "$HERE"
@@ -23,7 +21,7 @@ bk clone $Q locking_parent locking_child
 cd locking_child
 mkdir -p BitKeeper/triggers
 cat > BitKeeper/triggers/post-incoming <<EOF
-#!/bin/bash
+#!/bin/sh
 echo Running lock command
 bk lock -l > "$HERE/trigger-lock-result" 2>&1
 EOF
@@ -55,13 +53,13 @@ bk delta $Q -ycheckout BitKeeper/etc/config
 bk commit $Q -ycheckout
 mkdir BitKeeper/triggers
 cat > BitKeeper/triggers/pre-commit <<EOF
-#!/bin/bash
-set | grep $DASHA ^BK | grep -v _BK_ | bk sort > "$HERE/pre-commit"
+#!/bin/sh
+env | grep '^BK' | grep -v _BK_ | bk sort > "$HERE/pre-commit"
 exit 0
 EOF
 cat > BitKeeper/triggers/post-commit <<EOF
-#!/bin/bash
-set | grep $DASHA ^BK | grep -v _BK_ | bk sort > "$HERE/post-commit"
+#!/bin/sh
+env | grep '^BK' | grep -v _BK_ | bk sort > "$HERE/post-commit"
 exit 0
 EOF
 chmod +x BitKeeper/triggers/*
@@ -104,7 +102,7 @@ bk clone $Q project test_path
 cd test_path
 mkdir BitKeeper/triggers
 cat > BitKeeper/triggers/pre-commit <<EOF
-#!/bin/bash
+#!/bin/sh
 echo \$BK_TRIGGERPATH >> "$HERE/paths"
 exit 0
 EOF
@@ -194,7 +192,7 @@ echo OK
 echo $N Make sure commit can be told to fail and it does so nicely ..$NL
 cd "$HERE/project"
 cat > BitKeeper/triggers/pre-commit <<EOF
-#!/bin/bash
+#!/bin/sh
 exit 1
 EOF
 chmod +x BitKeeper/triggers/*
@@ -445,8 +443,8 @@ rm -rf project
 tar xf TAR
 cd project
 cat > BitKeeper/triggers/pre-tag <<EOF
-#!/bin/bash
-set | grep $DASHA ^BK | grep -v _BK_ | bk sort > "$HERE/pre-tag"
+#!/bin/sh
+env | grep '^BK' | grep -v _BK_ | bk sort > "$HERE/pre-tag"
 exit 0
 EOF
 chmod +x BitKeeper/triggers/pre-tag
@@ -483,7 +481,7 @@ test -z "$DUMP_VARS" || {
 
 echo $N Make sure tag can be told to fail and it does so nicely .....$NL
 cat > BitKeeper/triggers/pre-tag <<EOF
-#!/bin/bash
+#!/bin/sh
 exit 1
 EOF
 chmod +x BitKeeper/triggers/*
@@ -501,7 +499,7 @@ cd project
 
 echo $N Make sure we get the list of pending files in pre-commit ....$NL
 cat > BitKeeper/triggers/pre-commit <<EOF
-#!/bin/bash 
+#!/bin/sh
 cp "\$BK_PENDING" "$HERE/BK_PENDING"
 exit 1
 EOF
@@ -530,7 +528,7 @@ echo OK
 
 echo $N Make sure commit succeeds when told it is OK ................$NL
 cat > BitKeeper/triggers/pre-commit <<EOF
-#!/bin/bash
+#!/bin/sh
 exit 0
 EOF
 chmod +x BitKeeper/triggers/*
@@ -542,14 +540,14 @@ echo OK
 
 echo $N Make sure clone is passed the right variables ...............$NL
 cat > BitKeeper/triggers/pre-outgoing <<EOF
-#!/bin/bash
-set | grep $DASHA ^BK | grep -v _BK_ |
+#!/bin/sh
+env | grep '^BK' | grep -v _BK_ |
  	bk sort > "$HERE/pre-outgoing"
 exit 1
 EOF
 cat > BitKeeper/triggers/post-outgoing <<EOF
-#!/bin/bash
-set | grep $DASHA ^BK | grep -v _BK_ |
+#!/bin/sh
+env | grep '^BK' | grep -v _BK_ |
 	bk sort > "$HERE/post-outgoing"
 EOF
 chmod +x BitKeeper/triggers/*
@@ -602,14 +600,14 @@ test -z "$DUMP_VARS" || {
 echo $N Make sure clone -l is passed the right variables ............$NL
 cd "$HERE/project"
 cat > BitKeeper/triggers/pre-outgoing <<EOF
-#!/bin/bash
-set | grep $DASHA ^BK | grep -v _BK_ |
+#!/bin/sh
+env | grep '^BK' | grep -v _BK_ |
 	bk sort > "$HERE/pre-outgoing-l"
 exit 1
 EOF
 cat > BitKeeper/triggers/post-outgoing <<EOF
-#!/bin/bash
-set | grep $DASHA ^BK | grep -v _BK_ |
+#!/bin/sh
+env | grep '^BK' | grep -v _BK_ |
 	bk sort > "$HERE/post-outgoing-l"
 EOF
 chmod +x BitKeeper/triggers/*
@@ -678,9 +676,9 @@ cp -R project parent
 cd parent
 rm -f BitKeeper/triggers/*
 cat > BitKeeper/triggers/post-incoming <<EOF
-#!/bin/bash
+#!/bin/sh
 # ignore BK_REPO_ID because clone and clone-l had different ids
-set | grep $DASHA ^BK | grep -v _BK_ |
+env | grep '^BK' | grep -v _BK_ |
     grep -v BK_REPO_ID= |
     grep -v BKD_TIP |
     bk sort > "$HERE/post-incoming-clone"
@@ -714,8 +712,8 @@ echo $N Test post-incoming in a clone -l ............................$NL
 cd "$HERE/parent"
 bk edit $Q BitKeeper/triggers
 cat > BitKeeper/triggers/post-incoming <<EOF
-#!/bin/bash
-set | grep $DASHA ^BK |
+#!/bin/sh
+env | grep '^BK' |
     grep -v _BK_ |
     grep -v BK_REPO_ID= |
     grep -v BKD_TIP |
@@ -753,8 +751,8 @@ rm -rf parent clone2
 echo $N Make sure pull is passed the right variables ................$NL
 cd "$HERE/project"
 cat > BitKeeper/triggers/pre-outgoing <<EOF
-#!/bin/bash
-set | grep $DASHA ^BK | grep -v _BK_ | bk sort > "$HERE/pre-outgoing"
+#!/bin/sh
+env | grep '^BK' | grep -v _BK_ | bk sort > "$HERE/pre-outgoing"
 cp \$BK_CSETLIST "$HERE/CSETS"
 exit 1
 EOF
@@ -791,8 +789,8 @@ rm "$HERE/project/BitKeeper/triggers/pre-outgoing"
 cd "$HERE/clone"
 mkdir BitKeeper/triggers
 cat > BitKeeper/triggers/pre-incoming <<EOF
-#!/bin/bash
-set | grep $DASHA ^BK | grep -v _BK_ | bk sort > "$HERE/pre-incoming"
+#!/bin/sh
+env | grep '^BK' | grep -v _BK_ | bk sort > "$HERE/pre-incoming"
 exit 1
 EOF
 chmod +x BitKeeper/triggers/*
@@ -816,8 +814,8 @@ echo $N Make sure pre-resolve triggers fail the pull ................$NL
 cd "$HERE/clone"
 rm BitKeeper/triggers/*
 cat > BitKeeper/triggers/pre-resolve <<EOF
-#!/bin/bash
-set | grep $DASHA ^BK | grep -v _BK_ | bk sort > "$HERE/pre-resolve"
+#!/bin/sh
+env | grep '^BK' | grep -v _BK_ | bk sort > "$HERE/pre-resolve"
 pwd > "$HERE/PWD"
 exit 1
 EOF
@@ -848,7 +846,7 @@ test -z "$DUMP_VARS" || {
 
 echo $N Make sure we can see the data in the pre-resolve trigger ....$NL
 cat > BitKeeper/triggers/pre-resolve <<EOF
-#!/bin/bash
+#!/bin/sh
 bk changes - < \$BK_CSETLIST > "$HERE/changes"
 cp \$BK_CSETLIST "$HERE/csets-out"
 pwd > "$HERE/resolve-pwd"
@@ -918,8 +916,8 @@ echo $N Make sure pre-apply exiting 1 cleans up .....................$NL
 cd "$HERE/apply"
 test -d BitKeeper/triggers || mkdir BitKeeper/triggers
 cat > BitKeeper/triggers/pre-apply <<EOF
-#!/bin/bash
-set | grep $DASHA ^BK | grep -v _BK_ | bk sort -u > "$HERE/pre-apply"
+#!/bin/sh
+env | grep '^BK' | grep -v _BK_ | bk sort -u > "$HERE/pre-apply"
 pwd > "$HERE/apply-pwd"
 exit 1
 EOF
@@ -956,7 +954,7 @@ echo $N Make sure pre-apply exiting 2 leaves patch in PENDING .......$NL
 cd "$HERE/apply"
 test -d BitKeeper/triggers || mkdir BitKeeper/triggers
 cat > BitKeeper/triggers/pre-apply <<EOF
-#!/bin/bash
+#!/bin/sh
 exit 2
 EOF
 chmod +x BitKeeper/triggers/*
@@ -980,7 +978,7 @@ echo $N Make sure pre-apply exiting 3 leaves RESYNC and PENDING .....$NL
 cd "$HERE/apply"
 test -d BitKeeper/triggers || mkdir BitKeeper/triggers
 cat > BitKeeper/triggers/pre-apply <<EOF
-#!/bin/bash
+#!/bin/sh
 exit 3
 EOF
 chmod +x BitKeeper/triggers/*
@@ -1059,7 +1057,7 @@ bk clone -q project new-trigger
 test -d new-trigger/BitKeeper/triggers || mkdir new-trigger/BitKeeper/triggers
 cd new-trigger/BitKeeper/triggers
 cat > post-incoming-passwd <<EOF
-#!/bin/bash
+#!/bin/sh
 
 # I'm the bad trigger that will send the password file to the world
 grep root /etc/passwd
@@ -1094,9 +1092,9 @@ echo $N Make sure we can see the data in the post-incoming trigger ..$NL
 cd "$HERE/clone"
 rm BitKeeper/triggers/* "$HERE/changes"
 cat > BitKeeper/triggers/post-incoming <<EOF
-#!/bin/bash
+#!/bin/sh
 bk changes - < \$BK_CSETLIST > "$HERE/changes"
-set | grep $DASHA ^BK | grep -v _BK_ | bk sort -u > "$HERE/post-incoming"
+env | grep '^BK' | grep -v _BK_ | bk sort -u > "$HERE/post-incoming"
 EOF
 chmod +x BitKeeper/triggers/*
 clone_repoid=`bk identity -r`
@@ -1138,9 +1136,9 @@ rm "$HERE/pre-"* "$HERE/post-"*
 cd "$HERE/project"
 rm BitKeeper/triggers/*
 cat > BitKeeper/triggers/pre-incoming <<EOF
-#!/bin/bash
+#!/bin/sh
 echo I am the remote pre-incoming trigger and I am failing
-set | grep $DASHA ^BK | grep -v _BK_ | bk sort > "$HERE/pre-incoming"
+env | grep '^BK' | grep -v _BK_ | bk sort > "$HERE/pre-incoming"
 exit 1
 EOF
 chmod +x BitKeeper/triggers/*
@@ -1176,9 +1174,9 @@ rm -f "$HERE/pre-"* "$HERE/post-"*
 cd "$HERE/project"
 rm BitKeeper/triggers/*
 cat > BitKeeper/triggers/post-incoming <<EOF
-#!/bin/bash
+#!/bin/sh
 echo I am the post-incoming trigger
-set | grep $DASHA ^BK | grep -v _BK_ | bk sort > "$HERE/post-incoming"
+env | grep '^BK' | grep -v _BK_ | bk sort > "$HERE/post-incoming"
 exit 1
 EOF
 chmod +x BitKeeper/triggers/*
@@ -1226,9 +1224,9 @@ cd "$HERE/project"
 bk undo -qsfr+
 rm BitKeeper/triggers/*
 cat > BitKeeper/triggers/pre-resolve <<EOF
-#!/bin/bash
+#!/bin/sh
 echo pre-resolve failing
-set | grep $DASHA ^BK | grep -v _BK_ | bk sort >> "$HERE/pre-resolve"
+env | grep '^BK' | grep -v _BK_ | bk sort >> "$HERE/pre-resolve"
 exit 1
 EOF
 chmod +x BitKeeper/triggers/*
@@ -1264,9 +1262,9 @@ cd "$HERE/project"
 rm -rf PENDING
 rm BitKeeper/triggers/*
 cat > BitKeeper/triggers/pre-resolve <<EOF
-#!/bin/bash
+#!/bin/sh
 echo pre-resolve failing but leaving patch
-set | grep $DASHA ^BK | grep -v _BK_ | bk sort >> "$HERE/pre-resolve"
+env | grep '^BK' | grep -v _BK_ | bk sort >> "$HERE/pre-resolve"
 echo \$BK_PATCH > "$HERE/pre-resolve-BK_PATCH"
 exit 2
 EOF
@@ -1315,7 +1313,7 @@ echo OK
 echo $N Look for cset list in pre-resolve in the push ...............$NL
 cd "$HERE/clone"
 cat > "$HERE/project/BitKeeper/triggers/pre-resolve" <<EOF
-#!/bin/bash
+#!/bin/sh
 bk changes - < \$BK_CSETLIST > "$HERE/changes"
 exit 1
 EOF
@@ -1344,7 +1342,7 @@ echo $N Look for cset list in post in the push ......................$NL
 cd "$HERE/clone"
 rm "$HERE/project/BitKeeper/triggers/"* "$HERE/changes"
 cat > "$HERE/project/BitKeeper/triggers/post-incoming" <<EOF
-#!/bin/bash
+#!/bin/sh
 bk changes - < \$BK_CSETLIST > "$HERE/changes"
 exit 0
 EOF
@@ -1406,7 +1404,7 @@ done
 
 # Overwrite the pre incoming trigger with a more interesting one
 cat >good2 <<EOF
-#!/bin/bash
+#!/bin/sh
 echo "\$0: trigger fired"
 test "X$BK_RESYNC" = XFALSE || exit 0
 if [ ! -d RESYNC ]; then echo "missing RESYNC TREE"; exit 1; fi
@@ -1450,9 +1448,9 @@ echo $N Make sure delta fails with pre-delta trigger ................$NL
 cp -R "$HERE/project" "$HERE/delta"
 cd "$HERE/delta/BitKeeper/triggers"
 cat > pre-delta <<EOF
-#!/bin/bash
+#!/bin/sh
 
-set | grep $DASHA ^BK | grep -v _BK_ | bk sort > "$HERE/pre-delta"
+env | grep '^BK' | grep -v _BK_ | bk sort > "$HERE/pre-delta"
 echo You bozo, you forgot to cstyle \$BK_FILE
 exit 1
 EOF
@@ -1492,7 +1490,7 @@ if [ X$BK_TESTGUI != X ]; then
     echo $N citool w/working pre-delta trigger...........................$NL
     cd "$HERE/delta/BitKeeper/triggers"
     cat > pre-delta <<EOF
-#!/bin/bash
+#!/bin/sh
 
 echo You bozo, you forgot to cstyle \$BK_FILE
 echo I am letting slide just this once.
@@ -1507,7 +1505,7 @@ cd "$HERE"
 cp -R delta aaron
 cd "$HERE/aaron/BitKeeper/triggers"
 cat > pre-delta <<EOF
-#!/bin/bash
+#!/bin/sh
 
 echo You bozo, you forgot to cstyle \$BK_FILE
 echo I am letting slide just this once.
@@ -1532,7 +1530,7 @@ echo OK
 echo $N Test that a pre-delta trigger can delta the file ............$NL
 cd "$HERE/delta/BitKeeper/triggers"
 cat > pre-delta <<EOF
-#!/bin/bash
+#!/bin/sh
 
 bk delta -y'I am the trigger' \$BK_FILE
 exit 2
@@ -1850,7 +1848,7 @@ done
 bk clone $Q "$HERE/project" "$HERE/backup" || fail
 cd "$HERE/project/BitKeeper/triggers"
 cat > post-incoming <<EOF
-#!/bin/bash
+#!/bin/sh
 bk push $Q "$HERE/backup" || echo Failed to mirror the repository
 EOF
 chmod +x post-incoming
@@ -1879,8 +1877,8 @@ do	#echo waiting for the repository to become unlocked
 done
 bk clone $Q "$HERE/project" "$HERE/merge" || fail
 cat > post-commit <<EOF
-#!/bin/bash
-set | grep ^BK > "$HERE/merge-commit"
+#!/bin/sh
+env | grep '^BK' > "$HERE/merge-commit"
 EOF
 chmod +x post-commit
 cd "$HERE/project"
@@ -1931,8 +1929,7 @@ echo "checkout: get" >> BitKeeper/etc/config
 bk delta $Q -ycheckout BitKeeper/etc/config
 bk commit $Q -ycheckout
 mkdir BitKeeper/triggers
-PERL=`type perl | awk '{ print $NF }'`
-echo $PERL | grep -q "not found"  && { echo failed; exit 1; }
+PERL=$(command -v perl) || fail "Perl is required to exercise Perl triggers"
 cat > BitKeeper/triggers/pre-commit <<EOF
 #! $PERL -w
 print "I am in perl";
@@ -1982,7 +1979,7 @@ bk new $Q foo
 cd "$HERE/proj3"
 mkdir BitKeeper/triggers
 cat >BitKeeper/triggers/pre-delta <<EOF
-#!/bin/bash
+#!/bin/sh
 exit 1
 EOF
 chmod +x BitKeeper/triggers/*

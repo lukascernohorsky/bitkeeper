@@ -56,7 +56,7 @@ echo "Make sure fm3tool comes up and shows the 1.1.1.1 conflict on the"
 echo "left and the 1.2 part on the right.  Type CTRL-Q to quit."
 echo "================================================================="
 bk conflicts -f file > /dev/null
-read
+read -r _answer
 echo OK
 
 echon Testing -d option to conflicts command ......................

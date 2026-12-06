@@ -54,18 +54,10 @@ echo OK
 fi
 
 echo $N Test that PCRE is working....................................$NL
-cat <<EOF > pcre.l
-void main()
-{
-	string s[] = split(/x/, "axbxc");
-	if (defined(s[0])) {
-		printf("PCRE is working.\n");
-	} else {
-		printf("PCRE not present.\n");
-	}
-}
-EOF
-bk _tclsh pcre.l 2>ERR >GOT
-echo "PCRE is working." >WANT
+commercial pcre
+printf '%s\n' 'prefix42' 'prefix4x' > input
+bk new $Q input || fail
+bk grep '(?<=prefix)\d{2}$' input > GOT || fail
+printf '%s\n' 'prefix42' > WANT
 cmpfiles WANT GOT
 echo OK

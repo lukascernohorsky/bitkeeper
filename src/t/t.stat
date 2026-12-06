@@ -117,7 +117,7 @@ if {![regexp {^(\d+)\S+ (\d+)} $line6 -> mtime atime]} {error "Expected mtime/at
 if {abs($mtime - $now) >= 1000} {error "wrong f3 mtime"}
 if {abs($atime - $now) >= 90000} {error "wrong f3 atime"}
 EOF
-bk _stattest | tclsh test.tcl || fail
+bk _stattest | bk tclsh test.tcl || fail
 echo OK
 
 echo $N Test stat and lstat for doing what we would expect ..........$NL

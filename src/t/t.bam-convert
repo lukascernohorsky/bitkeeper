@@ -20,7 +20,7 @@ echo 'BAM: off!' >> BitKeeper/etc/config
 
 echo $N Trying to check in some binary data .........................$NL
 cp "$BIN1" data
-tclsh -c "set buf [read stdin 10240]; puts -nonewline stdout $buf" < data > data2
+dd bs=10240 count=1 2>/dev/null < data > data2
 chmod u+w data data2
 touch zero
 printf "x" > one

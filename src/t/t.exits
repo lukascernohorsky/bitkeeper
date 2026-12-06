@@ -18,7 +18,7 @@ echo foo > foo
 bk new $Q foo
 echo bar > bar
 bk new $Q bar
-tclsh -c "puts -nonewline \"bin\\u0000ary\\nda\\u0000ta\\n\"" > bin
+tcl_eval 'puts -nonewline "bin\u0000ary\nda\u0000ta\n"' > bin
 bk new $Q bin
 bk get $Q foo bar bin
 echo OK

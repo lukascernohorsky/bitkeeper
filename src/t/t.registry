@@ -21,7 +21,7 @@ REGKEY="HKEY_LOCAL_MACHINE\\Software\\BitMover\\Regressions"
 echo $N Set and get a key in the registry............................$NL
 bk _registry set $REGKEY test foo
 val=`bk _registry get $REGKEY test`
-test x"$val" == xfoo || {
+test "$val" = foo || {
 	echo failed
 	echo $val
 	exit 1

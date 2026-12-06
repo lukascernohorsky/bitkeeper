@@ -139,10 +139,10 @@ commercial proj3
 BK="`bk bin`/bk"
 test $PLATFORM = WIN32 && BK=${BK}.exe
 DATA="$HERE"/data
-tclsh -c "set buf [read stdin 81920]; puts -nonewline stdout $buf" < $BK > "$DATA"
+dd bs=81920 count=1 2>/dev/null < "$BK" > "$DATA"
 cp "$DATA" data
 bk new $Q data || fail
-tclsh -c "puts -nonewline \"Hi there\\u0000\\n\"" > small
+tcl_eval 'puts -nonewline "Hi there\u0000\n"' > small
 BK_CONFIG='BAM:1k!' bk new $Q small
 test -d BitKeeper/BAM || fail
 bk edit $Q data

@@ -28,7 +28,7 @@ bk bam server $Q . || fail
 BK="`bk bin`/bk"
 test $PLATFORM = WIN32 && BK=${BK}.exe
 DATA="$HERE"/data
-tclsh -c "set buf [read stdin 81920]; puts -nonewline stdout $buf" < $BK > "$DATA"
+dd bs=81920 count=1 2>/dev/null < "$BK" > "$DATA"
 cp "$DATA" data
 bk new $Q data || fail
 test -d BitKeeper/BAM || fail

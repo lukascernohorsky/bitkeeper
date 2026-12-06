@@ -17,7 +17,7 @@
 # for a stand-alone repo, give no component names
 # for a product, include $PRODUCT
 chkoutput() {
-	msg=`tclsh "$HERE/chkoutput.tcl" $*`
+	msg=$(bk tclsh "$HERE/chkoutput.tcl" "$@") || fail
 }
 
 BK_NO_HARDLINK_CLONE=1
@@ -60,13 +60,13 @@ chkpasses100() {
 
 # Check that there are exactly $2 full progress bars in the file $1.
 chknumbars() {
-	msg=`tclsh "$HERE/chknumbars.tcl" $*`
+	msg=$(bk tclsh "$HERE/chknumbars.tcl" "$@") || fail
 }
 
 # Check that there are exactly $2 blank lines in the file $1.
 # This checks that we didn't inject an extraneous newline.
 chkblanks() {
-	msg=`tclsh "$HERE/chkblanks.tcl" $*`
+	msg=$(bk tclsh "$HERE/chkblanks.tcl" "$@") || fail
 }
 
 # Create a new file and commit to repo.
@@ -572,7 +572,7 @@ mkdir -p triggers
 cd triggers
 for i in pre-apply pre-outgoing pre-incoming pre-resolve; do
 	cat <<EOF >$i
-#!/bin/bash
+#!/bin/sh
 echo $i; exit 0
 EOF
 	chmod +x $i
@@ -1986,7 +1986,7 @@ mkdir -p triggers
 cd triggers
 for i in pre-apply pre-outgoing pre-incoming pre-resolve; do
 	cat <<EOF >$i
-#!/bin/bash
+#!/bin/sh
 echo $i; exit 0
 EOF
 	chmod +x $i
@@ -1997,7 +1997,7 @@ mkdir -p triggers
 cd triggers
 for i in pre-apply pre-outgoing pre-incoming pre-resolve; do
 	cat <<EOF >$i
-#!/bin/bash
+#!/bin/sh
 echo $i-comp1; exit 0
 EOF
 	chmod +x $i
@@ -2008,7 +2008,7 @@ mkdir -p triggers
 cd triggers
 for i in pre-apply pre-outgoing pre-incoming pre-resolve; do
 	cat <<EOF >$i
-#!/bin/bash
+#!/bin/sh
 echo $i-comp2; exit 0
 EOF
 	chmod +x $i
@@ -2019,7 +2019,7 @@ mkdir -p triggers
 cd triggers
 for i in pre-apply pre-outgoing pre-incoming pre-resolve; do
 	cat <<EOF >$i
-#!/bin/bash
+#!/bin/sh
 echo $i-comp3; exit 0
 EOF
 	chmod +x $i
