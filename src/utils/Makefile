@@ -34,7 +34,6 @@ ifneq ($(BK_WINDOWS),)
 	WINAPP=-mwindows
 	SO=so
 	DARWIN=NO
-	BKGUI=$(BINDIR)/gui/bin/bkgui$(EXE)
 	EXTRACT_OBJ=extractor.o extractor-console.o
 	MANIFEST=installer.manifest
 	CONSOLE_IMAGE=$(IMGBASE)-console$(EXT)
@@ -50,13 +49,10 @@ else
 	PROGRESS=
 	WINAPP=
 	SO=dll
-	BKGUI=$(BINDIR)/gui/bin/bkgui$(EXE)
 	DARWIN=NO
-	ifeq "$(shell uname)" "Darwin"
+	ifeq ($(BK_HOST_OS),Darwin)
 		SO=dylib
-		BKGUI=$(BINDIR)/gui/bin/BitKeeper.app/Contents/MacOS/BitKeeper
 		DARWIN=YES
-		DEEP=$(shell test `uname -r | awk -F. '{print $$1}'` -gt 10 && echo --deep)
 	endif
 	EXTRACT_OBJ=extractor.o
 	MANIFEST=
@@ -83,7 +79,8 @@ ifneq ($(BK_WINDOWS),)
 	    $(RESOURCES) -o $(CONSOLE_IMAGE) $(LIBS)
 endif
 	@$(RM) -f _data.o
-	@if [ $(DARWIN) = YES ] ; \
+	@if [ "$(DARWIN)" = YES ] && \
+	    [ -x "$(BINDIR)/gui/bin/BitKeeper.app/Contents/MacOS/BitKeeper" ] ; \
 	then \
 		echo Creating Mac OS X installer package ; \
 		echo version will be "$(VERS_NO)" ; \
@@ -115,7 +112,7 @@ _data.o: sfio$(EXE) munge$(EXE) zz$(EXE) sfioball.zz
 	@./munge sfio.zz sfioball.zz
 	@$(RM) -f sfio.zz sfioball.zz
 
-sfioball.zz: installtool $(BINDIR) $(BKGUI) zz$(EXE)
+sfioball.zz: installtool $(BINDIR) zz$(EXE)
 	@echo Creating sfioball.zz from BK in $(BINDIR) ...
 	@cp installtool $(BINDIR)/gui/lib/installtool
 	@(cd $(BINDIR)/.. && find `basename $(BINDIR)` -type f | \

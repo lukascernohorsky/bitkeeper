@@ -23,17 +23,19 @@ then
 	then
 		cat bkvers.txt
 	else
+		# A source build still needs a timestamp for protocol compatibility.
+		stamp=$(date -u '+%Y%m%d%H%M%S %s') || exit 1
 		cat <<EOF
 @VERS
 none
 @UTC
-19700101010101
+${stamp% *}
 @TIME
-0
+${stamp#* }
 @TAG
 none
 EOF
-fi
+	fi
 
 else
 	echo @VERS
