@@ -12,57 +12,34 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# restore -- test restore command functionality
-
-echo $N Test restore help and usage ...................................$NL
-# Test help output
-bk restore --help > GOT 2>&1
-# Should contain usage information
-grep -q "usage:" GOT || fail -f GOT
-grep -q "restore" GOT || fail -f GOT
+echo $N Reject a missing or invalid restore archive ..................$NL
+commercial project
+bk restore "$HERE/missing.backup" > ERR 2>&1 && fail unexpected success
+grep -q 'restore: unable read backup' ERR || fail -f ERR
+printf '%s\n' 'invalid archive' > "$HERE/invalid.backup"
+bk restore "$HERE/invalid.backup" > ERR 2>&1 && fail unexpected success
+test -s ERR || fail missing diagnostic
 echo OK
 
-echo $N Test restore command recognition ..............................$NL
-# Test that restore command is recognized
-bk restore --help > /dev/null 2>&1 || fail
+echo $N Restore a file history from a valid sfio archive .............$NL
+echo 'original content' > sample
+bk new $Q sample || fail
+bk commit $Q -y'add sample' || fail
+printf '%s\n' SCCS/s.sample | bk sfio -omq > "$HERE/valid.backup" || fail
+bk _rm SCCS/s.sample || fail
+bk restore "$HERE/valid.backup" > GOT 2>&1 || fail -f GOT
+grep -Fq 'check passed.' GOT || fail -f GOT
+bk get $Q -p sample > GOT || fail
+echo 'original content' > WANT
+cmpfiles WANT GOT
 echo OK
 
-echo $N Test restore with missing backup file .........................$NL
-# Test missing backup file
-bk restore nonexistent.backup 2> ERR && fail
-# Should get error about missing backup
-grep -q "unable to read backup" ERR || fail -f ERR
-echo OK
-
-echo $N Test restore with invalid backup file .........................$NL
-# Create invalid backup file
-echo "invalid backup data" > invalid.backup
-bk restore invalid.backup 2> ERR && fail
-# Should get error about invalid backup
-grep -q "restore_failed" ERR || fail -f ERR
-rm invalid.backup
-echo OK
-
-echo $N Test restore in nested repository ..............................$NL
-nested project
+echo $N Leave a component unchanged when its archive is invalid ......$NL
+cd "$HERE"
+nested nested-project
 cd gcc
-# Test restore in nested component
-bk restore --help > /dev/null 2>&1 || fail
-cd ..
+bk get $Q -p ChangeSet > "$HERE/before" || fail
+bk restore "$HERE/invalid.backup" > ERR 2>&1 && fail unexpected success
+bk get $Q -p ChangeSet > "$HERE/after" || fail
+cmpfiles "$HERE/before" "$HERE/after"
 echo OK
-
-echo $N Test restore with directory instead of file ..................$NL
-# Test with directory
-bk restore . 2> ERR && fail
-# Should get error about invalid backup
-grep -q "unable to read backup" ERR || fail -f ERR
-echo OK
-
-echo $N Test restore options validation ...............................$NL
-# Test that restore doesn't accept options (simple command)
-bk restore -x nonexistent 2> ERR && fail
-# Should get usage error
-grep -q "usage:" ERR || fail -f ERR
-echo OK
-
-echo "All restore tests completed successfully"

@@ -12,64 +12,50 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# rcsparse -- test rcsparse command functionality
-
-echo $N Test rcsparse help and usage ................................$NL
-# Test help output
-bk rcsparse --help > GOT 2>&1
-# Should contain usage information
-grep -q "usage:" GOT || fail -f GOT
-grep -q "rcsparse" GOT || fail -f GOT
+echo $N Reject an invalid rcsparse option and a missing archive ........$NL
+bk rcsparse -J > ERR 2>&1 && fail unexpected success
+grep -q 'bad option -J' ERR || fail -f ERR
+bk rcsparse missing,v > ERR 2>&1 && fail unexpected success
+grep -Fq 'Cannot mmap missing,v' ERR || fail -f ERR
 echo OK
 
-echo $N Test rcsparse with invalid options ..........................$NL
-# Test invalid option
-bk rcsparse -z 2> ERR && fail
-# Should get bad argument error
-grep -q "unknown option" ERR || fail -f ERR
+echo $N Diagnose a path without the RCS archive suffix ...............$NL
+mkdir sample
+bk rcsparse sample > ERR 2>&1
+grep -Fq "Not an RCS file 'sample'" ERR || fail -f ERR
 echo OK
 
-echo $N Test rcsparse command recognition ............................$NL
-# Test that rcsparse command is recognized
-bk rcsparse --help > /dev/null 2>&1 || fail
+echo $N Parse a revision and a tag from an RCS archive ................$NL
+cat > sample,v <<'EOF'
+head 1.1;
+access;
+symbols SAMPLE:1.1;
+locks; strict;
+comment @# @;
+
+1.1
+date 2020.01.01.12.00.00; author tester; state Exp;
+branches;
+next ;
+
+desc
+@sample archive@
+
+1.1
+log
+@initial revision@
+text
+@sample data
+@
+EOF
+bk rcsparse -t sample,v > GOT 2> ERR || fail -f ERR
+grep -q '^SAMPLE ' GOT || fail -f GOT
 echo OK
 
-echo $N Test rcsparse with missing file argument ....................$NL
-# Test missing file argument
-bk rcsparse 2> ERR && fail
-# Should get usage error
-grep -q "usage:" ERR || fail -f ERR
-echo OK
-
-echo $N Test rcsparse with nonexistent file ........................$NL
-# Test with nonexistent file
-bk rcsparse nonexistent.s.cc 2> ERR && fail
-# Should get file not found error
-grep -q "cannot find" ERR || fail -f ERR
-echo OK
-
-echo $N Test rcsparse with directory instead of file ................$NL
-# Test with directory
-bk rcsparse . 2> ERR && fail
-# Should get error about invalid file
-grep -q "cannot find" ERR || fail -f ERR
-echo OK
-
-echo $N Test rcsparse with valid RCS file ............................$NL
+echo $N Read RCS archive names from standard input in a component .....$NL
 nested project
-# Create a test RCS file
-mkdir -p SCCS
-echo "test content" > testfile
-bk new testfile || fail
-# Try rcsparse on the RCS file
-bk rcsparse SCCS/s.testfile > GOT 2>&1 || echo "rcsparse completed"
-echo OK
-
-echo $N Test rcsparse in nested repository ..........................$NL
 cd gcc
-# Test rcsparse in nested component
-bk rcsparse --help > /dev/null 2>&1 || fail
-cd ..
+printf '%s\n' "$HERE/sample,v" > "$HERE/archives"
+bk rcsparse -t - < "$HERE/archives" > GOT 2> ERR || fail -f ERR
+grep -q '^SAMPLE ' GOT || fail -f GOT
 echo OK
-
-echo "All rcsparse tests completed successfully"

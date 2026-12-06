@@ -12,64 +12,48 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# create -- test create command functionality
-
-echo $N Test create help and usage ...................................$NL
-# Test help output
-bk create --help > GOT 2>&1
-# Should contain usage information
-grep -q "usage:" GOT || fail -f GOT
-grep -q "create" GOT || fail -f GOT
+echo $N Reject an invalid option to the SCCS create command ..........$NL
+commercial project
+bk create -J > ERR 2>&1 && fail unexpected success
+grep -q 'bad option -J' ERR || fail -f ERR
 echo OK
 
-echo $N Test create with invalid options .............................$NL
-# Test invalid option
-bk create -z 2> ERR && fail
-# Should get bad argument error
-grep -q "unknown option" ERR || fail -f ERR
+echo $N Reject create when the input file does not exist ..............$NL
+bk create nonexistent > ERR 2>&1 && fail unexpected success
+grep -q 'nonexistent' ERR || fail -f ERR
 echo OK
 
-echo $N Test create command recognition ..............................$NL
-# Test that create command is recognized
-bk create --help > /dev/null 2>&1 || fail
+echo $N Create history and check out the original content ............$NL
+echo source > newfile
+bk create $Q newfile > GOT 2>&1 || fail -f GOT
+echo source > WANT
+cmpfiles WANT newfile
+bk _test -f SCCS/s.newfile || fail missing history
 echo OK
 
-echo $N Test create with missing file argument ......................$NL
-# Test missing file argument
-bk create 2> ERR && fail
-# Should get usage error
-grep -q "usage:" ERR || fail -f ERR
+echo $N Check in a new file with a comment using the supported CLI ...$NL
+echo another > anotherfile
+bk new $Q -u -y'initial comment' anotherfile || fail
+echo another > WANT
+cmpfiles WANT anotherfile
+bk log -r1.1 -nd:C: anotherfile > GOT || fail
+grep -Fxq 'initial comment' GOT || fail -f GOT
 echo OK
 
-echo $N Test create basic functionality ...............................$NL
-nested project
-# Create a new file using create command
-echo "test content" > newfile
-bk create -y"test create" newfile || fail
-# Should create the file successfully
-test -f newfile || fail
+echo $N Reject a second create and leave the existing history intact .$NL
+bk log -nd:REV: newfile > WANT || fail
+bk create $Q newfile > ERR 2>&1 && fail unexpected success
+bk log -nd:REV: newfile > GOT || fail
+cmpfiles WANT GOT
 echo OK
 
-echo $N Test create with comment ......................................$NL
-# Create another file with comment
-echo "another test" > anotherfile
-bk create -y"another test create" anotherfile || fail
-test -f anotherfile || fail
-echo OK
-
-echo $N Test create in nested component ...............................$NL
+echo $N Create a file in a nested component ..........................$NL
+cd "$HERE"
+nested product
 cd gcc
-# Test create in nested component
-echo "component content" > compfile
-bk create -y"component create" compfile || fail
-test -f compfile || fail
-cd ..
+echo component > compfile
+bk create $Q compfile > GOT 2>&1 || fail -f GOT
+echo component > WANT
+cmpfiles WANT compfile
+bk _test -f SCCS/s.compfile || fail missing component history
 echo OK
-
-echo $N Test create with existing file ................................$NL
-# Test create on existing file
-bk create -y"update" newfile || fail
-# Should update the existing file
-echo OK
-
-echo "All create tests completed successfully"

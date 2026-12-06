@@ -12,95 +12,55 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# admin -- test admin command functionality
-
-echo $N Test admin help and usage ...................................$NL
-# Test help output
-bk admin --help > GOT 2>&1
-# Should contain usage information
-grep -q "usage:" GOT || fail -f GOT
-grep -q "admin" GOT || fail -f GOT
+echo $N Check the documented admin synopsis ...........................$NL
+bk help admin > GOT 2>&1 || fail -f GOT
+grep -Fq 'bk admin' GOT || fail -f GOT
 echo OK
 
-echo $N Test admin with invalid options .............................$NL
-# Test invalid option
-bk admin -z 2> ERR && fail
-# Should get bad argument error
-grep -q "unknown option" ERR || fail -f ERR
+echo $N Check invalid admin options and incompatible combinations ...$NL
+commercial project
+bk admin -J > ERR 2>&1 && fail unexpected success
+grep -q 'bad option -J' ERR || fail -f ERR
+bk admin -hz > ERR 2>&1 && fail unexpected success
+grep -q -- '-h option must be alone' ERR || fail -f ERR
 echo OK
 
-echo $N Test admin on non-existent file ............................$NL
-nested project
-# Try admin on non-existent file
-bk admin -y"test" nonexistent.s.cc 2> ERR && fail
-# Should get file not found error
-grep -q "cannot find" ERR || fail -f ERR
+echo $N Initialize a file with admin and retain its comment ..........$NL
+printf '%s\n' 'admin payload' > "$HERE/input"
+bk admin -i"$HERE/input" -r1.1 -y'initial admin comment' testfile || fail
+bk get $Q -p testfile > GOT || fail
+cmpfiles "$HERE/input" GOT
+bk log -r1.1 -nd:C: testfile > GOT || fail
+grep -Fxq 'initial admin comment' GOT || fail -f GOT
 echo OK
 
-echo $N Test admin command recognition ..............................$NL
-# Test that admin command is recognized
-bk admin --help > /dev/null 2>&1 || fail
+echo $N Reject a comment when administering an existing file .........$NL
+bk admin -y'new comment' testfile > ERR 2>&1 && fail unexpected success
+grep -q 'comment may only be specified' ERR || fail -f ERR
 echo OK
 
-echo $N Test admin in nested repository ..............................$NL
+echo $N Check the format of two files and reject missing history .....$NL
+echo another > anotherfile
+bk new $Q anotherfile || fail
+bk admin -h testfile anotherfile || fail
+bk admin -h nonexistent > ERR 2>&1 && fail unexpected success
+grep -q 'nonexistent' ERR || fail -f ERR
+echo OK
+
+echo $N Set the mode on an existing file without a comment ...........$NL
+bk admin -m755 testfile || fail
+bk log -r+ -nd:RWXMODE: testfile > GOT || fail
+grep -Fxq -- '-rwxr-xr-x' GOT || fail -f GOT
+echo OK
+
+echo $N Change per-file flags and verify history in a component .......$NL
+cd "$HERE"
+nested product
 cd gcc
-# Test admin in nested component
-bk admin --help > /dev/null 2>&1 || fail
-cd ..
+echo component > component-file
+bk new $Q component-file || fail
+bk admin -fRCS component-file || fail
+bk log -r+ -nd:XFLAGS: component-file > GOT || fail
+grep -q 'RCS' GOT || fail -f GOT
+bk admin -h component-file || fail
 echo OK
-
-echo $N Test admin with missing comment .............................$NL
-# Create a test file first
-mkdir -p SCCS
-echo "test content" > testfile
-bk new testfile || fail
-# Try admin without comment
-bk admin -y"" testfile 2> ERR && fail
-# Should get comment required error
-grep -q "comment" ERR || fail -f ERR
-echo OK
-
-echo $N Test admin with valid comment ...............................$NL
-# Try admin with valid comment
-bk admin -y"test comment" testfile > GOT 2>&1 || echo "admin succeeded"
-# Should either succeed or give reasonable error
-echo OK
-
-echo $N Test admin options validation ...............................$NL
-# Test conflicting options
-bk admin -i - -n 2> ERR && fail
-# Should handle conflicting options gracefully
-echo OK
-
-echo $N Test admin on directory .....................................$NL
-# Try admin on directory
-bk admin -y"test" . 2> ERR && fail
-# Should get appropriate error
-grep -q "not a file" ERR || fail -f ERR
-echo OK
-
-echo $N Test admin with multiple files ................................$NL
-# Create another test file
-mkdir -p SCCS
-echo "another test" > anotherfile
-bk new anotherfile || fail
-# Try admin on multiple files
-bk admin -y"multi test" testfile anotherfile > GOT 2>&1 || echo "multi-file admin completed"
-echo OK
-
-echo $N Test admin with revision specification .......................$NL
-# Try admin with revision specification
-bk admin -r1.1 -y"rev test" testfile > GOT 2>&1 || echo "revision admin completed"
-echo OK
-
-echo $N Test admin with mode change ....................................$NL
-# Try admin with mode change
-bk admin -m755 -y"mode test" testfile > GOT 2>&1 || echo "mode change admin completed"
-echo OK
-
-echo $N Test admin command alias verification .........................$NL
-# Verify that admin is properly registered as a command
-bk admin --help | grep -q "admin" || fail
-echo OK
-
-echo "All admin tests completed successfully"
