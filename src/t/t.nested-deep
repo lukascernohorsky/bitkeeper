@@ -136,9 +136,15 @@ echo $N Show that we can unpopulate and repopulate under deep .......$NL
 mkdir src
 cd src
 bk setup -f gui || fail
-# Skip tcltk setup as it is now system-wide
+mkdir gui/subdir || fail
+cd gui/subdir || fail
+echo hi > file
+bk new $Q file || fail
+bk commit -S $Q -yfile || fail
+bk setup -f leaf || fail
+bk -P commit $Q -ywrap || fail
 cd "$HERE"
-bk clone $Q -s./src/gui project copy2 || fail
+bk clone $Q -s./src/gui -s./src/gui/subdir/leaf project copy2 || fail
 cd copy2
 bk unpopulate $Q ./src/gui || fail
 bk populate $Q ./src/gui || fail
@@ -188,10 +194,22 @@ src/gui/BitKeeper/etc/config|+
 src/gui/BitKeeper/etc/gone|+
 src/gui/BitKeeper/etc/ignore|+
 src/gui/afile|+
-src/gui/file|+
+src/gui/subdir/file|+
 src/gui/zfile|+
+src/gui/subdir/leaf/ChangeSet|+
+src/gui/subdir/leaf/BitKeeper/etc/collapsed|+
+src/gui/subdir/leaf/BitKeeper/etc/config|+
+src/gui/subdir/leaf/BitKeeper/etc/gone|+
+src/gui/subdir/leaf/BitKeeper/etc/ignore|+
+src/gui/subdir/leaf/afile|+
+src/gui/subdir/leaf/zfile|+
 EOF
-perl -pe '($file) = /^([^|]+)/;s/\+/`bk prs -hd:MD5KEY: -r+ $file`/ge unless $file eq "ChangeSet"' < WANT > WANT2 || fail
+while IFS='|' read -r file rev; do
+	if [ "$file" != ChangeSet ]; then
+		rev=$(bk prs -hd:MD5KEY: -r+ "$file") || fail
+	fi
+	printf '%s|%s\n' "$file" "$rev"
+done < WANT > WANT2
 cmpfiles WANT2 GOT
 echo OK
 
