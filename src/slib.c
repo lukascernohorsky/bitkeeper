@@ -6704,7 +6704,8 @@ fastsum_load(sccs *s)
 	hash	*h = hash_new(HASH_MEMHASH);	/* var length key hash */
 	sumdata	*data;		/* data for next stage */
 	char	**stack = 0;	/* hash value correspond to no LF */
-	u8	*buf, *p, *n;/* need u8 for summing so no sign extend */
+	u8	*buf, *p;	/* need u8 for summing so no sign extend */
+	char	*n;
 	char	type;		/* u8 but get api type matching */
 	ser_t	ser, cur = 0;	/* control data ser and what block in */
 	u32	len;
@@ -6758,7 +6759,7 @@ fastsum_load(sccs *s)
 		}
 		type = buf[1];
 		n = (char *)&buf[3];
-		ser = atoi_p((char **)&n);
+		ser = atoi_p(&n);
 		state = changestate(state, type, ser);
 		switch (type) {
 		    case 'E':
