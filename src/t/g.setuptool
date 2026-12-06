@@ -15,7 +15,6 @@
 test -d "$HERE/home" || mkdir "$HERE/home"
 export BK_TEST_HOME="$HERE/home"
 OUT="$HERE/out"
-RC="`bk dotbk`/setup.rc"
 
 echo $N Simple startup and exit......................................$NL
 bk guitest setuptool >"$OUT" 2>&1 <<'EOF'
@@ -24,7 +23,7 @@ bk guitest setuptool >"$OUT" 2>&1 <<'EOF'
 EOF
 err=$?
 if [ -s "$OUT" ] ; then echo failed; cat "$OUT"; exit 1 ; fi
-if [ $err -ne 1 ]; then echo failed; echo "exited $err expected 0"; exit 1; fi
+if [ $err -ne 1 ]; then echo failed; echo "exited $err expected 1"; exit 1; fi
 echo OK
 
 # at present setuptool doesn't create an rc file.
@@ -37,31 +36,23 @@ echo OK
 #test -f "$RC" || { echo "failed"; ls -l `bk dotbk`; exit 1; }
 #echo "OK"
 
-echo $N Creating a Pro repository ...................................$NL
-# note the lack of single quotes around EOF, which is a bit unusual.
-# we want HERE to be expanded in the script
-bk guitest setuptool >"$OUT" 2>&1 <<EOF
+echo $N Creating a repository .......................................$NL
+bk guitest setuptool >"$OUT" 2>&1 <<'EOF' || fail -f "$OUT"
     focus -force .
     test_buttonPress "Next >"
-    test_focus
-    test_inputString "$HERE/repo"
-    test_inputString \t
-    test_inputString "this is the description"
-    test_inputString \t
-    test_inputString nobody@nowhere.bk
+    set form [. info workarea]
+    $form.repoPathEntry delete 0 end
+    set path [file join $::env(HERE) repo]
+    test_inputString [test_escapeInput $path] $form.repoPathEntry
+    test_inputString "this is the description" $form.descEntry
+    test_inputString nobody@nowhere.bk $form.emailEntry
     test_buttonPress "Next >"  ;# takes us to checkout mode
     test_buttonPress "Next >"  ;# takes us to timestamp database
     test_buttonPress "Next >"  ;# takes us to partial check options
     test_buttonPress "Next >"  ;# takes us to last step
     test_buttonPress "Finish"  ;# do it!
-    after 5000 [list test_buttonPress OK] ;# darn confirmation popup :-(
     test_die 99
 EOF
-test $? -eq 0 || {
-	echo failed
-	echo guitest returned with non-zero exit status
-	exit 1
-}
 grep -q 'The repository was successfully created.' "$OUT" || {
 	echo failed 
 	cat "$OUT" 

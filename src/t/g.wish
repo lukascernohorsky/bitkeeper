@@ -12,10 +12,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-echo $N bk wish should not crash on an L file .......................$NL
-cat - >test.l <<'END'
-exit(0);
-END
-bk wish test.l || exit 1
-rm -f test.l
+echo $N Run a Tcl script with bk wish ...............................$NL
+cat >test.tcl <<'EOF'
+if {$argv ne {{two words}}} { error "Wish changed the script arguments" }
+exit 0
+EOF
+bk wish test.tcl "two words" || fail
 echo OK
