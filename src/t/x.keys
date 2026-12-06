@@ -12,8 +12,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-echo $N Add airgap keys to your home .bk config file ................$NL
-cat <<EOF >> $HOME/.bk/config
+echo $N Add airgap keys to the BitKeeper config file ................$NL
+config_dir=$(bk dotbk) || fail
+cat <<EOF >> "$config_dir/config" || fail
 # The latest round of PRO keys from regressions
 license: $BKL_PRO!
 licsign1: $BKL_P1!
