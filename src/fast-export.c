@@ -108,7 +108,7 @@ fastexport_main(int ac, char **av)
                         opts.quiet = 1;
                         break;
                     case 'A':
-                        unless (opts.authors = loadAuthors(optarg)) return (0);
+                        unless (opts.authors = loadAuthors(optarg)) goto out;
                         break;
                     //case 's':  // -sALIAS export a subset of tree
                     case 'S':
@@ -806,12 +806,12 @@ loadAuthors(char *file)
                 PCRE2_ZERO_TERMINATED,
                 0, &error_code, &off, 0);
         
-        if (error_code) {
+        unless (re) {
                 PCRE2_UCHAR err_buf[256];
                 pcre2_get_error_message(error_code, err_buf, sizeof(err_buf));
                 fprintf(stderr, "%s: %s at %zu\n", prog, (char *)err_buf, off);
+                return (0);
         }
-        assert(re);
 
         match_data = pcre2_match_data_create_from_pattern(re, 0);
 
