@@ -808,12 +808,17 @@ loadAuthors(char *file)
         
         unless (re) {
                 PCRE2_UCHAR err_buf[256];
+
                 pcre2_get_error_message(error_code, err_buf, sizeof(err_buf));
                 fprintf(stderr, "%s: %s at %zu\n", prog, (char *)err_buf, off);
                 return (0);
         }
 
         match_data = pcre2_match_data_create_from_pattern(re, 0);
+        unless (match_data) {
+                pcre2_code_free(re);
+                return (0);
+        }
 
         unless (f = fopen(file, "r")) {
                 perror(file);

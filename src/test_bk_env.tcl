@@ -4,7 +4,7 @@
 
 proc main {} {
     global env
-    
+
     if {[info exists env(BK)]} {
         puts "BK is: $env(BK)"
         if {[file executable $env(BK)]} {

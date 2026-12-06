@@ -375,7 +375,7 @@ proc widgets {} \
 		set w [$this info workarea]
 		set widgets(RepoInfo) $w
 
-		trace variable wizData(repository) w {validate repoInfo}
+		trace add variable wizData(repository) write {validate repoInfo}
 
 		ttk::label $w.repoPathLabel -text "Repository Path:"
 		ttk::label $w.descLabel     -text "Repository description:"

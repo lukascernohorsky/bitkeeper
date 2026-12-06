@@ -786,7 +786,7 @@ updateCsetChecksum(sccs *cset, ser_t d, char **keys)
 		 */
 		cset->rstart = 0;
 		range_walkrevs(cset,
-		    L(PARENT(cset, d)), L(MERGE(cset, d)), WR_EITHER, 0, 0);
+			    L(PARENT(cset, d)), L(MERGE(cset, d)), WR_EITHER, 0, 0);
 		if (cset->rstart) {
 			merge = 1;
 			todo++;

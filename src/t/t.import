@@ -667,7 +667,7 @@ echo OK
 echo $N Import SCCS binary file with null in 1.2 ....................$NL
 echo hi > co_edit_bar
 bk new $Q -b co_edit_bar
-tcl_eval 'puts -nonewline "a line with a \u0000 in it\n"' >> co_edit_bar
+printf 'a line with a \000 in it\n' >> co_edit_bar
 bk delta $Q -ywithnull co_edit_bar
 bk clean co_edit_bar
 bk _unbk --I-know-this-destroys-my-bk-repo co_edit_bar

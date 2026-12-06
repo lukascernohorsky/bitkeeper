@@ -17,7 +17,7 @@ set here [file dirname [file normalize $argv0]]
 cd $here
 
 proc cstr {s} {
-    if {$s eq ""} { return 0 }
+    if {$s eq ""} {return 0}
     return "\"$s\""
 }
 
@@ -528,8 +528,8 @@ proc write_cmd_c {entries use_sizet use_gperf gperf} {
         puts $chan "%%"
         foreach e $entries {
             lassign $e name type fcn alias remote
-            if {$alias eq ""} { set alias 0 }
-            if {$fcn eq ""} { set fcn 0 }
+            if {$alias eq ""} {set alias 0}
+            if {$fcn eq ""} {set fcn 0}
             set qname [cstr $name]
             set qalias [expr {$alias eq "" || $alias eq "0" ? 0 : [cstr $alias]}]
             puts $chan "$qname, $type, $fcn, $qalias, $remote"
@@ -545,7 +545,7 @@ proc write_cmd_c {entries use_sizet use_gperf gperf} {
         puts $c "static CMD cmd_table\[\] = {"
         foreach e $entries {
             lassign $e name type fcn alias remote
-            if {$fcn eq ""} { set fcn 0 }
+            if {$fcn eq ""} {set fcn 0}
             set alias_val [expr {$alias eq "" || $alias eq "0" ? 0 : [cstr $alias]}]
             puts $c "    { \"$name\", $type, $fcn, $alias_val, $remote },"
         }

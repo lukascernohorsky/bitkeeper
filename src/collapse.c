@@ -703,96 +703,96 @@ savedeltas(sccs *s, ser_t d, void *data)
 private int
 fix_setupcomments(sccs *s, ser_t *rmdeltas)
 {
-        ser_t   d;
-        int     i;
-        char    **comments = 0;
-        int     perr;
-        PCRE2_SIZE poff;
-        char    *cmts;
-        char    *p;
-        FILE    *f;
-        pcre2_code *re;
-        pcre2_match_data *match_data;
-        char    skippat[] =
-            "^Rename: .* ->|"
-            "^Merge rename: .* ->|"
-            "^Delete:|"
-            "^Change mode to|"
-            "^Turn o[nf]+ [A-Z0-9_]+ flag\n$|"
-            "^Auto merged\n$|"
-            "^SCCS merged\\.*\n$|"
-            "^[mM]erged*\\.*\n$|"   /* merge merged merge. merged. */
-            "^auto-union\n$";
+	ser_t   d;
+	int     i;
+	char    **comments = 0;
+	int     perr;
+	PCRE2_SIZE poff;
+	char    *cmts;
+	char    *p;
+	FILE    *f;
+	pcre2_code *re;
+	pcre2_match_data *match_data;
+	char    skippat[] =
+	    "^Rename: .* ->|"
+	    "^Merge rename: .* ->|"
+	    "^Delete:|"
+	    "^Change mode to|"
+	    "^Turn o[nf]+ [A-Z0-9_]+ flag\n$|"
+	    "^Auto merged\n$|"
+	    "^SCCS merged\\.*\n$|"
+	    "^[mM]erged*\\.*\n$|"   /* merge merged merge. merged. */
+	    "^auto-union\n$";
 
-        /* generate the list of delta comments we skip using PCRE2 */
-        re = pcre2_compile(
-            (PCRE2_SPTR)skippat,
-            PCRE2_ZERO_TERMINATED,
-            0,
-            &perr,
-            &poff,
-            NULL
-        );
-        unless (re) {
-            fprintf(stderr, "%s: regex failed error code %d at offset %zu\npat = %s\n",
-                me, perr, poff, skippat);
-            return (1);
-        }
+	/* generate the list of delta comments we skip using PCRE2 */
+	re = pcre2_compile(
+	    (PCRE2_SPTR)skippat,
+	    PCRE2_ZERO_TERMINATED,
+	    0,
+	    &perr,
+	    &poff,
+	    NULL
+	);
+	unless (re) {
+	    fprintf(stderr, "%s: regex failed error code %d at offset %zu\npat = %s\n",
+		me, perr, poff, skippat);
+	    return (1);
+	}
 
-        /* Create match data block for PCRE2 */
-        match_data = pcre2_match_data_create_from_pattern(re, NULL);
-        unless (match_data) {
-            pcre2_code_free(re);
-            return (1);
-        }
+	/* Create match data block for PCRE2 */
+	match_data = pcre2_match_data_create_from_pattern(re, NULL);
+	unless (match_data) {
+	    pcre2_code_free(re);
+	    return (1);
+	}
 
-        EACH (rmdeltas) {
-                d = rmdeltas[i];
+	EACH (rmdeltas) {
+		d = rmdeltas[i];
 
-                if (d == TREE(d)) continue;
-                unless (HAS_COMMENTS(s, d)) continue;
+		if (d == TREE(d)) continue;
+		unless (HAS_COMMENTS(s, d)) continue;
 
-                /*
-                 * If the comments are just one line and then match our
-                 * pattern, then ignore these comments.
-                 */
-                cmts = COMMENTS(s, d);
-                if ((strcnt(cmts, '\n') == 1) &&
+		/*
+		 * If the comments are just one line and then match our
+		 * pattern, then ignore these comments.
+		 */
+		cmts = COMMENTS(s, d);
+		if ((strcnt(cmts, '\n') == 1) &&
 		    pcre2_match(re, (PCRE2_SPTR)cmts, strlen(cmts),
 		    0, 0, match_data, 0) >= 0) {
-                        continue;
-                }
+			continue;
+		}
 
-                p = strdup(cmts);
-                chomp(p);
-                comments = addLine(comments, p);
-        }
-        if (p = xfile_fetch(s->gfile, 'c')) {
-                chomp(p);
-                comments = addLine(comments, strdup(p));
-                free(p);
-        }
-        
-        /* Free PCRE2 resources */
-        pcre2_match_data_free(match_data);
-        pcre2_code_free(re);
+		p = strdup(cmts);
+		chomp(p);
+		comments = addLine(comments, p);
+	}
+	if (p = xfile_fetch(s->gfile, 'c')) {
+		chomp(p);
+		comments = addLine(comments, strdup(p));
+		free(p);
+	}
 
-        if (comments) {
-                f = fmem();
-                assert(f);
-                EACH (comments) {
-                        if (i > 1) fputs("---\n", f);
-                        fputs(comments[i], f);
-                        fputc('\n', f);
-                        free(comments[i]);
-                }
-                freeLines(comments, 0);
-                if (p = fmem_peek(f, 0)) {
-                        xfile_store(s->gfile, 'c', p);
-                }
-                fclose(f);
-        }
-        return (0);
+	/* Free PCRE2 resources */
+	pcre2_match_data_free(match_data);
+	pcre2_code_free(re);
+
+	if (comments) {
+		f = fmem();
+		assert(f);
+		EACH (comments) {
+			if (i > 1) fputs("---\n", f);
+			fputs(comments[i], f);
+			fputc('\n', f);
+			free(comments[i]);
+		}
+		freeLines(comments, 0);
+		if (p = fmem_peek(f, 0)) {
+			xfile_store(s->gfile, 'c', p);
+		}
+		fclose(f);
+	}
+	return (0);
 }
 
 /* Return the parent of the tip delta if the tip is not a merge. */

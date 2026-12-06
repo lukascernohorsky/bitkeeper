@@ -46,8 +46,10 @@ LOG	= $(shell echo LOG-`bk getuser`)
 
 # Export the selected interpreter to the documentation and libc builds.
 export TCLSH
+ifneq ($(MAKECMDGOALS),clean)
 ifneq ($(shell printf '%s\n' 'puts [expr {[package vcompare [info patchlevel] 8.6] >= 0}]' | "$(TCLSH)" 2>/dev/null),1)
-$(error System Tcl/Tk 8.6 or higher is required)
+$(error System Tcl 8.6 or higher is required. Set TCLSH to its executable)
+endif
 endif
 
 include conf.mk
@@ -304,9 +306,9 @@ DOCS	= GUI bkhelp.txt
 ALL	= PCRE $(LIBS) $(BINS) $(SCRIPTS) $(PSCR) $(XTRA) \
 	$(PROGS) $(DOCS) $(DATA)
 
-CFLAGS	= $(CC_DEBUG)
+CFLAGS	?= $(CC_DEBUG)
 export CFLAGS
-CPPFLAGS= -Ilibc $(TOMCRYPT_CPPFLAGS) $(TOMMATH_CPPFLAGS) \
+override CPPFLAGS += -Ilibc $(TOMCRYPT_CPPFLAGS) $(TOMMATH_CPPFLAGS) \
 	$(PCRE_CPPFLAGS) $(LZ4_CPPFLAGS) $(ZLIB_CPPFLAGS)
 # Override this if you don't have it.
 RANLIB	= ranlib
@@ -330,7 +332,7 @@ MISC	= bkmsg.doc t/doit.sh
 default:
 	$(MAKE) p
 
-SUBDIRS = libc $(shell ls -d tomcrypt tommath 2>/dev/null)
+SUBDIRS = libc $(wildcard tomcrypt tommath)
 
 all: $(ALL)
 

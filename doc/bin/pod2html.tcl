@@ -67,7 +67,7 @@ proc inline {buf} {
         if {$c eq "<" && $prev ne ""} {
             switch -- $prev {
                 B {
-                    if {$B > 0} { die "Nested B<> unsupported: $buf" }
+                    if {$B > 0} {die "Nested B<> unsupported: $buf"}
                     incr B
                     if {[string length $result] > 0} {
                         set result [string range $result 0 end-1]
@@ -76,7 +76,7 @@ proc inline {buf} {
                     lappend stack "B"
                 }
                 C {
-                    if {$C > 0} { die "Nested C<> unsupported: $buf" }
+                    if {$C > 0} {die "Nested C<> unsupported: $buf"}
                     incr C
                     if {[string length $result] > 0} {
                         set result [string range $result 0 end-1]
@@ -86,7 +86,7 @@ proc inline {buf} {
                 }
                 I -
                 F {
-                    if {$I > 0} { die "Nested I<> unsupported: $buf" }
+                    if {$I > 0} {die "Nested I<> unsupported: $buf"}
                     incr I
                     if {[string length $result] > 0} {
                         set result [string range $result 0 end-1]
@@ -95,7 +95,7 @@ proc inline {buf} {
                     lappend stack "I"
                 }
                 L {
-                    if {$L > 0} { die "Nested L<> unsupported: $buf" }
+                    if {$L > 0} {die "Nested L<> unsupported: $buf"}
                     incr L
                     if {[string length $result] > 0} {
                         set result [string range $result 0 end-1]
@@ -105,7 +105,7 @@ proc inline {buf} {
                     lappend stack "L"
                 }
                 S {
-                    if {$S > 0} { die "Nested S<> unsupported: $buf" }
+                    if {$S > 0} {die "Nested S<> unsupported: $buf"}
                     incr S
                     if {[string length $result] > 0} {
                         set result [string range $result 0 end-1]
@@ -121,9 +121,9 @@ proc inline {buf} {
             set token [lindex $stack end]
             set stack [lrange $stack 0 end-1]
             switch -- $token {
-                B { incr B -1 }
-                CODE { incr C -1 }
-                I { incr I -1 }
+                B {incr B -1}
+                CODE {incr C -1}
+                I {incr I -1}
                 L {
                     incr L -1
                     append result "\">$link</a>"
@@ -144,7 +144,7 @@ proc inline {buf} {
             } else {
                 append result $c
             }
-            if {$L} { append link $c }
+            if {$L} {append link $c}
             set prev $c
         }
     }
@@ -181,14 +181,14 @@ while {$idx < [llength $argvCopy]} {
         continue
     }
     if {$arg eq "--title"} {
-        if {$idx + 1 >= [llength $argvCopy]} { usage [file tail [info script]] "" }
+        if {$idx + 1 >= [llength $argvCopy]} {usage [file tail [info script]] ""}
         set title [lindex $argvCopy [expr {$idx + 1}]]
         incr idx 2
         continue
     }
     if {[regexp {^-t(.*)} $arg -> val]} {
         if {$val eq ""} {
-            if {$idx + 1 >= [llength $argvCopy]} { usage [file tail [info script]] "" }
+            if {$idx + 1 >= [llength $argvCopy]} {usage [file tail [info script]] ""}
             set title [lindex $argvCopy [expr {$idx + 1}]]
             incr idx 2
         } else {
@@ -203,7 +203,7 @@ while {$idx < [llength $argvCopy]} {
         continue
     }
     if {$arg eq "--template"} {
-        if {$idx + 1 >= [llength $argvCopy]} { usage [file tail [info script]] "" }
+        if {$idx + 1 >= [llength $argvCopy]} {usage [file tail [info script]] ""}
         set template [lindex $argvCopy [expr {$idx + 1}]]
         incr idx 2
         continue
@@ -231,11 +231,11 @@ set toc {"<ul id=\"toc\">"}
 set contents {}
 set ul 1
 while {[gets $f buf] >= 0} {
-    if {[regexp {^#} $buf]} { continue }
+    if {[regexp {^#} $buf]} {continue}
     lappend all $buf
     if {[regexp {^=head(\d+)\s+(.*)} $buf -> level heading]} {
         set indent ""
-        for {set i 1} {$i < $level} {incr i} { append indent "    " }
+        for {set i 1} {$i < $level} {incr i} {append indent "    "}
         lappend contents "$indent$heading"
 
         while {$ul > $level} {
@@ -261,7 +261,7 @@ while {$ul > 0} {
 close $f
 
 if {$TOC} {
-    foreach buf $contents { puts $buf }
+    foreach buf $contents {puts $buf}
     exit 0
 }
 
@@ -277,7 +277,7 @@ for {set i 0} {$i <= [llength $all]} {incr i} {
     if {[regexp {^=toc} $buf]} {
         output [join $toc "\n"]
     } elseif {[regexp {^=head(\d+)\s+(.*)} $buf -> level heading]} {
-        if {$level == 1} { output "<hr>" }
+        if {$level == 1} {output "<hr>"}
         set tmp $heading
         regsub -all {\s+} $tmp {_} tmp
         set line [format "<h%d><a name=\"%s\">%s</a></h%d>\n" $level $tmp $heading $level]

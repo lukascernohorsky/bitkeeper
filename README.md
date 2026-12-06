@@ -54,44 +54,42 @@ pretty easy port.
 
 ### Building BitKeeper
 
-The build requires a C compiler, GNU make, GNU gperf, GNU bison, lex,
-GNU groff, Tcl 8.6 or newer, and PCRE2. The graphical tools also need
-Tk. The build looks for system LibTomCrypt, LibTomMath, LZ4, and zlib
-before falling back to the copies in the source tree. Install
-`pkg-config` or `pkgconf` so the build can find packages outside the
-compiler's default search paths.
+BitKeeper builds with a C compiler, GNU make, GNU bison, lex, and Tcl 8.6
+or later. The build uses GNU groff for the manual pages and GNU gperf for
+the command tables. On Debian, install these packages:
 
-On Debian-based Linux:
+```sh
+sudo apt-get install build-essential pkg-config gperf groff bison flex tcl tk \
+    libpcre2-dev libtomcrypt-dev libtommath-dev liblz4-dev zlib1g-dev
+```
 
-	sudo apt-get install build-essential gperf groff bison flex pkg-config tcl tk libpcre2-dev libtommath-dev libtomcrypt-dev zlib1g-dev liblz4-dev
+On Fedora, use `gcc make pkgconf-pkg-config gperf groff bison flex tcl tk
+pcre2-devel libtomcrypt-devel libtommath-devel lz4-devel zlib-devel`.
 
-On Fedora:
+On FreeBSD, use `gmake gperf groff bison flex pkgconf tcl86 tk86 pcre2
+libtomcrypt libtommath liblz4`. Run `gmake` on BSD systems. The build,
+installer and tests use POSIX `sh`. On Unix, `BK_SHELL` can select an
+alternate POSIX-compatible runtime shell.
 
-	sudo dnf install gcc make gperf groff bison flex pkgconf-pkg-config tcl tk pcre2-devel libtomcrypt-devel libtommath-devel lz4-devel zlib-devel
+The build discovers the development libraries with `pkg-config` or
+compiler probes. It prefers the system libraries. The bundled
+LibTomCrypt, LibTomMath, LZ4 and zlib sources provide a fallback.
+Set `BK_SYSTEM_LIBS=1` from the first build to require system libraries.
+Use `src/conf.mk.local` for library flag overrides and `TCLSH` to select
+the build interpreter.
 
-On FreeBSD:
+To stage a distribution package from a clean checkout:
 
-	pkg install gmake gperf groff bison flex pkgconf tcl86 tk86 pcre2 libtomcrypt libtommath liblz4
+```sh
+BK_SYSTEM_LIBS=1 make -j8 install DESTDIR="$PWD/pkgroot" BINDIR=/usr/lib/bitkeeper
+mkdir -p "$PWD/pkgroot/usr/bin"
+ln -s ../lib/bitkeeper/bk "$PWD/pkgroot/usr/bin/bk"
+```
 
-Use `gmake` on BSD systems. The build, installer, and test harness use
-POSIX `sh` syntax. For an alternate POSIX-compatible runtime shell,
-set `BK_SHELL` to its executable path when invoking `bk` on Unix.
-
-Build an installer with:
-
-	cd src
-	make -j12 p		# 'p'roduction build
-	make image		# create install image (at src/utils)
-	./utils/bk-*.bin	# run installer created above
-
-Distribution packaging can stage the installation with:
-
-	make install DESTDIR=/path/to/staging BINDIR=/usr/local/bitkeeper
-
-If bk fails to locate your pre-installed libraries then edit the file
-src/conf.mk.local to provide the needed information.  If you want to
-share the config with others please label it like "# Macos with homebrew"
-and put the configs commented out in there and send us a patch.
+Keep the files installed under `BINDIR` together. The `bk` executable
+locates its scripts, help and Tcl/Tk applications relative to its
+resolved location. Declare the shared libraries and Tcl as runtime
+dependencies. GUI packages also need Tk (`wish`).
 
 Building on Windows requires msys and is more involved. See the thread
 on the

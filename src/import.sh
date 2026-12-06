@@ -323,42 +323,8 @@ transfer_MKS () {
 	mycd "$2" || exit 1
 	# Double check we are in the BK tree.
 	bk _test -f "BitKeeper/etc/SCCS/s.config" || exit 1
-	bk _find . -type f | perl -w -e '
-		while (<>) {
-			next if m|/SCCS/|i;
-			next if m|^./BitKeeper/|i;
-			chop;
-			unlink $_ unless m|/rcs/|i;
-		}'
-	bk _find . -type f | perl -w -e '
-		while ($old = <>) {
-			$old =~ s|^\./||;
-			next if $old =~ m|/SCCS/|i;
-			next if $old =~ m|^SCCS/|i;
-			next if $old =~ m|^BitKeeper/|i;
-			chop($old);
-			$new = $old;
-			$new =~ s|/rcs/||;
-			$new =~ s|$|,v|;
-			open(IN, "$old") || die "$old";
-			open(OUT, ">$new") || die "$new";
-	    		while (<IN>) {
-				$sym = 1 if /^symbols\s/;
-				$sym = 0 if /^locks\s*;/;
-				s/%2E/./g if $sym;
-				unless (/^ext$/) {
-					print OUT;
-					next;
-				}
-				while (<IN>) {
-					last if /^\@$/;
-				}
-			}
-			close(IN);
-			close(OUT);
-			unlink($old);
-			print "$new\n";
-		}' > "${TMP}import$$"
+	bk _find . -type f | bk tclsh "${BK_BIN}/lscripts/mks2rcs.tcl" \
+	    > "${TMP}import$$" || Done 1
 }
 
 transfer_SCCS() { transfer "$@"; }
@@ -632,23 +598,21 @@ import_text () {
 }
 
 mvup() {
-	bk _find . -type f > ${TMP}mvlist$$
-	perl -w -e '
-		while (<STDIN>) {
-			next unless m|,v$|;
-			chop;
-			if (-f "../$_") {
-				if ($ARGV[0] eq "unlink") {
-					unlink($_);
-				} else {
-					die "Name conflict on $_";
-				}
-			} else {
-				rename("$_", "../$_") || warn "rename of $_";
-			}
-		}
-		' $1 < ${TMP}mvlist$$
-	rm -f ${TMP}mvlist$$
+	bk _find . -type f | while IFS= read -r source; do
+		case "$source" in
+		    *,v) ;;
+		    *) continue ;;
+		esac
+		if [ -f "../$source" ]; then
+			if [ "$1" != unlink ]; then
+				echo "Name conflict on $source" >&2
+				exit 1
+			fi
+			rm -f "$source" || exit 1
+		else
+			mv "$source" "../$source" || exit 1
+		fi
+	done
 }
 
 import_RCS () {
@@ -659,7 +623,7 @@ import_RCS () {
 		do	d=`dirname "$x"`
 			test -d "$d" || continue	# done already
 			mycd "$d" || Done 1
-			mvup unlink
+			mvup unlink || Done 1
 			mycd ..
 			rmdir Attic || { touch "${TMP}failed$$"; Done 1; }
 			mycd "$TO"
@@ -678,7 +642,7 @@ import_RCS () {
 		HERE=`pwd`
 		bk _find . -type d -name RCS | while read x
 		do	mycd "$x"
-			mvup error_if_conflict
+			mvup error_if_conflict || Done 1
 			mycd ..
 			rmdir RCS
 			mycd "$HERE"

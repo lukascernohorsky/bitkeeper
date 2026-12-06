@@ -137,29 +137,28 @@ set_libcfg() (
 	SYSTEM=1
 
 	eval "flags=\${$ldflags-}"
-	if [ -z "$BK_CRANK" ] && [ -n "$flags" ]; then
+	if [ -n "$flags" ]; then
 		# The user already supplied linker flags for this library.
 		:
-	elif [ -z "$BK_CRANK" ] && "$PKG_CONFIG" --exists "$PC" 2>/dev/null; then
+	elif { [ -z "$BK_CRANK" ] || [ "$NAME" = PCRE ] || [ -n "$BK_SYSTEM_LIBS" ]; } &&
+	    "$PKG_CONFIG" --exists "$PC" 2>/dev/null; then
 		flags=$("$PKG_CONFIG" --cflags "$PC") || exit 1
 		eval "$cppflags=\$flags"
 		flags=$("$PKG_CONFIG" --libs "$PC") || exit 1
 		eval "$ldflags=\$flags"
-	elif [ -z "$BK_CRANK" ] && "${NAME}_test"; then
+	elif { [ -z "$BK_CRANK" ] || [ "$NAME" = PCRE ] || [ -n "$BK_SYSTEM_LIBS" ]; } &&
+	    "${NAME}_test"; then
 		:
+	elif [ "$NAME" = PCRE ] || [ -n "$BK_SYSTEM_LIBS" ]; then
+		echo "System $NAME development library required ($PC)" >&2
+		exit 1
 	else
-		if [ -z "$BK_CRANK" ]; then
-			echo "Could not detect system $NAME via pkg-config or the compiler" >&2
-		else
-			if [ "$BK_NO_AUTOCLONE" ]; then
-				echo "$NAME required to build bk" >&2
-				exit 1
-			fi
-			if [ -n "$COMPONENT" ] && ! bk here add "$COMPONENT"; then
-				echo "Failed to add $COMPONENT component" >&2
-				exit 1
-			fi
+		if [ -n "$COMPONENT" ] && [ ! -f "$COMPONENT/Makefile" ] &&
+		    { [ -n "$BK_NO_AUTOCLONE" ] || ! bk here add "$COMPONENT"; }; then
+			echo "Install the $PC development library or provide $COMPONENT" >&2
+			exit 1
 		fi
+		echo "Using bundled $NAME" >&2
 		"${NAME}_builtin" || exit 1
 		SYSTEM=0
 	fi
@@ -171,32 +170,27 @@ set_libcfg() (
 )
 
 PCRE_test() {
-	if pcre2-config --8 --libs >/dev/null 2>&1; then
-		PCRE_CPPFLAGS=$(pcre2-config --8 --cflags)
-		PCRE_LDFLAGS=$(pcre2-config --8 --libs)
-	else
-		# FreeBSD packages install headers and libraries under /usr/local.
-		printf '%s\n' '#define PCRE2_CODE_UNIT_WIDTH 8' '#include <pcre2.h>' \
-		    'int main(void) { uint32_t v; return pcre2_config(PCRE2_CONFIG_UNICODE, &v) < 0; }' \
-		    > "$probe/test.c"
-		$CC $CCXTRA -I/usr/local/include -o "$probe/test" "$probe/test.c" \
-		    -L/usr/local/lib -lpcre2-8 >/dev/null 2>&1 || return 1
+	if pcre2-config --libs8 >/dev/null 2>&1; then
+		PCRE_CPPFLAGS=$(pcre2-config --cflags) || return 1
+		PCRE_LDFLAGS=$(pcre2-config --libs8)
+		return
+	fi
+	printf '%s\n' '#define PCRE2_CODE_UNIT_WIDTH 8' '#include <pcre2.h>' \
+	    'int main(void) { uint32_t v; return pcre2_config(PCRE2_CONFIG_UNICODE, &v) < 0; }' \
+	    > "$probe/test.c"
+	if $CC $CCXTRA -o "$probe/test" "$probe/test.c" -lpcre2-8 >/dev/null 2>&1; then
+		PCRE_CPPFLAGS=
+		PCRE_LDFLAGS=-lpcre2-8
+	elif $CC $CCXTRA -I/usr/local/include -o "$probe/test" "$probe/test.c" \
+	    -L/usr/local/lib -lpcre2-8 >/dev/null 2>&1; then
 		PCRE_CPPFLAGS="-I/usr/local/include"
 		PCRE_LDFLAGS="-L/usr/local/lib -lpcre2-8"
-	fi
-}
-
-PCRE_builtin() {
-	if PCRE_test
-	then
-		:
 	else
-		echo "PCRE2 library not found, please install libpcre2-dev (Debian) or pcre2 (FreeBSD)" 1>&2
-		exit 1
+		return 1
 	fi
 }
 
-set_libcfg PCRE libpcre2-8 PCRE || exit 1
+set_libcfg PCRE libpcre2-8 || exit 1
 
 TOMCRYPT_test() {
 	# test for system tomcrypt library
@@ -216,7 +210,7 @@ TOMCRYPT_builtin() {
 	TOMCRYPT_LDFLAGS="`pwd`/tomcrypt/libtomcrypt.a"
 }
 
-set_libcfg TOMCRYPT libtomcrypt TOMCRYPT || exit 1
+set_libcfg TOMCRYPT libtomcrypt tomcrypt || exit 1
 
 TOMMATH_test() {
 	# test for system tomcrypt library
@@ -236,7 +230,7 @@ TOMMATH_builtin() {
 	TOMMATH_LDFLAGS="`pwd`/tommath/libtommath.a"
 }
 
-set_libcfg TOMMATH libtommath TOMMATH || exit 1
+set_libcfg TOMMATH libtommath tommath || exit 1
 
 LZ4_test() {
 	# test for system lz4 library

@@ -32,46 +32,46 @@ patchcount() {
 # Usage: chopfile template sfile lines-in-sfile-after-^AT
 chopfile() {
 	bk _cat "$1" | tcl_eval '
+		set left [lindex $argv 0]
 		while {[gets stdin line] >= 0} {
 			puts $line
-			if {[regexp {^.T} $line]} { break }
+			if {[string match "\u0001T*" $line]} {break}
 		}
-		set count [lindex $argv 0]
-		for {set i 0} {$i < $count && [gets stdin line] >= 0} {incr i} {
+		while {$left > 0 && [gets stdin line] >= 0} {
 			puts $line
+			incr left -1
 		}
 	' "$3" | bk undos > temp4324
-	bk _mv temp4324 $2
-	bk _chmod 444 $2
-	bk admin -z $2
+	bk _mv temp4324 "$2"
+	bk _chmod 444 "$2"
+	bk admin -z "$2"
 }
 
 patchdump() {
 	bk _cat "$1" | tcl_eval '
-		set marker "== [lindex $argv 0]"
+		set wanted "== [lindex $argv 0]"
+		set found 0
 		while {[gets stdin line] >= 0} {
-			if {[string first $marker $line] >= 0} { break }
-		}
-		while {[gets stdin line] >= 0} {
-			if {$line eq "F"} {
+			if {!$found && [string first $wanted $line] == 0} {
+				set found 1
+			} elseif {$found && $line eq "F"} {
 				puts $line
+				while {[gets stdin line] >= 0} {
+					puts $line
+					if {[string match K* $line]} {break}
+				}
 				break
 			}
-		}
-		while {[gets stdin line] >= 0} {
-			puts $line
-			if {[string match K* $line]} { break }
 		}
 	' "$2"
 }
 
 weavedump() {
 	bk _heapdump "$1" | tcl_eval '
+		set found 0
 		while {[gets stdin line] >= 0} {
-			if {[string match weave:* $line]} { break }
-		}
-		while {[gets stdin line] >= 0} {
-			puts [regsub {^\^A} $line {}]
+			if {$found} {puts [regsub {^\^A} $line {}]}
+			if {[string match weave:* $line]} {set found 1}
 		}
 	'
 }

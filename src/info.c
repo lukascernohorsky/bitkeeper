@@ -502,7 +502,6 @@ op(Opts *opts, int cmd, hash *h, char *regexp)
 	int	fudge;
 	PCRE2_SIZE poff;
 	int	errcode;
-	char	errbuffer[256];
 	char	buf[32];
 	time_t	t;
 
@@ -520,11 +519,15 @@ op(Opts *opts, int cmd, hash *h, char *regexp)
 		assert(!h);
 		re = pcre2_compile_8((PCRE2_SPTR)regexp, PCRE2_ZERO_TERMINATED, 0, &errcode, &poff, 0);
 		unless (re) {
-			pcre2_get_error_message_8(errcode, (PCRE2_UCHAR *)errbuffer, sizeof(errbuffer));
-			fprintf(opts->fout, "ERROR-bad regexp %s (%s)\n", regexp, errbuffer);
+			fprintf(opts->fout, "ERROR-bad regexp %s\n", regexp);
 			goto err;
 		}
 		match_data = pcre2_match_data_create_from_pattern_8(re, 0);
+		unless (match_data) {
+			pcre2_code_free_8(re);
+			fprintf(opts->fout, "ERROR-allocating regexp match data\n");
+			goto err;
+		}
 		switch (cmd) {
 		    case INFO_DELETE:
 		    case INFO_GET:

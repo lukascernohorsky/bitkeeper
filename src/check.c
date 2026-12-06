@@ -1629,7 +1629,7 @@ next:		if (color) {
 			wrdata	wr;
 
 			walkrevs_setup(&wr, s,
-			    L(branches[1]), L(branches[2]), WR_GCA);
+				    L(branches[1]), L(branches[2]), WR_GCA);
 			while ((d = walkrevs(&wr))) {
 				sccs_sdelta(s, d, key);
 				if (FLAGS(s, d) & D_CSET) {

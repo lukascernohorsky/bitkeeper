@@ -30,7 +30,7 @@ DATA="$HERE"/data
 dd bs=81920 count=1 2>/dev/null < "$BK" > "$DATA"
 cp "$DATA" data
 bk new $Q data || fail
-tcl_eval 'puts -nonewline "Hi there\u0000\n"' > small
+printf 'Hi there\000\n' > small
 BK_CONFIG='BAM:1k!' bk new $Q small
 test -d BitKeeper/BAM || fail
 echo OK

@@ -206,18 +206,17 @@ platformInit(char **av)
 		}
 		verbose((stderr, "USING PATH '%s'\n", buf));
 	}
-	while ((n = readlink(buf, buf2, sizeof(buf2))) != -1) {
-		buf2[n] = 0;
-		verbose((stderr, "LINK '%s'->'%s'\n", buf, buf2));
-		if  (IsFullPath(buf2)) {
-			strcpy(buf, buf2);
-		} else {
-			fprintf(stderr,
-			    "Error, link \"%s->%s\" must be a full path name\n",
-			    buf, buf2);
-			exit (1);
+#ifndef WIN32
+	/* Package managers commonly link to the binary using a relative path. */
+	if (t = realpath(buf, 0)) {
+		if (strlen(t) >= sizeof(buf)) {
+			fprintf(stderr, "BitKeeper executable path is too long\n");
+			exit(1);
 		}
+		strcpy(buf, t);
+		free(t);
 	}
+#endif
 
 	/* Now 'buf' contains the full pathname to the bk executable */
 	t = strrchr(buf, '/');
