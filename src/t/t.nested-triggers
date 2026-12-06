@@ -40,7 +40,7 @@ echo $N Setup .......................................................$NL
 TRIGS="$HERE/triggers"
 nested source
 cat <<EOF >trigger
-#!/bin/bash
+#!/bin/sh
 if [ \$BK_SIDE = client ]
 then
 	R=\`basename "\$BK_ROOT"\`

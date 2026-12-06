@@ -13,8 +13,9 @@
 # limitations under the License.
 # Makefile for BitKeeper GUIs
 
-OSTYPE  := $(shell bash -c 'echo $$OSTYPE')
-ifeq "$(OSTYPE)" "msys"
+include ../host.mk
+
+ifneq ($(BK_WINDOWS),)
 	SYS=win32
 	ICONS=../win32/data/bk.ico
 else
@@ -24,7 +25,7 @@ endif
 
 REPO   := $(shell basename "`$(BK) -P root 2>/dev/null || echo ../..`")
 LIBDIR	= lib
-GUIS	= revtool helptool difftool csettool fmtool fm3tool \
+GUIS	= revtool citool helptool difftool csettool fmtool fm3tool \
 	  msgtool renametool setuptool installtool outputtool bugform \
 	  supportform
 DOIT	= ../t/doit
@@ -33,10 +34,6 @@ BK	= ../../src/bk
 T	= $(REPO)/src/t
 COMMON	= ../port/$(SYS)_platform.tcl config.tcl bktheme.tcl tooltip.tcl \
 	  common.tcl
-ifneq ($(wildcard citool.tcl),)
-	GUIS += citool
-endif
-LCOMMON = common-l.tcl search-l.tcl listbox.tcl
 SRC	= appState.tcl ciedit.tcl citool.tcl \
 	  common.tcl config.tcl csettool.tcl difflib.tcl difftool.tcl \
 	  fm3tool.tcl fmtool.tcl helptool.tcl msgtool.tcl \
@@ -46,8 +43,11 @@ SRC	= appState.tcl ciedit.tcl citool.tcl \
 default: notes/BUILD
 	@cat notes/BUILD
 
-.PHONY: gui guis images
-gui guis: images $(GUIS)
+.PHONY: ordered
+ordered: lib images
+	$(Q)$(MAKE) $(GUIS)
+
+gui guis: ordered
 	@echo GUIs are up-to-date
 
 $(GUIS): | lib
@@ -60,7 +60,7 @@ images:
 	$(Q)cp -R imgsrc/. $@/
 	$(Q)test -z "$(ICONS)" || cp $(ICONS) $@/
 
-test: lib $(GUIS) $(DOIT) $(GUITEST) ../t/setup
+test: ordered $(DOIT) $(GUITEST) ../t/setup
 	@$(BK) get -S ../t/SCCS/s.g.* 
 	@(cd ../t && ./doit -g g.*)
 
@@ -77,7 +77,7 @@ clobber-here: clean-here FORCE
 clean: clean-here
 clobber: clobber-here
 
-install: $(GUIS)
+install: ordered
 	echo "no installation required."
 
 tags TAGS: $(SRC)
@@ -100,7 +100,7 @@ bugform: $(COMMON) search.tcl appState.tcl buglib.tcl bugform.tcl
 supportform: $(COMMON) search.tcl appState.tcl supportlib.tcl supportform.tcl
 	@(echo 'wm withdraw .' ;  cat $^)  > $(LIBDIR)/supportform
 
-citool: $(COMMON) appState.tcl ciedit.tcl $(LCOMMON) citool.tcl
+citool: $(COMMON) appState.tcl ciedit.tcl citool.tcl
 	@(echo "wm withdraw ." ; echo "set ::tool_name $@"; cat $^) > $(LIBDIR)/$@
 
 csettool: $(COMMON) search.tcl appState.tcl difflib.tcl csettool.tcl

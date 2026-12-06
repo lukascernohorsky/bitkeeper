@@ -70,13 +70,12 @@ else
 fi
 
 case "X`uname -s`" in
-	XCYGWIN*|XMINGW*)
+	XCYGWIN*|XMINGW*|XMSYS*)
 		ms_env;
 		;;
 esac
 
-test "$MAKE" || MAKE=`which gmake 2>/dev/null`
-test "$MAKE" || MAKE=make
+test "$MAKE" || MAKE=$(command -v gmake || command -v make) || exit 1
 test "x$BK_VERBOSE_BUILD" != "x" && { V="V=1"; }
 
 "$MAKE" --no-print-directory $JOBS $V "$@"

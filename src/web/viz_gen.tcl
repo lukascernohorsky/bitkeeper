@@ -46,7 +46,7 @@ proc genGraph {chan file} {
     set lineNum 1
     while {[gets $chan line] >= 0} {
         puts "\n\t//================="
-        set fields [split $line]
+        set fields [regexp -all -inline {\S+} $line]
         puts -nonewline "\t"
         set len [expr {[llength $fields] - 1}]
         set i 0

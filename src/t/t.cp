@@ -139,7 +139,7 @@ commercial proj3
 BK="`bk bin`/bk"
 test $PLATFORM = WIN32 && BK=${BK}.exe
 DATA="$HERE"/data
-dd bs=81920 count=1 2>/dev/null < $BK > "$DATA"
+dd bs=81920 count=1 2>/dev/null < "$BK" > "$DATA"
 cp "$DATA" data
 bk new $Q data || fail
 printf 'Hi there\000\n' > small

@@ -12,105 +12,60 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# Data consistency -- test repository integrity and data consistency
-
-echo $N Test basic repository check ....................................$NL
+echo $N Check repository health and verify a known file checksum ......$NL
 nested project
-# Run basic repository check
-bk check -ac || fail
-# Should complete successfully
+bk -r check -ac || fail
+echo 'original' > checksum-file
+bk new $Q checksum-file || fail
+bk commit $Q -y'add checksum fixture' || fail
+bk checksum -v checksum-file > GOT 2>&1 || fail -f GOT
+grep -Fq 'no problems found' GOT || fail -f GOT
 echo OK
 
-echo $N Test checksum verification ....................................$NL
-# Test checksum verification
-bk checksum > GOT || fail
-# Should generate checksums
-test -s GOT || fail
+echo $N Query the clean state and check the same repo through bkd .....$NL
+bk needscheck -v > GOT && fail clean repository requested a check
+grep -Fxq 'no check needed.' GOT || fail -f GOT
+unsetHttpProxy
+bk bkd -q -p127.0.0.1:0 -aPORT -d -ikill || fail
+url="bk://127.0.0.1:$(cat PORT)"
+bk rcheck "$url/$HERE/project" > GOT || fail -f GOT
+bk _kill "$url" || fail
 echo OK
 
-echo $N Test needscheck functionality .................................$NL
-# Test needscheck command
-bk needscheck > GOT || echo "needscheck completed"
-# Should either succeed or give reasonable output
-echo OK
-
-echo $N Test remote repository check ...................................$NL
-# Test remote check
-bk rcheck > GOT || echo "rcheck completed"
-# Should either succeed or give reasonable output
-echo OK
-
-echo $N Test consistency after multiple operations ....................$NL
-# Perform multiple operations and verify consistency
-for i in $(seq 1 5); do
-    echo "operation $i" > opfile$i
-    bk new opfile$i || fail
-    bk edit opfile$i || fail
-    echo "modified $i" > opfile$i
-    bk delta -y"op $i" opfile$i || fail
+echo $N Check consistency after a batch of deltas ....................$NL
+for i in 1 2 3 4 5 6 7 8 9 10; do
+	echo "operation $i" > "opfile$i"
+	bk new $Q "opfile$i" || fail
+	bk edit $Q "opfile$i" || fail
+	echo "modified $i" > "opfile$i"
+	bk delta $Q -y"op $i" "opfile$i" || fail
 done
-# Verify repository is still consistent
-bk check -ac || fail
+bk -r check -ac || fail
 echo OK
 
-echo $N Test consistency across components ............................$NL
-cd gcc
-# Check consistency in component
-bk check -ac || fail
-cd ../gdb
-# Check consistency in another component
-bk check -ac || fail
-cd ..
-echo OK
-
-echo $N Test data integrity after modifications .......................$NL
-# Modify files and verify data integrity
-bk edit ChangeSet || fail
-echo "test modification" >> ChangeSet
-bk delta -y"integrity test" ChangeSet || fail
-# Verify checksums are updated
-bk checksum > GOT || fail
-test -s GOT || fail
-echo OK
-
-echo $N Test consistency with deleted files ............................$NL
-# Create and delete files, then check consistency
-bk new tempfile || fail
+echo $N Verify committed revisions, deletions and renames .............$NL
+echo tempfile > tempfile
+bk new $Q tempfile || fail
 bk rm tempfile || fail
-# Verify repository is still consistent
-bk check -ac || fail
-echo OK
-
-echo $N Test consistency with renamed files ............................$NL
-# Test rename operations
 bk mv opfile1 renamed_file || fail
-# Verify repository is still consistent
-bk check -ac || fail
+bk commit $Q -y'rename and remove files' || fail
+bk -r check -ac || fail
+bk -r checksum || fail
+bk get $Q -p renamed_file > GOT || fail
+grep -Fxq 'modified 1' GOT || fail -f GOT
 echo OK
 
-echo $N Test long-running consistency verification ....................$NL
-# Test with more complex operations
-for i in $(seq 6 10); do
-    echo "batch $i" > batch$i
-    bk new batch$i || fail
-    bk edit batch$i || fail
-    echo "batch content $i" > batch$i
-    bk delta -y"batch $i" batch$i || fail
-done
-# Final consistency check
-bk check -ac || fail
-bk repocheck || fail
-echo OK
-
-echo $N Test consistency with component changes ......................$NL
+echo $N Check each component after changes to one component ...........$NL
 cd gcc
-# Make changes in component
-bk edit ChangeSet || fail
-echo "component integrity test" >> ChangeSet
-bk delta -y"component integrity" ChangeSet || fail
+echo 'component integrity test' > component-file
+bk new $Q component-file || fail
+bk commit $Q -S -y'component integrity' || fail
+bk -r check -ac || fail
+cd ../gdb
+bk -r check -ac || fail
 cd ..
-# Verify overall consistency
-bk check -ac || fail
+bk commit $Q -y'include component change' || fail
+bk repocheck -q || fail
+bk --cd=gcc get $Q -p component-file > GOT || fail
+grep -Fxq 'component integrity test' GOT || fail -f GOT
 echo OK
-
-echo "All data consistency tests completed successfully"

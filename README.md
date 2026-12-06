@@ -54,17 +54,22 @@ pretty easy port.
 
 ### Building BitKeeper
 
-BitKeeper builds with a C compiler, GNU make 4.3 or later, and Tcl 8.6
-or later. The build uses groff for the manual pages and gperf for the
-command tables. On Debian, install these packages:
+BitKeeper builds with a C compiler, GNU make, GNU bison, lex, and Tcl 8.6
+or later. The build uses GNU groff for the manual pages and GNU gperf for
+the command tables. On Debian, install these packages:
 
 ```sh
-sudo apt-get install build-essential pkg-config gperf groff tcl tk \
+sudo apt-get install build-essential pkg-config gperf groff bison flex tcl tk \
     libpcre2-dev libtomcrypt-dev libtommath-dev liblz4-dev zlib1g-dev
 ```
 
-On Fedora, use `gcc make pkgconf-pkg-config gperf groff tcl tk
+On Fedora, use `gcc make pkgconf-pkg-config gperf groff bison flex tcl tk
 pcre2-devel libtomcrypt-devel libtommath-devel lz4-devel zlib-devel`.
+
+On FreeBSD, use `gmake gperf groff bison flex pkgconf tcl86 tk86 pcre2
+libtomcrypt libtommath liblz4`. Run `gmake` on BSD systems. The build,
+installer and tests use POSIX `sh`. On Unix, `BK_SHELL` can select an
+alternate POSIX-compatible runtime shell.
 
 The build discovers the development libraries with `pkg-config` or
 compiler probes. It prefers the system libraries. The bundled
@@ -94,8 +99,9 @@ about Windows builds.
 ## Testing BitKeeper
 
 An extensive regression suite is found in `src/t` and can be run using
-the doit script in that directory.  The test harness can be run in
-parallel using multiple cores like so:
+the doit script in that directory. Run it from a non-root account and
+give the test machine a resolvable, fully qualified hostname. The test
+harness can run in parallel using multiple cores:
 
 	cd src
 	make p

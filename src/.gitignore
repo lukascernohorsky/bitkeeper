@@ -8,6 +8,7 @@ cmd.h
 conf.mk
 kw2val_lookup.c
 bkhelp.txt
+git2bk
 bkmsg.txt
 substvars
 bk.script

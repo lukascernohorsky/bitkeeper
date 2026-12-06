@@ -92,11 +92,13 @@
 .		bp
 .		sp |\n[HM]u
 .		nr COL 1
-.		nr PO .5i \}
+.		nr PO .5i
+.	\}
 .	el \{\
 .		sp |\\n[TOP]u
 .		nr PO +\\n[LL]u
-.		nr PO +\\n[GUTTER]u \}
+.		nr PO +\\n[GUTTER]u
+.	\}
 ..
 .wh \n[PL]u-\n[FM]u FOOTER
 .sp |\n[HM]u

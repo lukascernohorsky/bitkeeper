@@ -198,7 +198,8 @@ case "$1" in
 	    usage
 	    echo "quit"
 	    echo
-	    read -p ">> " ans
+	    printf '%s' '>> '
+	    read -r ans || exit
 	    echo
 
 	    main

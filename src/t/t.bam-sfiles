@@ -20,7 +20,7 @@ commercial project
 BK="`bk bin`/bk"
 test $PLATFORM = WIN32 && BK=${BK}.exe
 DATA="$HERE"/data
-dd bs=81920 count=1 2>/dev/null < $BK > "$DATA"
+dd bs=81920 count=1 2>/dev/null < "$BK" > "$DATA"
 cp "$DATA" data
 bk new $Q data || fail
 printf 'Hi there\000\n' > small
@@ -38,7 +38,7 @@ bk rm data
 cmp -s BitKeeper/log/x.id_cache ID.pre && fail
 bk _rm -fr BitKeeper/deleted
 echo "$ROOTKEY" | bk gone -q -
-dd bs=91920 count=1 2>/dev/null < $BK > data
+dd bs=91920 count=1 2>/dev/null < "$BK" > data
 bk new $Q data || fail
 echo OK
 

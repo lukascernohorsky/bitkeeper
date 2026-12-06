@@ -1,0 +1,73 @@
+# The importer must also work in directories that contain spaces.
+test -x "`bk which git`" || exit 0
+
+SRC="$HERE/git source"
+DST="$HERE/bk destination"
+git init -q "$SRC" || fail
+git -C "$SRC" symbolic-ref HEAD refs/heads/main || fail
+git -C "$SRC" config user.name "Import Test" || fail
+git -C "$SRC" config user.email import@example.org || fail
+
+echo $N Prepare a Git repository with a merge and tags .............$NL
+printf 'first\n' > "$SRC/text file"
+printf '\000\377\012' > "$SRC/blob"
+printf 'gone\n' > "$SRC/removed"
+git -C "$SRC" add . || fail
+git -C "$SRC" commit -qm initial || fail
+git -C "$SRC" tag original || fail
+git -C "$SRC" checkout -qb side || fail
+printf 'side\n' > "$SRC/side file"
+git -C "$SRC" add . || fail
+git -C "$SRC" commit -qm side || fail
+git -C "$SRC" checkout -q main || fail
+printf 'second\n' >> "$SRC/text file"
+git -C "$SRC" rm -q removed || fail
+git -C "$SRC" commit -qam second || fail
+git -C "$SRC" merge -q --no-ff -m merged side || fail
+git -C "$SRC" tag -am release release/current || fail
+TIP=`git -C "$SRC" rev-parse HEAD` || fail
+echo OK
+
+echo $N Preview leaves the destination empty .......................$NL
+bk git2bk --list-revs "$SRC" "$DST" > "$HERE/revs" || fail
+grep -qx "$TIP" "$HERE/revs" || fail
+test ! -e "$DST" || fail
+echo OK
+
+echo $N Import files, merge history and tags .......................$NL
+bk git2bk --branch main "$SRC" "$DST" > "$HERE/import.log" 2>&1 || fail -f "$HERE/import.log"
+( cd "$DST" &&
+    bk -r check -a &&
+    bk get -qkp 'text file' > "$HERE/text" &&
+    bk get -qkp blob > "$HERE/blob" &&
+    bk get -qkp 'side file' > "$HERE/side" &&
+    bk changes -an -d':C:' > "$HERE/changes" &&
+    bk changes -nroriginal -d':C:' > "$HERE/original" &&
+    bk changes -nrrelease.current -d':C:' > "$HERE/release"
+) || fail
+cmp "$HERE/text" "$SRC/text file" || fail
+cmp "$HERE/blob" "$SRC/blob" || fail
+cmp "$HERE/side" "$SRC/side file" || fail
+test ! -e "$DST/removed" || fail
+grep -q merged "$HERE/changes" || fail
+grep -q initial "$HERE/original" || fail
+grep -q merged "$HERE/release" || fail
+test "`git -C "$SRC" rev-parse HEAD`" = "$TIP" || fail
+test -z "`git -C "$SRC" status --porcelain`" || fail
+echo OK
+
+echo $N Reimport leaves an existing destination intact .............$NL
+bk git2bk "$SRC" "$DST" > "$HERE/failure.log" 2>&1 && fail
+grep -q 'destination already exists' "$HERE/failure.log" || fail -f "$HERE/failure.log"
+( cd "$DST" && bk -r check -a ) || fail
+echo OK
+
+echo $N Import history containing only an empty commit .............$NL
+git init -q "$HERE/empty source" || fail
+git -C "$HERE/empty source" -c user.name="Import Test" \
+    -c user.email=import@example.org commit --allow-empty -qm 'empty commit' || fail
+bk git2bk "$HERE/empty source" "$HERE/empty destination" \
+    > "$HERE/empty.log" 2>&1 || fail -f "$HERE/empty.log"
+( cd "$HERE/empty destination" && bk changes -an -d':C:' ) > "$HERE/empty.changes" || fail
+grep -q 'empty commit' "$HERE/empty.changes" || fail
+echo OK

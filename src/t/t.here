@@ -12,72 +12,36 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# here -- test here command functionality
-
-echo $N Test here help and usage ...................................$NL
-# Test help output
-bk here --help > GOT 2>&1
-# Should contain usage information
-grep -q "usage:" GOT || fail -f GOT
-grep -q "here" GOT || fail -f GOT
+echo $N Check the documented here synopsis ............................$NL
+bk help here > GOT 2>&1 || fail -f GOT
+grep -Fq 'bk here' GOT || fail -f GOT
 echo OK
 
-echo $N Test here with invalid options .............................$NL
-# Test invalid option
-bk here -z 2> ERR && fail
-# Should get bad argument error
-grep -q "unknown option" ERR || fail -f ERR
+echo $N Reject here outside a nested repository ......................$NL
+commercial standalone
+bk here > ERR 2>&1 && fail unexpected success
+grep -q 'must be in a nested repository' ERR || fail -f ERR
 echo OK
 
-echo $N Test here command recognition ..............................$NL
-# Test that here command is recognized
-bk here --help > /dev/null 2>&1 || fail
-echo OK
-
-echo $N Test here in non-nested repository ..........................$NL
-simple project
-# Test here in simple repository (should fail)
-bk here 2> ERR && fail
-# Should get error about not being in nested repository
-grep -q "must be in a nested repository" ERR || fail -f ERR
-echo OK
-
-echo $N Test here basic functionality ................................$NL
+echo $N List the populated aliases with supported here options .......$NL
+cd "$HERE"
 nested project
-# Test basic here functionality
+bk here -J > ERR 2>&1 && fail unexpected success
+grep -q 'bad option -J' ERR || fail -f ERR
+bk alias new TOOLS ./gcc ./gdb || fail
+bk here set TOOLS || fail
+printf '%s\n' PRODUCT TOOLS > WANT
 bk here > GOT || fail
-# Should show current here context
-test -s GOT || fail
-echo OK
-
-echo $N Test here list functionality ................................$NL
-# Test here list
+cmpfiles WANT GOT
 bk here list > GOT || fail
-# Should show list of here contexts
-test -s GOT || fail
-echo OK
-
-echo $N Test here with verbose option ...............................$NL
-# Test verbose option
+cmpfiles WANT GOT
 bk here -v > GOT || fail
-# Should show verbose here information
-test -s GOT || fail
-echo OK
-
-echo $N Test here with very verbose option ..........................$NL
-# Test very verbose option
+grep -Fq 'gcc' GOT || fail -f GOT
 bk here -vv > GOT || fail
-# Should show very verbose here information
-test -s GOT || fail
+grep -Fq 'gdb' GOT || fail -f GOT
 echo OK
 
-echo $N Test here in nested component ................................$NL
-cd gcc
-# Test here in nested component
-bk here > GOT || fail
-# Should show here context for component
-test -s GOT || fail
-cd ..
+echo $N Report the same populated aliases from a component ............$NL
+bk --cd=gcc here > GOT || fail
+cmpfiles WANT GOT
 echo OK
-
-echo "All here tests completed successfully"

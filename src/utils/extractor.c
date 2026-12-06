@@ -102,7 +102,6 @@ main(int ac, char **av)
 	char	*fakestdin, *winlog;
 	FILE	*sfiofd;
 #endif
-	char	*p;
 	HCURSOR h;
 
 	/* Refuse to install on unsupported versions of Windows */
@@ -118,8 +117,7 @@ main(int ac, char **av)
 		}
 	}
 
-	if ((p = getenv("OSTYPE")) && streq(p, "msys")
-	    && !getenv("BK_REGRESSION")) {
+	if (getenv("MSYSTEM") && !getenv("BK_REGRESSION")) {
 		fprintf(stderr, MSYS_ERROR);
 		exit(1);
 	}

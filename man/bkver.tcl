@@ -1,11 +1,14 @@
 #!/usr/bin/env tclsh
 
 proc main {} {
-    if {[file executable "../src/bk"] || [file executable "../src/bk.exe"]} {
-        set bkver [string trim [exec ../src/bk version -s]]
-    } else {
-        set bkver [string trim [exec bk version -s]]
+    set bk bk
+    foreach candidate {../src/bk ../src/bk.exe} {
+        if {[file executable $candidate]} {
+            set bk $candidate
+            break
+        }
     }
+    set bkver [exec $bk version -s 2>@ stderr]
 
     if {[regexp {^(\d\d\d\d)(\d\d)(\d\d)} $bkver -> y m d]} {
         set bkver "$y-$m-$d"

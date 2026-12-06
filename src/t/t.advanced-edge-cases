@@ -12,95 +12,85 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# Advanced edge cases -- test complex scenarios and edge conditions
-
-echo $N Test concurrent operations simulation ..........................$NL
+echo $N Check in and list a batch of files in a product ...............$NL
 nested project
-# Simulate concurrent operations by creating multiple files quickly
-for i in $(seq 1 10); do
-    echo "content $i" > file$i
-    bk new file$i || fail
+for i in 1 2 3 4 5 6 7 8 9 10; do
+	echo "content $i" > "file$i"
+	bk new $Q "file$i" || fail
 done
-# Verify all files were created
-bk files | grep -q "file10" || fail
+bk files > GOT || fail
+grep -Fxq 'file10' GOT || fail -f GOT
 echo OK
 
-echo $N Test large file handling ......................................$NL
-# Create a large file
-dd if=/dev/zero of=largefile bs=1M count=5 >/dev/null 2>&1 || fail
-bk new largefile || fail
-bk admin -y"large file" largefile > GOT 2>&1 || echo "large file handled"
-rm largefile
+echo $N Check in and read back a large binary file ...................$NL
+dd if=/dev/zero of=largefile bs=1024 count=5120 > ERR 2>&1 || fail -f ERR
+cp largefile "$HERE/expected" || fail
+bk new $Q -y'large file' largefile || fail
+bk get $Q -p largefile > GOT || fail
+cmpfiles "$HERE/expected" GOT
+rm -f -- "$HERE/expected" GOT
 echo OK
 
-echo $N Test special characters in filenames ..........................$NL
-# Test files with special characters
-for char in "&", "#", "$", "%", "(", ")", "[", "]", "{", "}", "|", ";"; do
-    filename="special${char}file"
-    echo "test" > "$filename"
-    bk new "$filename" || fail
+echo $N Check in files with shell metacharacters and spaces ..........$NL
+for name in 'special & file' 'special#file' 'special$file' 'special%file' \
+	'special(file)' 'special[file]' 'special{file}' 'special;file'; do
+	echo 'special content' > "$name"
+	printf '%s\n' "$name" | bk new $Q - || fail
+	bk files > GOT || fail
+	grep -Fxq "$name" GOT || fail -f GOT
 done
-# Verify special files exist
-bk files | grep -q "special" || fail
 echo OK
 
-echo $N Test deep directory structure .................................$NL
-# Create deep directory structure
-mkdir -p a/b/c/d/e/f/g/h/i/j
-cd a/b/c/d/e/f/g/h/i/j
-echo "deep content" > deepfile
-bk new deepfile || fail
-cd ../../../../../../../..
-# Verify deep file exists
-bk files | grep -q "deepfile" || fail
+echo $N Check in a file several directories deep ....................$NL
+deep=a/b/c/d/e/f/g/h/i/j
+mkdir -p "$deep" || fail
+echo 'deep content' > "$deep/deepfile"
+bk new $Q "$deep/deepfile" || fail
+bk files "$deep" > GOT || fail
+grep -Fxq "$deep/deepfile" GOT || fail -f GOT
 echo OK
 
-echo $N Test symlink handling ..........................................$NL
-# Test symlink handling
-ln -s file1 symlink1
-bk new symlink1 2> ERR && fail
-# Should handle symlinks appropriately
-grep -q "symlink" ERR || fail -f ERR
+echo $N Preserve a symbolic link when checking it out .................$NL
+if [ "$WINDOWS" = NO ]; then
+	ln -s file1 symlink1 || fail
+	bk new $Q symlink1 || fail
+	bk get $Q symlink1 || fail
+	test -L symlink1 || fail missing symlink
+	bk get $Q file1 || fail
+	cmpfiles file1 symlink1
+fi
 echo OK
 
-echo $N Test file permission edge cases ................................$NL
-# Test with read-only files
- touch readonlyfile
-chmod 444 readonlyfile
-bk new readonlyfile 2> ERR && fail
-# Should handle read-only files
-grep -q "readonly" ERR || fail -f ERR
-chmod 644 readonlyfile
+echo $N Check in and read back a read-only file ......................$NL
+echo readonly > readonlyfile
+chmod 444 readonlyfile || fail
+bk new $Q readonlyfile || fail
+bk get $Q -p readonlyfile > GOT || fail
+grep -Fxq 'readonly' GOT || fail -f GOT
 echo OK
 
-echo $N Test command pipeline scenarios ...............................$NL
-# Test command piping
-bk files | bk admin -y"pipeline test" - 2> ERR && fail
-# Should handle piped input
-grep -q "usage" ERR || fail -f ERR
+echo $N Pass file paths on stdin to admin format checks ...............$NL
+printf '%s\n' file1 file2 > files-to-check
+bk admin -h - < files-to-check || fail
 echo OK
 
-echo $N Test environment variable handling ............................$NL
-# Test with custom environment variables
-BK_TEST_VAR="custom_value" bk admin -y"env test" file1 > GOT 2>&1 || echo "env vars handled"
+echo $N Apply a checkout configuration from the environment .........$NL
+echo override > config-file
+BK_CONFIG='checkout:get!' bk new $Q config-file || fail
+grep -Fxq 'override' config-file || fail
 echo OK
 
-echo $N Test memory intensive operations ..............................$NL
-# Test with many small files
-for i in $(seq 1 50); do
-    echo "small $i" > small$i
-    bk new small$i || fail
+echo $N Process many small files and inspect the nested aliases .......$NL
+i=1
+while [ "$i" -le 50 ]; do
+	echo "small $i" > "small$i"
+	bk new $Q "small$i" || fail
+	i=$((i + 1))
 done
-# Verify all small files exist
-bk files | grep -q "small50" || fail
+bk files > GOT || fail
+grep -Fxq 'small50' GOT || fail -f GOT
+bk alias new EDGE_TOOLS ./gcc ./gdb || fail
+bk here set EDGE_TOOLS || fail
+bk --cd=gcc here -v > GOT || fail
+grep -q 'gdb' GOT || fail -f GOT
 echo OK
-
-echo $N Test complex nested component scenarios .......................$NL
-cd gcc
-# Test complex operations in nested component
-bk here -v > GOT || fail
-test -s GOT || fail
-cd ..
-echo OK
-
-echo "All advanced edge case tests completed successfully"

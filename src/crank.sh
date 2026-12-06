@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/bin/sh
 # Copyright 2000-2003,2011,2014-2016 BitMover, Inc
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -49,7 +49,7 @@ test "X$LOG" = X && LOG=LOG.${REPO}-$U
 
 remote() {
 	$RSH $host "env LOG=$LOG BK_USER=$U URL=$URL REPO=$REPO \
-	    /bin/bash /build/.$REPO.$U $@"
+	    /bin/sh /build/.$REPO.$U $*"
 }
 
 
@@ -63,23 +63,21 @@ do
 		RSH="ssh -A"
 	fi
 	(
-	    test "X$@" = Xstatus && {
-		printf "%-10s %s\n" $host "`remote status`"
-		continue
-	    }
-	    test "X$@" = Xclean && {
-		printf "%-10s %s\n" $host "`remote clean`"
-		continue
-	    }
-            trap "rm -f .[st].$host; exit" 0 1 2 3 15
+	    case $1 in
+	    status|clean)
+		printf "%-10s %s\n" "$host" "$(remote "$1")"
+		exit
+		;;
+	    esac
+	    trap 'rm -f ".s.$host"' 0
 	    $RCP $REMOTE ${host}:/build/.$REPO.$U
-	    /usr/bin/time -o .t.$host -f "%E" $RSH $host \
-		"env LOG=$LOG BK_USER=$U URL=$URL REPO=$REPO \
-		/bin/bash /build/.$REPO.$U $@"
+	    start=$(date +%s)
+	    remote "$@"
+	    elapsed=$(($(date +%s) - start))
 	    remote status > .s.$host
-	    printf \
-		"%-10s took %s and %s\n" $host `sed 's/\.[0-9][0-9]$//' < .t.$host` "`cat .s.$host`"
-	    rm -f 
+	    printf "%-10s took %d:%02d:%02d and %s\n" "$host" \
+		"$((elapsed / 3600))" "$(((elapsed / 60) % 60))" \
+		"$((elapsed % 60))" "$(cat ".s.$host")"
 	) &
 done
 wait

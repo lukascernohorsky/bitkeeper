@@ -26,8 +26,7 @@ export _BK_FSTYPE
 echo $N Check bitkeeper 5.3 installation ............................$NL
 if [ -n "$BK_DEV_SKIPTEST" ]; then echo skipped; exit 0; fi
 # Skip this test for Windows VISTA
-OSTYPE=`uname -s`
-case $OSTYPE in
+case $(uname -s) in
 	MINGW32_NT-6.*) echo skipped; exit 0;;
 esac
 # http://config.bitmover.com:7777/cgi-bin/view.cgi?id=2016-05-02-002

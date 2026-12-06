@@ -13,15 +13,19 @@ ps: bk_refcard.ps
 
 pdf: bk_refcard.pdf
 
-TCLSH ?= tclsh
+include ../src/host.mk
 
 bk_refcard.ps: bk_refcard.tr flip.tcl
 	groff -P-g -P-l $< > $@.tmp
-	$(TCLSH) flip.tcl < $@.tmp > $@
+	"$(TCLSH)" flip.tcl < $@.tmp > $@
 	$(RM) $@.tmp
 
-bk_refcard.pdf: bk_refcard.pdf.preformatted
-	cp $< $@
+bk_refcard.pdf: bk_refcard.ps bk_refcard.pdf.preformatted
+	if command -v ps2pdf >/dev/null 2>&1; then \
+		ps2pdf $< $@; \
+	else \
+		cp bk_refcard.pdf.preformatted $@; \
+	fi
 
 gv: bk_refcard.tr
 	groff -P-g -P-l bk_refcard.tr > bk_refcard.ps

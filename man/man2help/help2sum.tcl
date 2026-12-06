@@ -2,13 +2,32 @@
 
 set ::env(GROFF_NO_SGR) 1
 
-if {[llength $argv] != 1} {
-    puts stderr "usage: help2sum.tcl <helptxt2>"
-    exit 1
+proc inputLines {paths} {
+    yield
+    foreach path $paths {
+        set channel [expr {$path eq "-" ? "stdin" : [open $path r]}]
+        try {
+            while {[gets $channel line] >= 0} {
+                yield [list $line]
+            }
+        } finally {
+            if {$channel ne "stdin"} { close $channel }
+        }
+    }
+    return {}
 }
 
-set inputPath [lindex $argv 0]
-set in [open $inputPath r]
+proc nextLine {name} {
+    upvar 1 $name line
+    if {[namespace which summaryInput] eq ""} { return 0 }
+    set result [summaryInput]
+    if {$result eq ""} { return 0 }
+    set line [lindex $result 0]
+    return 1
+}
+
+if {![llength $argv]} { set argv {-} }
+coroutine summaryInput inputLines $argv
 set all [open "All.summaries" w]
 set catHandles [dict create]
 proc summary {section} {
@@ -48,6 +67,7 @@ proc summary {section} {
     file delete "$section.summaries"
     close $out
 
+    set formatted [exec groff -rhelpdoc=1 -I.. -P-u -P-b -Tascii < $roff 2>@ stderr]
     set done [open "$section.done" w]
     puts $done "help://$section"
     puts $done "help://$section.sum"
@@ -58,9 +78,8 @@ proc summary {section} {
         puts $done "help://commands"
     }
 
-    set g [open "|groff -rhelpdoc=1 -I.. -P-u -P-b -Tascii < $roff" r]
     set nl 0
-    while {[gets $g line] >= 0} {
+    foreach line [split $formatted "\n"] {
         if {$line eq ""} {
             set nl 1
             continue
@@ -73,17 +92,14 @@ proc summary {section} {
         set nl 0
     }
     puts $done {$}
-    # The Perl version ignored groff's exit status; mirror that behavior so
-    # warnings don't break the build.
-    catch {close $g}
     close $done
 }
 
 set current ""
-while {[gets $in line] >= 0} {
+while {[nextLine line]} {
     if {[regexp {^NAME\s*$} $line]} {
         set current ""
-        if {[gets $in line] < 0} {
+        if {![nextLine line]} {
             break
         }
         while {$line ne ""} {
@@ -93,7 +109,7 @@ while {[gets $in line] >= 0} {
             set trimmed [string trim $line]
             regsub -all { \s+} $trimmed " " trimmed
             append current $trimmed " "
-            if {[gets $in line] < 0} {
+            if {![nextLine line]} {
                 set line ""
                 break
             }
@@ -105,7 +121,7 @@ while {[gets $in line] >= 0} {
     }
 
     if {[regexp {^CATEGORY\s*$} $line]} {
-        if {[gets $in line] < 0} {
+        if {![nextLine line]} {
             break
         }
         while {$line ne ""} {
@@ -115,7 +131,7 @@ while {[gets $in line] >= 0} {
                 dict set catHandles $trimmed $handle
             }
             puts -nonewline [dict get $catHandles $trimmed] $current
-            if {[gets $in line] < 0} {
+            if {![nextLine line]} {
                 set line ""
                 break
             }
@@ -123,7 +139,6 @@ while {[gets $in line] >= 0} {
     }
 }
 
-close $in
 close $all
 
 summary "All"

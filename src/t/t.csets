@@ -12,61 +12,35 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# csets -- test csets command functionality
-
-echo $N Test csets help and usage ...................................$NL
-# Test help output
-bk csets --help > GOT 2>&1
-# Should contain usage information
-grep -q "usage:" GOT || fail -f GOT
-grep -q "csets" GOT || fail -f GOT
+echo $N Check the csets synopsis and reject an invalid switch .........$NL
+bk help csets > GOT 2>&1 || fail -f GOT
+grep -Fq 'bk csets' GOT || fail -f GOT
+bk csets -J > ERR 2>&1 && fail unexpected success
+grep -q 'bad option -J' ERR || fail -f ERR
 echo OK
 
-echo $N Test csets with invalid options .............................$NL
-# Test invalid option
-bk csets -z 2> ERR && fail
-# Should get bad argument error
-grep -q "unknown option" ERR || fail -f ERR
+echo $N Create incoming changesets using a local pull ................$NL
+nested source
+cd "$HERE"
+bk clone $Q source target || fail
+cd source/gcc
+echo 'incoming text' > incoming
+bk new $Q incoming || fail
+bk commit $Q -y'incoming change' || fail
+cd "$HERE/target"
+bk pull $Q "$HERE/source" || fail
 echo OK
 
-echo $N Test csets command recognition ..............................$NL
-# Test that csets command is recognized
-bk csets --help > /dev/null 2>&1 || fail
+echo $N Show incoming changesets in text and verbose modes ............$NL
+bk csets -T > GOT || fail
+grep -Fq 'incoming change' GOT || fail -f GOT
+bk csets -v > GOT || fail
+grep -Fq 'gcc/incoming' GOT || fail -f GOT
 echo OK
 
-echo $N Test csets in nested repository ..............................$NL
-nested project
-cd gcc
-# Test csets in nested component
-bk csets --help > /dev/null 2>&1 || fail
-cd ..
+echo $N Show text diffs and stats for the incoming changesets ........$NL
+bk csets -DT > GOT || fail
+grep -Fxq '+incoming text' GOT || fail -f GOT
+bk csets --stats > GOT || fail
+grep -Fq 'incoming' GOT || fail -f GOT
 echo OK
-
-echo $N Test csets with diff option .................................$NL
-# Test diff option
-nested project
-cd gcc
-# Create some changes
-bk edit ChangeSet || fail
-echo "test change" >> ChangeSet
-bk delta -y"test" ChangeSet || fail
-# Try csets with diff option
-bk csets -D > GOT 2>&1 || echo "csets diff completed"
-echo OK
-
-echo $N Test csets with verbose option .............................$NL
-# Try verbose option
-bk csets -v > GOT 2>&1 || echo "csets verbose completed"
-echo OK
-
-echo $N Test csets with text option ................................$NL
-# Try text option
-bk csets -T > GOT 2>&1 || echo "csets text completed"
-echo OK
-
-echo $N Test csets with stats option ...............................$NL
-# Try stats option
-bk csets --stats > GOT 2>&1 || echo "csets stats completed"
-echo OK
-
-echo "All csets tests completed successfully"

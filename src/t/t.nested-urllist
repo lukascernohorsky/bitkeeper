@@ -14,7 +14,9 @@
 
 set -e
 
-URLINFO="`bk dotbk`"/urlinfo/`bk gethost -r`
+# The cache uses the real hostname even on hosts without a DNS domain.
+host=$(bk gethost -r) || test -n "$host"
+URLINFO="$(bk dotbk)/urlinfo/$host"
 
 echo $N Setup .......................................................$NL
 cd "$HERE"

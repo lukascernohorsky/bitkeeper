@@ -12,62 +12,24 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# hostme -- test hostme command functionality
-
-echo $N Test hostme help and usage ...................................$NL
-# Test help output
-bk hostme --help > GOT 2>&1
-# Should contain usage information
-grep -q "usage:" GOT || fail -f GOT
-grep -q "hostme" GOT || fail -f GOT
+echo $N Reject invalid hostme options and a missing key argument ......$NL
+bk hostme -J > ERR 2>&1 && fail unexpected success
+grep -q 'bad option -J' ERR || fail -f ERR
+bk hostme -s > ERR 2>&1 && fail unexpected success
+grep -q -- '-s missing argument' ERR || fail -f ERR
 echo OK
 
-echo $N Test hostme with invalid options .............................$NL
-# Test invalid option
-bk hostme -z 2> ERR && fail
-# Should get bad argument error
-grep -q "unknown option" ERR || fail -f ERR
+echo $N Validate key-file input before sending a hosting request ......$NL
+bk hostme -ptestproject -rtestrepo -s"$HERE/missing.pub" -d > ERR 2>&1 &&
+	fail unexpected success
+grep -Fq "Keyfile '$HERE/missing.pub' does not exist." ERR || fail -f ERR
 echo OK
 
-echo $N Test hostme command recognition ..............................$NL
-# Test that hostme command is recognized
-bk hostme --help > /dev/null 2>&1 || fail
-echo OK
-
-echo $N Test hostme with missing required arguments .................$NL
-# Test missing required arguments
-bk hostme 2> ERR && fail
-# Should get usage error
-grep -q "usage:" ERR || fail -f ERR
-echo OK
-
-echo $N Test hostme with project option only ........................$NL
-# Test with project option only
-bk hostme -p testproject 2> ERR && fail
-# Should get error about missing other required options
-grep -q "usage:" ERR || fail -f ERR
-echo OK
-
-echo $N Test hostme with debug option ................................$NL
-# Test debug option
-bk hostme -d 2> ERR && fail
-# Should get usage error
-grep -q "usage:" ERR || fail -f ERR
-echo OK
-
-echo $N Test hostme with quiet option ................................$NL
-# Test quiet option
-bk hostme -q 2> ERR && fail
-# Should get usage error
-grep -q "usage:" ERR || fail -f ERR
-echo OK
-
-echo $N Test hostme in nested repository ..............................$NL
+echo $N Validate an empty key file in quiet mode in a component .......$NL
 nested project
 cd gcc
-# Test hostme in nested component
-bk hostme --help > /dev/null 2>&1 || fail
-cd ..
+: > empty.pub
+bk hostme -ptestproject -rtestrepo -sempty.pub -q > ERR 2>&1 &&
+	fail unexpected success
+grep -Fq 'Bad file size for empty.pub' ERR || fail -f ERR
 echo OK
-
-echo "All hostme tests completed successfully"

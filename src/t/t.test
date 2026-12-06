@@ -12,94 +12,56 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# test -- test test command functionality
-
-echo $N Test test help and usage ...................................$NL
-# Test help output
-bk test --help > GOT 2>&1
-# Should contain usage information
-grep -q "usage:" GOT || fail -f GOT
-grep -q "test" GOT || fail -f GOT
+echo $N Test file and directory predicates and missing paths .........$NL
+commercial project
+echo sample > file
+mkdir directory
+bk _test -f file || fail
+bk _test -r file || fail
+bk _test -d directory || fail
+bk _test -f missing && fail
+bk _test -r missing && fail
+bk _test -d missing && fail
 echo OK
 
-echo $N Test test command recognition ..............................$NL
-# Test that test command is recognized
-bk test --help > /dev/null 2>&1 || fail
+echo $N Test writable and executable file modes ......................$NL
+bk _test -w file || fail
+if [ "$WINDOWS" = NO ]; then
+	chmod 444 file || fail
+	if [ "$(id -u)" -ne 0 ]; then
+		bk _test -w file && fail
+	fi
+	bk _test -x file && fail
+	chmod 755 file || fail
+	bk _test -w file || fail
+	bk _test -x file || fail
+fi
 echo OK
 
-echo $N Test test file existence ....................................$NL
-# Test file existence check
-bk test -f /dev/null || fail
-bk test -f /nonexistent && fail
+echo $N Test character and block device predicates ....................$NL
+if [ "$WINDOWS" = NO ]; then
+	bk _test -c "$DEV_NULL" || fail
+	bk _test -c missing && fail
+	bk _test -b "$DEV_NULL" && fail
+fi
 echo OK
 
-echo $N Test test file readability ..................................$NL
-# Test file readability
-bk test -r /dev/null || fail
-bk test -r /nonexistent && fail
+echo $N Test string and numeric expressions ..........................$NL
+bk _test 'hello' = 'hello' || fail
+bk _test 'hello' != 'world' || fail
+bk _test -n 'hello' || fail
+bk _test -z '' || fail
+bk _test 5 -eq 5 || fail
+bk _test 5 -ne 3 || fail
+bk _test 5 -gt 3 || fail
+bk _test 3 -lt 5 || fail
+bk _test 5 -ge 5 || fail
+bk _test 3 -le 5 || fail
+bk _test 5 -eq 3 && fail
 echo OK
 
-echo $N Test test file writability ..................................$NL
-# Test file writability (use temp file)
-touch tempfile
-chmod 644 tempfile
-bk test -w tempfile && fail
-chmod 666 tempfile
-bk test -w tempfile || fail
-rm tempfile
+echo $N Test a remapped history file from a nested component .........$NL
+cd "$HERE"
+nested nested-project
+bk --cd=gcc _test -f SCCS/s.ChangeSet || fail
 echo OK
-
-echo $N Test test file executability ................................$NL
-# Test file executability
-touch tempfile
-chmod 644 tempfile
-bk test -x tempfile && fail
-chmod 755 tempfile
-bk test -x tempfile || fail
-rm tempfile
-echo OK
-
-echo $N Test test directory check ...................................$NL
-# Test directory check
-bk test -d / || fail
-bk test -d /nonexistent && fail
-echo OK
-
-echo $N Test test character device check ..........................$NL
-# Test character device check
-bk test -c /dev/null || fail
-bk test -c /nonexistent && fail
-echo OK
-
-echo $N Test test block device check ..............................$NL
-# Test block device check (may not have block devices)
-bk test -b /dev/null && fail || true  # May fail, that's ok
-echo OK
-
-echo $N Test test string operations ................................$NL
-# Test string operations
-bk test "hello" = "hello" || fail
-bk test "hello" != "world" || fail
-bk test -n "hello" || fail
-bk test -z "" || fail
-echo OK
-
-echo $N Test test numeric comparisons ...............................$NL
-# Test numeric comparisons
-bk test 5 -eq 5 || fail
-bk test 5 -ne 3 || fail
-bk test 5 -gt 3 || fail
-bk test 3 -lt 5 || fail
-bk test 5 -ge 5 || fail
-bk test 3 -le 5 || fail
-echo OK
-
-echo $N Test test in nested repository ..............................$NL
-nested project
-cd gcc
-# Test test in nested component
-bk test -f ChangeSet || fail
-cd ..
-echo OK
-
-echo "All test tests completed successfully"

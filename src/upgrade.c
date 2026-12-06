@@ -142,8 +142,7 @@ upgrade_main(int ac, char **av)
 			bundle = 0;
 		}
 	}
-	if (bk_win32() && (p = getenv("OSTYPE"))
-	    && streq(p, "msys") && install
+	if (bk_win32() && getenv("MSYSTEM") && install
 	    && !getenv("BK_REGRESSION")) {
 		notice("upgrade-nomsys", 0, "-e");
 		goto out;

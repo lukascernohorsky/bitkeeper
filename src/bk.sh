@@ -765,7 +765,7 @@ _chmod() {		# /* doc 2.0 */
 
 # Make links in /usr/bin (or wherever they say).
 _links() {		# /* doc 3.0 */
-	if [ "X$OSTYPE" = "Xmsys" ]
+	if [ "$WINDOWS" = YES ]
 	then	echo "bk links: not supported under Windows" 1>&2
 		exit 1
 	fi
@@ -1108,7 +1108,7 @@ __install()
 		   exit 1;;
 		esac
 	done
-	if [ "X$OSTYPE" = "Xmsys" -a "$UPGRADE" = "-u" -a "$REGSHELLX" = "NO" ]
+	if [ "$WINDOWS" = YES ] && [ "$UPGRADE" = "-u" ] && [ "$REGSHELLX" = "NO" ]
 	then
 		SHELLX_KEY="HKEY_LOCAL_MACHINE\\Software\\bitmover\\bitkeeper\\shellx"
 		LOCAL_SHELLX=`bk _registry get $SHELLX_KEY LocalDrive`
@@ -1181,7 +1181,7 @@ __install()
 	(cd "$SRC"; tar cf - .) | (cd "$DEST"; tar x${V}f -)
 	
 	# binlinks
-	if [ "X$OSTYPE" = "Xmsys" ]
+	if [ "$WINDOWS" = YES ]
 	then	EXE=.exe
 	else	EXE=
 	fi
@@ -1202,7 +1202,7 @@ __install()
 		fi
 	fi
 
-	if [ "X$OSTYPE" = "Xmsys" ]
+	if [ "$WINDOWS" = YES ]
 	then
 		# On Windows we want a install.log file
 		INSTALL_LOG="$DEST"/install.log
@@ -1214,17 +1214,17 @@ __install()
 	cd "$DEST"
 	if [ $CRANKTURN = NO ]
 	then
-		test "X$OSTYPE" != "Xmsys" && {
-			(find . | xargs chown root) 2> /dev/null
-			(find . | xargs chgrp root) 2> /dev/null
+		test "$WINDOWS" != YES && {
+			root_group=$(id -gn root) &&
+				find . -exec chown -h "root:$root_group" {} + 2>/dev/null
 		}
-		find . | xargs chmod ugo-w
+		find . ! -type l -exec chmod a-w {} +
 	else
-		find . -type d | xargs chmod 777
+		find . -type d -exec chmod 777 {} +
 	fi
 
 	# registry
-	if [ "X$OSTYPE" = "Xmsys" ]
+	if [ "$WINDOWS" = YES ]
 	then
 		test $VERBOSE = YES && echo "Updating registry and path ..."
 		_tclsh gui/lib/registry.tcl $UPGRADE $DLLOPTS "$DEST"
@@ -1256,10 +1256,9 @@ __sortmerge()
 }
 
 _tclsh() {
-	local tcl
-	for tcl in tclsh tclsh8.6 tclsh9.0; do
-		if command -v "$tcl" >/dev/null 2>&1; then
-			exec "$tcl" "$@"
+	for tcl_exe in tclsh tclsh8.6 tclsh9.0; do
+		if command -v "$tcl_exe" >/dev/null 2>&1; then
+			exec "$tcl_exe" "$@"
 		fi
 	done
 	echo "Cannot find system Tcl interpreter. Please install Tcl 8.6+." >&2
@@ -1271,14 +1270,13 @@ _L() {
 }
 
 _wish() {
-	local wish
 	export BK_GUI=YES
 	if [ -n "$BK_WISH" ]; then
 		exec "$BK_WISH" "$@"
 	fi
-	for wish in wish wish8.6 wish9.0; do
-		if command -v "$wish" >/dev/null 2>&1; then
-			exec "$wish" "$@"
+	for wish_exe in wish wish8.6 wish9.0; do
+		if command -v "$wish_exe" >/dev/null 2>&1; then
+			exec "$wish_exe" "$@"
 		fi
 	done
 	echo "Cannot find system Wish. Please install Tk." >&2
@@ -1662,9 +1660,9 @@ __feature_test
 
 # On Windows convert the original Windows PATH variable to
 # something that will map the same in the shell.
-test "X$OSTYPE" = "Xmsys" && BK_OLDPATH=$(win2msys "$BK_OLDPATH")
+test "$WINDOWS" = YES && BK_OLDPATH=$(win2msys "$BK_OLDPATH")
 
-if type "_$1" >/dev/null 2>&1
+if command -v "_$1" >/dev/null 2>&1
 then	cmd=_$1
 	shift
 	$cmd "$@"
@@ -1678,7 +1676,7 @@ cmd=$1
 shift
 
 test "X$BK_USEMSYS" = "X" && PATH="$BK_OLDPATH"
-if type "$cmd" > /dev/null 2>&1
+if command -v "$cmd" > /dev/null 2>&1
 then
 	exec "$cmd" "$@"
 else

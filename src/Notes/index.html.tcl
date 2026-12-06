@@ -37,6 +37,7 @@ foreach f $argv {
     set desc ""
     if {[gets $fh line] >= 0} {
         set desc $line
+        if {![eof $fh]} { append desc "\n" }
     }
     close $fh
 

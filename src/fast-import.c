@@ -143,6 +143,7 @@ typedef struct {
 	u32	quiet:1;	/* -q */
 	u32	verbose:1;	/* -v */
 	char	**inc_exc;	/* -iGLOB -xGLOB */
+	char	*marksfile;	/* imported ChangeSet revisions by Git mark */
 
 	/* state */
 	hash	*blobs;		/* mark -> blob struct */
@@ -187,7 +188,7 @@ private void	freeOp(gop *op);
 
 private	blob	*parseDataref(opts *op, char **s);
 private	enum m	parseMode(opts *op, char **s);
-private char	*parsePath(opts *op, char **s);
+private char	*parsePath(opts *op, char **s, int last);
 
 private	blob	*saveInline(opts *op);
 
@@ -205,6 +206,7 @@ fastimport_main(int ac, char **av)
 	char	*dir;
 	opts	opts = {0};
 	longopt	lopts[] = {
+		{ "export-marks;", 300 },
 		{ 0, 0 }
 	};
 	int	rc = 1;
@@ -220,6 +222,9 @@ fastimport_main(int ac, char **av)
 		    case 'x':
 			opts.inc_exc = addLine(opts.inc_exc,
 			    aprintf("-%s", optarg));
+			break;
+		    case 300:
+			opts.marksfile = optarg;
 			break;
 		    default: bk_badArg(c, av);
 		}
@@ -304,7 +309,7 @@ cmtTimeSort(void *a, void *b)
 	return (c1->ser - c2->ser); /* original order */
 }
 
-#define	MATCH(s1)	(strneq(s1, line, strlen(s1)))
+#define	MATCH(s1)	(line && strneq(s1, line, strlen(s1)))
 
 private int
 gitImport(opts *op)
@@ -435,9 +440,10 @@ gitImport(opts *op)
 	unlink(op->btmp);
 	FREE(op->btmp);
 
-	mkChangeSet(op);
+	rc = mkChangeSet(op);
 	sccs_newchksum(op->cset); /* write new heap */
 	sccs_free(op->cset);
+	if (rc) goto out;
 
 	unless (op->quiet) fprintf(stderr, "Rename sfiles...\n");
 	if (rc = system("bk -r names")) {
@@ -618,6 +624,10 @@ getCommit(opts *op, char *line)
 		}
 		line = fgetline(stdin);
 	}
+	if (nLines(cmt->parents) > 2) {
+		fprintf(stderr, "%s: commits with more than two parents are unsupported\n", prog);
+		exit(1);
+	}
 
 	while (gop = parseOp(op, line)) {
 		switch (gop->op) {
@@ -673,6 +683,7 @@ parseOp(opts *op, char *line)
 	gop	*g;
 	char	*p;
 
+	unless (line) return (0);
 	g = new(gop);
 	if (streq(line, "deleteall")) {
 		g->op = GDELETE_ALL;
@@ -719,9 +730,12 @@ parseOp(opts *op, char *line)
 		 */
 		return (g);
 	}
-	g->path1 = parsePath(op, &p);
-	if ((g->op == GDELETE) || (g->op == GMODIFY)) return (g);
-	g->path2 = parsePath(op, &p);
+	if ((g->op == GDELETE) || (g->op == GMODIFY)) {
+		g->path1 = parsePath(op, &p, 1);
+		return (g);
+	}
+	g->path1 = parsePath(op, &p, 0);
+	g->path2 = parsePath(op, &p, 1);
 	return (g);
 }
 
@@ -833,7 +847,7 @@ parseMode(opts *op, char **s)
  * consumed portion. Returns an allocated string with the parsed part.
  */
 private char *
-parsePath(opts *op, char **s)
+parsePath(opts *op, char **s, int last)
 {
 	char	*start, *end;
 	char	*p, *q;
@@ -847,12 +861,13 @@ parsePath(opts *op, char **s)
 		/*
 		 * Simple case, nothing funny
 		 */
-		n = (end = strchr(start, ' ')) ? start - end : strlen(start);
-		*s = start + n;
-		c = start[n];
-		start[n] = 0;
+		end = last ? 0 : strchr(start, ' ');
+		unless (end) end = start + strlen(start);
+		c = *end;
+		*end = 0;
 		hash_insertStrSet(op->paths, start);
-		start[n] = c;
+		*end = c;
+		*s = c ? end + 1 : end;
 		ret = op->paths->kptr;
 		return (ret);
 	}
@@ -891,6 +906,8 @@ parsePath(opts *op, char **s)
 		}
 	}
 	*p = 0;
+	if (*q == '"') ++q;
+	if (*q == ' ') ++q;
 	*s = q;
 	hash_insertStrSet(op->paths, ret);
 	free(ret);
@@ -1922,5 +1939,21 @@ mkChangeSet(opts *op)
 	unless (op->quiet) fprintf(stderr, "Generate checksums...\n");
 	cset_resum(s, 0, 1, 0, 0);
 
+	if (op->marksfile) {
+		FILE *marks = fopen(op->marksfile, "w");
+
+		unless (marks) {
+			perror(op->marksfile);
+			return (1);
+		}
+		EACH(op->clist) {
+			cmt = op->clist[i];
+			fprintf(marks, ":%s %s\n", cmt->mark, REV(s, cmt->ser + 2));
+		}
+		if (fclose(marks)) {
+			perror(op->marksfile);
+			return (1);
+		}
+	}
 	return (0);
 }

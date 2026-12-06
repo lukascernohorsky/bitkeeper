@@ -12,102 +12,71 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# Integration workflows -- test complex multi-command scenarios
-
-echo $N Test complete file lifecycle workflow .........................$NL
+echo $N Track a file through multiple deltas and a commit ............$NL
 nested project
-# Create, modify, commit, and track a file through its lifecycle
-echo "initial content" > lifecycle_file
-bk new lifecycle_file || fail
-bk edit lifecycle_file || fail
-echo "modified content" > lifecycle_file
-bk delta -y"first modification" lifecycle_file || fail
-bk edit lifecycle_file || fail
-echo "second modification" > lifecycle_file
-bk delta -y"second modification" lifecycle_file || fail
-bk commit -y"lifecycle commit" || fail
-# Verify the complete history
-bk log lifecycle_file | grep -q "second modification" || fail
+echo 'initial content' > lifecycle_file
+bk new $Q lifecycle_file || fail
+for change in first second; do
+	bk edit $Q lifecycle_file || fail
+	echo "$change modification" > lifecycle_file
+	bk delta $Q -y"$change modification" lifecycle_file || fail
+done
+bk commit $Q -y'lifecycle commit' || fail
+bk log -r+ -nd:C: lifecycle_file > GOT || fail
+echo 'second modification' > WANT
+cmpfiles WANT GOT
 echo OK
 
-echo $N Test branch and merge workflow ...............................$NL
-# Create a branch-like scenario using components
+echo $N Record a component change in the product history .............$NL
 cd gcc
-bk edit ChangeSet || fail
-echo "component change" >> ChangeSet
-bk delta -y"component delta" ChangeSet || fail
+echo 'component change' > component_file
+bk new $Q component_file || fail
+bk commit $Q -S -y'component delta' || fail
+bk changes -S -r+ > ../GOT || fail
+grep -Fq 'component delta' ../GOT || fail -f ../GOT
 cd ..
-# Verify changes are tracked
-bk changes | grep -q "component delta" || fail
+bk commit $Q -y'include component delta' || fail
+bk changes -r+ > GOT || fail
+grep -Fq 'include component delta' GOT || fail -f GOT
 echo OK
 
-echo $N Test complex alias management workflow .......................$NL
-# Test creating and managing complex alias structures
+echo $N Manage populated aliases with here set ........................$NL
 bk alias new TEST_ALIAS ./gcc || fail
 bk alias add TEST_ALIAS ./gdb || fail
-bk alias TEST_ALIAS > GOT || fail
-grep -q "gcc" GOT || fail
-grep -q "gdb" GOT || fail
-# Test setting and unsetting aliases
-bk alias set DEFAULT TEST_ALIAS || fail
-bk here | grep -q "TEST_ALIAS" || fail
+bk alias -e TEST_ALIAS > GOT || fail
+grep -q 'gcc$' GOT || fail -f GOT
+grep -q 'gdb$' GOT || fail -f GOT
+bk here set TEST_ALIAS || fail
+bk here > GOT || fail
+grep -Fxq 'TEST_ALIAS' GOT || fail -f GOT
 echo OK
 
-echo $N Test repository statistics and analysis workflow ...............$NL
-# Run various analysis commands
-bk repos > GOT || fail
-bk repostats > GOT2 || fail
-bk files | wc -l > GOT3 || fail
-test -s GOT || fail
-test -s GOT2 || fail
-test -s GOT3 || fail
+echo $N Inspect repository statistics and check repository health .....$NL
+bk repos --check-all > GOT || fail
+grep -Fq "$HERE/project" GOT || fail -f GOT
+bk repostats > GOT || fail
+grep -Fq 'files/dir' GOT || fail -f GOT
+bk -r check -ac || fail
+bk repocheck -q || fail
 echo OK
 
-echo $N Test backup and restore simulation workflow ..................$NL
-# Test repository integrity and backup-like operations
-bk check -ac || fail
-bk repocheck || fail
-# Test that repository is in consistent state
-bk status | grep -q "clean" || echo "repository status checked"
+echo $N Query component roots and component-specific file lists .......$NL
+for component in gcc gdb; do
+	bk --cd="$component" root -S > GOT || fail
+	echo "$HERE/project/$component" > WANT
+	cmpfiles WANT GOT
+	bk files "$component" > GOT || fail
+	grep -q "^$component/" GOT || fail -f GOT
+done
 echo OK
 
-echo $N Test multi-component coordination workflow ..................$NL
-# Test operations across multiple components
-cd gcc
-bk here > ../GCC_HERE || fail
-cd ../gdb
-bk here > ../GDB_HERE || fail
-cd ..
-# Verify both components have different contexts
-diff GCC_HERE GDB_HERE && fail || echo "components have different contexts"
-rm GCC_HERE GDB_HERE
+echo $N Verify changeset union and intersection across revisions ......$NL
+old=$(bk log -r1.1 -nd:REV: ChangeSet) || fail
+new=$(bk log -r+ -nd:REV: ChangeSet) || fail
+test "$old" != "$new" || fail expected multiple changesets
+bk set -o -r"$old" -r"$new" ChangeSet > GOT || fail
+grep -Fxq "$new" GOT || fail -f GOT
+bk set -a -r"$old" -r"$new" ChangeSet > GOT || fail
+grep -Fxq "$old" GOT || fail -f GOT
+grep -Fxq "$new" GOT && fail -f GOT unexpected tip in intersection
 echo OK
-
-echo $N Test complex set operations workflow .........................$NL
-# Test advanced set operations on changesets
-bk set -o -r1.1 -r1.2 ChangeSet > GOT || echo "set union completed"
-bk set -a -r1.1 -r1.2 ChangeSet > GOT2 || echo "set intersection completed"
-test -s GOT || echo "union result generated"
-test -s GOT2 || echo "intersection result generated"
-echo OK
-
-echo $N Test comprehensive repository health check workflow ..........$NL
-# Run comprehensive health checks
-bk check -ac || fail
-bk repocheck || fail
-bk repos --check-all || fail
-# All checks should pass
-echo OK
-
-echo $N Test cross-component dependency workflow .....................$NL
-# Test operations that span multiple components
-bk files > ALL_FILES || fail
-bk files gcc > GCC_FILES || fail
-bk files gdb > GDB_FILES || fail
-# Verify component files are subsets of all files
-grep -q "gcc" GCC_FILES || fail
-grep -q "gdb" GDB_FILES || fail
-rm ALL_FILES GCC_FILES GDB_FILES
-echo OK
-
-echo "All integration workflow tests completed successfully"

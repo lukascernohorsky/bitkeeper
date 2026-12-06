@@ -247,7 +247,6 @@ proc bkify {table size} {
 
 proc mkSfile {table size file} {
     set base 1330218616
-    set format "%Y%m%d%H%M%S %y/%m/%d %H:%M:%S"
     set ctrl [format "%c" 1]
 
     puts -nonewline stdout [format "%sH12345\n" $ctrl]
@@ -256,20 +255,17 @@ proc mkSfile {table size file} {
         set graph [dict get $table $d]
         puts -nonewline stdout [format "%ss 1/0/1\n" $ctrl]
         set time [expr {$base + $d}]
-        set date [clock format $time -format $format]
-        set parts [split $date " "]
-        set kd [lindex $parts 0]
-        set hd [lindex $parts 1]
-        puts -nonewline stdout [format "%sd D %s %s bk %d %d\n" $ctrl "1.2" $hd $d [dict get $graph parent]]
+        set date [clock format $time -format {%y/%m/%d %H:%M:%S}]
+        puts -nonewline stdout [format "%sd D 1.2 %s bk %d %d\n" $ctrl $date $d [dict get $graph parent]]
         if {[llength [dict get $graph include]]} {
             puts -nonewline stdout [format "%si %s\n" $ctrl [join [dict get $graph include] " "]]
         }
         if {[llength [dict get $graph exclude]]} {
             puts -nonewline stdout [format "%sx %s\n" $ctrl [join [dict get $graph exclude] " "]]
         }
-        puts -nonewline stdout [format "%sK00000\n" $ctrl]
+        puts -nonewline stdout [format "%scK00000\n" $ctrl]
         if {[dict get $graph merge]} {
-            puts -nonewline stdout [format "%sM%d\n" $ctrl [dict get $graph merge]]
+            puts -nonewline stdout [format "%scM%d\n" $ctrl [dict get $graph merge]]
         }
         puts -nonewline stdout [format "%se\n" $ctrl]
     }
@@ -277,20 +273,20 @@ proc mkSfile {table size file} {
     puts -nonewline stdout [format "%ss 1/0/0\n" $ctrl]
     puts -nonewline stdout [format "%sd D 1.1 04/06/27 16:07:39 bk 2 1\n" $ctrl]
     puts -nonewline stdout [format "%sc Initial repository create\n" $ctrl]
-    puts -nonewline stdout [format "%sF1\n" $ctrl]
-    puts -nonewline stdout [format "%sK00000\n" $ctrl]
+    puts -nonewline stdout [format "%scF1\n" $ctrl]
+    puts -nonewline stdout [format "%scK00000\n" $ctrl]
     puts -nonewline stdout [format "%se\n" $ctrl]
     puts -nonewline stdout [format "%ss 0/0/0\n" $ctrl]
     puts -nonewline stdout [format "%sd D 1.0 04/06/27 16:07:39 bk 1 0\n" $ctrl]
     puts -nonewline stdout [format "%sc BitKeeper file /home/bk/stubrepo/ChangeSet\n" $ctrl]
-    puts -nonewline stdout [format "%sBbk@bitkeeper.com|ChangeSet|20040627230739|04490|80744df6d363a810\n" $ctrl]
-    puts -nonewline stdout [format "%sHbitkeeper.com\n" $ctrl]
-    puts -nonewline stdout [format "%sK04490\n" $ctrl]
-    puts -nonewline stdout [format "%sP%s\n" $ctrl $file]
-    puts -nonewline stdout [format "%sR80744df6d363a810\n" $ctrl]
-    puts -nonewline stdout [format "%sV4\n" $ctrl]
-    puts -nonewline stdout [format "%sX0x21\n" $ctrl]
-    puts -nonewline stdout [format "%sZ-07:00\n" $ctrl]
+    puts -nonewline stdout [format "%scBbk@bitkeeper.com|ChangeSet|20040627230739|04490|80744df6d363a810\n" $ctrl]
+    puts -nonewline stdout [format "%scHbitkeeper.com\n" $ctrl]
+    puts -nonewline stdout [format "%scK04490\n" $ctrl]
+    puts -nonewline stdout [format "%scP%s\n" $ctrl $file]
+    puts -nonewline stdout [format "%scR80744df6d363a810\n" $ctrl]
+    puts -nonewline stdout [format "%scV4\n" $ctrl]
+    puts -nonewline stdout [format "%scX0x21\n" $ctrl]
+    puts -nonewline stdout [format "%scZ-07:00\n" $ctrl]
     puts -nonewline stdout [format "%se\n" $ctrl]
 
     puts -nonewline stdout [format "%su\n" $ctrl]

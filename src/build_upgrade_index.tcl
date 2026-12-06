@@ -22,8 +22,8 @@ foreach lst $aliases {
     }
 }
 
-if {[llength $argv] < 2} {
-    puts stderr "Usage: build_upgrade_index.tcl <version> <files...>"
+if {![llength $argv]} {
+    puts stderr "Usage: build_upgrade_index.tcl <version> ?files...?"
     exit 1
 }
 
@@ -49,18 +49,22 @@ puts $index "# file,md5sum,ver,utc,platform,unused"
 
 foreach file $files {
     set base [file tail $file]
-    if {[catch {set md5sum [string trim [exec sh -c [format {bk crypto -h - < "%s"} $file]]]} err]} {
+    if {[catch {set md5sum [exec bk crypto -h - < $file]} err]} {
         puts stderr $err
         close $index
         exit 1
     }
-    if {![regexp "^$version-([^\\.]+)" $base -> platform]} {
+    set prefix "$version-"
+    set platform ""
+    if {[string first $prefix $base] == 0} {
+        regexp {^[^.]+} [string range $base [string length $prefix] end] platform
+        regsub -- {-setup$} $platform "" platform
+    }
+    if {$platform eq ""} {
         puts stderr "Can't include $base, all images must be from $version"
         close $index
         exit 1
     }
-    regsub {-setup$} $platform "" platform
-
     puts $index [join [list $base $md5sum $version $utc $platform bk] ","]
     if {[info exists aliasmap($platform)]} {
         foreach alt $aliasmap($platform) {
@@ -76,17 +80,14 @@ if {[catch {cd $bkdir} err]} {
     exit 1
 }
 
-if {[catch {set base [string trim [exec sh -c "bk r2c -r1.1 src/upgrade.c 2> /dev/null"]]}]} {
+if {[catch {set base [exec bk r2c -r1.1 src/upgrade.c 2>@ stderr]}]} {
     puts stderr "Failed to determine base upgrade revision"
     cd $olddir
     close $index
     exit 1
 }
 
-if {[catch {set setout [exec sh -c [format {bk set -d -r%s -r%s -tt 2> /dev/null} $base $version]]} setout]} {
-    set setout ""
-}
-if {$setout eq ""} {
+if {[catch {exec bk set -d -r$base -r$version -tt 2>@ stderr} setout]} {
     puts stderr "Failed to evaluate obsolete releases"
     cd $olddir
     close $index

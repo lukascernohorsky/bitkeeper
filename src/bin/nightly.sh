@@ -20,10 +20,7 @@ fail() {
 		__outfile=$2
 		shift;shift;
 	}
-	case "X$BASH_VERSION" in
-		X[234]*) eval 'echo failed in line $((${BASH_LINENO[0]} - $BOS))';;
-		*) echo failed ;;
-	esac
+	echo failed
 	test "$*" && echo $*
 	test "$__outfile" && {
 		echo ----------
@@ -53,7 +50,7 @@ bk tag -qr+ bk-7.0.${DATE}beta
 
 ## Build it
 bk -U get -qS
-make nightly > /tmp/OUT.$$ 2>&1 || fail -f /tmp/OUT.$$ failed to make nightly
+./build nightly > /tmp/OUT.$$ 2>&1 || fail -f /tmp/OUT.$$ failed to make nightly
 rm -f /tmp/OUT.$$
 
 ## finally, change the symlink on upgrades.bitkeeper.com to point to the right

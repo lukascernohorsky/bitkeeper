@@ -19,7 +19,7 @@ echo "this should be a text mode prompt" > "$HERE/MSG"
 nested prod
 mkdir BitKeeper/triggers
 cat > BitKeeper/triggers/pre-commit <<EOF
-#!/bin/bash
+#!/bin/sh
 bk prompt -i "BK_GUI=\$BK_GUI and \`cat "$HERE/MSG"\`"
 EOF
 chmod +x BitKeeper/triggers/pre-commit

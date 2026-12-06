@@ -1,10 +1,6 @@
-#!/bin/bash
+#!/bin/sh
 
-# Nastavíme PATH tak, aby obsahoval BitKeeper binární soubor
-export PATH=/home/lukascernohorsky/Projects/bitkeeper/src:$PATH
-
-# Přejdeme do adresáře s testy
-cd /home/lukascernohorsky/Projects/bitkeeper/src/t
-
-# Spustíme testy s verbose výstupem
-exec ./doit -v
+cd "$(dirname "$0")" || exit 1
+PATH=$(cd .. && pwd):$PATH
+export PATH
+exec ./doit -v "$@"

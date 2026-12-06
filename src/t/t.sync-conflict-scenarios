@@ -12,128 +12,76 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# Sync and conflict scenarios -- test synchronization and conflict resolution
-
-echo $N Test basic synchronization simulation ..........................$NL
+echo $N Verify a nested repository before synchronization .............$NL
 nested project
-# Simulate synchronization by creating files that would need sync
-for i in $(seq 1 3); do
-    echo "sync file $i" > sync_file$i
-    bk new sync_file$i || fail
-    bk edit sync_file$i || fail
-    echo "sync content $i" > sync_file$i
-    bk delta -y"sync $i" sync_file$i || fail
+for i in 1 2 3; do
+	echo "sync file $i" > "sync_file$i"
+	bk new $Q "sync_file$i" || fail
+	bk edit $Q "sync_file$i" || fail
+	echo "sync content $i" > "sync_file$i"
+	bk delta $Q -y"sync $i" "sync_file$i" || fail
 done
-# Verify repository is consistent after sync-like operations
-bk check -ac || fail
+bk commit $Q -y'initial synchronization fixture' || fail
+bk -r check -ac || fail
 echo OK
 
-echo $N Test conflict detection scenarios .............................$NL
-# Create potential conflict scenarios
-bk edit sync_file1 || fail
-bk edit sync_file2 || fail
-# Both files are now "in progress" which could lead to conflicts
-bk sfiles -g > GOT || fail
-grep -q "sync_file1" GOT || fail
-grep -q "sync_file2" GOT || fail
-echo OK
-
-echo $N Test merge-like operations .....................................$NL
-# Simulate merge operations
-cd gcc
-bk edit ChangeSet || fail
-echo "merge simulation" >> ChangeSet
-bk delta -y"merge test" ChangeSet || fail
-cd ..
-# Verify repository handles merge-like changes
-bk check -ac || fail
-echo OK
-
-echo $N Test component synchronization scenarios ....................$NL
-# Test synchronization between components
-cd gcc
-# Make changes in one component
-bk edit ChangeSet || fail
-echo "component sync" >> ChangeSet
-bk delta -y"component sync" ChangeSet || fail
-cd ../gdb
-# Make changes in another component
-bk edit ChangeSet || fail
-echo "another component sync" >> ChangeSet
-bk delta -y"another component sync" ChangeSet || fail
-cd ..
-# Verify overall consistency
-bk check -ac || fail
-echo OK
-
-echo $N Test conflict resolution simulation ..........................$NL
-# Simulate conflict resolution
-# Create files that might conflict
-bk new conflict_file1 || fail
-bk new conflict_file2 || fail
-# Modify both files
-bk edit conflict_file1 || fail
-bk edit conflict_file2 || fail
-echo "conflict content 1" > conflict_file1
-echo "conflict content 2" > conflict_file2
-bk delta -y"conflict 1" conflict_file1 || fail
-bk delta -y"conflict 2" conflict_file2 || fail
-# Verify repository handles potential conflicts
-bk check -ac || fail
-echo OK
-
-echo $N Test synchronization with component changes ..................$NL
-# Test sync scenarios with nested components
-cd gcc
-# Create files in component
-for i in $(seq 1 2); do
-    echo "component sync $i" > comp_sync$i
-    bk new comp_sync$i || fail
-    bk edit comp_sync$i || fail
-    echo "component sync content $i" > comp_sync$i
-    bk delta -y"comp sync $i" comp_sync$i || fail
+echo $N Detect two modified files with the gfiles filter .............$NL
+for file in sync_file1 sync_file2; do
+	bk edit $Q "$file" || fail
+	echo 'edited content' >> "$file"
 done
-cd ..
-# Verify overall repository consistency
-bk check -ac || fail
-bk repocheck || fail
+bk gfiles -c > GOT || fail
+grep -Fxq 'sync_file1' GOT || fail -f GOT
+grep -Fxq 'sync_file2' GOT || fail -f GOT
+bk unedit sync_file1 sync_file2 || fail
 echo OK
 
-echo $N Test complex synchronization workflow .........................$NL
-# Create complex sync scenario
-for i in $(seq 4 6); do
-    echo "complex sync $i" > complex_sync$i
-    bk new complex_sync$i || fail
-    # Multiple modifications
-    for j in $(seq 1 2); do
-        bk edit complex_sync$i || fail
-        echo "complex sync $i.$j" > complex_sync$i
-        bk delta -y"complex $i.$j" complex_sync$i || fail
-    done
+echo $N Synchronize changes from two components into a local clone .....$NL
+cd "$HERE"
+bk clone $Q project copy || fail
+for component in gcc gdb; do
+	cd "$HERE/project/$component"
+	echo "$component synchronized" > component-file
+	bk new $Q component-file || fail
+	bk commit $Q -S -y"sync $component" || fail
 done
-# Verify repository handles complex sync
-bk check -ac || fail
-bk checksum > GOT || fail
-test -s GOT || fail
+cd "$HERE/project"
+bk commit $Q -y'include the component changes' || fail
+cd "$HERE/copy"
+bk pull $Q "$HERE/project" || fail
+for component in gcc gdb; do
+	bk get $Q -p "$component/component-file" > GOT || fail
+	printf '%s\n' "$component synchronized" > WANT
+	cmpfiles WANT GOT
+done
+bk repocheck -q || fail
 echo OK
 
-echo $N Test conflict scenario with file operations ..................$NL
-# Test conflict scenarios with various file operations
-bk cp sync_file1 copied_sync_file || fail
+echo $N Detect a divergent edit and verify integrity after abort .....$NL
+for repo in project copy; do
+	cd "$HERE/$repo"
+	bk edit $Q sync_file1 || fail
+	echo "$repo side of the edit" > sync_file1
+	bk delta $Q -y"$repo side" sync_file1 || fail
+	bk commit $Q -y"$repo change" || fail
+done
+bk pull -q -R "$HERE/project" > ERR 2>&1 || fail -f ERR
+test -d RESYNC || fail expected a pending merge
+bk abort -qf || fail
+test ! -d RESYNC || fail expected abort to remove RESYNC
+bk get $Q -p sync_file1 > GOT || fail
+grep -Fxq 'copy side of the edit' GOT || fail -f GOT
+bk -r check -ac || fail
+echo OK
+
+echo $N Verify integrity after copying and moving synchronized files ..$NL
+bk cp $Q sync_file1 copied_sync_file || fail
 bk mv sync_file2 moved_sync_file || fail
-# Verify repository handles file operation conflicts
-bk check -ac || fail
+bk commit $Q -y'copy and move synchronized files' || fail
+bk -r check -ac || fail
+bk repocheck -q || fail
+bk -r checksum || fail
+bk files > GOT || fail
+grep -Fxq 'copied_sync_file' GOT || fail -f GOT
+grep -Fxq 'moved_sync_file' GOT || fail -f GOT
 echo OK
-
-echo $N Test synchronization integrity verification ....................$NL
-# Final verification of synchronization integrity
-bk check -ac || fail
-bk repocheck || fail
-bk checksum > GOT || fail
-test -s GOT || fail
-# Verify all sync files are tracked
-bk files | grep -q "sync_file" || fail
-bk files | grep -q "complex_sync" || fail
-echo OK
-
-echo "All sync and conflict scenario tests completed successfully"

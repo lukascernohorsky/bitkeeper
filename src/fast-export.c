@@ -108,7 +108,7 @@ fastexport_main(int ac, char **av)
                         opts.quiet = 1;
                         break;
                     case 'A':
-                        unless (opts.authors = loadAuthors(optarg)) return (0);
+                        unless (opts.authors = loadAuthors(optarg)) goto out;
                         break;
                     //case 's':  // -sALIAS export a subset of tree
                     case 'S':

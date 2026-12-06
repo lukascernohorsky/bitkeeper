@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/sh
 # Generate helptxt2 from fmt files
 
 # Get the BK path from environment or use default

@@ -237,7 +237,7 @@ set_and(sccs *s, u8 *a, u8 *b, set_pfunc p)
 	ser_t	d;
 
 	for (d = TREE(s); d <= TABLE(s); ++d) {
-		unless (a[d] && !b[d]) continue;
+		unless (a[d] && b[d]) continue;
 		assert(FLAGS(s, d));
 		if (TAG(s, d)) continue;
 		if (opts.tags && !(FLAGS(s, d) & D_SYMBOLS)) continue;
@@ -256,7 +256,7 @@ set_or(sccs *s, u8 *a, u8 *b, set_pfunc p)
 	ser_t	d;
 
 	for (d = TREE(s); d <= TABLE(s); ++d) {
-		unless (a[d] && !b[d]) continue;
+		unless (a[d] || b[d]) continue;
 		assert(FLAGS(s, d));
 		if (TAG(s, d)) continue;
 		if (opts.tags && !(FLAGS(s, d) & D_SYMBOLS)) continue;
@@ -275,7 +275,7 @@ set_xor(sccs *s, u8 *a, u8 *b, set_pfunc p)
 	ser_t	d;
 
 	for (d = TREE(s); d <= TABLE(s); ++d) {
-		unless (a[d] && !b[d]) continue;
+		if (a[d] == b[d]) continue;
 		assert(FLAGS(s, d));
 		if (TAG(s, d)) continue;
 		if (opts.tags && !(FLAGS(s, d) & D_SYMBOLS)) continue;

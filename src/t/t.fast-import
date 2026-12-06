@@ -15,16 +15,16 @@
 # Skip test if no git
 test -x "`bk which git`" || exit 0
 
-function get_git_branch {
+get_git_branch() {
 	git branch | grep ^\* | sed 's/^\* //g'
 }
 
 # silly prng that returns 1-20 in a predictable sequence
-function rand {
+rand() {
 	tcl_eval 'puts [expr {int(rand() * 20)}]'
 }
 
-function rand_diffs {
+rand_diffs() {
 	j=1
 	while [ $j -le 20 ]
 	do    r=`rand`

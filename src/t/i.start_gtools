@@ -56,7 +56,7 @@ echo $N Test difftool ...............................................$NL
 bk difftool
 echo OK
 echo $N Test renametool .............................................$NL
-echo -e "foo\nbar" | bk renametool
+printf '%b\n' 'foo\nbar' | bk renametool
 echo OK
 echo $N Test fmtool .................................................$NL
 cd "$HERE/project/src"

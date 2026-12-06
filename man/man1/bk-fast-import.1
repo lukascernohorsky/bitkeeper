@@ -23,6 +23,10 @@ Only include pathnames matching this 'glob' in the resulting repository.
 .tp
 .OPTreq \-x glob
 Never include pathnames matching this 'glob' in the resulting repository.
+.OPTreq \-\-export-marks file
+Write one Git commit mark and its imported BitKeeper ChangeSet revision
+on each line of
+.ARG file .
 .SH EXAMPLES
 .LP
 The commands to import a git repository into bitkeeper
@@ -31,6 +35,18 @@ would look like this:
 $ rm -rf bk-repo
 $ git -C git-repo fast-export master | bk fast-import bk-repo
 .DE
+.LP
+.B bk git2bk
+can export and import the history of a local Git repository in one step.
+It also imports Git tags on the selected history.
+.DS
+$ bk git2bk --branch master git-repo bk-repo
+.DE
+Without a branch option it imports the history reachable from Git HEAD.
+Without a destination it creates a sibling directory with the suffix
+.BR \-bk .
+The destination must be new. Incremental import into an existing
+BitKeeper repository is currently unsupported.
 .SH EXIT STATUS
 .LP
 .B bk fast-import

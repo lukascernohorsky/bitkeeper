@@ -89,7 +89,7 @@ HERE="`cat HERE`"
 rm -f HERE
 nested product
 cat <<EOF >trigger
-#!/bin/bash
+#!/bin/sh
 
 # Uncomment for debugging.
 # exec >> C:/TRIGGERS 2>&1

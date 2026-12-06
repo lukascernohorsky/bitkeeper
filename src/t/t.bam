@@ -27,7 +27,7 @@ echo $N Create some binary data and check BAM .......................$NL
 BK="`bk bin`/bk"
 test $PLATFORM = WIN32 && BK=${BK}.exe
 DATA="$HERE"/data
-dd bs=81920 count=1 2>/dev/null < $BK > "$DATA"
+dd bs=81920 count=1 2>/dev/null < "$BK" > "$DATA"
 cp "$DATA" data
 bk new $Q data || fail
 printf 'Hi there\000\n' > small
@@ -369,6 +369,8 @@ cd someclient || {
 	bk _kill bk://localhost:$P
 	fail failed no copy
 }
+# Keep the fixture on loopback even if the system hostname is not resolvable.
+bk parent -qns "bk://localhost:$P/servmaster" || fail
 echo foo > binfile
 bk new $Q -b binfile || fail
 bk commit $Q -ybinfile || fail

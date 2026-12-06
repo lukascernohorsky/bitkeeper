@@ -12,15 +12,16 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-BK=../bk
+BK=$(abspath ../bk$(EXE))
 
 
 # Override Solaris make.rules
 .SCCS_GET:
 	$(BK) get -q $@
 
-OSTYPE  := $(shell bash -c 'echo $$OSTYPE')
-ifeq "$(OSTYPE)" "msys"
+include ../host.mk
+
+ifneq ($(BK_WINDOWS),)
         SYS=win32
 	EXE=.exe
 	EXT=-setup.exe
@@ -33,7 +34,6 @@ ifeq "$(OSTYPE)" "msys"
 	WINAPP=-mwindows
 	SO=so
 	DARWIN=NO
-	BKGUI=$(BINDIR)/gui/bin/bkgui$(EXE)
 	EXTRACT_OBJ=extractor.o extractor-console.o
 	MANIFEST=installer.manifest
 	CONSOLE_IMAGE=$(IMGBASE)-console$(EXT)
@@ -50,11 +50,9 @@ else
 	WINAPP=
 	SO=dll
 	DARWIN=NO
-	ifeq "$(shell uname)" "Darwin"
+	ifeq ($(BK_HOST_OS),Darwin)
 		SO=dylib
-		BKGUI=$(BINDIR)/gui/bin/BitKeeper.app/Contents/MacOS/BitKeeper
 		DARWIN=YES
-		DEEP=$(shell test `uname -r | awk -F. '{print $$1}'` -gt 10 && echo --deep)
 	endif
 	EXTRACT_OBJ=extractor.o
 	MANIFEST=
@@ -75,13 +73,14 @@ all image: $(BINDIR)/bk$(EXE) $(IMAGE)
 $(IMAGE): $(MANIFEST) $(EXTRACT_OBJ) $(SYSTEM_OBJS) $(IMAGEDEPS)
 	$(LD) $(LDFLAGS) extractor.o $(SYSTEM_OBJS) _data.o \
 	    $(RESOURCES) $(PROGRESS) -o $@ $(WINAPP) $(LIBS)
-ifeq ("$(OSTYPE)","msys")
+ifneq ($(BK_WINDOWS),)
 	@echo Building Windows Console Image
 	$(LD) $(LDFLAGS) extractor-console.o $(SYSTEM_OBJS) _data.o \
 	    $(RESOURCES) -o $(CONSOLE_IMAGE) $(LIBS)
 endif
 	@$(RM) -f _data.o
-	@if [ $(DARWIN) = YES ] ; \
+	@if [ "$(DARWIN)" = YES ] && \
+	    [ -x "$(BINDIR)/gui/bin/BitKeeper.app/Contents/MacOS/BitKeeper" ] ; \
 	then \
 		echo Creating Mac OS X installer package ; \
 		echo version will be "$(VERS_NO)" ; \
@@ -113,11 +112,17 @@ _data.o: sfio$(EXE) munge$(EXE) zz$(EXE) sfioball.zz
 	@./munge sfio.zz sfioball.zz
 	@$(RM) -f sfio.zz sfioball.zz
 
-sfioball.zz: installtool $(BINDIR) $(BKGUI) zz$(EXE)
-	@echo Creating sfioball.zz from BK in $(BINDIR) ...
-	@cp installtool $(BINDIR)/gui/lib/installtool
-	@(cd $(BINDIR)/.. && find `basename $(BINDIR)` -type f | \
-	    $(BK) sfio -mqo) | ./zz sfioball.zz
+sfioball.zz: Makefile installtool $(BINDIR) zz$(EXE)
+	@echo "Creating sfioball.zz from BK in $(BINDIR) ..."
+	@cp installtool "$(BINDIR)/gui/lib/installtool"
+	@set -e; \
+	tmp=$$(mktemp -d "$${TMPDIR:-/tmp}/bk-image.XXXXXX"); \
+	trap 'rm -rf "$$tmp" "$@.tmp"' 0; \
+	(cd "$(BINDIR)/.." && \
+	    find "$$(basename "$(BINDIR)")" -type f > "$$tmp/files" && \
+	    "$(BK)" sfio -mqo < "$$tmp/files" > "$$tmp/data"); \
+	./zz "$@.tmp" < "$$tmp/data"; \
+	mv -f "$@.tmp" "$@"
 
 resources.o: resources.rc ../win32/data/box_software.ico rcver.h
 	windres -o $@ resources.rc
@@ -184,3 +189,5 @@ clobber: clean
 
 .PHONY: FORCE
 FORCE:
+
+.DELETE_ON_ERROR:

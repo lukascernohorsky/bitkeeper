@@ -58,7 +58,7 @@ echo OK
 
 echo $N Check edit and co with files having midline CR ..............$NL
 # File is checked out edit already
-echo -e 'last line\ranother last line' >> data
+printf '%b\n' 'last line\ranother last line' >> data
 cp data data.ref
 bk ci $Q -m'anothernewlastline' data
 bk co $Q data  || fail

@@ -15,7 +15,7 @@
 # Skip test if no git
 test -x "`bk which git`" || exit 0
 
-function do_export () {
+do_export() {
 	repo_bk=$1
 	repo_git=$2
 	standalone=${3:+-S}
@@ -26,7 +26,7 @@ function do_export () {
 	    fail -f "$HERE/GOT" export failed. See "$HERE/EXPORT".
 }
 
-function do_incremental () {
+do_incremental() {
 	repo_bk="`pwd`/$1"
 	repo_git="`pwd`/$2"
 	standalone=${3:+-S}
@@ -37,7 +37,7 @@ function do_incremental () {
 	    fail -f "$HERE/GOT" export failed. See "$HERE/EXPORT"
 }
 
-function cmp_repos() {
+cmp_repos() {
 	bk_repo=$1
 	git_repo=$2
 	standalone=${3:+-S}

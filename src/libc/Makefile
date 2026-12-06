@@ -14,7 +14,9 @@ TCLSH ?= tclsh
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-ifeq "$(OSTYPE)" "msys"
+include ../host.mk
+
+ifneq ($(BK_WINDOWS),)
 	XLIBS=-lws2_32
 	EXE=.exe
 endif
@@ -35,7 +37,7 @@ include utils/Makefile
 ifneq ($(ZLIB_SYSTEM),1)
 include zlib/Makefile
 endif
-ifeq "$(OSTYPE)" "msys"
+ifneq ($(BK_WINDOWS),)
 include win32/Makefile
 XCPPFLAGS=-Wno-redundant-decls
 endif

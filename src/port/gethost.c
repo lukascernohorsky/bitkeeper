@@ -123,8 +123,12 @@ gethost(char *host, int hlen, int envOK)
 #else
 			p = domain;
 #endif
-			unless (*p == '.') strcat(host, ".");
-			strcat(host, p);
+			/* Linux reports "(none)" when no NIS domain is set. */
+			if (*p && !streq(p, "(none)") &&
+			    (strlen(host) + strlen(p) + (*p != '.') < hlen)) {
+				unless (*p == '.') strcat(host, ".");
+				strcat(host, p);
+			}
 		}
 	} else if (hp) strcpy(host, hp->h_name);
 

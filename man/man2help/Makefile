@@ -1,5 +1,5 @@
 BK = ../../src/bk
-TCLSH ?= tclsh
+include ../../src/host.mk
 export BK
 
 # Override Solaris make.rules.
@@ -13,7 +13,8 @@ helptxt: summaries
 
 pages: ../bk-macros ../man.tmac man2help.tcl verify-dspecs FORCE
 	@if test -d ../../.bk; then $(BK) get -STq ../man1; fi
-	$(TCLSH) man2help.tcl ../bk-macros bk- ../man1/bk-*.1
+	$(RM) -- *-1.fmt
+	"$(TCLSH)" man2help.tcl ../bk-macros bk- ../man1/bk-*.1
 
 helptxt2: pages
 	@set -e; cat -- *-1.fmt > helptxt2.tmp; \
@@ -22,7 +23,8 @@ helptxt2: pages
 
 summaries: helptxt2 ../bk-macros help2sum.tcl FORCE
 	@if test -d ../../.bk; then $(BK) get -qS; fi
-	$(TCLSH) help2sum.tcl helptxt2
+	$(RM) -- *.done *.summaries
+	"$(TCLSH)" help2sum.tcl helptxt2
 	@for i in $(SUM); do \
 		if test -f $$i.done; then cat $$i.done; fi; \
 	done > helptxt
@@ -33,7 +35,7 @@ summaries: helptxt2 ../bk-macros help2sum.tcl FORCE
 	@cmp -s ALL UNIQUE || { echo "Not unique"; diff ALL UNIQUE; }
 
 verify-dspecs: ../man1/bk-log.1 verify-dspecs.tcl
-	$(TCLSH) ./verify-dspecs.tcl $<
+	"$(TCLSH)" ./verify-dspecs.tcl $<
 
 clean: FORCE
 	$(RM) -- *.fmt *.sum* *.roff *.done helptxt* ALL UNIQUE tmp

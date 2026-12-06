@@ -41,7 +41,7 @@ proc utc_to_version {utc} {
 }
 
 proc print_macros {parts} {
-    foreach {a b c d} $parts break
+    lassign $parts a b c d
     puts [format "#define\tVER_FILEVERSION\t\t%s,%s,%s,%s" $a $b $c $d]
     puts [format "#define\tVER_FILEVERSION_STR\t\"%s.%s.%s.%s\\0\"\n" $a $b $c $d]
     puts [format "#define\tVER_PRODUCTVERSION\t%s,%s,%s,%s" $a $b $c $d]
@@ -49,18 +49,15 @@ proc print_macros {parts} {
 }
 
 set prog [file tail [info script]]
-set argv0 [info nameofexecutable]
-if {[file tail $argv0] eq "tclsh"} {
-    set argv0 [expr {[info exists ::env(BK_EXE)] ? $::env(BK_EXE) : "bk"}]
+set bk [expr {[info exists ::env(BK_EXE)] ? $::env(BK_EXE) : "bk"}]
+if {[catch {exec -- $bk changes -r+ {-d:UTC: :TAG:} 2>@ stderr} changes_line]} {
+    usage $prog "could not fetch version info: $changes_line"
 }
-if {[catch {exec $argv0 changes -r+ -d":UTC: :TAG:"} changes_line]} {
-    usage $prog "could not fetch version info"
-}
-if {![regexp {^(\S+)\s*(\S*)} $changes_line -> utc tag]} {
+if {![regexp {^([0-9]{14})(?:[ \t]+(\S+))?\s*$} $changes_line -> utc tag]} {
     usage $prog "unexpected changes output: $changes_line"
 }
 if {[string length $tag]} {
-    print_macros [parse_version $tag]
+    print_macros [lmap part [parse_version $tag] { scan $part %d }]
 } else {
     print_macros [utc_to_version $utc]
 }
