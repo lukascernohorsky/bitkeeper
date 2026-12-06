@@ -153,7 +153,8 @@ set_libcfg() (
 		echo "System $NAME development library required ($PC)" >&2
 		exit 1
 	else
-		if [ -n "$COMPONENT" ] && [ ! -f "$COMPONENT/Makefile" ] &&
+		if [ -n "$COMPONENT" ] &&
+		    [ ! -f "$COMPONENT/Makefile" ] && [ ! -f "$COMPONENT/makefile" ] &&
 		    { [ -n "$BK_NO_AUTOCLONE" ] || ! bk here add "$COMPONENT"; }; then
 			echo "Install the $PC development library or provide $COMPONENT" >&2
 			exit 1
