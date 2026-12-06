@@ -63,10 +63,11 @@ output/OUT.t.%: t.% ../bk$(EXE) doit
 # delete any stale regression areas
 clean:
 	@rm -rf output
-	@test -d "$(TST_DIR)" && { \
-	    chmod -R +w "$(TST_DIR)"; \
-	    find "$(TST_DIR)"/p[0-9]*[0-9] \
-		-prune -type d -ctime +1 -exec rm -rf {} +; } || true
+	@test ! -d "$(TST_DIR)" || chmod -R +w "$(TST_DIR)" || :
+	@for dir in "$(TST_DIR)"/p[0-9]*[0-9]; do \
+	    test -d "$$dir" || continue; \
+	    find "$$dir" -prune -type d -ctime +1 -exec rm -rf {} + || :; \
+	done
 
 clobber: clean
 	bk clean
