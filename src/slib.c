@@ -6255,12 +6255,12 @@ uudecode1(register char *from, register uchar *to)
 int
 uudecode(FILE *in, FILE *out)
 {
-	uchar	ibuf[650];
-	char	obuf[450];
+	char	ibuf[650];
+	uchar	obuf[450];
 	int	n, moved = 0;
 
-	while (fnext((char *)ibuf, in)) {
-		n = uudecode1((char *)ibuf, (uchar *)obuf);
+	while (fnext(ibuf, in)) {
+		n = uudecode1(ibuf, obuf);
 		moved += n;
 		fwrite(obuf, n, 1, out);
 	}
