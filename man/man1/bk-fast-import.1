@@ -45,8 +45,34 @@ $ bk git2bk --branch master git-repo bk-repo
 Without a branch option it imports the history reachable from Git HEAD.
 Without a destination it creates a sibling directory with the suffix
 .BR \-bk .
-The destination must be new. Incremental import into an existing
-BitKeeper repository is currently unsupported.
+The first import records the Git commit and the corresponding BitKeeper
+changesets in the destination.
+Run the same command again to append commits from Git's first-parent
+history while keeping the existing BitKeeper changeset keys.
+On an incremental import, a Git merge is recorded as one BitKeeper
+changeset containing the merge result.
+The destination must have no uncommitted changes or local changesets
+since its last import.
+For an older import with no recorded Git commit, pass
+.Q \-\-resume-from=COMMIT
+to verify the existing BitKeeper tree against that Git commit before
+continuing.
+.LP
+Pass
+.Q \-\-verify
+to compare each imported revision with Git.
+.Q \-\-verify=N
+checks every Nth imported revision and the final one.
+Use
+.Q \-\-tag=REGEXP
+to include matching Git tags and
+.Q \-\-tagskip=REGEXP
+to exclude matching tags.
+Both options may be repeated and apply to the original Git tag names.
+Use
+.Q \-\-skip=GLOB
+to exclude matching paths (repeatable).
+Incremental imports reuse the path filters from the first import.
 .SH EXIT STATUS
 .LP
 .B bk fast-import

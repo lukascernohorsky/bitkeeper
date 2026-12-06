@@ -53,6 +53,42 @@ test -s "$OUT" && { echo failed; cat "$OUT" ; exit 1 ; }
 test $err -ne 0 && { echo "failed (exit $err)" ; exit 1 ; }
 echo OK
 
+echo $N Find a regular expression in the diff with Control-s ......$NL
+printf 'find this\nfind that\n' >> file1
+bk guitest citool >"$OUT" 2>&1 <<'EOF'
+    test_selectFile "src/file1"
+    test_inputString "^s"
+    set bar .citool.__searchBar
+    if {![winfo ismapped $bar] || [focus] ne "$bar.e"} {error "Find did not open"}
+    test_inputString {find th[ia][st]}
+    set preview $::citool::preview
+    set first [$preview tag ranges searchMatch]
+    if {[llength $first] != 2 || [$preview get {*}$first] ne "find this"} {
+        error "Wrong first match: $first"
+    }
+    test_inputString "^n"
+    test_inputString "^n"
+    set next [$preview tag ranges searchMatch]
+    if {[llength $next] != 2 || [$preview get {*}$next] ne "find that"} {
+        error "Wrong next match: $next"
+    }
+    $bar.buttons.highlight invoke
+    if {[llength [$preview tag ranges searchHighlight]] != 4} {error "Expected two highlights"}
+    test_inputString "^p"
+    if {[$preview tag ranges searchMatch] ne $first} {error "Wrong previous match"}
+    test_fileIsSelected "src/file1"
+    event generate $bar.e <KeyPress-Escape>
+    update
+    if {[winfo ismapped $bar] || [focus] ne $preview} {error "Find did not close"}
+    test_inputString "^g"
+    if {[$bar.l cget -text] ne "Go To Line:"} {error "Go To Line did not open"}
+    test_buttonPress Quit then "Quit without saving*"
+EOF
+err=$?
+test -s "$OUT" && { echo failed; cat "$OUT" ; exit 1 ; }
+test $err -ne 0 && { echo "failed (exit $err)" ; exit 1 ; }
+echo OK
+
 echo $N Test that Control-n moves to the next file ..................$NL
 bk guitest citool >"$OUT" 2>&1 <<'EOF'
 	test_selectFile "src/file1"

@@ -37,7 +37,7 @@ COMMON	= ../port/$(SYS)_platform.tcl config.tcl bktheme.tcl tooltip.tcl \
 SRC	= appState.tcl ciedit.tcl citool.tcl \
 	  common.tcl config.tcl csettool.tcl difflib.tcl difftool.tcl \
 	  fm3tool.tcl fmtool.tcl helptool.tcl msgtool.tcl \
-	  renametool.tcl revtool.tcl search.tcl setuptool.tcl \
+	  renametool.tcl revtool.tcl search.tcl search-l.tcl setuptool.tcl \
 	  ../port/$(SYS)_platform.tcl fmlib.tcl
 
 default: notes/BUILD
@@ -100,7 +100,7 @@ bugform: $(COMMON) search.tcl appState.tcl buglib.tcl bugform.tcl
 supportform: $(COMMON) search.tcl appState.tcl supportlib.tcl supportform.tcl
 	@(echo 'wm withdraw .' ;  cat $^)  > $(LIBDIR)/supportform
 
-citool: $(COMMON) appState.tcl ciedit.tcl citool.tcl
+citool: $(COMMON) appState.tcl ciedit.tcl search-l.tcl citool.tcl
 	@(echo "wm withdraw ." ; echo "set ::tool_name $@"; cat $^) > $(LIBDIR)/$@
 
 csettool: $(COMMON) search.tcl appState.tcl difflib.tcl csettool.tcl
