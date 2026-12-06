@@ -509,14 +509,14 @@ get_options()
 		    -p) PAUSE=YES;;
 		    -i) KEEP_GOING=YES;;
 		    -f) KEEP_GOING=YES;
-			if [ X$2 = X ]
+			if [ -z "$2" ]
 			then echo "-f option requires one argument";
 				exit 1;
 			fi
 			FAILTHRES=$2;
 			shift;;
 		    -r) export PREFER_RSH=YES;;
-		    -t) if [ X$2 = X ]
+		    -t) if [ -z "$2" ]
 			then	echo "-t option requires one argument";
 				exit 1;
 			fi
@@ -564,16 +564,15 @@ then
 	if [ -z "$MAKE" ]; then
 		MAKE=$(command -v gmake || command -v make) || exit 1
 	fi
+	test -z "$TST_DIR" || export TST_DIR
 	"$MAKE" clean || exit 1
 	MARGS=
 	test $KEEP_GOING = YES && MARGS=-k
-	test "$list" && {
-		for t in $list
-		do	MARGS="$MARGS output/OUT.$t"
-		done
-	}
-	#echo $MAKE $PARALLEL $MARGS
-	"$MAKE" $PARALLEL $MARGS
+	if [ -n "$list" ]; then
+		"$MAKE" $PARALLEL $MARGS "TESTS=$list" all
+	else
+		"$MAKE" $PARALLEL $MARGS all
+	fi
 	EXIT=$?
 	if [ $EXIT -eq 0 ]
 	then	echo All requested tests passed, must be my lucky day
@@ -682,10 +681,14 @@ do
 	fi
 	EXF="$TMPDIR/T.${USER} next"
 	test -f setup || bk get -q setup
-	test -f setup || exit 1
 	export BK_CURRENT_TEST="$i"
-	cat setup "$i" | eval "{ $VALGRIND @TEST_SH@ $dashx; echo \$?>\"$EXF\"; } $OUTPIPE"
-	EXIT="`cat \"$EXF\" 2>$DEV_NULL || echo 1`"
+	if [ -r setup ] && [ -r "$i" ]; then
+		cat setup "$i" | eval "{ $VALGRIND @TEST_SH@ $dashx; echo \$?>\"$EXF\"; } $OUTPIPE"
+		EXIT="`cat \"$EXF\" 2>$DEV_NULL || echo 1`"
+	else
+		printf 'Cannot read test %s or its setup.\n' "$i" >&2
+		EXIT=1
+	fi
 	rm -f "$EXF"
 	BAD=0
 	# If the test passes, then check to see if it contains any unexpected

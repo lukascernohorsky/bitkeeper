@@ -27,36 +27,39 @@ endif
 BK_ROOT ?= $(abspath ../../)
 # The test t.bkd-svc cannot be run in parallel with any other
 # tests or it will fail
-TESTS = $(filter-out %~, $(wildcard t.*))
-SERIAL_TESTS = t.bkd-svc t.installer t.proxy-win32 t.uniq
+TESTS ?= $(filter-out %~, $(wildcard t.*))
+SERIAL_TESTS = $(filter $(TESTS),t.bkd-svc t.installer t.proxy-win32 t.uniq)
 PARALLEL_TESTS = $(filter-out $(SERIAL_TESTS),$(TESTS))
 
-all: doit $(TESTS:t.%=output/OUT.t.%)
+.PHONY: all
+all: doit
+	+@status=0; \
+	if test -n "$(PARALLEL_TESTS)"; then \
+	    $(MAKE) $(addprefix output/OUT.,$(PARALLEL_TESTS)) || status=$$?; \
+	fi; \
+	for target in $(addprefix output/OUT.,$(SERIAL_TESTS)); do \
+	    $(MAKE) "$$target" || status=$$?; \
+	done; \
+	exit $$status
 
 doit: doit.sh
 	cd .. && $(MAKE) t/doit
-
-# if we have more than one serial test then build a series of 
-# dependancies here
-output/OUT.t.uniq: output/OUT.t.proxy-win32
-output/OUT.t.proxy-win32: output/OUT.t.installer
-output/OUT.t.installer: output/OUT.t.bkd-svc
-output/OUT.t.bkd-svc: $(patsubst t.%,output/OUT.t.%,$(PARALLEL_TESTS))
 
 output/OUT.t.%: t.% ../bk$(EXE) doit
 	@mkdir -p output
 	@rm -f output/BAD.$<
 	@DIR="$(TST_DIR)/p$$$$"; \
-	rm -rf $$DIR; \
-	mkdir -p $$DIR; \
-	BK_ROOT=$(BK_ROOT); \
+	rm -rf "$$DIR"; \
+	mkdir -p "$$DIR" || exit; \
+	BK_ROOT="$(BK_ROOT)"; \
 	export BK_ROOT; \
-	if ../bk time -f'Test $< (%e secs)\n' -c "./doit -t '$$DIR' $< > $@ 2>&1"; \
-	then	rm -rf $$DIR; \
-	else	echo failure of `pwd`/src/t/$< in $$DIR >> $@; \
-		cat $@; \
-		cp $@ $$DIR; \
-		mv $@ output/BAD.$<; \
+	if ../bk time -f'Test $< (%e secs)\n' "$(SHELL)" \
+		-c 'exec ./doit -t "$$1" "$$2" > "$$3" 2>&1' sh "$$DIR" "$<" "$@"; \
+	then	rm -rf "$$DIR"; \
+	else	printf 'failure of %s in %s\n' "$$PWD/$<" "$$DIR" >> "$@"; \
+		cat "$@"; \
+		cp "$@" "$$DIR"; \
+		mv "$@" "output/BAD.$<"; \
 		false; \
 	fi
 
