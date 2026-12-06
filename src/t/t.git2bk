@@ -12,9 +12,16 @@ echo $N Prepare a Git repository with a merge and tags .............$NL
 printf 'first\n' > "$SRC/text file"
 printf '\000\377\012' > "$SRC/blob"
 printf 'gone\n' > "$SRC/removed"
+printf 'ignored\n' > "$SRC/skip-me"
+printf 'run\n' > "$SRC/executable"
+if [ "$PLATFORM" != WIN32 ]; then
+    chmod +x "$SRC/executable"
+    ln -s 'text file' "$SRC/link" || fail
+fi
 git -C "$SRC" add . || fail
 git -C "$SRC" commit -qm initial || fail
 git -C "$SRC" tag original || fail
+git -C "$SRC" tag hidden/original || fail
 git -C "$SRC" checkout -qb side || fail
 printf 'side\n' > "$SRC/side file"
 git -C "$SRC" add . || fail
@@ -35,7 +42,9 @@ test ! -e "$DST" || fail
 echo OK
 
 echo $N Import files, merge history and tags .......................$NL
-bk git2bk --branch main "$SRC" "$DST" > "$HERE/import.log" 2>&1 || fail -f "$HERE/import.log"
+bk git2bk --branch main --verify --skip 'skip-*' \
+    --tag '^original$' --tag '^(release|hidden)/' --tagskip '^hidden/' \
+    "$SRC" "$DST" > "$HERE/import.log" 2>&1 || fail -f "$HERE/import.log"
 ( cd "$DST" &&
     bk -r check -a &&
     bk get -qkp 'text file' > "$HERE/text" &&
@@ -49,6 +58,8 @@ cmp "$HERE/text" "$SRC/text file" || fail
 cmp "$HERE/blob" "$SRC/blob" || fail
 cmp "$HERE/side" "$SRC/side file" || fail
 test ! -e "$DST/removed" || fail
+test ! -e "$DST/skip-me" || fail
+bk --cd="$DST" prs -hrhidden.original -d:REV: ChangeSet && fail
 grep -q merged "$HERE/changes" || fail
 grep -q initial "$HERE/original" || fail
 grep -q merged "$HERE/release" || fail
@@ -56,10 +67,94 @@ test "`git -C "$SRC" rev-parse HEAD`" = "$TIP" || fail
 test -z "`git -C "$SRC" status --porcelain`" || fail
 echo OK
 
-echo $N Reimport leaves an existing destination intact .............$NL
+echo $N Repeat an import without changing its history ...............$NL
+ORIGINAL_KEY=`bk --cd="$DST" changes -nroriginal -d:KEY:` || fail
+TIP_KEY=`bk --cd="$DST" changes -nr+ -d:KEY:` || fail
+bk git2bk --verify=2 --tagskip '^hidden/' "$SRC" "$DST" > "$HERE/repeat.log" 2>&1 || fail -f "$HERE/repeat.log"
+grep -q 'up to date' "$HERE/repeat.log" || fail -f "$HERE/repeat.log"
+test "`bk --cd="$DST" changes -nr+ -d:KEY:`" = "$TIP_KEY" || fail
+echo OK
+
+echo $N Append files, modes, tags and empty changesets ..............$NL
+printf 'third\n' >> "$SRC/text file"
+printf '\000\031\377' > "$SRC/blob"
+rm "$SRC/side file"
+if [ "$PLATFORM" != WIN32 ]; then
+    chmod -x "$SRC/executable"
+    rm "$SRC/link"
+    ln -s missing "$SRC/link" || fail
+fi
+printf 'new\n' > "$SRC/new file"
+printf 'new skipped version\n' >> "$SRC/skip-me"
+git -C "$SRC" add -A || fail
+git -C "$SRC" commit -qm third || fail
+git -C "$SRC" tag update || fail
+git -C "$SRC" commit -qm 'empty update' --allow-empty || fail
+bk git2bk --verify --tagskip '^hidden/' "$SRC" "$DST" > "$HERE/update.log" 2>&1 || fail -f "$HERE/update.log"
+test "`bk --cd="$DST" changes -nroriginal -d:KEY:`" = "$ORIGINAL_KEY" || fail
+test "`bk --cd="$DST" changes -nrrelease.current -d:KEY:`" = "$TIP_KEY" || fail
+test "`bk --cd="$DST" changes -nr+ -d:KEY:`" != "$TIP_KEY" || fail
+bk --cd="$DST" changes -nrupdate -d:C: | grep -q '^third$' || fail
+bk --cd="$DST" changes -nr+ -d:C: | grep -q '^empty update$' || fail
+cmp "$DST/text file" "$SRC/text file" || fail
+cmp "$DST/blob" "$SRC/blob" || fail
+cmp "$DST/new file" "$SRC/new file" || fail
+test ! -e "$DST/side file" || fail
+test ! -e "$DST/skip-me" || fail
+if [ "$PLATFORM" != WIN32 ]; then
+    test ! -x "$DST/executable" || fail
+    test "`readlink "$DST/link"`" = missing || fail
+fi
+bk --cd="$DST" -r check -a || fail
+echo OK
+
+echo $N Append a merge result and a tag-only update .................$NL
+git -C "$SRC" checkout -qb update-side || fail
+printf 'side update\n' > "$SRC/side update"
+git -C "$SRC" add 'side update' || fail
+git -C "$SRC" commit -qm 'side update' || fail
+git -C "$SRC" checkout -q main || fail
+printf 'main update\n' >> "$SRC/text file"
+git -C "$SRC" commit -qam 'main update' || fail
+git -C "$SRC" merge -q --no-ff -m 'merge update' update-side || fail
+bk git2bk --verify=2 --tagskip '^hidden/' "$SRC" "$DST" \
+    > "$HERE/update.log" 2>&1 || fail -f "$HERE/update.log"
+bk --cd="$DST" changes -nr+ -d:C: | grep -q '^merge update$' || fail
+cmp "$DST/side update" "$SRC/side update" || fail
+MERGE_KEY=`bk --cd="$DST" changes -nr+ -d:KEY:` || fail
+git -C "$SRC" tag 'release/merge' || fail
+bk git2bk --tag '^release/' "$SRC" "$DST" > "$HERE/tag.log" 2>&1 || fail -f "$HERE/tag.log"
+test "`bk --cd="$DST" changes -nrrelease.merge -d:KEY:`" = "$MERGE_KEY" || fail
+echo OK
+
+echo $N Reject a rewritten Git history and mismatched resume ........$NL
+TIP_KEY=`bk --cd="$DST" changes -nr+ -d:KEY:` || fail
+bk git2bk --branch original "$SRC" "$DST" > "$HERE/failure.log" 2>&1 && fail
+grep -q 'not on the selected first-parent history' "$HERE/failure.log" || fail -f "$HERE/failure.log"
+test "`bk --cd="$DST" changes -nr+ -d:KEY:`" = "$TIP_KEY" || fail
+LEGACY="$HERE/pre-checkpoint destination"
+bk clone -q "$DST" "$LEGACY" || fail
+bk git2bk --skip 'skip-*' --resume-from=original "$SRC" "$LEGACY" \
+    > "$HERE/failure.log" 2>&1 && fail
+grep -q 'verification .* failed' "$HERE/failure.log" || fail -f "$HERE/failure.log"
+test "`bk --cd="$LEGACY" changes -nr+ -d:KEY:`" = "$TIP_KEY" || fail
+bk git2bk --skip 'skip-*' --resume-from=HEAD "$SRC" "$LEGACY" \
+    > "$HERE/resume.log" 2>&1 || fail -f "$HERE/resume.log"
+grep -q 'up to date' "$HERE/resume.log" || fail -f "$HERE/resume.log"
+echo OK
+
+echo $N Preserve edits and detect a diverged BitKeeper destination ..$NL
+printf 'local change\n' >> "$DST/text file"
+printf 'next\n' >> "$SRC/text file"
+git -C "$SRC" commit -qam 'next update' || fail
 bk git2bk "$SRC" "$DST" > "$HERE/failure.log" 2>&1 && fail
-grep -q 'destination already exists' "$HERE/failure.log" || fail -f "$HERE/failure.log"
-( cd "$DST" && bk -r check -a ) || fail
+grep -q 'uncommitted changes' "$HERE/failure.log" || fail -f "$HERE/failure.log"
+grep -q 'local change' "$DST/text file" || fail
+test "`bk --cd="$DST" changes -nr+ -d:KEY:`" = "$TIP_KEY" || fail
+( cd "$DST" && bk ci -qal -y'local delta' -- './text file' && bk commit -qy'local changeset' ) || fail
+bk git2bk "$SRC" "$DST" > "$HERE/failure.log" 2>&1 && fail
+grep -q 'has diverged' "$HERE/failure.log" || fail -f "$HERE/failure.log"
+bk --cd="$DST" changes -nr+ -d:C: | grep -q '^local changeset$' || fail
 echo OK
 
 echo $N Import history containing only an empty commit .............$NL
