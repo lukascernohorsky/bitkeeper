@@ -95,8 +95,8 @@ LIST=`bk changes -r1.2,1.3 -d":I: "`
 test "1.3 1.2 " = "$LIST" || fail
 LIST=`bk changes -r1.1..1.3 -d":I: "`
 test "1.3 1.2 " = "$LIST" || fail
-DATE=`bk changes -r1.2 -nd:UTC: | sed 's/..//'`
-test 1.2 = `bk changes -c$DATE..$DATE -d:I:` || fail
+DATE=$(bk changes -r1.2 -nd:UTC:) || fail
+test "$(bk changes "-c$DATE..$DATE" -d:I:)" = 1.2 || fail
 test 1.2 = `echo 1.2 | bk changes -d:I: -` || fail
 echo OK
 

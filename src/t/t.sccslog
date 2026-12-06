@@ -159,7 +159,11 @@ a/b/c/Data 1.2
 
 EOF
 bk undos X > CMP1
-bk sccslog -c20/03..20/04 a/b/c/Data | bk undos > CMP2
+# Date selection uses the monotonic timestamps, which may have advanced
+# beyond the old display dates loaded with delta -I.
+START=$(bk prs -hr1.2 -nd:UTC: a/b/c/Data) || fail
+END=$(bk prs -hr1.10 -nd:UTC: a/b/c/Data) || fail
+bk sccslog "-c$START..$END" a/b/c/Data | bk undos > CMP2
 cmpfiles CMP1 CMP2
 echo OK
 

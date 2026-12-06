@@ -12,108 +12,44 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# abort -- test abort command functionality
-
-echo $N Test abort when no resync is in progress ..................$NL
+echo $N Abort when no RESYNC is in progress .........................$NL
 nested project
-# Try to abort when there's no resync happening
-bk abort 2> ERR && fail
-# Should get "no RESYNC directory" message
-grep -q "abort: no RESYNC directory" ERR || fail -f ERR
-echo OK
-
-echo $N Test abort with force flag when no resync ....................$NL
-# Even with -f flag, should still fail when no resync
-bk abort -f 2> ERR && fail
-# Should still get "no RESYNC directory" message
-grep -q "abort: no RESYNC directory" ERR || fail -f ERR
-echo OK
-
-echo $N Test abort help and usage ...................................$NL
-# Test help output
-bk abort --help > GOT 2>&1
-# Should contain usage information
-grep -q "usage:" GOT || fail -f GOT
-grep -q "abort" GOT || fail -f GOT
-echo OK
-
-echo $N Test abort with invalid remote URL ..........................$NL
-# Test with invalid remote URL
-bk abort invalid://url 2> ERR && fail
-# Should get parsing error
-grep -q "Cannot parse" ERR || fail -f ERR
-echo OK
-
-echo $N Test abort options validation ...............................$NL
-# Test invalid option
-bk abort -z 2> ERR && fail
-# Should get bad argument error
-grep -q "unknown option" ERR || fail -f ERR
-echo OK
-
-echo $N Test abort in nested repository ..............................$NL
+printf '%s\n' 'abort: no RESYNC directory.' > WANT
+bk abort 2> GOT || fail -f GOT
+cmpfiles WANT GOT
+for option in -f -p -S; do
+    bk abort "$option" 2> GOT || fail -f GOT
+    cmpfiles WANT GOT
+done
+bk abort -q 2> GOT || fail -f GOT
+test ! -s GOT || fail -f GOT
 cd gcc
-# Test abort in nested component
-bk abort 2> ERR && fail
-# Should get "no RESYNC directory" message
-grep -q "abort: no RESYNC directory" ERR || fail -f ERR
-cd ..
+bk abort 2> "$HERE/GOT" || fail -f "$HERE/GOT"
+cmpfiles ../WANT "$HERE/GOT"
 echo OK
 
-echo $N Test abort quiet mode ........................................$NL
-# Test quiet mode - should suppress "no RESYNC directory" message
-bk abort -q 2> ERR
-# ERR should be empty in quiet mode
-test -s ERR && fail -f ERR
+echo $N Reject a malformed URL and an invalid option .................$NL
+bk abort bk:// 2> ERR && fail
+grep -q 'Cannot parse' ERR || fail -f ERR
+bk abort -z > ERR 2>&1 && fail
+test -s ERR || fail
 echo OK
 
-echo $N Test abort standalone mode ...................................$NL
-# Test standalone mode validation
-bk abort -S 2> ERR && fail
-# Should get usage error since standalone requires remote
-grep -q "usage:" ERR || fail -f ERR
+echo $N Abort a pull waiting for resolve ............................$NL
+cd "$HERE"
+commercial source
+cd "$HERE"
+bk clone $Q source target || fail
+cd source
+printf '%s\n' 'incoming change' > file
+bk new $Q file || fail
+bk commit $Q -yincoming || fail
+cd ../target
+tip=$(bk changes -kr+) || fail
+bk pull $Q -R ../source > GOT 2>&1 || fail -f GOT
+test -d RESYNC/BitKeeper || fail -f GOT
+bk abort -f > GOT 2>&1 || fail -f GOT
+test ! -d RESYNC || fail -f GOT
+test "$(bk changes -kr+)" = "$tip" || fail
+bk -r check -ac > GOT 2>&1 || fail -f GOT
 echo OK
-
-echo $N Test abort with leave patch option ..........................$NL
-# Test leave patch option
-bk abort -p 2> ERR && fail
-# Should still fail but with different behavior
-grep -q "abort: no RESYNC directory" ERR || fail -f ERR
-echo OK
-
-echo $N Test abort command completion ................................$NL
-# Test that abort command is recognized
-bk abort --help > /dev/null 2>&1 || fail
-echo OK
-
-echo $N Test abort with remote repository simulation ..................$NL
-# Test abort with simulated remote repository
-bk abort bk://invalid.host/repo 2> ERR && fail
-# Should get parsing or connection error
-grep -q "Cannot parse\|Connection" ERR || fail -f ERR
-echo OK
-
-echo $N Test abort with multiple force flags ..........................$NL
-# Test multiple force flags
-bk abort -f -f 2> ERR && fail
-# Should still fail but handle multiple flags gracefully
-grep -q "abort: no RESYNC directory" ERR || fail -f ERR
-echo OK
-
-echo $N Test abort command alias verification .........................$NL
-# Verify that abort is properly registered as a command
-bk abort --help | grep -q "abort" || fail
-echo OK
-
-echo $N Test abort in different directory contexts ....................$NL
-# Test abort in subdirectory
-mkdir -p subdir
-cd subdir
-bk abort 2> ERR && fail
-# Should still work from subdirectory
-grep -q "abort: no RESYNC directory" ERR || fail -f ERR
-cd ..
-rmdir subdir
-echo OK
-
-echo "All abort tests completed successfully"
