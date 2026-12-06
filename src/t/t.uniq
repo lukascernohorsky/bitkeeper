@@ -57,8 +57,8 @@ done
 test -d keysdb || fail no db dir
 test -d .bk/bk-keys-db && fail old uniqdb dir still exists
 # check that the keys are different
-A=`bk log -r+ -nd:KEY: project/foo`
-B=`bk log -r+ -nd:KEY: clone/foo`
+A=`bk log -r+ -nd:KEY: project/foo2`
+B=`bk log -r+ -nd:KEY: clone/foo2`
 test "$A" != "$B" || fail keys not different
 kill_uniq "$HERE/keysdb"
 rm -rf "$HERE/keysdb"
@@ -66,15 +66,15 @@ echo OK
 
 echo $N Check purge of old keys .....................................$NL
 echo foo >purge-tst1
-# a time_t of 123 gets pruned; 1577840461 does not
+# A time_t of 123 gets pruned. A newly created key is kept.
 _BK_UNIQ_TIMET=123 bk new $Q purge-tst1 || fail
 echo foo >purge-tst2
-_BK_UNIQ_TIMET=1577840461 bk new $Q purge-tst2 || fail
+bk new $Q purge-tst2 || fail
 # force the key prune
 kill_uniq "$HERE/.bk/bk-keys-db"
 echo "get purge-tst" | bk info_shell --uniqdb | grep purge-tst >GOT
-grep -q purge-tst1 GOT && echo key was not purged
-grep -q purge-tst2 GOT || echo key was purged
+grep -q purge-tst1 GOT && fail old key was not purged
+grep -q purge-tst2 GOT || fail new key was purged
 echo OK
 
 echo $N Check ChangeSet key regression ..............................$NL
