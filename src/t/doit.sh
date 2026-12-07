@@ -32,7 +32,7 @@ sec2hms() {
 
 # Tell tests if we are a tagged cset, some tests use internal features
 # like --trace=fs
-test -x "`which bk`" -a "`bk changes -r+ -t`" && {
+git describe --exact-match --tags HEAD >/dev/null 2>&1 && {
 	BK_TAGGED=yes
 	export BK_TAGGED
 }
@@ -103,13 +103,12 @@ unix_common_setup()
 	WINDOWS=NO
 	export WINDOWS
 	DEV_NULL="/dev/null"
-	if [ -z "$TST_DIR" -a -d /build ]; then TST_DIR="/build"; fi
-	if [ -z "$TST_DIR" ]; then TST_DIR="/tmp/build"; fi
-	TST_DIR=`bk pwd "$TST_DIR"`       # if symlink, force to real path
-	test -d "$TST_DIR" || {
-		echo bad testdir '$TST_DIR'
-		exit 1
-	}
+    if [ -z "$TST_DIR" ] && [ -d /build ]; then
+        TST_DIR="/build"
+    fi
+    TST_DIR=${TST_DIR:-/tmp/build}
+    mkdir -p "$TST_DIR" || exit 1
+    TST_DIR=$(cd "$TST_DIR" && pwd -P) || exit 1
 	CWD="/bin/pwd"
 	BK_FS="|"
 
@@ -279,7 +278,7 @@ setup_env()
 
 	# L tests use this to find the tcl component.
 	test "$BK_ROOT" = "" && {
-		BK_ROOT=`bk -P root`
+		BK_ROOT=$(cd ../.. && pwd -P) || exit 1
 		export BK_ROOT
 	}
 
@@ -313,7 +312,7 @@ setup_env()
 	_BK_GEOM=+1+1
 	export _BK_GEOM
 
-	BK_REGRESSION="`cd "$TST_DIR"; bk pwd -s`/.regression $USER"
+	BK_REGRESSION="$TST_DIR/.regression $USER"
 	HERE="$BK_REGRESSION/sandbox"
 	BK_TMP="$HERE/.tmp"
 	BK_DOTBK="$HERE/.bk"
