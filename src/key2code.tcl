@@ -42,7 +42,7 @@ foreach ch [split $data ""] {
     append key [format "0x%02x, " $byte]
 }
 
-puts -nonewline "private const u8\tmagickey[$count] = {\n"
+puts -nonewline "private const u8\tmagickey\[$count\] = {\n"
 set first 1
 while {[string length $key] > 0} {
     set chunk [string range $key 0 [expr {$W - 1}]]

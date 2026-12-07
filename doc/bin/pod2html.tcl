@@ -46,10 +46,10 @@ pre {
 
 proc inline {buf} {
     # sleazy fixes that sort of work
-    regsub -all {<<} $buf {&lt;&lt;} buf
+    regsub -all {<<} $buf {\&lt;\&lt;} buf
     if {![regexp {[BCFILS]<.+>} $buf]} {
-        regsub -all {<} $buf {&lt;} buf
-        regsub -all {>} $buf {&gt;} buf
+        regsub -all {<} $buf {\&lt;} buf
+        regsub -all {>} $buf {\&gt;} buf
         return $buf
     }
 

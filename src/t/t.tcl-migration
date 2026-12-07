@@ -1,0 +1,50 @@
+BK_SRC=$(bk bin)
+BK_ROOT=$(dirname "$BK_SRC")
+
+echo $N Quote array lengths in generated C code ...................$NL
+printf 'abc' > "$HERE/sample"
+bk tclsh "$BK_SRC/key2code.tcl" "$HERE/sample" > "$HERE/generated" || fail
+grep -Fq 'magickey[3] = {' "$HERE/generated" || fail
+grep -q '0x61, 0x62, 0x63' "$HERE/generated" || fail
+echo OK
+
+echo $N Escape angle brackets in generated HTML ...................$NL
+printf '=head1 Example\n\na < b and b > c\n\nx << 2\n' > "$HERE/example"
+bk tclsh "$BK_ROOT/doc/bin/pod2html.tcl" "$HERE/example" > "$HERE/example.html" || fail
+grep -Fq 'a &lt; b and b &gt; c' "$HERE/example.html" || fail
+grep -Fq 'x &lt;&lt; 2' "$HERE/example.html" || fail
+echo OK
+
+echo $N Read keywords from more than one file ......................$NL
+printf 'kw2val\n\tcase KW_FIRST: /* "first" */\n}\n' > "$HERE/first.c"
+printf 'kw2val\n\tcase KW_SECOND: /* "second" */\n}\n' > "$HERE/second.c"
+( cd "$HERE" && bk tclsh "$BK_SRC/kw2val.tcl" first.c second.c ) || fail
+grep -q KW_FIRST "$HERE/kw2val_lookup.c" || fail
+grep -q KW_SECOND "$HERE/kw2val_lookup.c" || fail
+echo OK
+
+echo $N Generate a call graph with an external declaration .........$NL
+mkdir "$HERE/tommath" || fail
+printf '#include <tommath.h>\nvoid mp_sample(void) { mp_external(); }\n' > "$HERE/tommath/bn_mp_sample.c"
+( cd "$HERE/tommath" && bk tclsh "$BK_SRC/tommath/dep.tcl" ) \
+    > "$HERE/dep.log" 2>&1 || fail -f "$HERE/dep.log"
+grep -q '^BN_MP_SAMPLE_C$' "$HERE/tommath/callgraph.txt" || fail
+grep -q 'define BN_MP_EXTERNAL_C' "$HERE/tommath/tommath_class.h" || fail
+echo OK
+
+echo $N Preserve input bytes when filtering multiple markers .......$NL
+printf 'before\nSTART_INS\nstale\nEND_INS\nSTART_INS\nmore stale\nEND_INS\nafter' > "$HERE/template"
+printf 'insert' > "$HERE/insert"
+printf 'before\nSTART_INS\ninsertEND_INS\nSTART_INS\nEND_INS\nafter' > "$HERE/want"
+( cd "$HERE" && bk tclsh "$BK_SRC/tomcrypt/filter.tcl" template insert ) || fail
+cmp "$HERE/want" "$HERE/tmp.delme" || fail
+echo OK
+
+echo $N Update a copyright line in a path containing spaces .......$NL
+commercial copyrights
+printf 'Copyright 1999 BitMover, Inc\n' > 'sample file'
+bk '-?BK_DATE_TIME_ZONE=2025-01-03 12:00:00+00:00' ci -qil -yinitial 'sample file' || fail
+bk commit -qyinitial || fail
+bk tclsh "$BK_SRC/update_copyright.tcl" > "$HERE/copyright.log" 2>&1 || fail -f "$HERE/copyright.log"
+grep -qx 'Copyright 2025 BitMover, Inc' 'sample file' || fail
+echo OK

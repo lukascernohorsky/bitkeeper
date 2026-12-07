@@ -14,85 +14,55 @@
 # limitations under the License.
 
 proc dateRange {file} {
-    set cmd [list bk prs -fhnd:Dy: -- $file]
-    if {[catch {set fh [open "|[join $cmd { }]" r]} msg]} {
-        puts stderr "failed to run bk prs for $file: $msg"
-        exit 1
+    set years [lsort -integer -unique [regexp -all -inline {\d+} [exec bk prs -fhnd:Dy: -- $file]]]
+    set ranges {}
+    set first ""
+    set last 0
+    foreach year $years {
+        if {$first ne "" && $year > $last + 1} {
+            lappend ranges [expr {$first == $last ? $last : "$first-$last"}]
+            set first ""
+        }
+        if {$first eq ""} { set first $year }
+        set last $year
     }
-
-    set s 0
-    set e 0
-    set ret ""
-    while {[gets $fh line] >= 0} {
-        set line [string trim $line]
-        if {$line eq ""} {
-            continue
-        }
-        if {!$s} {
-            set s $line
-        }
-        if {!$e} {
-            set e $line
-        }
-        if {$line > [expr {$e + 1}]} {
-            if {$ret ne ""} {
-                append ret ","
-            }
-            append ret $s
-            if {$e != $s} {
-                append ret "-$e"
-            }
-            set s 0
-            set e 0
-        } else {
-            set e $line
-        }
+    if {$first ne ""} {
+        lappend ranges [expr {$first == $last ? $last : "$first-$last"}]
     }
-    if {[catch {close $fh} msg]} {
-        puts stderr "bk prs failed for $file: $msg"
-        exit 1
-    }
-
-    if {$s} {
-        if {$ret ne ""} {
-            append ret ","
-        }
-        append ret $s
-        if {$e != $s} {
-            append ret "-$e"
-        }
-    }
-    return $ret
+    return [join $ranges ,]
 }
 
-if {[catch {set fh [open "|bk -U grep 'Copyright [0-9,-]+ BitMover, Inc'" r]} msg]} {
-    puts stderr "failed to search repository: $msg"
-    exit 1
+set copyright {Copyright [0-9,-]+ BitMover, Inc}
+
+try {
+    set matches [exec bk -U grep -l $copyright]
+} trap CHILDSTATUS {message options} {
+    if {[lindex [dict get $options -errorcode] 2] != 1 ||
+        $message ne "child process exited abnormally"} {
+        return -options $options $message
+    }
+    exit 0
 }
 
-while {[gets $fh line] >= 0} {
-    set line [string trim $line]
-    if {![regexp {^(.*):.*Copyright ([0-9,-]+)} $line -> file oldrange]} {
-        continue
+foreach file [lsort -unique [split $matches "\n"]] {
+    if {$file eq ""} { continue }
+    set years [dateRange $file]
+    if {$years eq ""} { continue }
+    set channel [open $file rb]
+    try {
+        set original [read $channel]
+    } finally {
+        close $channel
     }
+    set updated [regsub -all $copyright $original "Copyright $years BitMover, Inc"]
+    if {$updated eq $original} { continue }
 
-    set r [dateRange $file]
-    if {$r eq $oldrange} {
-        continue
+    puts "$file: $years"
+    exec bk edit -qS -- $file
+    set channel [open $file wb]
+    try {
+        puts -nonewline $channel $updated
+    } finally {
+        close $channel
     }
-    puts "$file: $r"
-    if {[catch {exec bk edit -qS -- $file} msg]} {
-        puts stderr "bk edit failed for $file: $msg"
-        exit 1
-    }
-
-    set pattern "s/Copyright [0-9,-]\\+ BitMover, Inc/Copyright $r BitMover, Inc/"
-    if {[catch {exec sed -i $pattern -- $file} msg]} {
-        puts stderr "sed update failed for $file: $msg"
-        exit 1
-    }
-}
-if {[catch {close $fh} msg]} {
-    puts stderr "grep pipeline failed: $msg"
-    exit 1
 }

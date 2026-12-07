@@ -12,6 +12,7 @@ set lineList {}
 set outChan [file tempfile]
 fconfigure $outChan -translation binary
 
+# The Perl parser treated an unquoted "0" like an empty argument.
 proc getargs {str} {
     set chars [split $str {}]
     set args {}
@@ -40,7 +41,7 @@ proc getargs {str} {
         } elseif {$quote} {
             append arg $c
         } elseif {[regexp {[ \t\n\r\v\f]} $c]} {
-            if {$arg ne ""} {
+            if {$arg ni {"" 0}} {
                 lappend args $arg
                 set arg ""
             }
@@ -50,7 +51,7 @@ proc getargs {str} {
             append arg $c
         }
     }
-    if {$arg ne ""} {
+    if {$arg ni {"" 0}} {
         lappend args $arg
     }
     return $args

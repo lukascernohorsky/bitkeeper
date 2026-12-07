@@ -10,26 +10,34 @@ if {[llength $argv] != 2} {
 set dst [lindex $argv 0]
 set ins [lindex $argv 1]
 
-set srcChan [open $dst r]
-set insChan [open $ins r]
-set outChan [open "tmp.delme" w]
-
-set inserting 0
-while {[gets $srcChan line] >= 0} {
-    if {[regexp {START_INS} $line]} {
-        puts $outChan $line
-        set inserting 1
-        while {[gets $insChan insLine] >= 0} {
-            puts $outChan $insLine
-        }
-        close $insChan
-    } elseif {[regexp {END_INS} $line]} {
-        puts $outChan $line
-        set inserting 0
-    } elseif {!$inserting} {
-        puts $outChan $line
-    }
+set insChan [open $ins rb]
+try {
+    set replacement [read $insChan]
+} finally {
+    close $insChan
 }
 
-close $outChan
-close $srcChan
+set srcChan [open $dst rb]
+try {
+    set outChan [open tmp.delme wb]
+    try {
+        set inserting 0
+        while {[gets $srcChan line] >= 0} {
+            if {![eof $srcChan]} { append line "\n" }
+            if {[string first START_INS $line] >= 0} {
+                puts -nonewline $outChan $line$replacement
+                set replacement ""
+                set inserting 1
+            } elseif {[string first END_INS $line] >= 0} {
+                puts -nonewline $outChan $line
+                set inserting 0
+            } elseif {!$inserting} {
+                puts -nonewline $outChan $line
+            }
+        }
+    } finally {
+        close $outChan
+    }
+} finally {
+    close $srcChan
+}
