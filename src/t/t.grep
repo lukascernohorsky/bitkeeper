@@ -76,6 +76,30 @@ echo fox > expected
 checkfiles expected OUT
 echo OK
 
+echo $N grep -x matches the whole line for each alternative ........$NL
+bk grep -ix 'THE QUICK|FOX|BROWN' file1 > GOT || fail -f GOT
+printf '%s\n' brown fox > WANT
+checkfiles WANT GOT
+echo OK
+
+echo $N grep -L tracks matches for each file ........................$NL
+: > empty
+printf '%s\n' dir1/file2 empty > WANT
+bk grep -L '^fox$' file1 dir1/file2 empty > GOT || fail -f GOT
+checkfiles WANT GOT
+bk grep -L '^fox$' dir1/file2 file1 empty > GOT || fail -f GOT
+checkfiles WANT GOT
+rc=0
+bk grep -L '^fox$' dir1/file2 empty > GOT || rc=$?
+test "$rc" = 1 || fail -f GOT "Wrong exit status: $rc"
+checkfiles WANT GOT
+rc=0
+bk grep -L '^fox$' no-such-file > GOT 2> ERR || rc=$?
+test "$rc" = 2 || fail -f ERR "Wrong exit status: $rc"
+test ! -s GOT || fail -f GOT
+rm empty
+echo OK
+
 echo $N recursive grep ..............................................$NL
 bk -r grep fox > OUT || fail
 cat <<EOF > expected
@@ -477,8 +501,20 @@ checkfiles OUT WANT
 echo OK
 
 echo $N grep file without a trailing newline ........................$NL
-echo $NX line without newline$NXL > f3
-bk grep line f3 > /dev/null || fail
+printf '%s' 'line without newline' > f3
+printf '%s\n' 'next line' > f4
+bk new $Q f3 f4 || fail
+printf '%s\n' 'f3:line without newline' 'f4:next line' > WANT
+for search in current -r+ -R; do
+	if [ "$search" = current ]; then
+		set --
+	else
+		set -- "$search"
+	fi
+	bk grep "$@" -x 'line without newline|next line' f3 f4 > GOT ||
+	    fail -f GOT "Search mode: $search"
+	checkfiles WANT GOT
+done
 echo OK
 
 # This used to fail on some but not all platforms.

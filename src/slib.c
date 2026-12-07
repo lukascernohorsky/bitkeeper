@@ -7306,6 +7306,10 @@ write:
 	if (flags & (GET_HASHONLY|GET_SUM)) {
 		error = 0;
 	} else {
+		/* Keep the next grep file header on its own line. */
+		if (lf_pend && (out == stdout) && getenv("BK_PRINT_EACH_NAME")) {
+			fputs(eol, out);
+		}
 		if (error = flushFILE(out)) {
 			/*
 			 * In spite of flushFILE() looking like it catches
