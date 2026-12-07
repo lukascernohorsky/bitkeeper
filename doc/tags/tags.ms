@@ -1,3 +1,5 @@
+.\" GNU groff 1.23+ terminal font mapping
+.if n .ftr CR R
 .VARPS
 .nr VARBASE 0
 .\" ***** pic *****
@@ -195,7 +197,7 @@ of some file.
 Common uses are to label the state of a file or repository as of
 some important point, such as a beta release.
 It is much easier to tell people that the bug was introduced in
-\f(CWbeta2\fP than in \f(CWrevision 1.203.1.3\fP.
+\f[CR]beta2\fP than in \f[CR]revision 1.203.1.3\fP.
 In \*(BK, tags are more useful than usual since revision numbers
 may change as the result of conflicts.
 .NH 2
@@ -205,7 +207,7 @@ Tags differ from other events in the following way: in all other cases,
 the event happens after the most recent event, i.e., in a linear,
 sequential order.  Tags can, but do not have to, follow that sequence.
 It is perfectly acceptable, and useful, to be able to reach backwards
-and tag a 2 month old event as the \f(CWbeta3\fP event.  
+and tag a 2 month old event as the \f[CR]beta3\fP event.  
 .LP
 Since \*(BK never changes the parent/child event relationships, the obvious
 solution of injecting the event at the point in the graph does not work.

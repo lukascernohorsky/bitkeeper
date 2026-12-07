@@ -55,7 +55,7 @@ pretty easy port.
 ### Building BitKeeper
 
 BitKeeper builds with a C compiler, GNU make, GNU bison, lex, and Tcl 8.6
-or later. The build uses GNU groff for the manual pages and GNU gperf for
+or later. The build uses GNU groff 1.23 or later for the manual pages and GNU gperf for
 the command tables. On Debian, install these packages:
 
 ```sh

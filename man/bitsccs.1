@@ -1,3 +1,5 @@
+.\" GNU groff 1.23+ terminal font mapping
+.if n .ftr CR R
 .so .bitmacros
 .TH \*(BS 1 "April, 1998" "BitKeeper Inc."
 .SH NAME
@@ -350,9 +352,9 @@ All commands in \*(BS expand file names identically.  The complex expansion
 is the result of trying to support both the \*(AT command interface
 and the more user friendly \*(BS command interface.  
 \*(AT commands insisted that files
-were specified as \f(CWs.foo\fP or \f(CWSCCS/s.foo\fP but never just
-\f(CWfoo\fP.  \*(BS allows either specification, with \f(CWfoo\fP 
-implying a corresponding \f(CWSCCS/s.foo\fP.  
+were specified as \f[CR]s.foo\fP or \f[CR]SCCS/s.foo\fP but never just
+\f[CR]foo\fP.  \*(BS allows either specification, with \f[CR]foo\fP 
+implying a corresponding \f[CR]SCCS/s.foo\fP.  
 .LP
 In the following list of expansion methods, the first one that
 works is the one that is used, so order is important.
@@ -381,7 +383,7 @@ the path to the s.file.  For example,
 .DS
 $ get /foo/bar/blech/s.foo
 .DE
-would place the file in \f(CW./foo\fP, not \f(CW/foo/bar/foo\fP.
+would place the file in \f[CR]./foo\fP, not \f[CR]/foo/bar/foo\fP.
 \*(BS does not follow this convention, the g.files are placed next
 to the s.files, with one exception: if the s.file is in a \*S 
 directory, the g.file is placed in the parent directory.  That one 

@@ -1,3 +1,5 @@
+.\" GNU groff 1.23+ terminal font mapping
+.if n .ftr CR R
 .so ../bk-macros
 .TH "bk log" "\*[BKVER]" %E% "\*(BC" "\*(UM"
 .SH NAME
@@ -363,8 +365,8 @@ builtin can be used to print only the first line of one of these
 multi-line keywords.
 Some development efforts tend to use the first line of commit comments
 as a summary of the change; the rest are more details.
-The dspec that ships with \*(BK for \f(CWbk changes\fP uses this feature
-to implement \f(CWbk changes --short\fP.  
+The dspec that ships with \*(BK for \f[CR]bk changes\fP uses this feature
+to implement \f[CR]bk changes --short\fP.  
 To print the first line of each comment in a changeset:
 .DS
 bk changes -nd'$first(:C:)'
@@ -391,7 +393,7 @@ and other control flow was too much on just one line.
 We came up with a version 2 language that allows you to have dspecs
 that look like a programming language.  
 All of the output from \*(BK commands is generated via the v2 language
-in external files (see \f(CWdspec-*\fP in the bin directory).
+in external files (see \f[CR]dspec-*\fP in the bin directory).
 All of the commands that take dspecs also can take a file containing
 the dspec; that's how the \*(BK commands work, they just load those
 files.
@@ -420,13 +422,13 @@ $end {
         "]\en"
 }
 .DE
-Those are from \f(CWdspec-changes-json-v\fP which is the dspec that is used
-for \f(CWbk changes -v --json\fP which (surprise!) produces json format output.
+Those are from \f[CR]dspec-changes-json-v\fP which is the dspec that is used
+for \f[CR]bk changes -v --json\fP which (surprise!) produces json format output.
 If you want to understand this language that is a good file to read.
 .LP
 Other than variables, which are expanded inside double quotes, none of 
 the $word ($if/$else/$first/$each/etc) expand inside double quotes.
-This can be surprising, you might think the \f(CWbk changes --short\fP dspec
+This can be surprising, you might think the \f[CR]bk changes --short\fP dspec
 is:
 .DS
 ":MD5SUM: $first(:C:)\en"
@@ -443,7 +445,7 @@ If a range is selected that has no matching deltas (think
 for example) then \fBnone\fP of the keywords will be expanded, the current
 system expands keywords if and only if there is a valid delta in play.
 .LP
-A simple dspec-v2 is the \f(CWbk log\fp output format:
+A simple dspec-v2 is the \f[CR]bk log\fp output format:
 .DS
 ":DPN: :REV:\en"
 "  :D_: :T::TZ: :USERHOST: +:LI: -:LD:\en"

@@ -1,4 +1,6 @@
 .\" @(#) %K%
+.\" GNU groff 1.23+ terminal font mapping
+.if n .ftr CR R
 .so .bitmacros
 .TH RESOLVE 5 "May 1998" "BitMover, Inc." BitSCCS
 .SH NAME
@@ -70,7 +72,7 @@ contains information which
 uses to determine how to merge the changes.  It contains a single line
 of text:
 .DS
-\f(CWmerge deltas \fIleft gca right\fR
+\f[CR]merge deltas \fIleft gca right\fR
 .DE
 where
 .IR left ", " gca ", and " right
@@ -111,7 +113,7 @@ as it would for a content merge.  It also creates an
 .BR m. file
 whose format is
 .DS
-\f(CWrename \fIleft gca right\fR
+\f[CR]rename \fIleft gca right\fR
 .DE
 Here
 .IR left ", " gca ", and " right

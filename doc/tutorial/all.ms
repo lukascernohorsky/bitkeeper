@@ -1,3 +1,5 @@
+.\" GNU groff 1.23+ terminal font mapping
+.if n .ftr CR R
 .nr PS 12
 .nr VS 14
 .nr FG 0 1
@@ -9,7 +11,8 @@
 ..
 .de CS
 .	DS
-.	ft CW
+.	ie t .ft CR
+.	el .ft R
 ..
 .de CE
 .	ft
@@ -99,20 +102,20 @@ before making changes, the files are read-only unless they are locked.
 In the default mode, the files will not be visible until they are
 checked out.  If you
 did a clone and went to look for your files, only to find nothing
-but some \f(CWSCCS\fP directories there, fear not, your files are 
-there under the \f(CWSCCS\fP directories.  The choice of the name
-\f(CWSCCS\fP is because BitKeeper appears to external programs as
+but some \f[CR]SCCS\fP directories there, fear not, your files are 
+there under the \f[CR]SCCS\fP directories.  The choice of the name
+\f[CR]SCCS\fP is because BitKeeper appears to external programs as
 a reimplementation of the AT&T SCCS system.  This means that 
-some programs, such as \f(CWmake\fP and \f(CWemacs\fP, ``know''
-about \f(CWSCCS\fP and will perform revision control operations
-for you automatically.  For example, if you run \f(CWmake\fP in
-a directory with no checked out files, \f(CWmake\fP will try to
-check out the \f(CWmakefile\fP, if it finds it then it will check
+some programs, such as \f[CR]make\fP and \f[CR]emacs\fP, ``know''
+about \f[CR]SCCS\fP and will perform revision control operations
+for you automatically.  For example, if you run \f[CR]make\fP in
+a directory with no checked out files, \f[CR]make\fP will try to
+check out the \f[CR]makefile\fP, if it finds it then it will check
 out each file implied by the first make target.  Similarly, if
-you run \f(CWemacs\fP on a file, if the file is not there, 
-\f(CWemacs\fP will check it out for you.  The \f(CWpatch\fP command
+you run \f[CR]emacs\fP on a file, if the file is not there, 
+\f[CR]emacs\fP will check it out for you.  The \f[CR]patch\fP command
 is another example of a program which knows what to do with
-\f(CWSCCS\fP files.
+\f[CR]SCCS\fP files.
 .LP
 To learn more about configuring the behavior of your repositories,
 run:
@@ -162,14 +165,14 @@ bk citool
 .CE
 and it will find all modified and/or new files (a new file is one which
 is not yet revision controlled and is not ``ignored'', search on ignore 
-in \f(CWhelptool\fP for more information).
+in \f[CR]helptool\fP for more information).
 .LP
 XXX - need a screen shot or a diagram
 .LP
 The checkin tool presents you with a scrolling list in the top pane
 of all files needing attention.
 You may work through the list by clicking on each file or
-using \f(CW^N/^P\fP to move through the list.  The middle pane is
+using \f[CR]^N/^P\fP to move through the list.  The middle pane is
 for typing in comments, and the lower pane shows the changes in 
 each file (if it is a revision controlled file) or the file contents
 (if it is not a revision controlled file).
@@ -205,7 +208,7 @@ The command used move your changes to the shared repository is
 .CS
 bk push
 .CE
-There is a related command, \f(CWbk pull\fP, which moves changes from
+There is a related command, \f[CR]bk pull\fP, which moves changes from
 the shared repository to your repository.
 .LP
 The push command will not succeed unless your repository is a superset
@@ -219,7 +222,7 @@ Getting other's changes
 .LP
 If you are working with other people, there is a good chance that someone
 has checked in changes and pushed them.  When you want those, you need to
-pull them into your repository with the \f(CWbk pull\fP command.
+pull them into your repository with the \f[CR]bk pull\fP command.
 .so pull.pic
 .FG Updating your workspace
 There are three categories of updates:

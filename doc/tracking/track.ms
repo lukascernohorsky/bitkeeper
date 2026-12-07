@@ -1,3 +1,5 @@
+.\" GNU groff 1.23+ terminal font mapping
+.if n .ftr CR R
 .nr PS 10
 .nr VS 11
 .nr FG 0 1
@@ -9,7 +11,8 @@
 ..
 .de CS
 .	DS
-.	ft CW
+.	ie t .ft CR
+.	el .ft R
 ..
 .de CE
 .	ft
@@ -81,7 +84,7 @@ source in the repository.  This is known as
 BitKeeper can do a one time import of regular files,
 RCS files, CVS files, SCCS files,
 and Teamware files.  After the initial import, additional imports are supported
-only for traditional \f(CWdiff\ -Nur\fP style patches.
+only for traditional \f[CR]diff\ -Nur\fP style patches.
 There is an experimental version of the import code
 which finds changeset boundaries, contact BitMover for more information.
 .LP

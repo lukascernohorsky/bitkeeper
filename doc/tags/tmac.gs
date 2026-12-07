@@ -1,4 +1,6 @@
 .\" -*- nroff -*-
+.\" GNU groff 1.23+ terminal font mapping
+.if n .ftr CR R
 .ig
 Copyright (C) 1989, 1990, 1991, 1992 Free Software Foundation, Inc.
      Written by James Clark (jjc@jclark.com)
@@ -2025,7 +2027,8 @@ Foundation, 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
 .	B1
 .	sp .5
 .	nf
-.	ft CW
+.	ie t .ft CR
+.	el .ft R
 ..
 .de CEND
 .	sp .5
@@ -2037,6 +2040,6 @@ Foundation, 59 Temple Place - Suite 330, Boston, MA 02111-1307, USA.
 \fB\\$*\fP
 ..
 .de MAIL
-\f(CW\\$*\fP
+\f[CR]\\$*\fP
 ..
 .\" Larry McVoy's hacks end here

@@ -1,4 +1,6 @@
 .\" Copyright (c) 1998-2015 BitKeeper Inc.
+.\" GNU groff 1.23+ terminal font mapping
+.if n .ftr CR R
 .\" Do all this stuff only once
 .so ../bkver-macro
 .if !d bk-macros \{\
@@ -19,7 +21,7 @@
 .de DS
 .	br
 .	ne 2
-.	if t .ft CW
+.	if t .ft CR
 .	if n .sp
 .	if t .sp .5
 .	nf
@@ -65,11 +67,11 @@
 .\}
 .\" Like .B but for constant width
 .de C
-\f(CW\\$*\fP
+\f[CR]\\$*\fP
 ..
 .\" Like .BR but for constant width
 .de CR
-\f(CW\\$1\fR\\$2
+\f[CR]\\$1\fR\\$2
 ..
 .\" Like .V but for variables like BK_SHOWPROC
 .de V

@@ -1,3 +1,5 @@
+.\" GNU groff 1.23+ terminal font mapping
+.if n .ftr CR R
 .so .bitmacros
 .TH SCCSRANGE 5 "May, 1998" "BitMover, Inc." BitSCCS
 .SH NAME
@@ -13,8 +15,8 @@ Revisions are treated separately from symbols & dates because both
 revisions and dates are numeric.
 .LP
 A range, in \*(BS, is some sort of notation which defines a set of 
-revisions.  It can be as simple as \f(CW1.1..1.5\fP or as complex as
-\f(CWAlpha1,.980621\fP.  
+revisions.  It can be as simple as \f[CR]1.1..1.5\fP or as complex as
+\f[CR]Alpha1,.980621\fP.  
 .SS "Inclusive vs. Exclusive"
 .LP
 We need to be able to specify ranges with both inclusive and exclusive
@@ -25,7 +27,7 @@ to and including Beta.  The Alpha tag is on the delta which represents
 Alpha - so you don't want to include that delta, you want the one after it.
 That's the exclusive part.  The Beta tag is on the delta which represents
 Beta, and you do want to include that.  That's the inclusive part.
-The notation for what you want is \f(CWAlpha,.Beta\fR (see below).
+The notation for what you want is \f[CR]Alpha,.Beta\fR (see below).
 .LP
 The notation we have is <start><op><op><stop>.  The <op>s are ``.'' for
 inclusive (think a..b like in math) and ``,'' for the exclusive part.

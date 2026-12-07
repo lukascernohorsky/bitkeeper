@@ -1,3 +1,5 @@
+.\" GNU groff 1.23+ terminal font mapping
+.if n .ftr CR R
 .so ../bk-macros
 .TH "bk config-gui" "\*[BKVER]" %E% "\*(BC" "\*(UM"
 .SH NAME 
@@ -73,19 +75,19 @@ GUI tool's name with the trailing \*(lqtool\*(rq dropped, i.e.,
 .SH TCL INFORMATION
 The following tcl/tk commands may be useful for display specific
 customization:
-.TP "\f(CW[winfo screenheight .]\fP"
-\f(CW[winfo depth .]\fP
+.TP "\f[CR][winfo screenheight .]\fP"
+\f[CR][winfo depth .]\fP
 returns the color depth of the screen in bits, i.e., 16 means the screen
 can do 65536 different colors.
 .tp
-\f(CW[winfo screen .]\fP
+\f[CR][winfo screen .]\fP
 Returns the name of the screen in the form displayName.screenIndex,
 i.e., \*(lqdisks.bitkeeper.com:0.0\*(rq.
 .tp
-\f(CW[winfo screenheight .]\fP
+\f[CR][winfo screenheight .]\fP
 returns the height of the screen in pixels.
 .tp
-\f(CW[winfo screenwidth .]\fP
+\f[CR][winfo screenwidth .]\fP
 returns the width of the screen in pixels.
 .SH GUI CONFIGURATION
 .SS GLOBAL CONFIGURATION

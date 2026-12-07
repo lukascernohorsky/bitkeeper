@@ -1,3 +1,5 @@
+.\" GNU groff 1.23+ terminal font mapping
+.if n .ftr CR R
 .VARPS
 .nr VARBASE 0
 .\" ***** pic *****
@@ -233,7 +235,7 @@ advanced, the process for updating the internal site is as follows.
 Burn another CD of BK master 1.  Hand carry the CD into classified
 area and load it on disk.  Before loading it, remove the (possibly)
 out of date ``BK master 1 copy'' repository; the new CD is a superset
-of the internal copy.  After loading, do a \f(CWbk pull\fP from the
+of the internal copy.  After loading, do a \f[CR]bk pull\fP from the
 master copy into ``BK master 2.''   After doing so, BK master 2 
 will contain everything that is on the outside merged with all work
 on the inside.
@@ -261,7 +263,7 @@ it using a program called takepatch, and then resolves any conflicts
 and applies the changes using a program called resolve.
 .LP
 \*(BK can be instructed to do only part of this process, and that is
-exactly what is needed here.  If a user does a \f(CWbk pull -r\fP from
+exactly what is needed here.  If a user does a \f[CR]bk pull -r\fP from
 the BK master 2 repository to the BK master 1 copy repository, then
 the patch will be left in the PENDING directory in the destination
 repository.  This patch is precisely what is needed to update the external

@@ -1,3 +1,5 @@
+.\" GNU groff 1.23+ terminal font mapping
+.if n .ftr CR R
 .nr PS 10
 .nr VS 11
 .nr FG 0 1
@@ -9,7 +11,8 @@
 ..
 .de CS
 .	DS
-.	ft CW
+.	ie t .ft CR
+.	el .ft R
 ..
 .de CE
 .	ft
@@ -90,7 +93,7 @@ BAM pool
 The BAM pool is a collection of files named by hash.
 The BAM pool is where the data lives when it is not checked out in the
 repository.
-A BAM pool file name looks like \f(CWBitKeeper/BAM/ab/abfile.d1\fP
+A BAM pool file name looks like \f[CR]BitKeeper/BAM/ab/abfile.d1\fP
 where the "ab" is first two letters of the file name and the file name
 is the adler32() hash of the file.
 .LP
@@ -155,8 +158,8 @@ In traditional BitKeeper, cloning the repository meant getting all of the
 clips, including old versions.
 In BAM enabled BitKeeper, the clone brings with it \fBnone\fP of the 
 BAM files, they are fetched on demand.
-If the repository is configured in \f(CWcheckout:get\fP or 
-\f(CWcheckout:edit\fP mode then the clone will check out the most 
+If the repository is configured in \f[CR]checkout:get\fP or 
+\f[CR]checkout:edit\fP mode then the clone will check out the most 
 recent versions of each file, causing a batched fetch from the server.
 .LP
 The BAM release adds a checkout mode called "last" which preserves the
@@ -168,7 +171,7 @@ The value of this mode becomes apparent when you consider a repository
 with many large binaries.
 If you clone that in get/edit mode then you will force a fetch of the
 binary data from the BAM server for all files.
-On the other hand, if you clone in \f(CWcheckout:last\fP mode, you will
+On the other hand, if you clone in \f[CR]checkout:last\fP mode, you will
 have to edit the files you want to modify but only those files will be
 fetched from the BAM server.
 If you want to work on one file in 4GB repository it is possible to do 
@@ -303,7 +306,7 @@ bk -@bk://BigHost/BamServer -Lr -Bstdin sfio -oqB - |
 bk sfio -irB -
 .DE
 Fortunately for tired typing fingers, the commands above are packaged
-up as the \f(CWbk bam pull\fP command.
+up as the \f[CR]bk bam pull\fP command.
 .NH 2
 Serverless flows
 .LP

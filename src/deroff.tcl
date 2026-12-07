@@ -179,7 +179,9 @@ foreach f $files {
         regsub -all {\\f\(CB} $line "" line
         regsub -all {\\f\[CB]} $line "" line
         regsub -all {\\f\(CW} $line "" line
+        regsub -all {\\f\(CR} $line "" line
         regsub -all {\\f\[CW]} $line "" line
+        regsub -all {\\f\[CR]} $line "" line
         regsub -all {\\s+[0-9]} $line "" line
         regsub -all {\\s-[0-9]} $line "" line
         regsub -all {\\s0} $line "" line

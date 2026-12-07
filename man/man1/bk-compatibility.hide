@@ -1,3 +1,5 @@
+.\" GNU groff 1.23+ terminal font mapping
+.if n .ftr CR R
 .so ../bk-macros
 .TH "bk compatibility" "\*[BKVER]" %E%  "\*(BC" "\*(UM"
 .SH NAME
@@ -14,7 +16,7 @@ bk deledit
 bk delta -l
 .DE
 .SH SCCS
-The BSD based \f(CWsccs\fP front end to \*(SC has a number of commands
+The BSD based \f[CR]sccs\fP front end to \*(SC has a number of commands
 emulated by \*(BK:
 .TP \fBsccsdiff\fP
 .B add
