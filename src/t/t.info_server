@@ -123,6 +123,14 @@ EOF
 cmpfiles WANT GOT
 echo OK
 
+echo $N Count keys with a PCRE lookahead .............................$NL
+bk info_shell --dir=info/RTI -f > GOT 2>&1 <<'EOF'
+count ^(?=key1\K)
+EOF
+echo 'OK-1 keys' > WANT
+cmpfiles WANT GOT
+echo OK
+
 echo $N Delete a regexp .............................................$NL
 bk info_shell --dir=info/RTI -f > GOT 2>&1 <<EOF
 delete .*1

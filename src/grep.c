@@ -20,7 +20,6 @@
  *        Test all the GNU options.
  *        Make sure that every use of grep in our t.* files could be replaced
  *        with "bk grep ..."
- *      - maybe look at a better way of grep -i in regex.c
  *      - maybe look at a pseudo DFA in regex.c where you grap the first
  *        match char from each and walk the string for all in parallel.
  *        Or something.
@@ -132,9 +131,6 @@ grep_main(int ac, char **av)
 		opts.nonames = 1;
 	}
 	if (!av[optind] || (!av[optind+1] && streq(av[optind], "-"))) usage();
-	if (opts.nocase) {
-		for (pat = av[optind]; *pat; pat++) *pat = tolower(*pat);
-	}
 	pat = av[optind];
 	optind++;
 	if (opts.wholeline) {
@@ -151,7 +147,9 @@ grep_main(int ac, char **av)
 		}
 		pat = s;
 	}
-	unless (re = pcre2_compile((PCRE2_SPTR)pat, PCRE2_ZERO_TERMINATED, 0, &perr_code, &poff, 0)) exit(2);
+	re = regex_compile(pat, opts.nocase ? PCRE2_CASELESS : 0,
+	    &perr_code, &poff);
+	unless (re) exit(2);
 	if (rev && range) {
 		fprintf(stderr, "grep: can't mix -r with -R\n");
 		exit(2);
@@ -225,8 +223,7 @@ typedef struct {
 } line;
 
 private line    *lines; /* array of opts.before+1 lines */
-private char    *lower;
-private int     cur, lsiz, nlines;
+private int     cur, nlines;
 
 private char *
 grep_getline(FILE *f)
@@ -259,10 +256,6 @@ realloc:
 			p = l->buf = malloc(l->bufsiz);
 			nchar = l->bufsiz;
 		}
-		if (opts.nocase && (l->bufsiz > lsiz)) {
-			if (lower) free(lower);
-			lower = malloc(lsiz = l->bufsiz);
-		}
 	} else {
 		p = l->buf;
 		nchar = l->bufsiz;
@@ -283,6 +276,7 @@ doit(FILE *f, pcre2_code *re)
 	char    *buf = 0;
 	pcre2_match_data *match_data = pcre2_match_data_create_from_pattern(re, 0);
 
+	unless (match_data) exit(2);
 	opts.line = 0;
 	while (buf = grep_getline(f)) {
 		if ((buf[0] == '|') && (p = getfile(buf))) {
@@ -313,13 +307,8 @@ doit(FILE *f, pcre2_code *re)
 			p = buf;
 			break;
 		}
-		if (opts.nocase) {
-			for (i = 0; p[i]; i++) lower[i] = tolower(p[i]);
-			lower[i] = 0;
-			match = (pcre2_match(re, (PCRE2_SPTR)lower, strlen(lower), 0, 0, match_data, 0) >= 0);
-		} else {
-			match = (pcre2_match(re, (PCRE2_SPTR)p, strlen(p), 0, 0, match_data, 0) >= 0);
-		}
+		match = pcre2_match(re, (PCRE2_SPTR)p, strlen(p), 0, 0,
+		    match_data, 0) >= 0;
 		if (opts.invert) match = !match;
 		unless (match || print) continue;
 		if (match) {

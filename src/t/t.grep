@@ -70,6 +70,12 @@ EOF
 checkfiles OUT expected
 echo OK
 
+echo $N grep -i preserves regexp escapes .............................$NL
+bk grep -i '^F\D+$' file1 > OUT || fail -f OUT
+echo fox > expected
+checkfiles expected OUT
+echo OK
+
 echo $N recursive grep ..............................................$NL
 bk -r grep fox > OUT || fail
 cat <<EOF > expected
