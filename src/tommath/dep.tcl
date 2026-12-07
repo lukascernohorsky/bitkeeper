@@ -84,6 +84,8 @@ set indent 0
 
 proc draw_func {deplist key out} {
     upvar 1 indent indent path path
+    # Functions declared in headers may have no source node in this graph.
+    if {![dict exists $deplist $key]} { return }
     set funcs [split [dict get $deplist $key] ,]
     if {[lsearch -exact $path [lindex $funcs 0]] >= 0} {
         return

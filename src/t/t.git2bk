@@ -13,6 +13,8 @@ printf 'first\n' > "$SRC/text file"
 printf '\000\377\012' > "$SRC/blob"
 printf 'gone\n' > "$SRC/removed"
 printf 'ignored\n' > "$SRC/skip-me"
+mkdir -p "$SRC/vendor/nested" || fail
+printf 'ignored tree\n' > "$SRC/vendor/nested/lib"
 printf 'run\n' > "$SRC/executable"
 printf 'file that will change format\n' > "$SRC/reencoded"
 printf 'the contents of a file that will move\na second line\na third line\n' > "$SRC/rename me"
@@ -45,7 +47,7 @@ test ! -e "$DST" || fail
 echo OK
 
 echo $N Import files, merge history and tags .......................$NL
-bk git2bk --all --branch main --verify --skip 'skip-*' \
+bk git2bk --all --branch main --verify --skip 'skip-*' --skip vendor \
     --tag '^original$' --tag '^(release|hidden)/' --tagskip '^hidden/' \
     "$SRC" "$DST" > "$HERE/import.log" 2>&1 || fail -f "$HERE/import.log"
 ( cd "$DST" &&
@@ -62,6 +64,7 @@ cmp "$HERE/blob" "$SRC/blob" || fail
 cmp "$HERE/side" "$SRC/side file" || fail
 test ! -e "$DST/removed" || fail
 test ! -e "$DST/skip-me" || fail
+test ! -e "$DST/vendor" || fail
 bk --cd="$DST" prs -hrhidden.original -d:REV: ChangeSet && fail
 grep -q merged "$HERE/changes" || fail
 grep -q initial "$HERE/original" || fail
@@ -150,11 +153,11 @@ grep -q 'not on the selected first-parent history' "$HERE/failure.log" || fail -
 test "`bk --cd="$DST" changes -nr+ -d:KEY:`" = "$TIP_KEY" || fail
 LEGACY="$HERE/pre-checkpoint destination"
 bk clone -q "$DST" "$LEGACY" || fail
-bk git2bk --skip 'skip-*' --resume-from=original "$SRC" "$LEGACY" \
+bk git2bk --skip 'skip-*' --skip vendor --resume-from=original "$SRC" "$LEGACY" \
     > "$HERE/failure.log" 2>&1 && fail
 grep -q 'verification .* failed' "$HERE/failure.log" || fail -f "$HERE/failure.log"
 test "`bk --cd="$LEGACY" changes -nr+ -d:KEY:`" = "$TIP_KEY" || fail
-bk git2bk --skip 'skip-*' --resume-from=HEAD "$SRC" "$LEGACY" \
+bk git2bk --skip 'skip-*' --skip vendor --resume-from=HEAD "$SRC" "$LEGACY" \
     > "$HERE/resume.log" 2>&1 || fail -f "$HERE/resume.log"
 grep -q 'up to date' "$HERE/resume.log" || fail -f "$HERE/resume.log"
 echo OK
@@ -223,11 +226,71 @@ echo OK
 echo $N Append a newly tagged snapshot and retain the selection ....$NL
 bk git2bk --verify "$TAG_SRC" "$TAG_DST" > "$HERE/tagged-repeat.log" 2>&1 || fail -f "$HERE/tagged-repeat.log"
 grep -q 'up to date' "$HERE/tagged-repeat.log" || fail -f "$HERE/tagged-repeat.log"
+bk git2bk --list-revs "$TAG_SRC" "$TAG_DST" > "$HERE/no-updates" || fail
+test ! -s "$HERE/no-updates" || fail
 git -C "$TAG_SRC" tag pick/merge || fail
+git -C "$TAG_SRC" rev-parse HEAD > "$HERE/want" || fail
+bk git2bk --dry-run "$TAG_SRC" "$TAG_DST" > "$HERE/preview-update" || fail
+cmp "$HERE/want" "$HERE/preview-update" || fail
 bk git2bk --verify "$TAG_SRC" "$TAG_DST" > "$HERE/tagged-update.log" 2>&1 || fail -f "$HERE/tagged-update.log"
 test "`bk --cd="$TAG_DST" changes -nrpick.side -d:KEY:`" = "$SIDE_KEY" || fail
 bk --cd="$TAG_DST" changes -nrpick.merge -d:C: | grep -q '^combined snapshot$' || fail
 bk --cd="$TAG_DST" changes -an -d:C: | grep -q '^excluded main$' && fail
 cmp "$TAG_DST/main" "$TAG_SRC/main" || fail
 bk --cd="$TAG_DST" -r check -a || fail
+echo OK
+
+echo $N Preserve renamed paths in a first linear import ...........$NL
+LINEAR="$HERE/linear git"
+LINEAR_DST="$HERE/linear bk"
+WORK="$HERE/import workspace"
+mkdir "$WORK" || fail
+git init -q "$LINEAR" || fail
+git -C "$LINEAR" config user.name "Import Test" || fail
+git -C "$LINEAR" config user.email import || fail
+printf 'older contents\n' > "$LINEAR/original path"
+git -C "$LINEAR" add . || fail
+git -C "$LINEAR" commit -qm 'linear first' || fail
+FIRST=$(git -C "$LINEAR" rev-parse HEAD) || fail
+git -C "$LINEAR" mv 'original path' 'renamed path' || fail
+git -C "$LINEAR" commit -qm 'linear second' || fail
+SECOND=$(git -C "$LINEAR" rev-parse HEAD) || fail
+printf 'edited after rename\n' >> "$LINEAR/renamed path"
+git -C "$LINEAR" commit -qam 'linear third' || fail
+THIRD=$(git -C "$LINEAR" rev-parse HEAD) || fail
+( unset BK_REGRESSION
+  bk git2bk --all --verify --debug --host example.org --tmp "$WORK" "$LINEAR" "$LINEAR_DST" ) \
+    > "$HERE/linear.log" 2>&1 || fail -f "$HERE/linear.log"
+bk --cd="$LINEAR_DST" get -qkpr1.1 'renamed path' > "$HERE/older" || fail
+printf 'older contents\n' > "$HERE/want"
+cmp "$HERE/want" "$HERE/older" || fail
+AUTHOR_KEY='^[{]?import(/[^@]+)?@example[.]org(/[^|]+)?[|]ChangeSet[|]'
+bk --cd="$LINEAR_DST" changes -an -d':KEY:\n' | grep -Eq "$AUTHOR_KEY" || fail
+grep -q '3 revisions selected' "$HERE/linear.log" || fail -f "$HERE/linear.log"
+test -z "$(ls -A "$WORK")" || fail
+( unset BK_REGRESSION
+  bk git2bk --branch "$FIRST" --host example.org "$LINEAR" "$HERE/native host" ) \
+    > "$HERE/host.log" 2>&1 || fail -f "$HERE/host.log"
+bk --cd="$HERE/native host" changes -an -d':KEY:\n' | grep -Eq "$AUTHOR_KEY" || fail
+echo OK
+
+echo $N Use stride and report the revisions left out ................$NL
+printf '%s\n' "$FIRST" "$THIRD" > "$HERE/want"
+bk git2bk --all --stride=2 --list-revs "$LINEAR" "$HERE/stride bk" > "$HERE/stride-preview" || fail
+cmp "$HERE/want" "$HERE/stride-preview" || fail
+bk git2bk --all --stride=2 --list-skipped --verify "$LINEAR" "$HERE/stride bk" \
+    > "$HERE/stride.log" 2>&1 || fail -f "$HERE/stride.log"
+grep -q "^commit $SECOND" "$HERE/stride.log" || fail -f "$HERE/stride.log"
+bk --cd="$HERE/stride bk" changes -an -d':C:' | grep -q '^linear second$' && fail
+printf 'later unselected\n' > "$LINEAR/later"
+git -C "$LINEAR" add later || fail
+git -C "$LINEAR" commit -qm 'linear fourth' || fail
+bk git2bk --list-revs "$LINEAR" "$HERE/stride bk" > "$HERE/stride-preview" || fail
+test ! -s "$HERE/stride-preview" || fail
+git -C "$LINEAR" commit --allow-empty -qm 'linear fifth' || fail
+git -C "$LINEAR" rev-parse HEAD > "$HERE/want" || fail
+bk git2bk --list-revs "$LINEAR" "$HERE/stride bk" > "$HERE/stride-preview" || fail
+cmp "$HERE/want" "$HERE/stride-preview" || fail
+bk git2bk --verify "$LINEAR" "$HERE/stride bk" > "$HERE/stride.log" 2>&1 || fail -f "$HERE/stride.log"
+cmp "$LINEAR/later" "$HERE/stride bk/later" || fail
 echo OK

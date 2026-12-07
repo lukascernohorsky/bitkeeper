@@ -28,26 +28,25 @@ close $c
 
 set in 0
 set keywords {}
-set fh stdin
-if {[llength $argv] > 0} {
-    set fh [open [lindex $argv 0] r]
-}
-
-while {[gets $fh line] >= 0} {
-    if {!$in && ![regexp {^kw2val} $line]} {
-        continue
+foreach path [expr {[llength $argv] ? $argv : {-}}] {
+    set fh [expr {$path eq "-" ? "stdin" : [open $path r]}]
+    try {
+        while {[gets $fh line] >= 0} {
+            if {!$in && ![regexp {^kw2val} $line]} {
+                continue
+            }
+            if {[regexp {^\}} $line]} {
+                set in 0
+                continue
+            }
+            set in 1
+            if {[regexp {^\tcase KW_([A-Za-z0-9_]+): /\* ([^*]*) \*/} $line -> enum kw]} {
+                lappend keywords [list $enum [string trim $kw]]
+            }
+        }
+    } finally {
+        if {$fh ne "stdin"} { close $fh }
     }
-    if {[regexp {^\}} $line]} {
-        set in 0
-        continue
-    }
-    set in 1
-    if {[regexp {^\tcase KW_([A-Za-z0-9_]+): /\* ([^*]*) \*/} $line -> enum kw]} {
-        lappend keywords [list $enum [string trim $kw]]
-    }
-}
-if {$fh ne "stdin"} {
-    close $fh
 }
 
 set c [open "kw2val_lookup.c" a]

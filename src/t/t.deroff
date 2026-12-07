@@ -1,6 +1,6 @@
 echo $N Preserve UTF-8 bytes when formatting manual text ...........$NL
-printf 'x\304\205y\n.OPTreq --word "volba\302\240A"\n' > "$HERE/man"
-printf 'x\304\205y --word<volba\302\240A>\n' > "$HERE/expected"
+printf 'x\304\205y\n.OPTreq --word "volba\302\240A"\n\n.OPTreq --count 0\n.OPTreq --quoted "0"\n' > "$HERE/man"
+printf 'x\304\205y --word<volba\302\240A>\n\n--count<> --quoted<0>\n' > "$HERE/expected"
 bk tclsh "$(bk bin)/deroff.tcl" "$HERE/man" > "$HERE/actual" || fail
 cmp "$HERE/expected" "$HERE/actual" || fail
 echo OK
