@@ -6,6 +6,9 @@
 .if !d bk-macros \{\
 .ds bk-macros 1
 .so man.tmac
+.if n .ftr CB B
+.if n .ftr CI I
+.if n .ftr CBI BI
 .rn TP GROFF_TP
 .de TP
 .	ie '\\$1'' .GROFF_TP 4
