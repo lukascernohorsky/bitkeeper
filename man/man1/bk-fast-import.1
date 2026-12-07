@@ -103,9 +103,9 @@ places the export stream and verification trees in DIR.
 .Q \-\-debug
 shows the revision selection and import progress.
 .LP
-The initial import of a linear history preserves file renames.
-The initial full import of a history with merges preserves the changeset
-graph and records renames as deletions and additions.
+The initial import preserves file renames in linear and merged histories.
+In a merged history where names are reused for independent files or
+coexist in one revision, the affected paths keep separate file histories.
 .SH EXIT STATUS
 .LP
 .B bk fast-import

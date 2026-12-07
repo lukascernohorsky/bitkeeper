@@ -19,6 +19,8 @@ printf 'run\n' > "$SRC/executable"
 printf 'file that will change format\n' > "$SRC/reencoded"
 printf 'the contents of a file that will move\na second line\na third line\n' > "$SRC/rename me"
 printf 'moving a file to its own subdirectory\n' > "$SRC/layout"
+printf 'original first line\noriginal second line\noriginal third line\n' > "$SRC/branch old"
+printf 'original independent file\n' > "$SRC/reused old"
 if [ "$PLATFORM" != WIN32 ]; then
     chmod +x "$SRC/executable"
     ln -s 'text file' "$SRC/link" || fail
@@ -29,13 +31,21 @@ git -C "$SRC" tag original || fail
 git -C "$SRC" tag hidden/original || fail
 git -C "$SRC" checkout -qb side || fail
 printf 'side\n' > "$SRC/side file"
+git -C "$SRC" mv 'branch old' 'branch renamed' || fail
+git -C "$SRC" mv 'reused old' 'reuse target' || fail
 git -C "$SRC" add . || fail
 git -C "$SRC" commit -qm side || fail
+printf 'another independent file at the old name\n' > "$SRC/reused old"
+printf 'added from side\n' >> "$SRC/branch renamed"
+git -C "$SRC" add . || fail
+git -C "$SRC" commit -qm 'edit and reuse the old path' || fail
 git -C "$SRC" checkout -q main || fail
 printf 'second\n' >> "$SRC/text file"
+printf 'changed on main\noriginal second line\noriginal third line\n' > "$SRC/branch old"
 git -C "$SRC" rm -q removed || fail
 git -C "$SRC" commit -qam second || fail
-git -C "$SRC" merge -q --no-ff -m merged side || fail
+git -C "$SRC" merge -q --no-ff -m merged side \
+    > "$HERE/git-merge.log" 2>&1 || fail -f "$HERE/git-merge.log"
 git -C "$SRC" tag -am release release/current || fail
 TIP=`git -C "$SRC" rev-parse HEAD` || fail
 echo OK
@@ -62,6 +72,14 @@ bk git2bk --all --branch main --verify --skip 'skip-*' --skip vendor \
 cmp "$HERE/text" "$SRC/text file" || fail
 cmp "$HERE/blob" "$SRC/blob" || fail
 cmp "$HERE/side" "$SRC/side file" || fail
+cmp "$DST/branch renamed" "$SRC/branch renamed" || fail
+cmp "$DST/reused old" "$SRC/reused old" || fail
+cmp "$DST/reuse target" "$SRC/reuse target" || fail
+bk --cd="$DST" prs -hr1.0 -d:KEY: 'branch renamed' | grep -Fq '|branch old|' || fail
+bk --cd="$DST" get -qkpr1.1 'branch renamed' > "$HERE/old-branch" || fail
+printf 'original first line\noriginal second line\noriginal third line\n' > "$HERE/expected-branch"
+cmp "$HERE/old-branch" "$HERE/expected-branch" || fail
+bk --cd="$DST" prs -hr1.0 -d:KEY: 'reuse target' | grep -Fq '|reuse target|' || fail
 test ! -e "$DST/removed" || fail
 test ! -e "$DST/skip-me" || fail
 test ! -e "$DST/vendor" || fail
@@ -69,6 +87,7 @@ bk --cd="$DST" prs -hrhidden.original -d:REV: ChangeSet && fail
 grep -q merged "$HERE/changes" || fail
 grep -q initial "$HERE/original" || fail
 grep -q merged "$HERE/release" || fail
+test -n "$(bk --cd="$DST" prs -hrrelease.current -d:MPARENT: ChangeSet)" || fail
 test "`git -C "$SRC" rev-parse HEAD`" = "$TIP" || fail
 test -z "`git -C "$SRC" status --porcelain`" || fail
 echo OK
