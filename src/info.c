@@ -475,7 +475,7 @@ bad:			fprintf(opts->fout,
 			break;
 
 		    case INFO_COUNT:
-			op(opts, cmd, h, arg);
+			op(opts, cmd, 0, arg);
 			break;
 
 		    case INFO_UNIQUE:
@@ -487,8 +487,55 @@ bad:			fprintf(opts->fout,
 			break;
 		}
 	}
+	if (h) hash_free(h);
 	fflush(opts->fout);
 	return (0);
+}
+
+/*
+ * Select every matching key before the caller changes any entries in the db.
+ */
+private int
+regexp_keys(Opts *opts, char *regexp, hash *selected)
+{
+	pcre2_code *re;
+	pcre2_match_data *data;
+	PCRE2_SIZE offset;
+	int	rc, n = 0;
+	PCRE2_UCHAR error[256];
+
+	re = regex_compile(regexp, 0, &rc, &offset);
+	unless (re) {
+		fprintf(opts->fout, "ERROR-bad regexp %s\n", regexp);
+		return (-1);
+	}
+	data = pcre2_match_data_create_from_pattern(re, 0);
+	unless (data) {
+		fprintf(opts->fout, "ERROR-allocating regexp match data\n");
+		pcre2_code_free(re);
+		return (-1);
+	}
+	EACH_HASH(opts->db) {
+		if (*(char *)opts->db->kptr == ' ') continue;
+		rc = pcre2_match(re, opts->db->kptr, strlen(opts->db->kptr),
+		    0, 0, data, 0);
+		if (rc == PCRE2_ERROR_NOMATCH) continue;
+		if (rc < 0) {
+			pcre2_get_error_message(rc, error, sizeof(error));
+			fprintf(opts->fout, "ERROR-regexp match failed (%s)\n",
+			    error);
+			n = -1;
+			break;
+		}
+		n++;
+		if (selected) {
+			hash_store(selected, opts->db->kptr, opts->db->klen,
+			    "", 1);
+		}
+	}
+	pcre2_match_data_free(data);
+	pcre2_code_free(re);
+	return (n);
 }
 
 private void
@@ -496,12 +543,9 @@ op(Opts *opts, int cmd, hash *h, char *regexp)
 {
 	int	n = 0;
 	hash	*h2 = hash_new(HASH_MEMHASH);
-	pcre2_code *re = 0;
-	pcre2_match_data *match_data = 0;
+	hash	*selected = 0;
 	char	*date, *p;
 	int	fudge;
-	PCRE2_SIZE poff;
-	int	errcode;
 	char	buf[32];
 	time_t	t;
 
@@ -516,52 +560,30 @@ op(Opts *opts, int cmd, hash *h, char *regexp)
 	 * delete | get | count
 	 */
 	if (regexp) {
+		int	matches;
+
 		assert(!h);
-		re = regex_compile(regexp, 0, &errcode, &poff);
-		unless (re) {
-			fprintf(opts->fout, "ERROR-bad regexp %s\n", regexp);
-			goto err;
-		}
-		match_data = pcre2_match_data_create_from_pattern_8(re, 0);
-		unless (match_data) {
-			pcre2_code_free_8(re);
-			fprintf(opts->fout, "ERROR-allocating regexp match data\n");
-			goto err;
-		}
 		switch (cmd) {
 		    case INFO_DELETE:
 		    case INFO_GET:
+			h = selected = hash_new(HASH_MEMHASH);
+			break;
 		    case INFO_COUNT:
 			break;
 		    default:
 			fprintf(opts->fout,
 			    "ERROR-bad command %d with regexp %s\n",
 			    cmd, regexp);
-			hash_free(h2);
-			if (match_data) pcre2_match_data_free_8(match_data);
-			if (re) pcre2_code_free_8(re);
-			return;
+			goto err;
 		}
-		unless (cmd == INFO_COUNT) h = hash_new(HASH_MEMHASH);
-		EACH_HASH(opts->db) {
-			if (*(char *)opts->db->kptr == ' ') continue;
-			if (pcre2_match_8(re, (PCRE2_SPTR)opts->db->kptr, strlen(opts->db->kptr), 0, 0, match_data, 0) >= 0) {
-				if (cmd == INFO_COUNT) {
-					n++;
-				} else {
-					hash_store(h, opts->db->kptr, opts->db->klen,
-						   "", 1);
-				}
-			}
-		}
-		if (match_data) pcre2_match_data_free_8(match_data);
-		if (re) pcre2_code_free_8(re);
+		matches = regexp_keys(opts, regexp, selected);
+		if (matches < 0) goto err;
+		if (cmd == INFO_COUNT) n = matches;
 	}
 
 	if (cmd == INFO_COUNT) {
 		fprintf(opts->fout, "OK-%d keys\n", n);
-		hash_free(h2);
-		return;
+		goto done;
 	}
 
 	/*
@@ -680,6 +702,7 @@ op(Opts *opts, int cmd, hash *h, char *regexp)
 		fprintf(opts->fout, "@\n");
 		break;
 	}
+done:	if (selected) hash_free(selected);
 	hash_free(h2);
 	return;
 
@@ -687,7 +710,7 @@ err:	/* restore any entry changed before error */
 	EACH_HASH(h2) {
 		hash_store(opts->db, h2->kptr, h2->klen, h2->vptr, h2->vlen);
 	}
-	hash_free(h2);
+	goto done;
 }
 
 private int

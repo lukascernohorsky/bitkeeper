@@ -31,7 +31,7 @@
 
 #include "sccs.h"
 
-private void    doit(FILE *f, pcre2_code *re);
+private int     doit(FILE *f, pcre2_code *re);
 private char    *getfile(char *buf);
 private void    done(const char *file, int matched);
 
@@ -58,7 +58,7 @@ private struct  {
 int
 grep_main(int ac, char **av)
 {
-	int     c;
+	int     c, rc;
 	char    *pat, *wrapped = 0;
 	FILE    *f;
 	int     perr_code;
@@ -205,9 +205,10 @@ grep_main(int ac, char **av)
 	cmd[nLines(cmd)] = 0;
 	putenv("BK_PRINT_EACH_NAME=YES");
 	f = popenvp(&cmd[1], "r");
-	doit(f, re);
+	unless (f) exit(2);
+	rc = doit(f, re);
 	pcre2_code_free(re);
-	if (pclose(f)) exit(2);
+	if (pclose(f) || rc) exit(2);
 	exit(opts.found ? 0 : 1);
 }
 
@@ -260,17 +261,17 @@ realloc:
 	return (l->buf);
 }
 
-private void
+private int
 doit(FILE *f, pcre2_code *re)
 {
 	char    *p, *file = 0;
 	int     match, i, j, k, n;
 	int     skip = 0, print = 0;
-	int     lastprinted = 0;
+	int     lastprinted = 0, rc = 0;
 	char    *buf = 0;
 	pcre2_match_data *match_data = pcre2_match_data_create_from_pattern(re, 0);
 
-	unless (match_data) exit(2);
+	unless (match_data) return (2);
 	opts.line = 0;
 	while (buf = grep_getline(f)) {
 		if ((buf[0] == '|') && (p = getfile(buf))) {
@@ -302,7 +303,17 @@ doit(FILE *f, pcre2_code *re)
 			break;
 		}
 		match = pcre2_match(re, (PCRE2_SPTR)p, strlen(p), 0, 0,
-		    match_data, 0) >= 0;
+		    match_data, 0);
+		if ((match < 0) && (match != PCRE2_ERROR_NOMATCH)) {
+			PCRE2_UCHAR err[256];
+
+			pcre2_get_error_message(match, err, sizeof(err));
+			fprintf(stderr, "grep: %s:%d: %s\n",
+			    file ? file : "(standard input)", opts.line, err);
+			rc = 2;
+			goto out;
+		}
+		match = match >= 0;
 		if (opts.invert) match = !match;
 		unless (match || print) continue;
 		if (match) {
@@ -349,8 +360,9 @@ doit(FILE *f, pcre2_code *re)
 		lastprinted = opts.line;
 	}
 	done(file, skip);
-	free(file);
+out:	free(file);
 	pcre2_match_data_free(match_data);
+	return (rc);
 }
 
 private void

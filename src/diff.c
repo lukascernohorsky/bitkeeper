@@ -375,6 +375,7 @@ err:            FREE(pattern);
                 }
                 switch (rc) {
                     case -1:
+                        errors |= 2;
                         fprintf(stderr,
                             "diffs of %s failed.\n", s->gfile);
                         break;

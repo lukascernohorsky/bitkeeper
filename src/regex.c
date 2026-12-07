@@ -51,7 +51,7 @@ regex_main(int ac, char **av)
 {
 	pcre2_code      *re;
 	pcre2_match_data *match_data;
-	int             i, errcode;
+	int             i, errcode, match;
 	PCRE2_SIZE      off;
 	char            errbuffer[256];
 	int             matched = 0;
@@ -70,7 +70,16 @@ regex_main(int ac, char **av)
 		return (1);
 	}
 	for (i = 2; av[i]; i++) {
-		if (pcre2_match_8(re, (PCRE2_SPTR)av[i], strlen(av[i]), 0, 0, match_data, 0) >= 0) {
+		match = pcre2_match(re, (PCRE2_SPTR)av[i], strlen(av[i]),
+		    0, 0, match_data, 0);
+		if ((match < 0) && (match != PCRE2_ERROR_NOMATCH)) {
+			pcre2_get_error_message(match, (PCRE2_UCHAR *)errbuffer,
+			    sizeof(errbuffer));
+			fprintf(stderr, "regex: %s\n", errbuffer);
+			matched = -1;
+			break;
+		}
+		if (match >= 0) {
 			printf("%s matches.\n", av[i]);
 			matched = 1;
 		}
@@ -78,5 +87,5 @@ regex_main(int ac, char **av)
 	unless (matched) printf("No match.\n");
 	pcre2_match_data_free_8(match_data);
 	pcre2_code_free_8(re);
-	return (matched ? 0 : 1);
+	return (matched < 0 ? 2 : !matched);
 }

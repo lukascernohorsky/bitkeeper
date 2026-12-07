@@ -14598,6 +14598,7 @@ doDiff(sccs *s, df_opt *dop, char *leftf, char *rightf,
 	char	buf[MAXLINE];
 	char	spaces[80];
 	int	first = 1;
+	int	rc;
 	char	*error = "";
 	df_opt	dop2 = {0};
 
@@ -14616,8 +14617,11 @@ doDiff(sccs *s, df_opt *dop, char *leftf, char *rightf,
 	}
 	unless (bktmp(diffFile)) return (-1);
 	dop->ignore_trailing_cr = 1;
-	diff_files(leftf, rightf, dop, diffFile);
-	diffs = fopen(diffFile, "rt");
+	rc = diff_files(leftf, rightf, dop, diffFile);
+	if (((rc != 0) && (rc != 1)) || !(diffs = fopen(diffFile, "rt"))) {
+		unlink(diffFile);
+		return (-1);
+	}
 	if (WRITABLE(s) && !EDITED(s)) {
 		error = " (writable without lock!) ";
 	}
