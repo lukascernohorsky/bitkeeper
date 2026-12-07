@@ -113,7 +113,7 @@ fi
 test -z "$BK_STATIC" || {
 	# XXX - GCC static syntax, will need to be updated for others.
 	LD="$LD -static"
-	CC="$CC -static"
+	CC="$CC -static -DPCRE2_STATIC"
 	export BK_STATIC
 }
 
