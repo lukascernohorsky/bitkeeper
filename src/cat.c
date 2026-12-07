@@ -71,7 +71,7 @@ cat_main(int ac, char **av)
 			fflush(stdout);
 		}
 		if (gfile) {
-			if (aflags) {
+			if (aflags || pnames) {
 				rc |= annocat(s->gfile, aflags, pipe) ? 1 : 0;
 			} else {
 				rc |= cat(s->gfile) ? 1 : 0;

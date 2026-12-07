@@ -33,7 +33,7 @@
 
 private void    doit(FILE *f, pcre2_code *re);
 private char    *getfile(char *buf);
-private void    done(char *file);
+private void    done(const char *file, int matched);
 
 private struct  {
 	u32     invert:1;       /* show non matching lines */
@@ -42,7 +42,7 @@ private struct  {
 	u32     List:1;         /* just list non-matching file names */
 	u32     nocase:1;       /* ignore case */
 	u32     quiet:1;        /* exit status only */
-	u32     wholeline:1;    /* add ^ $ to the pat */
+	u32     wholeline:1;    /* match the entire input line */
 	u32     anno:1;         /* skip over the annotations when searching */
 	u32     nonames:1;      /* never print names */
 	u32     firstmatch:1;   /* if set, we are the first match */
@@ -59,10 +59,11 @@ int
 grep_main(int ac, char **av)
 {
 	int     c;
-	char    *pat;
+	char    *pat, *wrapped = 0;
 	FILE    *f;
 	int     perr_code;
 	PCRE2_SIZE poff = 0;
+	uint32_t pattern_flags;
 	char    *rev = 0, *range = 0, **cmd;
 	int     aflags = 0, args = 0;
 	pcre2_code *re = 0;
@@ -131,24 +132,17 @@ grep_main(int ac, char **av)
 		opts.nonames = 1;
 	}
 	if (!av[optind] || (!av[optind+1] && streq(av[optind], "-"))) usage();
-	pat = av[optind];
-	optind++;
+	pat = av[optind++];
+	pattern_flags = opts.nocase ? PCRE2_CASELESS : 0;
 	if (opts.wholeline) {
-		char    *s = malloc(strlen(pat) + 3);
-
-		if (*pat != '^') {
-			sprintf(s, "^%s", pat);
-		} else {
-			strcpy(s, pat);
-		}
-		while (*pat++);
-		unless ((pat[-1] == '$') && (pat[-2] != '\\')) {
-			strcat(s, "$");
-		}
-		pat = s;
+#ifdef PCRE2_ENDANCHORED
+		pattern_flags |= PCRE2_ANCHORED | PCRE2_ENDANCHORED;
+#else
+		pat = wrapped = aprintf("\\A(?:%s)\\z", pat);
+#endif
 	}
-	re = regex_compile(pat, opts.nocase ? PCRE2_CASELESS : 0,
-	    &perr_code, &poff);
+	re = regex_compile(pat, pattern_flags, &perr_code, &poff);
+	free(wrapped);
 	unless (re) exit(2);
 	if (rev && range) {
 		fprintf(stderr, "grep: can't mix -r with -R\n");
@@ -269,9 +263,9 @@ realloc:
 private void
 doit(FILE *f, pcre2_code *re)
 {
-	char    *p, *file = strdup("?");
+	char    *p, *file = 0;
 	int     match, i, j, k, n;
-	int     first = 1, skip = 0, print = 0;
+	int     skip = 0, print = 0;
 	int     lastprinted = 0;
 	char    *buf = 0;
 	pcre2_match_data *match_data = pcre2_match_data_create_from_pattern(re, 0);
@@ -280,8 +274,8 @@ doit(FILE *f, pcre2_code *re)
 	opts.line = 0;
 	while (buf = grep_getline(f)) {
 		if ((buf[0] == '|') && (p = getfile(buf))) {
-			unless (first) done(file);
-			opts.line = first = skip = 0;
+			done(file, skip);
+			opts.line = skip = 0;
 			print = lastprinted = 0;
 			free(file);
 			file = strdup(p);
@@ -317,17 +311,12 @@ doit(FILE *f, pcre2_code *re)
 			print--;
 		}
 		opts.found = 1;
-		if (opts.quiet) {
-			pcre2_match_data_free(match_data);
-			return;
-		}
-		if (opts.list) {
-			unless (file) file = "(standard input)";
-			printf("%s\n", file);
+		if (opts.quiet) break;
+		if (opts.list || opts.List) {
+			if (opts.list) puts(file ? file : "(standard input)");
 			skip = 1;
 			continue;
 		}
-		if (opts.List) continue;
 		if (match && (opts.before || opts.after) && lastprinted &&
 			    ((lastprinted + 1 + opts.before) < opts.line)) {
 			puts("--");
@@ -359,18 +348,15 @@ doit(FILE *f, pcre2_code *re)
 		puts(buf);
 		lastprinted = opts.line;
 	}
-	done(file);
+	done(file, skip);
+	free(file);
 	pcre2_match_data_free(match_data);
 }
 
 private void
-done(char *file)
+done(const char *file, int matched)
 {
-	if (!opts.found && opts.List) {
-		unless (file) file = "(standard input)";
-		printf("%s\n", file);
-		return;
-	}
+	if (file && opts.List && !opts.quiet && !matched) puts(file);
 }
 
 private char *
