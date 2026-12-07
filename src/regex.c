@@ -19,6 +19,33 @@
 #include "system.h"
 #include "sccs.h"
 
+pcre2_code *
+regex_compile(const char *pattern, uint32_t options, int *error,
+    PCRE2_SIZE *offset)
+{
+	pcre2_code *re;
+
+	re = pcre2_compile((PCRE2_SPTR)pattern, PCRE2_ZERO_TERMINATED,
+	    options, error, offset, 0);
+#if defined(PCRE2_EXTRA_ALLOW_LOOKAROUND_BSK) && defined(PCRE2_ERROR_BACKSLASH_K_IN_LOOKAROUND)
+	/* Preserve PCRE1's support for \K in a lookaround. */
+	if (!re && (*error == PCRE2_ERROR_BACKSLASH_K_IN_LOOKAROUND)) {
+		pcre2_compile_context *ctx = pcre2_compile_context_create(0);
+
+		unless (ctx) {
+			*error = PCRE2_ERROR_HEAP_FAILED;
+			return (0);
+		}
+		pcre2_set_compile_extra_options(ctx,
+		    PCRE2_EXTRA_ALLOW_LOOKAROUND_BSK);
+		re = pcre2_compile((PCRE2_SPTR)pattern, PCRE2_ZERO_TERMINATED,
+		    options, error, offset, ctx);
+		pcre2_compile_context_free(ctx);
+	}
+#endif
+	return (re);
+}
+
 int
 regex_main(int ac, char **av)
 {
@@ -30,13 +57,18 @@ regex_main(int ac, char **av)
 	int             matched = 0;
 
 	unless (av[1] && av[2]) usage();
-	re = pcre2_compile_8((PCRE2_SPTR)av[1], PCRE2_ZERO_TERMINATED, 0, &errcode, &off, 0);
+	re = regex_compile(av[1], 0, &errcode, &off);
 	unless (re) {
 		pcre2_get_error_message_8(errcode, (PCRE2_UCHAR *)errbuffer, sizeof(errbuffer));
 		fprintf(stderr, "pcre2_compile returned error: %s\n", errbuffer);
 		return(1);
 	}
 	match_data = pcre2_match_data_create_from_pattern_8(re, 0);
+	unless (match_data) {
+		pcre2_code_free(re);
+		fprintf(stderr, "regex: cannot allocate match data\n");
+		return (1);
+	}
 	for (i = 2; av[i]; i++) {
 		if (pcre2_match_8(re, (PCRE2_SPTR)av[i], strlen(av[i]), 0, 0, match_data, 0) >= 0) {
 			printf("%s matches.\n", av[i]);

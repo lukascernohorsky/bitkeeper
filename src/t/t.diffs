@@ -50,6 +50,8 @@ cat <<EOF > WANT
 +foo
 EOF
 cmpfiles WANT GOT
+bk diffs -F'^(?=1\K)' Mydiffs | grep -v ^+++ | grep -v ^--- > GOT
+cmpfiles WANT GOT
 echo OK
 
 echo $N Checking diff -r1.8 against edited file .....................$NL

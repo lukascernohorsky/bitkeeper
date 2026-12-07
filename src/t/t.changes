@@ -60,6 +60,14 @@ do
 done
 echo OK
 
+echo $N Ignore case without changing regexp escapes ..................$NL
+bk changes -nd:I: -'/^SECOND\D+$/i' > XXX || fail -f XXX
+echo 1.3 > WANT
+checkfiles WANT XXX
+bk changes -nd:I: -'/^SECOND\d+$/i' > XXX || fail -f XXX
+test ! -s XXX || fail -f XXX
+echo OK
+
 echo $N Check that filtering on included users works ................$NL
 bk changes -usecond > XXX
 grep -q ChangeSet@1.3 XXX || fail -f XXX failed to match the 1.3 changeset

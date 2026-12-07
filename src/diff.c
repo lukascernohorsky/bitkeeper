@@ -194,11 +194,12 @@ diff_main(int ac, char **av)
         if (dop.out_show_c_func && pattern) {
                 fprintf(stderr, "diffs: only one of -p or -F allowed\n");
 err:            FREE(pattern);
+                pcre2_code_free(dop.pattern);
                 return (1);
         }
 
         if (pattern &&
-            !(dop.pattern = pcre2_compile((PCRE2_SPTR)pattern, PCRE2_ZERO_TERMINATED, 0, &perr_code, &poff, NULL))) {
+            !(dop.pattern = regex_compile(pattern, 0, &perr_code, &poff))) {
                 PCRE2_UCHAR err_buf[256];
                 pcre2_get_error_message(perr_code, err_buf, sizeof(err_buf));
                 fprintf(stderr, "diff: bad regexp '%s': %s\n", pattern, (char *)err_buf);
@@ -407,6 +408,7 @@ next:           if (s) {
         }
 out:    if (sfileDone()) errors |= 4;
         FREE(pattern);
+        pcre2_code_free(dop.pattern);
         return (errors);
 }
 

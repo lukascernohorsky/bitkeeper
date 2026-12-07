@@ -139,7 +139,7 @@ ndiff_main(int ac, char **av)
 	}
 
 	if (pattern) {
-		opts.pattern = pcre2_compile_8((PCRE2_SPTR)pattern, PCRE2_ZERO_TERMINATED, 0, &errcode, &poff, 0);
+		opts.pattern = regex_compile(pattern, 0, &errcode, &poff);
 		unless (opts.pattern) {
 			pcre2_get_error_message_8(errcode, (PCRE2_UCHAR *)errbuffer, sizeof(errbuffer));
 			fprintf(stderr, "diff: bad regexp '%s': %s\n", pattern, errbuffer);
@@ -331,6 +331,10 @@ diff_mem(char *data[2], size_t len[2], df_opt *dop, FILE *fout)
 	re = dop->pattern;
 	if (re) {
 		match_data = pcre2_match_data_create_from_pattern_8(re, 0);
+		unless (match_data) {
+			rc = 2;
+			goto out;
+		}
 	}
 
 	lno[DF_LEFT] = lno[DF_RIGHT] = 0;

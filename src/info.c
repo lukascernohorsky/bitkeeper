@@ -517,7 +517,7 @@ op(Opts *opts, int cmd, hash *h, char *regexp)
 	 */
 	if (regexp) {
 		assert(!h);
-		re = pcre2_compile_8((PCRE2_SPTR)regexp, PCRE2_ZERO_TERMINATED, 0, &errcode, &poff, 0);
+		re = regex_compile(regexp, 0, &errcode, &poff);
 		unless (re) {
 			fprintf(opts->fout, "ERROR-bad regexp %s\n", regexp);
 			goto err;

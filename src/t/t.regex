@@ -25,6 +25,12 @@ bk regex foo blech > /dev/null && {
 }
 echo OK
 
+echo $N Check PCRE lookahead with a match reset ......................$NL
+bk regex '^(?=a\K)' a b > GOT || fail -f GOT
+echo 'a matches.' > WANT
+checkfiles WANT GOT
+echo OK
+
 echo $N Check matching using . character ............................$NL
 bk regex foo.ar foobar > /dev/null || {
 	echo should have matched foo.ar in foobar

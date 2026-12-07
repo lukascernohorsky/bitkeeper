@@ -1694,12 +1694,15 @@ void	nokey_insert(nokey *h, char *heap, u32 key);
 
 typedef struct {
 	pcre	*re;		/* handle to compiled regex */
+	pcre2_match_data *match_data;
 	char    *pattern;	/* what we want to find */
 	u8      ignorecase:1;	/* duh */
 	u8	want_glob:1;	/* do a glob based search */
 	u8	want_re:1;	/* do a regex based search */
 } search;
 
+pcre2_code *regex_compile(const char *pattern, uint32_t options,
+    int *error, PCRE2_SIZE *offset);
 int	search_either(char *s, search search);
 int	search_glob(char *s, search search);
 int	search_regex(char *s, search search);

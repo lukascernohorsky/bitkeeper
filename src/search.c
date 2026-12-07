@@ -21,12 +21,11 @@
 search
 search_parse(char *str)
 {
-	size_t  poff;
+	PCRE2_SIZE poff;
 	char    *p;
 	search   s;
 	int     errornumber;
 	PCRE2_UCHAR buffer[256];
-	uint32_t options = 0;
 
 	bzero(&s, sizeof (s));
 	p = strrchr(str, '/');
@@ -52,28 +51,19 @@ search_parse(char *str)
 	str = s.pattern = strdup(str);
 	if (s.want_glob) return (s);
 	s.want_re = 1;
-	if (s.ignorecase) for (p = str; *p = tolower(*p); p++);
 
-	if (s.ignorecase) {
-	    options |= PCRE2_CASELESS;
-	}
-
-	s.re = pcre2_compile(
-	    (PCRE2_SPTR)str,
-	    PCRE2_ZERO_TERMINATED,
-	    options,
-	    &errornumber,
-	    &poff,
-	    NULL
-	);
-
+	s.re = regex_compile(str, s.ignorecase ? PCRE2_CASELESS : 0,
+	    &errornumber, &poff);
 	unless (s.re) {
 		pcre2_get_error_message(errornumber, buffer, sizeof(buffer));
 		fprintf(stderr, "search: bad regex \"%s\"\n", buffer);
-		free(str);
-		s.pattern = 0;
-		return (s);
+	} else {
+		s.match_data = pcre2_match_data_create_from_pattern(s.re, 0);
+		if (s.match_data) return (s);
+		fprintf(stderr, "search: cannot allocate match data\n");
 	}
+	search_free(s);
+	bzero(&s, sizeof(s));
 	return (s);
 }
 
@@ -99,55 +89,15 @@ search_glob(char *str, search s)
 int
 search_regex(char *str, search s)
 {
-	pcre2_match_data *match_data;
-	int rc;
-
-	unless (s.pattern && s.want_re) return (0);
-
-	match_data = pcre2_match_data_create_from_pattern(s.re, NULL);
-	unless (match_data) return (0);
-
-	if (s.ignorecase) {
-		char    *p;
-
-		str = strdup(str);
-		for (p = str; *p = tolower(*p); p++);
-		rc = pcre2_match(
-		    s.re,
-		    (PCRE2_SPTR)str,
-		    strlen(str),
-		    0,
-		    0,
-		    match_data,
-		    NULL
-		);
-		free(str);
-		pcre2_match_data_free(match_data);
-		return (rc >= 0);
-	}
-
-	rc = pcre2_match(
-	    s.re,
-	    (PCRE2_SPTR)str,
-	    strlen(str),
-	    0,
-	    0,
-	    match_data,
-	    NULL
-	);
-	pcre2_match_data_free(match_data);
-	return (rc >= 0);
+	unless (s.re) return (0);
+	return (pcre2_match(s.re, (PCRE2_SPTR)str, strlen(str), 0, 0,
+	    s.match_data, 0) >= 0);
 }
 
 void
 search_free(search search)
 {
-	if (search.re) {
-		pcre2_code_free(search.re);
-		search.re = 0;
-	}
-	if (search.pattern) {
-		free(search.pattern);
-		search.pattern = 0;
-	}
+	pcre2_match_data_free(search.match_data);
+	pcre2_code_free(search.re);
+	free(search.pattern);
 }
