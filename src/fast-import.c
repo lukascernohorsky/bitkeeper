@@ -35,10 +35,7 @@
  *   - support for submodules -> nested or large repo
  *   - -iGLOB & -xGLOB to import a subset
  *   - add first line from each commit comment to files
- *   - support reading a fast-import -M file (still no rename)
- *
- *  future
- *   - add rename support
+ *   - support reading R commands directly from a fast-export stream
  */
 
 /*
@@ -116,12 +113,22 @@ enum m {
 	MODE_SUBDIR,
 };
 
+typedef struct renamePath renamePath;
+struct renamePath {
+	renamePath	*parent;
+	char		*path;
+	int		checked;
+	int		safe;
+};
+
 typedef struct {
 	enum op	op;		/* file operation */
 	char	*path1;		/* path (ptr is unique) */
 	char	*path2;		/* second path if rename or copy */
 	blob	*m;		/* 'mark' struct where contents are */
 	enum m	mode;		/* mode of file */
+	char	*renameFrom;	/* confirmed source path for this modification */
+	renamePath *family;	/* paths associated by Git rename detection */
 } gop;				/* git operation */
 
 typedef struct commit commit;
@@ -145,11 +152,13 @@ typedef struct {
 	char	**inc_exc;	/* -iGLOB -xGLOB */
 	char	*marksfile;	/* imported ChangeSet revisions by Git mark */
 	char	*host;		/* fallback domain for emails without a host */
+	char	*renamefile;	/* Git rename hints by fast-export mark */
 
 	/* state */
 	hash	*blobs;		/* mark -> blob struct */
 	hash	*commits;	/* mark -> commit struct */
 	hash	*paths;		/* uniq list of pathnames */
+	hash	*renames;	/* union of paths connected by rename hints */
 	commit	**clist;	/* array of commit*'s, oldest first */
 	commit	*lastcset;	/* last cset from git, assume tip */
 	int	filen;
@@ -193,8 +202,10 @@ private char	*parsePath(opts *op, char **s, int last);
 
 private	blob	*saveInline(opts *op);
 
-private	int	importFile(opts *op, char *file);
-private	finfo	newFile(opts *op, char *file, commit *cmt, gop *g);
+private int	loadRenames(opts *op);
+private gop	**renameChanges(opts *op, renamePath *family);
+private int	importFile(opts *op, char *file, gop **changes);
+private finfo	newFile(opts *op, commit *cmt, gop *g);
 private	void	newDelta(opts *op, finfo *, ser_t p, commit *cmt, gop *g);
 private	void	newMerge(opts *op, finfo *, commit *cmt, gop **ghist, gop *g);
 private	int	mkChangeSet(opts *op);
@@ -209,6 +220,7 @@ fastimport_main(int ac, char **av)
 	longopt	lopts[] = {
 		{ "export-marks;", 300 },
 		{ "default-host;", 301 },
+		{ "rename-hints;", 302 },
 		{ 0, 0 }
 	};
 	int	rc = 1;
@@ -231,10 +243,19 @@ fastimport_main(int ac, char **av)
 		    case 301:
 			opts.host = optarg;
 			break;
+		    case 302:
+			opts.renamefile = strdup(optarg);
+			break;
 		    default: bk_badArg(c, av);
 		}
 	}
 	if (opts.quiet && opts.verbose) usage();
+	if (opts.renamefile) {
+		char *path = fullname(opts.renamefile, 0);
+
+		free(opts.renamefile);
+		unless (opts.renamefile = path) return (1);
+	}
 	if (dir = av[optind]) {
 		if (streq(dir, "-")) usage();
 		if (av[optind+1]) usage();
@@ -266,7 +287,8 @@ fastimport_main(int ac, char **av)
 		goto out;
 	}
 	rc = gitImport(&opts);
-out:	return (rc);
+out:	free(opts.renamefile);
+	return (rc);
 }
 
 /*
@@ -312,6 +334,90 @@ cmtTimeSort(void *a, void *b)
 	diff = (long)c1->when - (long)c2->when;
 	if (diff) return (diff);    /* time order */
 	return (c1->ser - c2->ser); /* original order */
+}
+
+/* Keep rename hints separate from the stream so an ambiguous family can
+ * still be imported using the original, independent path histories.
+ */
+private renamePath *
+renameRoot(renamePath *path)
+{
+	renamePath *root = path;
+
+	while (root && root->parent) root = root->parent;
+	while (path && path->parent && path->parent != root) {
+		renamePath *next = path->parent;
+
+		path->parent = root;
+		path = next;
+	}
+	return (root);
+}
+
+private renamePath *
+renameEntry(opts *op, char *path)
+{
+	renamePath *entry = hash_insertStrMem(op->renames, path, 0, sizeof(*entry));
+
+	if (!entry) return (hash_fetchStrMem(op->renames, path));
+	entry->path = path;
+	return (entry);
+}
+
+private int
+loadRenames(opts *op)
+{
+	FILE	*f;
+	char	*line, *from, *to;
+	commit	*cmt;
+	gop	*old, *new;
+	renamePath *left, *right;
+	int	i, j;
+
+	unless (f = fopen(op->renamefile, "r")) {
+		perror(op->renamefile);
+		return (1);
+	}
+	op->renames = hash_new(HASH_MEMHASH);
+	while (line = fgetline(f)) {
+		from = strchr(line, '|');
+		if (from) *from++ = 0;
+		to = from ? strchr(from, '|') : 0;
+		if (to) *to++ = 0;
+		if (!to || strchr(to, '|') || *line != ':' ||
+		    !(cmt = hash_fetchStrMem(op->commits, line + 1))) {
+			fprintf(stderr, "%s: invalid rename hint in %s\n",
+			    prog, op->renamefile);
+			fclose(f);
+			return (1);
+		}
+		if (!matchInclude(op, from) || !matchInclude(op, to)) continue;
+
+		old = new = 0;
+		EACH(cmt->fops) {
+			gop *g = cmt->fops[i];
+
+			if (g->op == GDELETE && streq(g->path1, from)) old = g;
+			if (g->op == GMODIFY && streq(g->path1, to)) new = g;
+		}
+		if (!old || !new) continue;
+		new->renameFrom = old->path1;
+		left = renameRoot(renameEntry(op, old->path1));
+		right = renameRoot(renameEntry(op, new->path1));
+		if (left != right) right->parent = left;
+	}
+	fclose(f);
+
+	EACH_INDEX(op->clist, j) {
+		cmt = op->clist[j];
+		EACH(cmt->fops) {
+			gop *g = cmt->fops[i];
+
+			g->family = renameRoot(hash_fetchStrMem(op->renames,
+			    g->path1));
+		}
+	}
+	return (0);
 }
 
 #define	MATCH(s1)	(line && strneq(s1, line, strlen(s1)))
@@ -414,6 +520,8 @@ gitImport(opts *op)
 	pq_free(pq);
 	assert(n == 0);
 
+	if (op->renamefile && (rc = loadRenames(op))) goto out;
+
 	setup(op);
 
 	putenv("_BK_NO_UNIQ=1");
@@ -430,10 +538,31 @@ gitImport(opts *op)
 	}
 	op->cset = sccs_init(CHANGESET, 0);
 	EACH(list) {
-		unless (matchInclude(op, list[i])) continue;
-		if (op->verbose) fprintf(stderr, "import %s\n", list[i]);
-		importFile(op, list[i]);
+		renamePath *family = 0;
+
 		if (tick) progress(tick, i);
+		unless (matchInclude(op, list[i])) continue;
+		if (op->renames) {
+			family = renameRoot(hash_fetchStrMem(op->renames,
+			    list[i]));
+		}
+		if (family && !family->checked) {
+			gop **changes = renameChanges(op, family);
+
+			family->checked = 1;
+			if (changes) {
+				family->safe = 1;
+				if (op->verbose) {
+					fprintf(stderr, "import %s (with renames)\n",
+					    family->path);
+				}
+				importFile(op, family->path, changes);
+				free(changes);
+			}
+		}
+		if (family && family->safe) continue;
+		if (op->verbose) fprintf(stderr, "import %s\n", list[i]);
+		importFile(op, list[i], 0);
 	}
 	freeLines(list, 0);
 	if (tick) {
@@ -472,6 +601,7 @@ out:
 	}
 	hash_free(op->blobs);
 	hash_free(op->paths);
+	if (op->renames) hash_free(op->renames);
 	return (rc);
 }
 
@@ -1321,8 +1451,72 @@ new:			best = i;
 }
 
 
+/* A BitKeeper file has one live name per revision. Check the first-parent
+ * snapshots before combining any paths. A merge can carry an already
+ * renamed file from its other parent, even without a new Git rename hint.
+ * Reused paths, independent creations and coexisting aliases keep the
+ * importer's original separate histories.
+ */
+private gop **
+renameChanges(opts *op, renamePath *family)
+{
+	gop	**active, **changes;
+	gop	*left, *right, *deleted, *modified;
+	commit	*cmt;
+	int	i, j, started = 0;
+
+	active = calloc(op->ncsets + 1, sizeof(*active));
+	changes = calloc(op->ncsets + 1, sizeof(*changes));
+	EACH_INDEX(op->clist, j) {
+		cmt = op->clist[j];
+		left = nLines(cmt->parents) ? active[cmt->parents[1]->ser] : 0;
+		right = nLines(cmt->parents) == 2 ? active[cmt->parents[2]->ser] : 0;
+		modified = deleted = 0;
+		EACH(cmt->fops) {
+			gop *g = cmt->fops[i];
+
+			if (g->family != family) continue;
+			if (g->op == GMODIFY) {
+				if (modified) goto ambiguous;
+				modified = g;
+			} else if (left && g->path1 == left->path1) {
+				deleted = g;
+			}
+		}
+		if (modified) {
+			int fromRight = right && right->path1 == modified->path1;
+
+			if (left && modified->path1 != left->path1) {
+				if (!deleted ||
+				    (modified->renameFrom != left->path1 &&
+				     !fromRight)) goto ambiguous;
+			} else if (!left && !fromRight) {
+				if (started) goto ambiguous;
+				started = 1;
+			}
+		}
+		changes[cmt->ser] = modified ? modified : deleted;
+		active[cmt->ser] = modified;
+		if (!modified && !deleted) active[cmt->ser] = left;
+	}
+	free(active);
+	return (changes);
+
+ambiguous:
+	free(active);
+	free(changes);
+	return (0);
+}
+
 private int
-importFile(opts *op, char *file)
+sameFileOp(gop *a, gop *b)
+{
+	return (a && b && (a->op == b->op) && (a->path1 == b->path1) &&
+	    (a->mode == b->mode) && (a->m == b->m));
+}
+
+private int
+importFile(opts *op, char *file, gop **changes)
 {
 	int	i, j, k;
 	int	npar_git, npar_file;
@@ -1348,12 +1542,15 @@ importFile(opts *op, char *file)
 		cmt = op->clist[j];
 		d = cmt->ser;
 
-		/* did this cset change pathname 'file' ? */
-		g = 0;
-		EACH(cmt->fops) {
-			if (cmt->fops[i]->path1 == file) {
-				g = cmt->fops[i];
-				break;
+		if (changes) {
+			g = changes[d];
+		} else {
+			g = 0;
+			EACH(cmt->fops) {
+				if (cmt->fops[i]->path1 == file) {
+					g = cmt->fops[i];
+					break;
+				}
 			}
 		}
 		npar_git = nLines(cmt->parents);
@@ -1435,14 +1632,14 @@ again:		npar_file = 0;
 		if (npar_file == 0) {
 			if (g) {
 				// new file
-				addArrayV(&sfiles, newFile(op, file, cmt, g));
+				addArrayV(&sfiles, newFile(op, cmt, g));
 				n = nLines(sfiles);
 			} else {
 				n = 0;
 			}
 		} else if ((npar_file == 1) && g &&
 		    (gp = sfiles[n].glist[uniq[0].d]) &&
-		    !memcmp(g, gp, sizeof(*g))) {
+		    sameFileOp(g, gp)) {
 			// nothing changes
 
 			sfiles[n].dlist[d] = sfiles[n].dlist[uniq[0].dp];
@@ -1554,7 +1751,7 @@ setGlist(gop ***glist, int n, gop *val)
 }
 
 private finfo
-newFile(opts *op, char *file, commit *cmt, gop *g)
+newFile(opts *op, commit *cmt, gop *g)
 {
 	sccs	*s;
 	finfo	ret = {0};
@@ -1576,7 +1773,7 @@ newFile(opts *op, char *file, commit *cmt, gop *g)
 
 	d0 = sccs_newdelta(s);
 	loadMetaData(s, d0, cmt);
-	sccs_parseArg(s, d0, 'P', file, 0);
+	sccs_parseArg(s, d0, 'P', g->path1, 0);
 	sccs_parseArg(s, d0, 'R', "1.0", 0);
 	randomBits(buf+2);
 	safe_putenv("BK_RANDOM=%s", buf+2);
@@ -1599,7 +1796,7 @@ newFile(opts *op, char *file, commit *cmt, gop *g)
 	loadMetaData(s, d, cmt);
 	mkFile(op, g, s, d);
 	PARENT_SET(s, d, d0);
-	sccs_parseArg(s, d, 'P', file, 0);
+	sccs_parseArg(s, d, 'P', g->path1, 0);
 	sccs_parseArg(s, d, 'R', "1.1", 0);
 	XFLAGS(s, d) = X_DEFAULT;
 
@@ -1682,8 +1879,7 @@ newDelta(opts *op, finfo *fi, ser_t p, commit *cmt, gop *g)
 		assert(!rc);
 		d = sccs_newdelta(s);
 		loadMetaData(s, d, cmt);
-		PATHNAME_INDEX(s, d) = PATHNAME_INDEX(s, 1);
-		SORTPATH_INDEX(s, d) = SORTPATH_INDEX(s, 1);
+		sccs_parseArg(s, d, 'P', g->path1, 0);
 		mkFile(op, g, s, d);
 		rc = sccs_delta(s, SILENT|DELTA_DONTASK|DELTA_CSETMARK,
 		    d, 0, 0, 0);
@@ -1766,8 +1962,7 @@ newMerge(opts *op, finfo *fi, commit *cmt, gop **ghist, gop *g)
 			/* no history for this file */
 			assert(!g || (g->op == GDELETE));
 			fi->dlist[cmt->ser] = 0;
-		} else if (g && fi->glist[d] &&
-		    !memcmp(g, fi->glist[d], sizeof(*g))) {
+		} else if (sameFileOp(g, fi->glist[d])) {
 			fi->dlist[cmt->ser] = d;
 		} else if (g) {
 			newDelta(op, fi, d, cmt, g);
@@ -1830,13 +2025,7 @@ newMerge(opts *op, finfo *fi, commit *cmt, gop **ghist, gop *g)
 		loadMetaData(s, d, cmt);
 
 		if (g) {
-			/*
-			 * if we have data, then it must be the original
-			 * pathname.
-			 */
-			PATHNAME_INDEX(s, d) = PATHNAME_INDEX(s, 1);
-			SORTPATH_INDEX(s, d) = SORTPATH_INDEX(s, 1);
-
+			sccs_parseArg(s, d, 'P', g->path1, 0);
 			mkFile(op, g, s, d);
 		} else {
 			/* merge with g==0, we match parent */

@@ -705,9 +705,34 @@ proc git2bk::update {source destination tip options repo stage work} {
     if {${list-skipped}} { reportSkipped $source $tip $revisions }
 }
 
-proc git2bk::linearRenames {source tip} {
-    if {[exec git -C $source rev-list -1 --min-parents=2 $tip --] ne ""} { return 0 }
-    expr {[exec git -C $source log -1 -M --diff-filter=R --format=%H $tip --] ne ""}
+proc git2bk::writeRenameHints {source tip marks path} {
+    set commits {}
+    dict for {mark sha} $marks { dict set commits $sha $mark }
+    set entries [split [exec -keepnewline git -C $source log --format=tformat:%H \
+        --no-color --no-ext-diff --name-status -z --diff-filter=R --diff-merges=first-parent \
+        -M $tip -- 2>@ stderr] "\0"]
+    set channel [open $path w]
+    fconfigure $channel -translation lf
+    try {
+        set sha ""
+        for {set i 0} {$i < [llength $entries]} {incr i} {
+            set entry [lindex $entries $i]
+            if {$entry eq ""} continue
+            if {[regexp {^[0-9a-f]{40,64}$} $entry]} {
+                set sha $entry
+                continue
+            }
+            if {![regexp {^\n?R[0-9]+$} $entry] || $i + 2 >= [llength $entries]} {
+                error "unexpected entry in Git rename history"
+            }
+            set from [lindex $entries [incr i]]
+            set to [lindex $entries [incr i]]
+            if {![dict exists $commits $sha] || [regexp {[\r\n|]} $from$to]} continue
+            puts $channel "[dict get $commits $sha]|$from|$to"
+        }
+    } finally {
+        close $channel
+    }
 }
 
 proc git2bk::import {options} {
@@ -761,7 +786,16 @@ proc git2bk::import {options} {
         set savedHost $host
         set filters [skipPatterns $skip]
         if {$host ne ""} { set hostArg [list -?BK_HOST=$host] }
-        if {$mode eq "tagged" || $stride > 1 || [linearRenames $source $tip]} {
+        set replay [expr {$mode eq "tagged" || $stride > 1}]
+        set branched 0
+        if {!$replay} {
+            set branched [expr {[exec git -C $source rev-list -1 --min-parents=2 $tip --] ne ""}]
+            if {!$branched} {
+                set replay [expr {[exec git -C $source log -1 -M --diff-filter=R \
+                    --format=%H $tip -- 2>@ stderr] ne ""}]
+            }
+        }
+        if {$replay} {
             if {![llength $history]} { error "no matching Git tags in the selected history" }
             if {$host eq ""} { set host git2bk.arpa }
             exec bk [bkEnvironment BK_HOST $host BK_CONFIG checkout:edit! \
@@ -772,17 +806,21 @@ proc git2bk::import {options} {
             set stream [file join $work stream]
             set gitMarks [file join $work git.marks]
             set bkMarks [file join $work bk.marks]
+            set renames [file join $work rename-hints]
 
             exec git -C $source fast-export --no-renames --reencode=yes \
                 --export-marks=$gitMarks $tip -- > $stream 2>@ stderr
-
+            set marks [readMarks $gitMarks]
             set flags [list [expr {$verbose ? "-v" : "-q"}] --export-marks=$bkMarks]
+            if {$branched} {
+                writeRenameHints $source $tip $marks $renames
+                if {[file size $renames]} { lappend flags --rename-hints=$renames }
+            }
             if {$host ne ""} { lappend flags --default-host=$host }
             foreach path [concat $systemFiles $filters] {
                 lappend flags -x$path
             }
             exec bk {*}$hostArg fast-import {*}$flags $repo < $stream >@ stdout 2>@ stderr
-            set marks [readMarks $gitMarks]
             dict for {mark revision} [readMarks $bkMarks] {
                 dict set revisions [dict get $marks $mark] $revision
             }
