@@ -109,10 +109,12 @@ val1
 @key2
 val2
 @
+count ^key1$
 get .*
 EOF
 cat > WANT <<EOF
 OK-2 set
+OK-1 keys
 OK-2 found
 @key1
 val1
@@ -130,6 +132,26 @@ EOF
 echo 'OK-1 keys' > WANT
 cmpfiles WANT GOT
 echo OK
+
+if bk regex '(*UTF)^.$' x > /dev/null 2>&1; then
+	echo $N Report matching errors before changing the database .........$NL
+	{
+		printf 'set\n@caf\303\251\nUTF-8\n@caf\351\nLatin-1\n@\n'
+		printf '%s\n' 'count (*UTF)^caf.$' 'get (*UTF)^caf.$' \
+		    'delete (*UTF)^caf.$' count
+	} | bk info_shell --dir=info/Encoding -f > GOT 2>&1 || fail -f GOT
+	sed 's/^ERROR-regexp match failed (.*)$/ERROR-regexp match failed/' \
+	    GOT > OUT
+	cat > WANT <<EOF
+OK-2 set
+ERROR-regexp match failed
+ERROR-regexp match failed
+ERROR-regexp match failed
+OK-2 keys
+EOF
+	cmpfiles WANT OUT
+	echo OK
+fi
 
 echo $N Delete a regexp .............................................$NL
 bk info_shell --dir=info/RTI -f > GOT 2>&1 <<EOF

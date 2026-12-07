@@ -298,6 +298,7 @@ diff_mem(char *data[2], size_t len[2], df_opt *dop, FILE *fout)
 	int     printAll = dop->out_define || dop->out_sdiff; /* whole file */
 	int     lno[2];
 	int     rc = 2;
+	int     match_error = 0;
 	df_cmp  *dcmp;
 	df_hash *dhash;
 	header  *fh;
@@ -355,13 +356,19 @@ diff_mem(char *data[2], size_t len[2], df_opt *dop, FILE *fout)
 				}
 				saveline(&fop.lines[i], i, s, e - s + 1);
 				++lno[i];
-				if (re && (i == 0)) {
-					if (pcre2_match_8(re, (PCRE2_SPTR)s, e - s + 1, 0, 0, match_data, 0) >= 0) {
+				if (re && (i == DF_LEFT) && !match_error) {
+					int	match;
+
+					match = pcre2_match(re, (PCRE2_SPTR)s,
+					    e - s + 1, 0, 0, match_data, 0);
+					if (match >= 0) {
 						fh = addArray(&fop.fn_defs,0);
 						fh->lno = lno[DF_LEFT];
 						fh->s = strndup(s, e - s + 1);
 						chomp(fh->s);
 						trim(fh->s);
+					} else if (match != PCRE2_ERROR_NOMATCH) {
+						match_error = match;
 					}
 				}
 				if (dop->strip_trailing_cr) e = t;
@@ -382,11 +389,16 @@ diff_mem(char *data[2], size_t len[2], df_opt *dop, FILE *fout)
 		}
 	}
 
-	if (match_data) pcre2_match_data_free_8(match_data);
-
 	if (fop.binary[DF_LEFT] || fop.binary[DF_RIGHT]) {
 		rc = 1;
 		dop->bin_files = 1;
+		goto out;
+	}
+	if (match_error) {
+		PCRE2_UCHAR error[256];
+
+		pcre2_get_error_message(match_error, error, sizeof(error));
+		fprintf(stderr, "diff: %s\n", error);
 		goto out;
 	}
 
@@ -430,7 +442,10 @@ diff_mem(char *data[2], size_t len[2], df_opt *dop, FILE *fout)
 		printStd(hlist, &fop, fout);
 	}
 
-out:    FREE(fop.lines[DF_LEFT]);
+out:	pcre2_match_data_free(match_data);
+	EACHP(fop.fn_defs, fh) free(fh->s);
+	FREE(fop.fn_defs);
+	FREE(fop.lines[DF_LEFT]);
 	FREE(fop.lines[DF_RIGHT]);
 	FREE(hlist);
 	return (rc);

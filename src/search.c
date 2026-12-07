@@ -89,9 +89,19 @@ search_glob(char *str, search s)
 int
 search_regex(char *str, search s)
 {
+	int	match;
+
 	unless (s.re) return (0);
-	return (pcre2_match(s.re, (PCRE2_SPTR)str, strlen(str), 0, 0,
-	    s.match_data, 0) >= 0);
+	match = pcre2_match(s.re, (PCRE2_SPTR)str, strlen(str), 0, 0,
+	    s.match_data, 0);
+	if ((match < 0) && (match != PCRE2_ERROR_NOMATCH)) {
+		PCRE2_UCHAR error[256];
+
+		pcre2_get_error_message(match, error, sizeof(error));
+		fprintf(stderr, "search: %s\n", error);
+		exit(1);
+	}
+	return (match >= 0);
 }
 
 void

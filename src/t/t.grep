@@ -529,6 +529,19 @@ bk grep 'This is test line number 1' >/dev/null x || fail 1
 bk grep -q 'This is test line number 1' x || fail 2
 echo OK
 
+if bk regex '(*UTF)^.$' x > /dev/null 2>&1; then
+	echo $N grep -v reports an encoding error in UTF mode ...............$NL
+	printf 'caf\351\n' > latin1
+	bk new $Q latin1 || fail
+	bk grep -q '^caf.$' latin1 || fail
+	rc=0
+	bk grep -v '(*UTF)^caf.$' latin1 > GOT 2> ERR || rc=$?
+	test "$rc" = 2 || fail -f ERR "Wrong exit status: $rc"
+	test ! -s GOT || fail -f GOT
+	grep -q 'grep: latin1:1:' ERR || fail -f ERR
+	echo OK
+fi
+
 echo $N Dash works as pattern only if files listed ..................$NL
 # The -i in tests is because it downcases pattern in place, which stressed
 # the implementation because the dash added by bk -U was not modifiable.

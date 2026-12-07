@@ -18,6 +18,7 @@
 # some of the options below
 
 
+# For a Windows build with only PCRE2 linked statically, add -DPCRE2_STATIC.
 # PCRE_CPPFLAGS="-I/usr/local/include"
 # PCRE_LDFLAGS="-L/usr/local/lib -lpcre2-8"
 
