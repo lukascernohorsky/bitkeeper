@@ -264,7 +264,7 @@ THIRD=$(git -C "$LINEAR" rev-parse HEAD) || fail
 bk --cd="$LINEAR_DST" get -qkpr1.1 'renamed path' > "$HERE/older" || fail
 printf 'older contents\n' > "$HERE/want"
 cmp "$HERE/want" "$HERE/older" || fail
-AUTHOR_KEY='^import(/[^@]+)?@example[.]org(/[^|]+)?[|]ChangeSet[|]'
+AUTHOR_KEY='^[{]?import(/[^@]+)?@example[.]org(/[^|]+)?[|]ChangeSet[|]'
 bk --cd="$LINEAR_DST" changes -an -d':KEY:\n' | grep -Eq "$AUTHOR_KEY" || fail
 grep -q '3 revisions selected' "$HERE/linear.log" || fail -f "$HERE/linear.log"
 test -z "$(ls -A "$WORK")" || fail
