@@ -47,10 +47,10 @@ Without a destination it creates a sibling directory with the suffix
 .BR \-bk .
 The first import records the Git commit and the corresponding BitKeeper
 changesets in the destination.
-Run the same command again to append commits from Git's first-parent
-history while keeping the existing BitKeeper changeset keys.
-On an incremental import, a Git merge is recorded as one BitKeeper
-changeset containing the merge result.
+Run the same command again to append commits while keeping the existing
+BitKeeper changeset keys.
+An incremental full-history import follows the Git first-parent history.
+It records each Git merge as a single changeset containing the merge result.
 The destination must have no uncommitted changes or local changesets
 since its last import.
 For an older import with no recorded Git commit, pass
@@ -69,6 +69,15 @@ to include matching Git tags and
 .Q \-\-tagskip=REGEXP
 to exclude matching tags.
 Both options may be repeated and apply to the original Git tag names.
+For a new destination, these options select the tagged snapshots to import.
+The importer favors a path through the Git history with more matching tags.
+Pass
+.Q \-\-tagged
+to select snapshots by tags without requiring a filter, or
+.Q \-\-all
+to import the full history and apply the filters to the tag names alone.
+A destination keeps its import mode on later runs. Tagged imports reuse
+their tag filters when neither tag option is given.
 Use
 .Q \-\-skip=GLOB
 to exclude matching paths (repeatable).

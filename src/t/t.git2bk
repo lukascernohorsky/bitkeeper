@@ -14,6 +14,9 @@ printf '\000\377\012' > "$SRC/blob"
 printf 'gone\n' > "$SRC/removed"
 printf 'ignored\n' > "$SRC/skip-me"
 printf 'run\n' > "$SRC/executable"
+printf 'file that will change format\n' > "$SRC/reencoded"
+printf 'the contents of a file that will move\na second line\na third line\n' > "$SRC/rename me"
+printf 'moving a file to its own subdirectory\n' > "$SRC/layout"
 if [ "$PLATFORM" != WIN32 ]; then
     chmod +x "$SRC/executable"
     ln -s 'text file' "$SRC/link" || fail
@@ -42,7 +45,7 @@ test ! -e "$DST" || fail
 echo OK
 
 echo $N Import files, merge history and tags .......................$NL
-bk git2bk --branch main --verify --skip 'skip-*' \
+bk git2bk --all --branch main --verify --skip 'skip-*' \
     --tag '^original$' --tag '^(release|hidden)/' --tagskip '^hidden/' \
     "$SRC" "$DST" > "$HERE/import.log" 2>&1 || fail -f "$HERE/import.log"
 ( cd "$DST" &&
@@ -76,6 +79,14 @@ test "`bk --cd="$DST" changes -nr+ -d:KEY:`" = "$TIP_KEY" || fail
 echo OK
 
 echo $N Append files, modes, tags and empty changesets ..............$NL
+RENAME_KEY=`bk --cd="$DST" prs -hr1.0 -d:KEY: 'rename me'` || fail
+LAYOUT_KEY=`bk --cd="$DST" prs -hr1.0 -d:KEY: layout` || fail
+git -C "$SRC" mv 'rename me' 'renamed file' || fail
+printf 'modified\n' >> "$SRC/renamed file"
+git -C "$SRC" mv layout temporary || fail
+mkdir "$SRC/layout" || fail
+git -C "$SRC" mv temporary layout/nested || fail
+printf '\000\031\377' > "$SRC/reencoded"
 printf 'third\n' >> "$SRC/text file"
 printf '\000\031\377' > "$SRC/blob"
 rm "$SRC/side file"
@@ -99,6 +110,11 @@ bk --cd="$DST" changes -nr+ -d:C: | grep -q '^empty update$' || fail
 cmp "$DST/text file" "$SRC/text file" || fail
 cmp "$DST/blob" "$SRC/blob" || fail
 cmp "$DST/new file" "$SRC/new file" || fail
+cmp "$DST/reencoded" "$SRC/reencoded" || fail
+cmp "$DST/renamed file" "$SRC/renamed file" || fail
+test ! -e "$DST/rename me" || fail
+test "`bk --cd="$DST" prs -hr1.0 -d:KEY: 'renamed file'`" = "$RENAME_KEY" || fail
+test "`bk --cd="$DST" prs -hr1.0 -d:KEY: layout/nested`" = "$LAYOUT_KEY" || fail
 test ! -e "$DST/side file" || fail
 test ! -e "$DST/skip-me" || fail
 if [ "$PLATFORM" != WIN32 ]; then
@@ -165,4 +181,53 @@ bk git2bk "$HERE/empty source" "$HERE/empty destination" \
     > "$HERE/empty.log" 2>&1 || fail -f "$HERE/empty.log"
 ( cd "$HERE/empty destination" && bk changes -an -d':C:' ) > "$HERE/empty.changes" || fail
 grep -q 'empty commit' "$HERE/empty.changes" || fail
+echo OK
+
+
+echo $N Select tagged snapshots on the tagged branch ...............$NL
+TAG_SRC="$HERE/tagged git"
+TAG_DST="$HERE/tagged bk"
+git init -q "$TAG_SRC" || fail
+git -C "$TAG_SRC" symbolic-ref HEAD refs/heads/main || fail
+git -C "$TAG_SRC" config user.name "Import Test" || fail
+git -C "$TAG_SRC" config user.email import@example.org || fail
+printf 'initial\n' > "$TAG_SRC/base"
+git -C "$TAG_SRC" add base || fail
+git -C "$TAG_SRC" commit -qm 'tagged initial' || fail
+git -C "$TAG_SRC" tag pick/start || fail
+git -C "$TAG_SRC" checkout -qb side || fail
+printf 'only on the side branch\n' > "$TAG_SRC/side"
+git -C "$TAG_SRC" add side || fail
+git -C "$TAG_SRC" commit -qm 'tagged side' || fail
+git -C "$TAG_SRC" tag -am side pick/side || fail
+git -C "$TAG_SRC" checkout -q main || fail
+printf 'only on main before the merge\n' > "$TAG_SRC/main"
+git -C "$TAG_SRC" add main || fail
+git -C "$TAG_SRC" commit -qm 'excluded main' || fail
+git -C "$TAG_SRC" tag pick/exclude || fail
+git -C "$TAG_SRC" merge -q --no-ff -m 'combined snapshot' side || fail
+
+git -C "$TAG_SRC" rev-parse pick/start 'pick/side^{commit}' > "$HERE/want" || fail
+bk git2bk --list-revs --tag '^pick/' --tagskip 'exclude$' "$TAG_SRC" "$TAG_DST" \
+    > "$HERE/tagged-revs" || fail
+cmp "$HERE/want" "$HERE/tagged-revs" || fail
+test ! -e "$TAG_DST" || fail
+bk git2bk --verify --tag '^pick/' --tagskip 'exclude$' "$TAG_SRC" "$TAG_DST" \
+    > "$HERE/tagged.log" 2>&1 || fail -f "$HERE/tagged.log"
+test ! -e "$TAG_DST/main" || fail
+cmp "$TAG_DST/side" "$TAG_SRC/side" || fail
+SIDE_KEY=`bk --cd="$TAG_DST" changes -nrpick.side -d:KEY:` || fail
+bk --cd="$TAG_DST" prs -hrpick.exclude -d:REV: ChangeSet && fail
+echo OK
+
+echo $N Append a newly tagged snapshot and retain the selection ....$NL
+bk git2bk --verify "$TAG_SRC" "$TAG_DST" > "$HERE/tagged-repeat.log" 2>&1 || fail -f "$HERE/tagged-repeat.log"
+grep -q 'up to date' "$HERE/tagged-repeat.log" || fail -f "$HERE/tagged-repeat.log"
+git -C "$TAG_SRC" tag pick/merge || fail
+bk git2bk --verify "$TAG_SRC" "$TAG_DST" > "$HERE/tagged-update.log" 2>&1 || fail -f "$HERE/tagged-update.log"
+test "`bk --cd="$TAG_DST" changes -nrpick.side -d:KEY:`" = "$SIDE_KEY" || fail
+bk --cd="$TAG_DST" changes -nrpick.merge -d:C: | grep -q '^combined snapshot$' || fail
+bk --cd="$TAG_DST" changes -an -d:C: | grep -q '^excluded main$' && fail
+cmp "$TAG_DST/main" "$TAG_SRC/main" || fail
+bk --cd="$TAG_DST" -r check -a || fail
 echo OK
