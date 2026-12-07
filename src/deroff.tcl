@@ -7,6 +7,8 @@ set format 1
 set formatcountdown -1
 set lineList {}
 
+# The Perl converter operates on bytes. Match only ASCII whitespace so
+# formatting cannot split a UTF-8 character at one of its continuation bytes.
 set outChan [file tempfile]
 fconfigure $outChan -translation binary
 
@@ -19,7 +21,7 @@ proc getargs {str} {
     foreach c $chars {
         if {$bs} {
             set bs 0
-            if {[regexp {\s} $c]} {
+            if {[regexp {[ \t\n\r\v\f]} $c]} {
                 append arg $c
                 continue
             } else {
@@ -37,7 +39,7 @@ proc getargs {str} {
             continue
         } elseif {$quote} {
             append arg $c
-        } elseif {[regexp {\s} $c]} {
+        } elseif {[regexp {[ \t\n\r\v\f]} $c]} {
             if {$arg ne ""} {
                 lappend args $arg
                 set arg ""
@@ -102,7 +104,8 @@ proc fmt {str} {
         puts $outChan ""
         return
     }
-    set words [split [regsub -all {\s+} [string trimright $str " \t\n\r\v\f"] " "] " "]
+    set str [string trimright $str " \t\n\r\v\f"]
+    set words [split [regsub -all {[ \t\n\r\v\f]+} $str " "] " "]
     set count [llength $words]
     for {set i 0} {$i < $count} {incr i} {
         set w [lindex $words $i]
@@ -130,18 +133,18 @@ foreach f $files {
     while {[gets $chan line] >= 0} {
         if {![eof $chan]} {append line "\n"}
 
-        if {[regexp {^\.\s*\.} $line]} {
+        if {[regexp {^\.[ \t\n\r\v\f]*\.} $line]} {
             set ignore 0
             continue
         } elseif {$ignore} {
             continue
-        } elseif {[regexp {^\.\s*(ig|de)} $line]} {
+        } elseif {[regexp {^\.[ \t\n\r\v\f]*(ig|de)} $line]} {
             set ignore 1
             continue
         }
 
-        if {[regexp {^\.\s*SA\s*} $line]} {
-            set line [regsub {^\.\s*SA\s*} $line ""]
+        if {[regexp {^\.[ \t\n\r\v\f]*SA[ \t\n\r\v\f]*} $line]} {
+            set line [regsub {^\.[ \t\n\r\v\f]*SA[ \t\n\r\v\f]*} $line ""]
             set line [string trimright $line "\n"]
             if {$sa ne ""} {
                 append sa ", bk $line"
@@ -195,153 +198,153 @@ foreach f $files {
         regsub -all {\\\*\(CV} $line {CVS} line
         regsub -all {\\\*\[CV]} $line {CVS} line
 
-        if {[regexp {^\.(?:\\"|\s*(?:Id|TH|\}|_SA|ad|box|ce|ds|fi|ft|hy|if|in|ne|nh|nr|ns|so|sp|ta|ti|xx))} $line]} {
+        if {[regexp {^\.(?:\\"|[ \t\n\r\v\f]*(?:Id|TH|\}|_SA|ad|box|ce|ds|fi|ft|hy|if|in|ne|nh|nr|ns|so|sp|ta|ti|xx))} $line]} {
             continue
         }
 
-        if {[regexp {^\.\s*(LP|PP|RS|RE|SP|Sp|br|head)} $line]} {
+        if {[regexp {^\.[ \t\n\r\v\f]*(LP|PP|RS|RE|SP|Sp|br|head)} $line]} {
             set line ""
             flush
         }
 
-        if {[regexp {^\.\s*(CS|DS|FS|GS|TS|WS|nf)} $line]} {
+        if {[regexp {^\.[ \t\n\r\v\f]*(CS|DS|FS|GS|TS|WS|nf)} $line]} {
             set line "\n"
             set format 0
             flush
         }
 
-        if {[regexp {^\.\s*(CE|DE|FE|GE|TE|WE|fi)} $line]} {
+        if {[regexp {^\.[ \t\n\r\v\f]*(CE|DE|FE|GE|TE|WE|fi)} $line]} {
             set line ""
             set format 1
         }
 
         set matched 0
-        if {[regexp {^\.\s*Bc\s*} $line]} {
-            set line [regsub {^\.\s*Bc\s*} $line ""]
+        if {[regexp {^\.[ \t\n\r\v\f]*Bc[ \t\n\r\v\f]*} $line]} {
+            set line [regsub {^\.[ \t\n\r\v\f]*Bc[ \t\n\r\v\f]*} $line ""]
             set args [getargs $line]
             set line "[lindex $args 0][lindex $args 1]\\c"
             set matched 1
         }
-        if {!$matched && [regexp {^\.\s*Ic\s*} $line]} {
-            set line [regsub {^\.\s*Ic\s*} $line ""]
+        if {!$matched && [regexp {^\.[ \t\n\r\v\f]*Ic[ \t\n\r\v\f]*} $line]} {
+            set line [regsub {^\.[ \t\n\r\v\f]*Ic[ \t\n\r\v\f]*} $line ""]
             set args [getargs $line]
             set line "[lindex $args 0][lindex $args 1]\\c"
         }
 
-        if {[regexp {^\.\s*ARGc\s*} $line]} {
-            set line [regsub {^\.\s*ARGc\s*} $line ""]
+        if {[regexp {^\.[ \t\n\r\v\f]*ARGc[ \t\n\r\v\f]*} $line]} {
+            set line [regsub {^\.[ \t\n\r\v\f]*ARGc[ \t\n\r\v\f]*} $line ""]
             set args [getargs $line]
             set line "<[lindex $args 0]>[lindex $args 1]\\c"
         }
 
-        if {[regexp {^\.\s*(BI|BR|IB|IP|IR|CR|RB|RI|V)\s*} $line]} {
-            set line [regsub {^\.\s*(BI|BR|IB|IP|IR|CR|RB|RI|V)\s*} $line ""]
+        if {[regexp {^\.[ \t\n\r\v\f]*(BI|BR|IB|IP|IR|CR|RB|RI|V)[ \t\n\r\v\f]*} $line]} {
+            set line [regsub {^\.[ \t\n\r\v\f]*(BI|BR|IB|IP|IR|CR|RB|RI|V)[ \t\n\r\v\f]*} $line ""]
             set args [getargs $line]
             set line "[lindex $args 0][lindex $args 1]\n"
         }
 
-        if {[regexp {^\.\s*ARG\s*} $line]} {
-            set line [regsub {^\.\s*ARG\s*} $line ""]
+        if {[regexp {^\.[ \t\n\r\v\f]*ARG[ \t\n\r\v\f]*} $line]} {
+            set line [regsub {^\.[ \t\n\r\v\f]*ARG[ \t\n\r\v\f]*} $line ""]
             set args [getargs $line]
             set line "<[lindex $args 0]>[lindex $args 1]\n"
         }
 
-        if {[regexp {^\.\s*(QI|QR)\s*} $line]} {
-            set line [regsub {^\.\s*(QI|QR)\s*} $line ""]
+        if {[regexp {^\.[ \t\n\r\v\f]*(QI|QR)[ \t\n\r\v\f]*} $line]} {
+            set line [regsub {^\.[ \t\n\r\v\f]*(QI|QR)[ \t\n\r\v\f]*} $line ""]
             set args [getargs $line]
             set line "\"[lindex $args 0]\"[lindex $args 1]\n"
         }
 
-        if {[regexp {^\.\s*Qreq\s*} $line]} {
-            set line [regsub {^\.\s*Qreq\s*} $line ""]
+        if {[regexp {^\.[ \t\n\r\v\f]*Qreq[ \t\n\r\v\f]*} $line]} {
+            set line [regsub {^\.[ \t\n\r\v\f]*Qreq[ \t\n\r\v\f]*} $line ""]
             set args [getargs $line]
             set line "\"[lindex $args 0]<[lindex $args 1]>\"\n"
         }
 
-        if {[regexp {^\.\s*OPTequal\s*} $line]} {
-            set line [regsub {^\.\s*OPTequal\s*} $line ""]
+        if {[regexp {^\.[ \t\n\r\v\f]*OPTequal[ \t\n\r\v\f]*} $line]} {
+            set line [regsub {^\.[ \t\n\r\v\f]*OPTequal[ \t\n\r\v\f]*} $line ""]
             set args [getargs $line]
             set line "[lindex $args 0]<[lindex $args 1]>=<[lindex $args 2]>\n"
         }
-        if {[regexp {^\.\s*OPTopt\s*} $line]} {
-            set line [regsub {^\.\s*OPTopt\s*} $line ""]
+        if {[regexp {^\.[ \t\n\r\v\f]*OPTopt[ \t\n\r\v\f]*} $line]} {
+            set line [regsub {^\.[ \t\n\r\v\f]*OPTopt[ \t\n\r\v\f]*} $line ""]
             set args [getargs $line]
             set line "[format {%s[<%s>]} [lindex $args 0] [lindex $args 1]]\n"
         }
-        if {[regexp {^\.\s*OPTreq\s*} $line]} {
-            set line [regsub {^\.\s*OPTreq\s*} $line ""]
+        if {[regexp {^\.[ \t\n\r\v\f]*OPTreq[ \t\n\r\v\f]*} $line]} {
+            set line [regsub {^\.[ \t\n\r\v\f]*OPTreq[ \t\n\r\v\f]*} $line ""]
             set args [getargs $line]
             set line "[lindex $args 0]<[lindex $args 1]>[lindex $args 2]\n"
         }
 
-        if {[regexp {^\.\s*\[ARGc]\s*} $line]} {
-            set line [regsub {^\.\s*\[ARGc]\s*} $line ""]
+        if {[regexp {^\.[ \t\n\r\v\f]*\[ARGc][ \t\n\r\v\f]*} $line]} {
+            set line [regsub {^\.[ \t\n\r\v\f]*\[ARGc][ \t\n\r\v\f]*} $line ""]
             set args [getargs $line]
             set line "\[<[lindex $args 0]>][lindex $args 1]\\c"
         }
 
-        if {[regexp {^\.\s*\[ARG]\s*} $line]} {
-            set line [regsub {^\.\s*\[ARG]\s*} $line ""]
+        if {[regexp {^\.[ \t\n\r\v\f]*\[ARG][ \t\n\r\v\f]*} $line]} {
+            set line [regsub {^\.[ \t\n\r\v\f]*\[ARG][ \t\n\r\v\f]*} $line ""]
             set args [getargs $line]
             set line "\[<[lindex $args 0]>[lindex $args 1]]\n"
         }
-        regsub {^\.\s*\[B]\s*([^\n]*)} $line {[\1]} line
+        regsub {^\.[ \t\n\r\v\f]*\[B][ \t\n\r\v\f]*([^\n]*)} $line {[\1]} line
 
-        if {[regexp {^\.\s*\[OPTequal]\s*} $line]} {
-            set line [regsub {^\.\s*\[OPTequal]\s*} $line ""]
+        if {[regexp {^\.[ \t\n\r\v\f]*\[OPTequal][ \t\n\r\v\f]*} $line]} {
+            set line [regsub {^\.[ \t\n\r\v\f]*\[OPTequal][ \t\n\r\v\f]*} $line ""]
             set args [getargs $line]
             set line "\[[lindex $args 0]<[lindex $args 1]>=<[lindex $args 2]>]\n"
         }
-        if {[regexp {^\.\s*\[OPTopt]\s*} $line]} {
-            set line [regsub {^\.\s*\[OPTopt]\s*} $line ""]
+        if {[regexp {^\.[ \t\n\r\v\f]*\[OPTopt][ \t\n\r\v\f]*} $line]} {
+            set line [regsub {^\.[ \t\n\r\v\f]*\[OPTopt][ \t\n\r\v\f]*} $line ""]
             set args [getargs $line]
             set line "\[[lindex $args 0]\[<[lindex $args 1]>]]\n"
         }
-        if {[regexp {^\.\s*\[OPTreq]\s*} $line]} {
-            set line [regsub {^\.\s*\[OPTreq]\s*} $line ""]
+        if {[regexp {^\.[ \t\n\r\v\f]*\[OPTreq][ \t\n\r\v\f]*} $line]} {
+            set line [regsub {^\.[ \t\n\r\v\f]*\[OPTreq][ \t\n\r\v\f]*} $line ""]
             set args [getargs $line]
             set line "\[[lindex $args 0]<[lindex $args 1]>[lindex $args 2]]\n"
         }
 
-        regsub {^\.\s*BKARGS\s*} $line {[file ... | -]} line
-        regsub {^\.\s*FILESreq\s*} $line {file [file ...]} line
-        regsub {^\.\s*FILES\s*} $line {[file ...]} line
+        regsub {^\.[ \t\n\r\v\f]*BKARGS[ \t\n\r\v\f]*} $line {[file ... | -]} line
+        regsub {^\.[ \t\n\r\v\f]*FILESreq[ \t\n\r\v\f]*} $line {file [file ...]} line
+        regsub {^\.[ \t\n\r\v\f]*FILES[ \t\n\r\v\f]*} $line {[file ...]} line
 
-        if {[regexp {^\.\s*LI\s*} $line]} {
+        if {[regexp {^\.[ \t\n\r\v\f]*LI[ \t\n\r\v\f]*} $line]} {
             set line "=>  "
             flush
             puts $outChan ""
         }
 
-        if {[regexp {^\.\s*li\s*} $line]} {
+        if {[regexp {^\.[ \t\n\r\v\f]*li[ \t\n\r\v\f]*} $line]} {
             set line "=>  "
             flush
         }
 
-        if {[regexp {^\.\s*(TP|tp)} $line]} {
+        if {[regexp {^\.[ \t\n\r\v\f]*(TP|tp)} $line]} {
             set line "\n"
             set format 0
             set formatcountdown 1
             flush
         }
 
-        if {[regexp {^\.\s*EV\s*} $line]} {
-            set line [regsub {^\.\s*EV\s*} $line ""]
+        if {[regexp {^\.[ \t\n\r\v\f]*EV[ \t\n\r\v\f]*} $line]} {
+            set line [regsub {^\.[ \t\n\r\v\f]*EV[ \t\n\r\v\f]*} $line ""]
             set line "\n$line"
             set format 0
             set formatcountdown 0
             flush
         }
 
-        regsub {^\.\s*B\s*} $line "" line
-        regsub {^\.\s*C\s*} $line "" line
-        regsub {^\.\s*I\s*} $line "" line
-        regsub {^\.\s*SB\s*} $line "" line
-        regsub {^\.\s*SM\s*} $line "" line
+        regsub {^\.[ \t\n\r\v\f]*B[ \t\n\r\v\f]*} $line "" line
+        regsub {^\.[ \t\n\r\v\f]*C[ \t\n\r\v\f]*} $line "" line
+        regsub {^\.[ \t\n\r\v\f]*I[ \t\n\r\v\f]*} $line "" line
+        regsub {^\.[ \t\n\r\v\f]*SB[ \t\n\r\v\f]*} $line "" line
+        regsub {^\.[ \t\n\r\v\f]*SM[ \t\n\r\v\f]*} $line "" line
 
-        regsub {^\.\s*Q\s*([^\n]*)} $line {"\1"} line
+        regsub {^\.[ \t\n\r\v\f]*Q[ \t\n\r\v\f]*([^\n]*)} $line {"\1"} line
 
-        if {[regsub {^\.\s*(SH|SS)\s*} $line "" line]} {
+        if {[regsub {^\.[ \t\n\r\v\f]*(SH|SS)[ \t\n\r\v\f]*} $line "" line]} {
             regsub -all {\"} $line "" line
             set line "\n$line"
             set format 0
