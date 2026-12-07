@@ -144,6 +144,7 @@ typedef struct {
 	u32	verbose:1;	/* -v */
 	char	**inc_exc;	/* -iGLOB -xGLOB */
 	char	*marksfile;	/* imported ChangeSet revisions by Git mark */
+	char	*host;		/* fallback domain for emails without a host */
 
 	/* state */
 	hash	*blobs;		/* mark -> blob struct */
@@ -178,7 +179,7 @@ private	char	*getCommit(opts *op, char *line);
 private	blob	*data(opts *op, char *line, FILE *f, int want_sha1);
 private	char	*progressCmd(opts *op, char *line);
 
-private	who	*parseWho(char *line, time_t *when, char **tz);
+private	who	*parseWho(opts *op, char *line, time_t *when, char **tz);
 private	void	freeWho(who *w);
 private	void	freeBlob(blob *m);
 private	void	freeCommit(commit *m);
@@ -207,6 +208,7 @@ fastimport_main(int ac, char **av)
 	opts	opts = {0};
 	longopt	lopts[] = {
 		{ "export-marks;", 300 },
+		{ "default-host;", 301 },
 		{ 0, 0 }
 	};
 	int	rc = 1;
@@ -225,6 +227,9 @@ fastimport_main(int ac, char **av)
 			break;
 		    case 300:
 			opts.marksfile = optarg;
+			break;
+		    case 301:
+			opts.host = optarg;
 			break;
 		    default: bk_badArg(c, av);
 		}
@@ -569,7 +574,7 @@ getCommit(opts *op, char *line)
 
 	if (MATCH("author")) {
 		/* Ignore author? */
-		cmt->author = parseWho(line, 0, 0);
+		cmt->author = parseWho(op, line, 0, 0);
 		line = fgetline(stdin);
 	}
 
@@ -577,7 +582,7 @@ getCommit(opts *op, char *line)
 		fprintf(stderr, "%s: expected 'committer' line\n", prog);
 		exit(1);
 	}
-	committer = parseWho(line, &cmt->when, &cmt->tz);
+	committer = parseWho(op, line, &cmt->when, &cmt->tz);
 	if (cmt->author) {
 		freeWho(committer);
 	} else {
@@ -922,7 +927,7 @@ parsePath(opts *op, char **s, int last)
  *
  */
 private	who *
-parseWho(char *line, time_t *when, char **tz)
+parseWho(opts *op, char *line, time_t *when, char **tz)
 {
 	char	*p, *q;
 	who	*w;
@@ -949,7 +954,7 @@ parseWho(char *line, time_t *when, char **tz)
 	*p++ = 0;
 	w->email = strchr(w->email, '@') ?
 	    strdup(w->email) :
-	    aprintf("%s@NOHOST.com", w->email);
+	    aprintf("%s@%s", w->email, op->host ? op->host : "NOHOST.com");
 
 	/*
 	 * XXX Larry wants to ignore email and cons up something else when

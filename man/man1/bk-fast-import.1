@@ -27,6 +27,9 @@ Never include pathnames matching this 'glob' in the resulting repository.
 Write one Git commit mark and its imported BitKeeper ChangeSet revision
 on each line of
 .ARG file .
+.tp
+.OPTreq \-\-default-host host
+Use this domain when a Git author email has no domain.
 .SH EXAMPLES
 .LP
 The commands to import a git repository into bitkeeper
@@ -80,8 +83,29 @@ A destination keeps its import mode on later runs. Tagged imports reuse
 their tag filters when neither tag option is given.
 Use
 .Q \-\-skip=GLOB
-to exclude matching paths (repeatable).
-Incremental imports reuse the path filters from the first import.
+to exclude matching paths and their descendants (repeatable).
+Incremental imports reuse the path matching rules recorded on the first import.
+.LP
+.Q \-\-list-revs
+and
+.Q \-\-dry-run
+show which revisions would be added, using the destination's recorded
+selection when it already exists.
+.Q \-\-list-skipped
+shows Git log entries for revisions omitted by the import.
+.Q \-\-stride=N
+imports every Nth snapshot along Git's first-parent history. It can be
+used in full-history mode and keeps the selected stride on later runs.
+.Q \-\-host=HOST
+supplies a domain for authors whose Git email lacks one.
+.Q \-\-tmp=DIR
+places the export stream and verification trees in DIR.
+.Q \-\-debug
+shows the revision selection and import progress.
+.LP
+The initial import of a linear history preserves file renames.
+The initial full import of a history with merges preserves the changeset
+graph and records renames as deletions and additions.
 .SH EXIT STATUS
 .LP
 .B bk fast-import
