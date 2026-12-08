@@ -47,8 +47,7 @@ __RCSID("$NetBSD: fclose.c,v 1.15 2003/01/18 11:29:50 thorpej Exp $");
 #include "local.h"
 
 int
-fclose(fp)
-	FILE *fp;
+fclose(FILE *fp)
 {
 	int r, r2;
 
