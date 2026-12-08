@@ -787,7 +787,6 @@ sfio_in(int extract, int justone)
 	int	len, n, i;
 	int	fail = 0, nfiles = 0;
 	u32	ulen;
-	off_t	byte_count = 0;
 	FILE	*co = 0;
 	char	**save = 0;
 	char	*p;
@@ -825,7 +824,6 @@ sfio_in(int extract, int justone)
 			perror("fread");
 			return (1);
 		}
-		byte_count += n;
 		buf[4] = 0;
 		len = 0;
 		sscanf(buf, "%04d", &len);
@@ -880,7 +878,6 @@ eof:			if (co) {
 			perror("fread");
 			return (1);
 		}
-		byte_count += len;
 		buf[len] = 0;
 		perfile(buf);
 		xfile = opts->raw ? 0 : is_xfile(buf);
