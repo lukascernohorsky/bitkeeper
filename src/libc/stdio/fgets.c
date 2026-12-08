@@ -52,10 +52,7 @@ __RCSID("$NetBSD: fgets.c,v 1.20 2003/12/14 23:56:28 lukem Exp $");
  * Return first argument, or NULL if no characters were read.
  */
 char *
-fgets(buf, n, fp)
-	char *buf;
-	int n;
-	FILE *fp;
+fgets(char *buf, int n, FILE *fp)
 {
 	size_t len;
 	char *s;
