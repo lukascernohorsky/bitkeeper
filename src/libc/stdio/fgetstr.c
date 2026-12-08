@@ -56,10 +56,7 @@ __RCSID("$NetBSD: fgetstr.c,v 1.3 2005/05/14 23:51:02 christos Exp $");
  * it if they wish.  Thus, we set __SMOD in case the caller does.
  */
 char *
-__fgetstr(fp, lenp, sep)
-	FILE *fp;
-	size_t *lenp;
-	int sep;
+__fgetstr(FILE *fp, size_t *lenp, int sep)
 {
 	unsigned char *p;
 	size_t len;
