@@ -308,7 +308,7 @@ proc git2bk::verifyFiles {source directory tree {subdir ""}} {
             set expected [exec -keepnewline git -C $source cat-file blob $object]
         } elseif {$stat(type) eq "file" && $mode in {100644 100755}} {
             if {$::tcl_platform(platform) eq "unix" &&
-                !!($stat(mode) & 0100) != ($mode eq "100755")} {
+                !!($stat(mode) & 0o100) != ($mode eq "100755")} {
                 error "executable bit differs: $path"
             }
             set actual [exec git -C $source hash-object --no-filters -- $file]
@@ -508,7 +508,7 @@ proc git2bk::stageCommit {source before sha repo previous current stage fallback
             100644 - 100755 {
                 exec git -C $source cat-file blob $object > $file
                 if {$::tcl_platform(platform) eq "unix"} {
-                    file attributes $file -permissions [format %04o [expr {$mode eq "100755" ? 0755 : 0644}]]
+                    file attributes $file -permissions [expr {$mode eq "100755" ? 0o755 : 0o644}]
                 }
             }
             120000 {
@@ -524,7 +524,7 @@ proc git2bk::stageCommit {source before sha repo previous current stage fallback
         if {!$replaced && $mode in {100644 100755} && [dict exists $previous $path]} {
             set oldMode [lindex [dict get $previous $path] 0]
             if {$oldMode in {100644 100755} && $mode ne $oldMode} {
-                set permissions [format %04o [expr {$mode eq "100755" ? 0755 : 0644}]]
+                set permissions [format %04o [expr {$mode eq "100755" ? 0o755 : 0o644}]]
                 exec {*}$bk chmod $permissions ./$path
             }
         }
@@ -760,7 +760,7 @@ proc git2bk::import {options} {
     if {![file isdirectory $parent]} { error "destination parent does not exist: $parent" }
 
     set lock "$destination.git2bk.lock"
-    close [open $lock {WRONLY CREAT EXCL} 0600]
+    close [open $lock {WRONLY CREAT EXCL} 0o600]
     try {
         set channel [file tempfile marker [file join $parent .git2bk-XXXXXX]]
         close $channel
