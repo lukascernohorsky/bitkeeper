@@ -53,8 +53,7 @@ __RCSID("$NetBSD: wsetup.c,v 1.10 2003/01/18 11:30:00 thorpej Exp $");
  * _wsetup returns 0 if OK to write, nonzero otherwise.
  */
 int
-__swsetup(fp)
-	FILE *fp;
+__swsetup(FILE *fp)
 {
 
 	assert(fp != NULL);
