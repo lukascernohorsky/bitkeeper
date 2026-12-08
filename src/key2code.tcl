@@ -27,7 +27,7 @@ if {[catch {set fh [open $path r]} msg]} {
     exit 1
 }
 # Read raw bytes so binary keys are handled correctly.
-fconfigure $fh -translation binary -encoding binary
+fconfigure $fh -translation binary
 set data [read $fh]
 close $fh
 
