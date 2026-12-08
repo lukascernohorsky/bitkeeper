@@ -193,13 +193,13 @@ progress_startScaled(int style, u64 want, u64 told)
 }
 
 void
-progress_startMulti()
+progress_startMulti(void)
 {
 	putenv("_BK_PROGRESS_MULTI=YES");
 }
 
 int
-progress_isMulti()
+progress_isMulti(void)
 {
 	return (getenv("_BK_PROGRESS_MULTI") != 0);
 }
