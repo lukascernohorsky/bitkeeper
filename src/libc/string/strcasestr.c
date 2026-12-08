@@ -23,8 +23,7 @@ static char sccsid[] = "%W% (Berkeley) %G%";
  * Find the first occurrence of find in s.
  */
 char *
-strcasestr(s, find)
-	register const char *s, *find;
+strcasestr(const char *s, const char *find)
 {
 	register char c, sc;
 	register size_t len;
