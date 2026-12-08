@@ -38,3 +38,41 @@ bk guitest >GOT 2>&1 <<'EOF' || fail -f GOT
     exit 0
 EOF
 echo OK
+
+echo $N Load the BitKeeper theme and test inactive menu tooltips ...$NL
+bk guitest >GOT 2>&1 <<'EOF' || fail -f GOT
+    set gui [file join [exec bk bin] gui]
+    source [file join $gui bktheme.tcl]
+    ttk::style theme use bk
+    if {[package vcompare [package provide Tk] 9.0] >= 0} {
+        set gripOption -gripsize
+    } else {
+        set gripOption -gripcount
+    }
+    if {[ttk::style configure Sash $gripOption] != 10} {
+        error "unexpected sash grip configuration"
+    }
+    ttk::panedwindow .panes -orient horizontal
+    ttk::frame .panes.left
+    ttk::frame .panes.right
+    .panes add .panes.left
+    .panes add .panes.right
+    pack .panes
+    update idletasks
+
+    source [file join $gui tooltip.tcl]
+    menu .menutest -tearoff 0
+    .menutest add command -label Item
+    .menutest activate 0
+    ::tooltip::menuMotion .menutest
+    if {$::tooltip::G(LAST) ne "0"} {
+        error "active menu item was not recognized"
+    }
+    .menutest activate none
+    ::tooltip::menuMotion .menutest
+    if {$::tooltip::G(LAST) ne "none"} {
+        error "inactive menu item was not normalized"
+    }
+    exit 0
+EOF
+echo OK
