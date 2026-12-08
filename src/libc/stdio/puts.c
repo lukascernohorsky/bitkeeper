@@ -52,8 +52,7 @@ __RCSID("$NetBSD: puts.c,v 1.14 2005/11/29 03:12:00 christos Exp $");
  * Write the given string to stdout, appending a newline.
  */
 int
-puts(s)
-	char const *s;
+puts(char const *s)
 {
 	size_t c;
 	struct __suio uio;
