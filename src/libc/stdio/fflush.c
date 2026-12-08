@@ -52,8 +52,7 @@ extern rwlock_t __sfp_lock;
 
 /* Flush a single file, or (if fp is NULL) all files.  */
 int
-fflush(fp)
-	FILE *fp;
+fflush(FILE *fp)
 {
 	int r;
 
@@ -76,8 +75,7 @@ fflush(fp)
 }
 
 int
-__sflush(fp)
-	FILE *fp;
+__sflush(FILE *fp)
 {
 	unsigned char *p;
 	int n, t;
