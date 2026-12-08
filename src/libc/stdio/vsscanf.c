@@ -51,19 +51,13 @@ static int eofread(void *, char *, int);
 
 /* ARGSUSED */
 static int
-eofread(cookie, buf, len)
-	void *cookie;
-	char *buf;
-	int len;
+eofread(void *cookie, char *buf, int len)
 {
 	return (0);
 }
 
 int
-vsscanf(str, fmt, ap)
-	const char *str;
-	const char *fmt;
-	va_list ap;
+vsscanf(const char *str, const char *fmt, va_list ap)
 {
 	FILE f;
 	struct __sfileext fext;
