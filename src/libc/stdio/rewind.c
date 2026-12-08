@@ -47,8 +47,7 @@ __RCSID("$NetBSD: rewind.c,v 1.12 2003/07/18 21:52:18 nathanw Exp $");
 #include "local.h"
 
 void
-rewind(fp)
-	FILE *fp;
+rewind(FILE *fp)
 {
 
 	assert(fp != NULL);
