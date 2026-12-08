@@ -26,8 +26,6 @@ range_main(int ac, char **av)
 	sccs	*s = 0;
 	ser_t	e;
 	char	*name;
-	int	expand = 1;
-	int	quiet = 0;
 	int	all = 0;
 	int	local = 0;
 	char	*url = 0;
@@ -46,8 +44,8 @@ range_main(int ac, char **av)
 	while ((c = getopt(ac, av, "aec;L|qr;Su", lopts)) != -1) {
 		switch (c) {
 		    case 'a': all++; break;
-		    case 'e': expand++; break;
-		    case 'q': quiet++; break;
+		    case 'e': break;	/* accepted for compatibility */
+		    case 'q': break;	/* accepted for compatibility */
 		    case 'c':
 			if (range_addArg(&rargs, optarg, 1)) usage();
 			break;
