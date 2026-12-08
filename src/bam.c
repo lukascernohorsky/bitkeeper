@@ -2450,14 +2450,13 @@ bam_convert_main(int ac, char **av)
 			continue;
 		}
 		j = 0;
-		EACH(keys) {
+		for (i = 1; (u32)i <= nLines(keys); i += 2) {
 			if (streq(keys[i], line)) {
 				fputs(keys[i+1], out);
 				j = i;
 				matched++;
 				break;
 			}
-			i++;
 		}
 		if (j) {
 			ERROR((stderr,
