@@ -46,12 +46,9 @@ __RCSID("$NetBSD: funopen.c,v 1.9 2003/08/07 16:43:26 agc Exp $");
 #include "local.h"
 
 FILE *
-funopen(cookie, readfn, writefn, seekfn, closefn)
-	const void *cookie;
-	int (*readfn)(void *, char *, int);
-	int (*writefn)(void *, const char *, int);
-	fpos_t (*seekfn)(void *, fpos_t, int);
-	int (*closefn)(void *);
+funopen(const void *cookie, int (*readfn)(void *, char *, int),
+    int (*writefn)(void *, const char *, int),
+    fpos_t (*seekfn)(void *, fpos_t, int), int (*closefn)(void *))
 {
 	FILE *fp;
 	int flags;
