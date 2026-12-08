@@ -2443,7 +2443,7 @@ chk_nlbug(sccs *s)
 	int	ret = 0;
 
 	sccs_rdweaveInit(s);
-	while (buf = (u8 *)sccs_nextdata(s)) {
+	while (buf = sccs_nextdata(s)) {
 		if (buf[0] == '\001' && buf[1] == 'E') {
 			p = buf + 3;
 			while (isdigit(*p)) p++;
@@ -8273,7 +8273,7 @@ sccs_patchDiffs(sccs *s, ser_t *pmap, char *printOut)
 	sccs_rdweaveInit(s);
 
 	fputs("F\n", out);
-	while (buf = (char *)sccs_nextdata(s)) {
+	while (buf = (u8 *)sccs_nextdata(s)) {
 		unless (isData(buf)) {
 			debug2((stderr, "%s", buf));
 			type = buf[1];
@@ -8501,7 +8501,7 @@ delta_table(sccs *s, int willfix)
 	}
 
 	if (getenv("_BK_SCCS_VERSION")) {
-		version = atoi(getenv("_BK_SCCS_VERSION"));
+		version = atoi((const u8 *)getenv("_BK_SCCS_VERSION"));
 		switch (version) {
 		    case SCCS_VERSION:
 			break;
@@ -9189,7 +9189,7 @@ cset_updatetip(void)
  * If we are trying to compare with expanded strings, do so.
  */
 private int
-expandeq(sccs *s, ser_t d, char *gbuf, int glen, char *fbuf, int *flags)
+expandeq(sccs *s, ser_t d, char *gbuf, int glen, char *fbuf, u32 *flags)
 {
 	char	*e = fbuf, *e1 = 0, *e2 = 0;
 	int sccs_expanded = 0 , rcs_expanded = 0, rc;
@@ -9198,13 +9198,13 @@ expandeq(sccs *s, ser_t d, char *gbuf, int glen, char *fbuf, int *flags)
 	if (BINARY(s)) return (0);
 	unless (*flags & GET_EXPAND) return (0);
 	if (xflags & X_SCCS) {
-		e = e1 = (u8 *)expand(s, d, (char *)e, &sccs_expanded);
+		e = e1 = expand(s, d, e, &sccs_expanded);
 		if ((xflags & X_EXPAND1) && sccs_expanded) {
 			*flags &= ~GET_EXPAND;
 		}
 	}
 	if (xflags & X_RCS) {
-		e = e2 = (u8 *)rcsexpand(s, d, (char *)e, &rcs_expanded);
+		e = e2 = rcsexpand(s, d, e, &rcs_expanded);
 		if ((xflags & X_EXPAND1) && rcs_expanded) {
 			*flags &= ~GET_EXPAND;
 		}
@@ -13608,7 +13608,7 @@ skip:
 
 	/* date fudges are optional */
 	if (WANT('F')) {
-		DATE_FUDGE_SET(sc, d, atoi(&buf[2]));
+		DATE_FUDGE_SET(sc, d, atoi((const u8 *)&buf[2]));
 		DATE_SET(sc, d, (DATE(sc, d) + DATE_FUDGE(sc, d)));
 		unless (buf = fgetline(f)) goto out; lines++;
 	}
@@ -13723,7 +13723,7 @@ skip:
 		unless (streq("1.0", REV(sc, d))) {
 			fprintf(stderr, "sccs_getInit: version only on 1.0\n");
 		} else {
-			int	vers = atoi(&buf[3]);
+			int	vers = atoi((const u8 *)&buf[3]);
 
 			if (sc->version < vers) sc->version = vers;
 		}
@@ -14368,7 +14368,7 @@ out:
 		/*
 		 * if symlink, check sum the symlink path
 		 */
-		for (t = SYMLINK(s, n); *t; t++) s->dsum += *t;
+		for (t = (u8 *)SYMLINK(s, n); *t; t++) s->dsum += *t;
 	}
 	if (end(s, n, flags, added, deleted, unchanged)) {
 		sccs_abortWrite(s);
@@ -15430,7 +15430,7 @@ kw2val(FILE *out, char *kw, int len, sccs *s, ser_t d)
 		char	html_ch[20];
 		unsigned char *p;
 
-		unless (p = COMMENTS(s, d)) return (nullVal);
+		unless (p = (unsigned char *)COMMENTS(s, d)) return (nullVal);
 		for (; *p; p++) {
 			switch (*p) {
 			    case '\n': fs("<br>\n"); break;
@@ -16889,7 +16889,7 @@ err:		fprintf(stderr,
 	}
 	if (FLAG('e')) {
 		unused = 0;
-		s->encoding_in |= atoi(&buf[4]) | E_ALWAYS;
+		s->encoding_in |= atoi((const u8 *)&buf[4]) | E_ALWAYS;
 		unless (buf = fgetline(in)) goto err;
 		line++;
 	}
@@ -16911,7 +16911,7 @@ err:		fprintf(stderr,
 	}
 	if (strneq(buf, "V ", 2)) {
 		unused = 0;
-		s->version = atoi(&buf[2]);
+		s->version = atoi((const u8 *)&buf[2]);
 		unless (buf = fgetline(in)) goto err;
 		line++;
 	}
@@ -17354,7 +17354,7 @@ sccs_istagkey(char *key)
 
 	strcpy(buf, key);
 	explodeKey(buf, parts);
-	unless (parts[4] && atoi(parts[4])) return (1);
+	unless (parts[4] && atoi((const u8 *)parts[4])) return (1);
 	return (0);
 }
 
@@ -17946,14 +17946,14 @@ out:		if (f) fclose(f);
 	while (fnext(buf, f)) {
 		if (buf[0] == '#') {
 			if (strneq(buf, "#$sum$ ", 7)) {
-				if (atoi(&buf[7]) == sum) {
+				if (atoi((const u8 *)&buf[7]) == sum) {
 					idcache = 2;	/* OK */
 					break;		/* done */
 				}
 				if (first) {
 					fprintf(stderr,
 					    "Bad idcache chksum %u:%u, ",
-					    atoi(&buf[7]), sum);
+					    atoi((const u8 *)&buf[7]), sum);
 					quiet = 0;
 					goto recache;
 				}
@@ -17964,7 +17964,7 @@ out:		if (f) fclose(f);
 		if (idcache) {
 			u8	*u;
 
-			for (u = buf; *u; sum += *u++);
+			for (u = (u8 *)buf; *u; sum += *u++);
 		}
 		if (chop(buf) != '\n') {
 			if (first && idcache) {
@@ -18229,7 +18229,7 @@ stripDeltas(sccs *s, ser_t *remap)
 		ser = atoi((const u8 *)&buf[3]);
 		d = (remap && ser) ? remap[ser] : ser;
 		unless (!d || (FLAGS(s, d) & D_SET)) {
-			fputbumpserial(s, buf, d - ser);
+			fputbumpserial(s, (u8 *)buf, d - ser);
 			fputc('\n', out);
 		}
 		state = changestate(state, buf[1], ser);
