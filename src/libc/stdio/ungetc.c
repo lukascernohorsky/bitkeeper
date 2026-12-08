@@ -56,8 +56,7 @@ static int __submore(FILE *);
  * are all at the end (stack-style).
  */
 static int
-__submore(fp)
-	FILE *fp;
+__submore(FILE *fp)
 {
 	int i;
 	unsigned char *p;
@@ -91,9 +90,7 @@ __submore(fp)
 }
 
 int
-ungetc(c, fp)
-	int c;
-	FILE *fp;
+ungetc(int c, FILE *fp)
 {
 
 	assert(fp != NULL);
