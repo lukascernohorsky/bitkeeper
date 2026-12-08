@@ -48,10 +48,7 @@ __RCSID("$NetBSD: vsprintf.c,v 1.14 2005/02/09 21:35:47 kleink Exp $");
 #include "local.h"
 
 int
-vsprintf(str, fmt, ap)
-	char *str;
-	const char *fmt;
-	va_list ap;
+vsprintf(char *str, const char *fmt, va_list ap)
 {
 	int ret;
 	FILE f;
