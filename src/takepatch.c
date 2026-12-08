@@ -899,7 +899,6 @@ applyCsetPatch(sccs *s, int *nfound, int newFile)
 	ser_t	d = 0;
 	ser_t	top;
 	ser_t	remote_tagtip = 0;
-	int	n = 0;
 	int	j;
 	int	psize = *nfound;
 	int	confThisFile;
@@ -964,7 +963,6 @@ applyCsetPatch(sccs *s, int *nfound, int newFile)
 	cweave_init(s, psize);
 	*nfound = 0;
 	while (p) {
-		n++;
 		if (opts->echo>9) {
 			fprintf(stderr, "PID: %s\nME:  %s\n",
 			    p->pid ? p->pid : "none", p->me);
