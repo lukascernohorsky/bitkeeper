@@ -47,9 +47,7 @@ __RCSID("$NetBSD: setbuf.c,v 1.8 2003/01/18 11:29:57 thorpej Exp $");
 #include "local.h"
 
 void
-setbuf(fp, buf)
-	FILE *fp;
-	char *buf;
+setbuf(FILE *fp, char *buf)
 {
 
 	assert(fp != NULL);
