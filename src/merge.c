@@ -129,9 +129,9 @@ do_setmerge(char *files[3])
 			chomp(buf);
 
 			/* XXX p = hash_fetchAlloc(db, buf, 0, 1) */
-			unless (p = mdbm_fetch_str(db, buf)) {
+			unless (p = (u8 *)mdbm_fetch_str(db, buf)) {
 				mdbm_store_str(db, buf, "", MDBM_INSERT);
-				p = mdbm_fetch_str(db, buf);
+				p = (u8 *)mdbm_fetch_str(db, buf);
 				assert(p && (p[0] == 0));
 			}
 			*p |= (1<<i);
