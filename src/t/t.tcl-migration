@@ -8,6 +8,33 @@ grep -Fq 'magickey[3] = {' "$HERE/generated" || fail
 grep -q '0x61, 0x62, 0x63' "$HERE/generated" || fail
 echo OK
 
+echo $N Preserve arbitrary bytes in generated C keys ...............$NL
+printf '\000\200\377\r\n' > "$HERE/binary-key"
+bk tclsh "$BK_SRC/key2code.tcl" "$HERE/binary-key" > "$HERE/generated-binary" || fail
+grep -Fq 'magickey[5] = {' "$HERE/generated-binary" || fail
+grep -Fq '0x00, 0x80, 0xff, 0x0d, 0x0a' "$HERE/generated-binary" || fail
+echo OK
+
+if [ X$PLATFORM != XWIN32 ]; then
+echo $N Regenerate read-only filesystem layer sources .............$NL
+mkdir "$HERE/fslayer" || fail
+cp "$BK_SRC/libc/fslayer/gen_fslayer.tcl" "$HERE/fslayer/" || fail
+(
+    cd "$HERE/fslayer" || exit 1
+    bk tclsh gen_fslayer.tcl || exit 1
+    bk tclsh gen_fslayer.tcl || exit 1
+    bk tclsh <<'EOF'
+foreach path [concat {fslayer.h fslayer.makefile} [glob fslayer_*_stub.c]] {
+    file stat $path st
+    if {($st(mode) & 0o7777) != 0o444} {
+        error "unexpected permissions on $path: [format %o $st(mode)]"
+    }
+}
+EOF
+) > "$HERE/fslayer.log" 2>&1 || fail -f "$HERE/fslayer.log"
+echo OK
+fi
+
 echo $N Escape angle brackets in generated HTML ...................$NL
 printf '=head1 Example\n\na < b and b > c\n\nx << 2\n' > "$HERE/example"
 bk tclsh "$BK_ROOT/doc/bin/pod2html.tcl" "$HERE/example" > "$HERE/example.html" || fail
