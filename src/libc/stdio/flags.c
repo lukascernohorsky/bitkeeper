@@ -54,9 +54,7 @@ __RCSID("$NetBSD: flags.c,v 1.13 2003/01/18 11:29:52 thorpej Exp $");
  * Return 0 on error.
  */
 int
-__sflags(mode, optr)
-	const char *mode;
-	int *optr;
+__sflags(const char *mode, int *optr)
 {
 	int ret, m, o;
 
