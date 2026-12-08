@@ -54,8 +54,7 @@ extern rwlock_t __sfp_lock;
 static int lflush(FILE *);
 
 static int
-lflush(fp)
-	FILE *fp;
+lflush(FILE *fp)
 {
 
 	assert(fp != NULL);
@@ -70,8 +69,7 @@ lflush(fp)
  * Return EOF on eof or error, 0 otherwise.
  */
 int
-__srefill(fp)
-	FILE *fp;
+__srefill(FILE *fp)
 {
 
 	assert(fp != NULL);
