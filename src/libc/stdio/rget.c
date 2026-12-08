@@ -52,8 +52,7 @@ __RCSID("$NetBSD: rget.c,v 1.11 2003/01/18 11:29:57 thorpej Exp $");
  * in the newly-filled buffer.
  */
 int
-__srget(fp)
-	FILE *fp;
+__srget(FILE *fp)
 {
 
 	assert(fp != NULL);
