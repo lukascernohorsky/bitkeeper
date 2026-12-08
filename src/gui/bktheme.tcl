@@ -134,6 +134,10 @@ namespace eval ttk::theme::bk {
 	ttk::style configure TProgressbar -background #437BCC \
             -darkcolor #546F98 -lightcolor #467ED7
 
-	ttk::style configure Sash -sashthickness 6 -gripcount 10
+	if {[package vcompare [package provide Tk] 9.0] >= 0} {
+	    ttk::style configure Sash -sashthickness 6 -gripsize 10
+	} else {
+	    ttk::style configure Sash -sashthickness 6 -gripcount 10
+	}
     }
 }
