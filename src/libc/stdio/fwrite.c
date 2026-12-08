@@ -52,10 +52,7 @@ __RCSID("$NetBSD: fwrite.c,v 1.15 2003/08/07 16:43:26 agc Exp $");
  * Return the number of whole objects written.
  */
 size_t
-fwrite(buf, size, count, fp)
-	const void *buf;
-	size_t size, count;
-	FILE *fp;
+fwrite(const void *buf, size_t size, size_t count, FILE *fp)
 {
 	size_t n;
 	struct __suio uio;
