@@ -47,9 +47,7 @@ __RCSID("$NetBSD: fputc.c,v 1.11 2003/07/18 21:52:17 nathanw Exp $");
 #include "local.h"
 
 int
-fputc(c, fp)
-	int c;
-	FILE *fp;
+fputc(int c, FILE *fp)
 {
 	int r;
 
