@@ -550,11 +550,6 @@ proc write_cmd_c {entries use_sizet use_gperf gperf} {
             puts $c "    { \"$name\", $type, $fcn, $alias_val, $remote },"
         }
         puts $c "};\n"
-        puts $c "static unsigned int cmd_hash(const char *str, size_t len) {"
-        puts $c "    unsigned int h = 0;"
-        puts $c "    for (size_t i = 0; i < len; i++) h = (h * 33) + (unsigned char)str\[i];"
-        puts $c "    return h;"
-        puts $c "}\n"
         set len_type [expr {$use_sizet ? {size_t} : {unsigned int}}]
         puts $c "CMD *cmd_lookup(const char *str, $len_type len) {"
         puts $c "    size_t n = sizeof(cmd_table)/sizeof(cmd_table\[0]);"
