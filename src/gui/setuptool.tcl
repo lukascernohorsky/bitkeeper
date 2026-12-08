@@ -368,24 +368,23 @@ proc widgets {} \
 
 	. stepconfigure RepoInfo -body {
 
-		global wizData options readonly widgets
 
 		$this configure -defaultbutton next
 
 		set w [$this info workarea]
-		set widgets(RepoInfo) $w
+		set ::widgets(RepoInfo) $w
 
-		trace add variable wizData(repository) write {validate repoInfo}
+		trace add variable ::wizData(repository) write {validate repoInfo}
 
 		ttk::label $w.repoPathLabel -text "Repository Path:"
 		ttk::label $w.descLabel     -text "Repository description:"
 		ttk::label $w.emailLabel    -text "Contact email address:"
 		ttk::entry $w.repoPathEntry \
-		    -textvariable wizData(repository)
+		    -textvariable ::wizData(repository)
 		ttk::entry $w.descEntry     \
-		    -textvariable wizData(description)
+		    -textvariable ::wizData(description)
 		ttk::entry $w.emailEntry    \
-		    -textvariable wizData(email)
+		    -textvariable ::wizData(email)
 		ttk::button $w.moreInfoRepoInfo \
 		    -text "More info" \
 		    -command [list moreInfo repoinfo "CONTACT INFORMATION"]
@@ -414,7 +413,7 @@ proc widgets {} \
 		grid rowconfigure    $w 3 -weight 0
 		grid rowconfigure    $w 4 -weight 1
 
-		if {[info exists readonly(repository)]} {
+		if {[info exists ::readonly(repository)]} {
 			$w.repoPathEntry configure -state disabled
 			after idle [list focusEntry $w.descEntry]
 		} else {
@@ -433,16 +432,15 @@ proc widgets {} \
 	    -description [wrap [getmsg setuptool_step_CheckoutMode]]
 
 	. stepconfigure CheckoutMode -body {
-		global widgets
 
 		set w [$this info workarea]
-		set widgets(CheckoutMode) $w
+		set ::widgets(CheckoutMode) $w
 
 		$this configure -defaultbutton next
 
 		ttk::label $w.checkoutLabel -text "Checkout Mode:"
 		ttk::combobox $w.checkoutOptionMenu -state readonly -width 10 \
-		    -textvariable wizData(checkout) -values {none get edit}
+		    -textvariable ::wizData(checkout) -values {none get edit}
 		ttk::button $w.checkoutMoreInfo \
 		    -text "More info" \
 		    -command [list moreInfo checkout "CHECKOUT MODE"]
@@ -462,16 +460,15 @@ proc widgets {} \
 	    -description [wrap [getmsg setuptool_step_Clock_Skew]]
 
 	. stepconfigure Clock_Skew -body {
-		global widgets
 
 		set w [$this info workarea]
-		set widgets(Clock_Skew) $w
+		set ::widgets(Clock_Skew) $w
 
 		$this configure -defaultbutton next
 
 		ttk::label $w.clock_skewLabel -text "Timestamp Database:"
 		ttk::combobox $w.clock_skewOptionMenu -state readonly -width 5 \
-		    -textvariable wizData(clock_skew) -values {on off}
+		    -textvariable ::wizData(clock_skew) -values {on off}
 		ttk::button $w.clock_skewMoreInfo \
 		    -text "More info" \
 		    -command [list moreInfo clock_skew CLOCK]
@@ -491,16 +488,15 @@ proc widgets {} \
 	    -description [wrap [getmsg setuptool_step_Partial_Check]]
 
 	. stepconfigure Partial_Check -body {
-		global widgets
 
 		set w [$this info workarea]
-		set widgets(Partial_Check) $w
+		set ::widgets(Partial_Check) $w
 
 		$this configure -defaultbutton next
 
 		ttk::label $w.partial_checkLabel -text "Partial Check:"
 		ttk::combobox $w.partial_checkOptionMenu -state readonly \
-		    -width 5 -textvariable wizData(partial_check) \
+		    -width 5 -textvariable ::wizData(partial_check) \
 		    -values {on off}
 		ttk::button $w.partial_checkMoreInfo \
 		    -text "More info" \
@@ -524,13 +520,12 @@ proc widgets {} \
 	    -description [wrap [getmsg setuptool_step_Finish]]
 
 	. stepconfigure Finish -body {
-		global wizData widgets
 
 		$this configure -defaultbutton finish
 		$this buttonconfigure finish -text Finish
 
 		set w [$this info workarea]
-		set widgets(Finish) $w
+		set ::widgets(Finish) $w
 		text $w.text
 		ttk::scrollbar $w.vsb -command [list $w.text yview]
 		$w.text configure -yscrollcommand [list $w.vsb set]
@@ -538,7 +533,7 @@ proc widgets {} \
 		    "Keep this window open after creating the repository" \
 		    -onvalue 0 \
 		    -offvalue 1 \
-		    -variable wizData(closeOnCreate)
+		    -variable ::wizData(closeOnCreate)
 		frame $w.sep -height 2 -borderwidth 0
 
 		grid $w.text          -row 0 -column 0 -sticky nsew
@@ -557,7 +552,7 @@ proc widgets {} \
 		# createConfigData doesn't include the repository name
 		# (path, whatever). So to give the user some piece of
 		# mind we'll manually insert it. 
-		$w.text insert end "repository: $wizData(repository)\n"
+		$w.text insert end "repository: $::wizData(repository)\n"
 		$w.text insert end [createConfigData]
 		$w.text configure -state disabled
 	}
