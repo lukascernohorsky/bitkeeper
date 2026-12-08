@@ -48,10 +48,7 @@ __RCSID("$NetBSD: fread.c,v 1.15 2003/01/18 11:29:53 thorpej Exp $");
 #include "local.h"
 
 size_t
-fread(buf, size, count, fp)
-	void *buf;
-	size_t size, count;
-	FILE *fp;
+fread(void *buf, size_t size, size_t count, FILE *fp)
 {
 	size_t resid;
 	unsigned char *p;
