@@ -47,8 +47,7 @@ __RCSID("$NetBSD: fgetc.c,v 1.10 2003/07/18 21:52:17 nathanw Exp $");
 #include "local.h"
 
 int
-fgetc(fp)
-	FILE *fp;
+fgetc(FILE *fp)
 {
 	int r;
 
