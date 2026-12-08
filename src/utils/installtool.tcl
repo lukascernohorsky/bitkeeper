@@ -235,6 +235,10 @@ proc findOldInstall {} \
 # slashes on windows)
 proc normalize {dir} \
 {
+	if {[package vcompare [info patchlevel] 9.0] >= 0 &&
+	    [string index $dir 0] eq "~"} {
+		set dir [file tildeexpand $dir]
+	}
 	return [file nativename [file normalize $dir]]
 }
 
@@ -243,7 +247,16 @@ proc homedir {} \
 	if {[info exists ::env(HOME)]} {
 		return $::env(HOME)
 	} else {
-		return [normalize ~]
+		if {$::tcl_platform(platform) eq "windows" &&
+		    [info exists ::env(USERPROFILE)]} {
+			return [normalize $::env(USERPROFILE)]
+		}
+		# Bare ~ and file home both require HOME. Look up the user
+		# explicitly when that environment variable is absent.
+		if {[package vcompare [info patchlevel] 9.0] >= 0} {
+			return [normalize [file home $::tcl_platform(user)]]
+		}
+		return [normalize ~$::tcl_platform(user)]
 	}
 }
 
@@ -329,7 +342,6 @@ proc widgets {} \
 	. add step Welcome \
 	    -title "Welcome" \
 	    -body {
-		    global tcl_platform
 
 		    # this needs to be dynamic since part of the string
 		    # depends on a variable
@@ -338,7 +350,7 @@ proc widgets {} \
 				 %B $::runtime(symlinkDir)\
 				]
 
-		    set p $tcl_platform(platform)
+		    set p $::tcl_platform(platform)
 		    if {$::runtime(installed)} { set p "installed" }
 		    set d [string map $map $::strings(Welcome.$p)]
 		    $this stepconfigure Welcome -description [unwrap $d]
@@ -348,11 +360,10 @@ proc widgets {} \
 	. add step PickPlace -title "Install Directory" 
 
 	. stepconfigure PickPlace -body {
-		global widgets tcl_platform
 
 		set w [$this info workarea]
 
-		set p $tcl_platform(platform)
+		set p $::tcl_platform(platform)
 		$this stepconfigure PickPlace \
 		    -description [unwrap $::strings(PickPlace.$p)]
 		if {![info exists ::runtime(destinationRB)]} {
@@ -413,7 +424,7 @@ proc widgets {} \
 				    if {$id eq "root"} {
 					    set f "/"
 				    } else {
-					    set f ~
+					    set f [homedir]
 				    }
 			    }
 				    
@@ -424,13 +435,13 @@ proc widgets {} \
 				    setDestination $tmp
 			    }
 		    }
-		ttk::entry $widgets(destinationEntry) \
+		ttk::entry $::widgets(destinationEntry) \
 		    -state normal \
 		    -textvariable ::runtime(destination)
 
-		bind $widgets(destinationEntry) <Any-KeyPress> {
+		bind $::widgets(destinationEntry) <Any-KeyPress> {
 			set ::runtime(destinationRB) ""
-			$widgets(dirStatus) configure -text ""
+			$::widgets(dirStatus) configure -text ""
 			. configure -state normal
 		}
 
@@ -463,10 +474,10 @@ proc widgets {} \
 		    set w [$this info workarea]
 		    set bk [file join $::runtime(destination)/bk]
 
-		    if {$runtime(hasWinAdminPrivs)} {
+		    if {$::runtime(hasWinAdminPrivs)} {
 			    $this stepconfigure InstallDLLs \
 				-description [unwrap $::strings(InstallDLLs)]
-			    if {$runtime(shellxCheckbutton)} {
+			    if {$::runtime(shellxCheckbutton)} {
 				    ttk::checkbutton $w.shellx-local \
 					-text "Enable Windows Explorer\
 					    integration (local drives only)" \
@@ -483,7 +494,7 @@ proc widgets {} \
 			    ttk::frame $w.spacer1 -height 8
 			    pack $w.spacer1 -side top -fill x
 #			    pack $w.bkscc -side top -fill x -anchor w
-			    if {$runtime(shellxCheckbutton)} {
+			    if {$::runtime(shellxCheckbutton)} {
 				    pack $w.shellx-local -side top -fill x \
 					-anchor w
 				    after idle [list focus $w.shellx-local]
@@ -585,9 +596,9 @@ proc widgets {} \
 
 		    # symlinkDir == "" on Windows so this is always false
 		    if {[file writable $::runtime(symlinkDir)]} {
-			    set runtime(doSymlinks) 1
+			    set ::runtime(doSymlinks) 1
 		    } else {
-			    set runtime(doSymlinks) 0
+			    set ::runtime(doSymlinks) 0
 			    if {$::tcl_platform(platform) ne "windows"} {
 				    set w [$this info workarea]
 				    set d [string map $map $::strings(NoSymlinks)]
@@ -641,13 +652,12 @@ proc widgets {} \
 	    }
 
 	. stepconfigure Summary -body {
-		global	fixedFont
 
 		set w [$this info workarea]
 
 		set ::widgets(log) $w.log
 		text $w.log \
-		    -font $fixedFont \
+		    -font $::fixedFont \
 		    -wrap none \
 		    -yscrollcommand [list $w.vsb set] \
 		    -xscrollcommand [list $w.hsb set] \
@@ -742,7 +752,7 @@ proc widgets {} \
 
 				if {[file exists $::runtime(destination)]} {
 					set result [validateDestination]
-					$widgets(dirStatus) configure \
+					$::widgets(dirStatus) configure \
 					    -text $result \
 					    -foreground red
 					if {$result ne ""} {
