@@ -364,6 +364,8 @@ proc ::tooltip::menuMotion {w} {
         # Menu events come from a funny path, map to the real path.
         set m [string map {"#" "."} [winfo name $w]]
 	set cur [$w index active]
+	# Tk 8.6 returns "none", while Tk 9 returns an empty string.
+	if {$cur eq ""} { set cur none }
 
 	# The next two lines (all uses of LAST) are necessary until the
 	# <<MenuSelect>> event is properly coded for Unix/(Windows)?
@@ -372,6 +374,7 @@ proc ::tooltip::menuMotion {w} {
 	# a little inlining - this is :hide
 	after cancel $G(AFTERID)
 	catch {wm withdraw $G(TOPLEVEL)}
+	if {$cur eq "none"} { return }
 	if {[info exists tooltip($m,$cur)] || \
 		(![catch {$w entrycget $cur -label} cur] && \
 		[info exists tooltip($m,$cur)])} {
