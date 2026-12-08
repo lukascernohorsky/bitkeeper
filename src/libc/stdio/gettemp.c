@@ -63,10 +63,7 @@ __RCSID("$NetBSD: gettemp.c,v 1.12 2003/10/27 00:12:42 lukem Exp $");
 #endif
 
 int
-GETTEMP(path, doopen, domkdir)
-	char *path;
-	int *doopen;
-	int domkdir;
+GETTEMP(char *path, int *doopen, int domkdir)
 {
 	char *start, *trv;
 	struct stat sbuf;
