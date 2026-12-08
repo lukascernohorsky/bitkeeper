@@ -73,7 +73,7 @@ hash	*hash_new(int type, ...);
 int	hash_free(hash *h);
 
 /* Create a new file-based hash (see hash.c) */
-hash	*hash_open(int type, char *file, int flags, mode_t mode, ...);
+hash	*hash_open(int type, char *file, int flags, unsigned int mode, ...);
 int	hash_close(hash *h);
 
 /*
