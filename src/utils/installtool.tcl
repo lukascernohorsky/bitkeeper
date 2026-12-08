@@ -243,6 +243,10 @@ proc homedir {} \
 	if {[info exists ::env(HOME)]} {
 		return $::env(HOME)
 	} else {
+		# Tcl 9 no longer expands a leading tilde in file paths.
+		if {[package vcompare [info patchlevel] 9.0] >= 0} {
+			return [normalize [file home]]
+		}
 		return [normalize ~]
 	}
 }
