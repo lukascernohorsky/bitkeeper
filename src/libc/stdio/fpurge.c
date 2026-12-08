@@ -53,8 +53,7 @@ __RCSID("$NetBSD: fpurge.c,v 1.12 2003/01/18 11:29:52 thorpej Exp $");
  * given FILE's buffer empty.
  */
 int
-fpurge(fp)
-	FILE *fp;
+fpurge(FILE *fp)
 {
 
 	assert(fp != NULL);
