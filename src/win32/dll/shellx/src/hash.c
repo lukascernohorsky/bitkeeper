@@ -63,7 +63,7 @@ hash_new(int type, ...)
  *   wrapmdbm_open
  */
 hash *
-hash_open(int type, char *file, int flags, mode_t mode, ...)
+hash_open(int type, char *file, int flags, unsigned int mode, ...)
 {
 	hash	*ret;
 	va_list	ap;
