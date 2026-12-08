@@ -52,11 +52,7 @@ __RCSID("$NetBSD: setvbuf.c,v 1.16 2003/01/18 11:29:57 thorpej Exp $");
  * a buffer.
  */
 int
-setvbuf(fp, buf, mode, size)
-	FILE *fp;
-	char *buf;
-	int mode;
-	size_t size;
+setvbuf(FILE *fp, char *buf, int mode, size_t size)
 {
 	int ret, flags;
 	size_t iosize;
