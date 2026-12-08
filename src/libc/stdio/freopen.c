@@ -59,9 +59,7 @@ __RCSID("$NetBSD: freopen.c,v 1.13 2003/01/18 11:29:53 thorpej Exp $");
  * all possible, no matter what.
  */
 FILE *
-freopen(file, mode, fp)
-	const char *file, *mode;
-	FILE *fp;
+freopen(const char *file, const char *mode, FILE *fp)
 {
 	int f;
 	int flags, isopen, oflags, sverrno, wantfd;
