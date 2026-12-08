@@ -724,10 +724,10 @@ private	sum_t
 dodiff(sccs *s, u32 rkoff, u32 loff, u32 roff)
 {
 	sum_t	sum = 0;
-	u8	*p;
-	u8	*root_key = HEAP(s, rkoff);
-	u8	*left =  loff ? HEAP(s, loff) : 0;
-	u8	*right =  roff ? HEAP(s, roff) : 0;
+	const u8 *p;
+	const u8 *root_key = (const u8 *)HEAP(s, rkoff);
+	const u8 *left = loff ? (const u8 *)HEAP(s, loff) : 0;
+	const u8 *right = roff ? (const u8 *)HEAP(s, roff) : 0;
 
 	p = right;
 	while (*p) sum += *p++;
