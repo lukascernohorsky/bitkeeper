@@ -1252,7 +1252,6 @@ mdbm_sethash(MDBM *db, int number)
 static void addPageMapEntry(MDBM *db, mpage_t *pg_ent)
 {
 	mpage_t *s;
-	int depth;
 
 	/* caller is responsible to zero out pg_ent->next */
 	s = db->page_map[pg_ent->pageno % db->pmapSize];
@@ -1260,7 +1259,7 @@ static void addPageMapEntry(MDBM *db, mpage_t *pg_ent)
 		db->page_map[pg_ent->pageno % db->pmapSize] = pg_ent;
 		return;
 	}
-	for (depth = 1; s->next; depth++,  s = s->next);
+	while (s->next) s = s->next;
 	s->next = pg_ent;
 }
 
