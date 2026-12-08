@@ -131,7 +131,7 @@ remote_cmd(char **av, char *url, FILE *in, FILE *out, FILE *err,
 	int	bytes;
 	char	*u = 0;
 	char	*p, *tmpf;
-	u8	*line;
+	char	*line;
 	FILE	*zin = 0;
 	char	buf[BSIZE];	/* must match bkd_misc.c:cmd_bk()/buf */
 
