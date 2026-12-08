@@ -1355,9 +1355,9 @@ data(opts *op, char *line, FILE *f, int want_sha1)
 	if (want_sha1) {
 		idx = register_hash(&sha1_desc);
 		hash_descriptor[idx].init(&md);
-		sprintf(buf, "blob %zd", len);
+		sprintf((char *)buf, "blob %zu", len);
 		/* we _want_ the trailing NULL */
-		hash_descriptor[idx].process(&md, buf, strlen(buf)+1);
+		hash_descriptor[idx].process(&md, buf, strlen((char *)buf)+1);
 	}
 	/*
 	 * Read data and compute sha1
