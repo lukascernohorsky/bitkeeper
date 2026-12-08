@@ -52,9 +52,7 @@ __RCSID("$NetBSD: wbuf.c,v 1.12 2003/01/18 11:30:00 thorpej Exp $");
  * or if c=='\n' and the file is line buffered.
  */
 int
-__swbuf(c, fp)
-	int c;
-	FILE *fp;
+__swbuf(int c, FILE *fp)
 {
 	int n;
 
