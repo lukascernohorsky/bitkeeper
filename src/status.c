@@ -22,7 +22,6 @@ int
 status_main(int ac, char **av)
 {
 	int	i, c;
-	int	verbose = 0;
 	int	isnest;
 	nested	*n;
 	comp	*cp;
@@ -45,7 +44,7 @@ status_main(int ac, char **av)
 	putenv("PAGER=cat");
 	while ((c = getopt(ac, av, "v", lopts)) != -1) {
 		switch (c) {
-		    case 'v': verbose++; break;			/* doc 2.0 */
+		    case 'v': break;			/* accepted for compatibility */
 		    default: bk_badArg(c, av);
 		}
 	}
