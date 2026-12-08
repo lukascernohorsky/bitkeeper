@@ -83,7 +83,7 @@ set outputs [list fslayer.h fslayer.makefile]
 foreach f $fcns {lappend outputs [format "fslayer_%s_stub.c" $f]}
 foreach fname $outputs {
     if {[file exists $fname]} {
-        catch {file attributes $fname -permissions 0644}
+        catch {file attributes $fname -permissions [expr {0o644}]}
     }
 }
 
@@ -101,7 +101,7 @@ foreach f $fcns {
     puts $h [format "%s\tfslayer_%s(%s);" $data($f,RET) $f $data($f,ARGS)]
 }
 close $h
-file attributes fslayer.h -permissions 0444
+file attributes fslayer.h -permissions [expr {0o444}]
 
 # Generate stub sources
 foreach f $fcns {
@@ -119,7 +119,7 @@ foreach f $fcns {
     puts $s [format "\treturn (%s(%s));" $f $data($f,ANAMES)]
     puts $s "}"
     close $s
-    file attributes $fname -permissions 0444
+    file attributes $fname -permissions [expr {0o444}]
 }
 
 # Generate makefile fragment
@@ -135,4 +135,4 @@ puts $m "JUNK += fslayer/fslayer.h fslayer/fslayer.makefile \\\n\t[join [lmap f 
 puts $m ""
 puts $m "fslayer: \$(FSLAYER_OBJS)"
 close $m
-file attributes fslayer.makefile -permissions 0444
+file attributes fslayer.makefile -permissions [expr {0o444}]
