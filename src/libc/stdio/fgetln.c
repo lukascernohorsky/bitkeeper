@@ -54,9 +54,7 @@ __RCSID("$NetBSD: fgetln.c,v 1.13 2004/04/21 00:01:57 christos Exp $");
  * it if they wish.  Thus, we set __SMOD in case the caller does.
  */
 char *
-fgetln(fp, lenp)
-	FILE *fp;
-	size_t *lenp;
+fgetln(FILE *fp, size_t *lenp)
 {
 	char *cp;
 
