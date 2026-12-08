@@ -64,16 +64,10 @@ foreach pair $keywords {
 }
 puts $c "};\n"
 set len_type [expr {$use_sizet ? "size_t" : "unsigned int"}]
-set hash_line [format {    for (%s i = 0; i < len; i++) h = (h * 33) + (unsigned char)str[i];} $len_type]
 set size_line [format {    size_t n = sizeof(kw_table)/sizeof(kw_table[%s]);} 0]
 set loop_line "    for (size_t i = 0; i < n; i++) {"
 set cmp_line [format {        if (strlen(kw_table[%s].name) == len && !memcmp(kw_table[%s].name, str, len)) return &kw_table[%s];} i i i]
 
-puts $c [format "static unsigned int kw2val_hash(const char *str, %s len) {" $len_type]
-puts $c "    unsigned int h = 0;"
-puts $c $hash_line
-puts $c "    return h;"
-puts $c "}\n"
 puts $c [format "struct kwval *kw2val_lookup(const char *str, %s len) {" $len_type]
 puts $c $size_line
 puts $c $loop_line
