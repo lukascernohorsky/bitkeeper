@@ -52,8 +52,7 @@ __RCSID("$NetBSD: remove.c,v 1.12 1999/09/20 04:39:32 lukem Exp $");
 #include <unistd.h>
 
 int
-remove(file)
-	const char *file;
+remove(const char *file)
 {
 	struct stat sb;
 
