@@ -29,7 +29,7 @@ private	struct {
 	u32	debug:1;		/* -d */
 	u32	product:1;		/* set in nested product */
 	int	n;			/* # of comps, including product */
-	u32	inBytes, outBytes;	/* stats */
+	int	inBytes, outBytes;	/* stats */
 	u64	bpsz;			/* size of BAM data */
 	ser_t	d;			/* -r tip delta to push */
 	char	*rev;			/* -r */
@@ -577,9 +577,9 @@ push_part1(remote *r, char rev_list[MAXPATH], char **envVar)
 	int	fd, ret;
 	char	*p;
 	char	*url = 0;
-	u32	lcsets = 0;		/* local csets */
-	u32	rcsets = 0;		/* remote csets */
-	u32	rtags = 0;		/* remote tags */
+	int	lcsets = 0;		/* local csets */
+	int	rcsets = 0;		/* remote csets */
+	int	rtags = 0;		/* remote tags */
 	u32	pkflags = SK_LKEY;
 	char	buf[MAXPATH];
 
@@ -1064,7 +1064,7 @@ genpatch(FILE *wf, char *rev_list, int gzip, int isLocal)
 	    &(opts.inBytes), &(opts.outBytes), 0);
 	close(rfd);
 	waitpid(pid, &status, 0);
-	return (opts.outBytes);
+	return ((u32)opts.outBytes);
 }
 
 private void
@@ -1181,7 +1181,7 @@ send_patch_msg(remote *r, char rev_list[], char **envVar)
 u32
 send_BAM_sfio(FILE *wf, char *bp_keys, u64 bpsz, int gzip, int quiet, int verbose)
 {
-	u32	n;
+	int	n;
 	int	fd0, fd, rfd, status;
 	pid_t	pid;
 	char	*sfio[10] = {"bk", "sfio", "-oB", 0, "-", 0};
@@ -1215,7 +1215,7 @@ send_BAM_sfio(FILE *wf, char *bp_keys, u64 bpsz, int gzip, int quiet, int verbos
 	close(rfd);
 	waitpid(pid, &status, 0);
 	assert(status == 0);
-	return (n);
+	return ((u32)n);
 }
 
 private int
