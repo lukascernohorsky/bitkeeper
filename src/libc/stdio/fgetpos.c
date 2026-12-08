@@ -45,9 +45,7 @@ __RCSID("$NetBSD: fgetpos.c,v 1.10 2000/07/08 13:51:27 kleink Exp $");
 #include <stdio.h>
 
 int
-fgetpos(fp, pos)
-	FILE *fp;
-	fpos_t *pos;
+fgetpos(FILE *fp, fpos_t *pos)
 {
 	assert(fp != NULL);
 	assert(pos != NULL);
