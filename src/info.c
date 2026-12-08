@@ -95,7 +95,12 @@ private	void	version(hash *db, FILE *fout);
 int
 info_server_main(int ac, char **av)
 {
-	int	c, len;
+	int	c;
+#ifdef WIN32
+	int	len;
+#else
+	socklen_t len;
+#endif
 	int	nreqs = 0, rc = 1, sock = -1, tcpsock = -1, udpsock = -1;
 	int	keys_since_sync = 0;
 	int	port = 0;
