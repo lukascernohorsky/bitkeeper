@@ -1190,7 +1190,7 @@ cset(hash *state, sccs *sc, char *compKey, char *pkey, FILE *f, char *dspec)
 {
 	int	flags = PRS_FORCE; /* skip checks in sccs_prsdelta(), no D_SET*/
 	int	iflags = INIT_NOCKSUM;
-	int	n, cret, foundComps;
+	int	n, cret;
 	int	hasComps, hasIncComps, hasExcComps;
 	int	printProduct, printComponent;
 	char	*dkey;
@@ -1477,7 +1477,6 @@ cset(hash *state, sccs *sc, char *compKey, char *pkey, FILE *f, char *dspec)
 		 * and recursively call cset() with the new cset
 		 */
 		if (complist) sccs_sdelta(sc, e, key);
-		foundComps = 0;
 		EACH(complist) {
 			rkey = keys[p2int(complist[i])];
 			s = sccs_keyinitAndCache(sc->proj, rkey, iflags,
@@ -1491,7 +1490,6 @@ cset(hash *state, sccs *sc, char *compKey, char *pkey, FILE *f, char *dspec)
 			if (opts.excF && match_globs(key2path(dkey, 0, 0, 0),
 				opts.excF, 0)) continue;
 			cret = cset(state, s, dkey, key, f, dspec);
-			foundComps |= cret;
 			if (cret && fsave) {
 				/*
 				 * we generated output so flush the saved data
