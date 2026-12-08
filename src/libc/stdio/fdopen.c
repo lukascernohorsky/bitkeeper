@@ -53,9 +53,7 @@ __RCSID("$NetBSD: fdopen.c,v 1.13 2003/01/18 11:29:51 thorpej Exp $");
 #include "local.h"
 
 FILE *
-fdopen(fd, mode)
-	int fd;
-	const char *mode;
+fdopen(int fd, const char *mode)
 {
 	FILE *fp;
 	int flags, oflags, fdflags;
