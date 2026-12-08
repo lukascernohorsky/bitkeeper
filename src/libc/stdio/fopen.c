@@ -51,9 +51,7 @@ __RCSID("$NetBSD: fopen.c,v 1.11 2003/01/18 11:29:52 thorpej Exp $");
 #include "local.h"
 
 FILE *
-fopen(file, mode)
-	const char *file;
-	const char *mode;
+fopen(const char *file, const char *mode)
 {
 	FILE *fp;
 	int f;
