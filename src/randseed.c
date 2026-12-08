@@ -40,9 +40,9 @@ rand_setSeed(int setpid)
 {
 	u32     now = (u32)time(0);
 	u32	pid = setpid ? (u32)getpid() : 0;
-	long	outlen;
+	unsigned long outlen;
 	u8	buf[8 + SEEDLEN];
-	static u8 out[64]; /* static required for std putenv */
+	static char out[64]; /* static required for std putenv */
 	int	err;
 
 	assert((sizeof(now) + sizeof(pid)) == 8);
@@ -54,7 +54,7 @@ rand_setSeed(int setpid)
 
 	strcpy(out, "RANDSEED=");
 	outlen = sizeof(out) - strlen(out);
-	if ((err = base64_encode((const unsigned char *)buf, sizeof(buf), (unsigned char *)(out + strlen(out)), (unsigned long *)&outlen))
+	if ((err = base64_encode((const unsigned char *)buf, sizeof(buf), (unsigned char *)(out + strlen(out)), &outlen))
 	    != CRYPT_OK) {
 		fprintf(stderr, "rand_setSeed: %s\n", error_to_string(err));
 		exit(1);
@@ -71,9 +71,9 @@ rand_setSeed(int setpid)
 int
 rand_checkSeed(void)
 {
-	u8	*p;
+	char	*p;
 	int	i;
-	long	outlen;
+	unsigned long outlen;
 	u32	now;
 	u32	pid;
 	u8	buf[8 + SEEDLEN + 1];
@@ -81,7 +81,7 @@ rand_checkSeed(void)
 	assert((sizeof(now) + sizeof(pid)) == 8);
 	if (!(p = getenv("RANDSEED"))) return (-1);
 	outlen = sizeof(buf);
-	if (base64_decode((const unsigned char *)p, strlen(p), (unsigned char *)buf, (unsigned long *)&outlen) != CRYPT_OK) return (-2);
+	if (base64_decode((const unsigned char *)p, strlen(p), (unsigned char *)buf, &outlen) != CRYPT_OK) return (-2);
 	if (outlen != 8 + SEEDLEN) return (-3);
 	mangle(buf + 8, SEEDLEN, buf, 8);
 	memcpy(&now, buf, 4);
