@@ -39,10 +39,7 @@ __RCSID("$NetBSD: vasprintf.c,v 1.9 2003/01/18 11:29:59 thorpej Exp $");
 #include "local.h"
 
 int
-vasprintf(str, fmt, ap)
-	char **str;
-	const char *fmt;
-	va_list ap;
+vasprintf(char **str, const char *fmt, va_list ap)
 {
 	int ret;
 	FILE f;
