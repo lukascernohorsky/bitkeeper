@@ -50,8 +50,7 @@ __RCSID("$NetBSD: ftell.c,v 1.14 2003/01/18 11:29:54 thorpej Exp $");
  * ftell: return current offset.
  */
 long
-ftell(fp)
-	FILE *fp;
+ftell(FILE *fp)
 {
 	fpos_t pos;
 
