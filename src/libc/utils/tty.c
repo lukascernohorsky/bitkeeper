@@ -88,11 +88,7 @@ done(void)
 
 # include <unistd.h>
 
-# if defined(_AIX)
-#  include <termios.h>
-# else
-#  include <sys/termios.h>
-# endif
+# include <termios.h>
 
 # include <sys/ioctl.h>
 # include <fcntl.h>
