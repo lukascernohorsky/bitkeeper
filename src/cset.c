@@ -147,7 +147,6 @@ cset_main(int ac, char **av)
 {
 	int	flags = 0;
 	int	c, list = 0;
-	int	ignoreDeleted = 0;
 	int	show_comp = 0;
 	char	*cFile = 0;
 	int	rc = 1;
@@ -165,7 +164,7 @@ cset_main(int ac, char **av)
 	    (c = getopt(ac, av, "5BCd|DFfhi;lm|M;N;|qr|Ssvx;", lopts)) != -1){
 		switch (c) {
 		    case 'B': copts.doBAM = 1; break;
-		    case 'D': ignoreDeleted++; break;		/* undoc 2.0 */
+		    case 'D': break;			/* ignored, undoc 2.0 */
 		    case 'f': copts.force++; break;		/* undoc? 2.0 */
 		    case 'F': break; // ignored, old fastpatch
 		    case 'h': copts.historic++; break;		/* undoc? 2.0 */
