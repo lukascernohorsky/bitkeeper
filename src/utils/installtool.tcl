@@ -243,11 +243,16 @@ proc homedir {} \
 	if {[info exists ::env(HOME)]} {
 		return $::env(HOME)
 	} else {
-		# Tcl 9 no longer expands a leading tilde in file paths.
-		if {[package vcompare [info patchlevel] 9.0] >= 0} {
-			return [normalize [file home]]
+		if {$::tcl_platform(platform) eq "windows" &&
+		    [info exists ::env(USERPROFILE)]} {
+			return [normalize $::env(USERPROFILE)]
 		}
-		return [normalize ~]
+		# Bare ~ and file home both require HOME. Look up the user
+		# explicitly when that environment variable is absent.
+		if {[package vcompare [info patchlevel] 9.0] >= 0} {
+			return [normalize [file home $::tcl_platform(user)]]
+		}
+		return [normalize ~$::tcl_platform(user)]
 	}
 }
 
