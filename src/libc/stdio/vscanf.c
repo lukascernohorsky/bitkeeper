@@ -48,9 +48,7 @@ __RCSID("$NetBSD: vscanf.c,v 1.11 2003/01/18 11:29:59 thorpej Exp $");
 #include "local.h"
 
 int
-vscanf(fmt, ap)
-	const char *fmt;
-	va_list ap;
+vscanf(const char *fmt, va_list ap)
 {
 
 	assert(fmt != NULL);
