@@ -1420,13 +1420,13 @@ cmdlog_lock(int flags)
 				/* It would be nice if these went to stderr
 				 * for local processes.
 				 */
-				error_msg = aprintf("%s\n", LOCK_WR_BUSY+6);
+				error_msg = aprintf("%s\n", &LOCK_WR_BUSY[6]);
 				break;
 			    case LOCKERR_PERM:
-				error_msg = aprintf("%s\n", LOCK_PERM+6);
+				error_msg = aprintf("%s\n", &LOCK_PERM[6]);
 				break;
 			    default:
-				error_msg = aprintf("%s\n", LOCK_UNKNOWN+6);
+				error_msg = aprintf("%s\n", &LOCK_UNKNOWN[6]);
 				break;
 			}
 			/*
@@ -1451,13 +1451,13 @@ cmdlog_lock(int flags)
 			}
 			switch (i) {
 			    case LOCKERR_LOST_RACE:
-				error_msg = aprintf("%s\n", LOCK_RD_BUSY+6);
+				error_msg = aprintf("%s\n", &LOCK_RD_BUSY[6]);
 				break;
 			    case LOCKERR_PERM:
-				error_msg = aprintf("%s\n", LOCK_PERM+6);
+				error_msg = aprintf("%s\n", &LOCK_PERM[6]);
 				break;
 			    default:
-				error_msg = aprintf("%s\n", LOCK_UNKNOWN+6);
+				error_msg = aprintf("%s\n", &LOCK_UNKNOWN[6]);
 				break;
 			}
 			/*
