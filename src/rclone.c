@@ -27,7 +27,7 @@ private	struct {
 	u32	sendenv_flags;		/* flags for sendEnv(); */
 	char	*rev;
 	char	*bam_url;		/* -B URL */
-	u32	in, out;
+	int	in, out;
 	u32	jobs;			/* -j%d */
 	u64	bpsz;
 	char	**av;			/* ensemble commands */
@@ -777,6 +777,6 @@ send_sfio(remote *r, int gzip)
 	free(tmpf);
 	fclose(fout);
 	unless (WIFEXITED(status) && WEXITSTATUS(status) == 0) return (0);
-	return (opts.out);
+	return ((u32)opts.out);
 
 }
