@@ -146,6 +146,14 @@ set_libcfg() (
 		eval "$cppflags=\$flags"
 		flags=$("$PKG_CONFIG" --libs "$PC") || exit 1
 		eval "$ldflags=\$flags"
+		if [ "$NAME" = TOMMATH ]; then
+			printf '%s\n' '#include <tommath.h>' \\
+			    'int main(void) { mp_int a; char buf[64]; if (mp_init(&a) != MP_OKAY) return 1; mp_err rc = mp_to_radix(&a, buf, sizeof(buf), 0, 36); mp_clear(&a); return rc != MP_OKAY; }' > "$probe/test.c"
+			$CC $CCXTRA $TOMMATH_CPPFLAGS -o "$probe/test" "$probe/test.c" $TOMMATH_LDFLAGS >/dev/null 2>&1 || {
+				echo "System LibTomMath lacks required mp_to_radix API" >&2
+				exit 1
+			}
+		fi
 	elif { [ -z "$BK_CRANK" ] || [ "$NAME" = PCRE ] || [ -n "$BK_SYSTEM_LIBS" ]; } &&
 	    "${NAME}_test"; then
 		:
@@ -216,7 +224,7 @@ set_libcfg TOMCRYPT libtomcrypt tomcrypt || exit 1
 TOMMATH_test() {
 	# test for system tomcrypt library
 	echo "#include <tommath.h>" > "$probe/test.c"
-	echo 'int main(void) { mp_int a; return mp_init(&a); }' >> "$probe/test.c"
+	echo 'int main(void) { mp_int a; char buf[64]; if (mp_init(&a) != MP_OKAY) return 1; mp_err rc = mp_to_radix(&a, buf, sizeof(buf), 0, 36); mp_clear(&a); return rc != MP_OKAY; }' >> "$probe/test.c"
 	if $CC $CCXTRA -o "$probe/test" "$probe/test.c" -ltommath >/dev/null 2>&1; then
 		TOMMATH_CPPFLAGS=
 		TOMMATH_LDFLAGS="-ltommath"
