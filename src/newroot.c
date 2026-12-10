@@ -23,7 +23,7 @@
 private int	newroot(char *ranbits, int bk4, char *comment, char *who,
 		    int xor);
 private void	update_rootlog(sccs *s, char *key, char *comment, char *who);
-private	void	xorsyncroot(sccs *s, char *buf);
+private	void	xorsyncroot(sccs *s, char *buf, size_t buflen);
 
 int
 newroot_main(int ac, char **av)
@@ -137,7 +137,7 @@ newroot(char *ranbits, int bk4, char *comments, char *who, int xor)
 			strcpy(p, ranbits);
 		}
 	} else if (xor) {
-		xorsyncroot(s, buf);
+		xorsyncroot(s, buf, sizeof(buf));
 	} else {
 		randomBits(buf);
 	}
@@ -206,7 +206,7 @@ getRandom(char *rootkey)
  * Return the new random bits in 'buf'.
  */
 private	void
-xorsyncroot(sccs *s, char *buf)
+xorsyncroot(sccs *s, char *buf, size_t buflen)
 {
 	char	*rand;
 	mp_int	a, b;
@@ -223,7 +223,12 @@ xorsyncroot(sccs *s, char *buf)
 	mp_read_radix(&b, rand, 16);
 
 	mp_xor(&a, &b, &a);
-	mp_toradix(&a, buf, 36);
+	if (mp_to_radix(&a, buf, buflen, NULL, 36) != MP_OKAY) {
+		mp_clear(&a);
+		mp_clear(&b);
+		fprintf(stderr, "newroot: cannot convert rootkey\n");
+		exit(1);
+	}
 
 	/* hex will be upper case; and randbits produces lower */
 	for (rand = buf; *rand; rand++) *rand = tolower(*rand);
