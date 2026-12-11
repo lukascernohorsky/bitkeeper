@@ -1714,6 +1714,7 @@ extern	char	*editor;
 extern	char	*bin;
 extern	char	*BitKeeper;
 extern	int	spawn_tcl;
+extern	char	*bk_findInterpreter(int gui);
 extern	char	*start_cwd;
 extern	char	*bk_platform;
 extern	time_t	bk_build_timet;

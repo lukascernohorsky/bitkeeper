@@ -1,21 +1,22 @@
 #!/bin/sh
-# Build explicitly requested C dependencies in a private prefix, never /usr.
+# Build explicitly requested dependencies in a private prefix, never /usr.
 set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 prefix="$root/build/deps"
+runtime="$root/build/runtime"
 work="$root/build/vendor"
 make_cmd=${MAKE:-}
 if [ -z "$make_cmd" ]; then
     if command -v gmake >/dev/null 2>&1; then make_cmd=gmake; else make_cmd=make; fi
 fi
-if [ "$#" -eq 0 ]; then set -- libtommath libtomcrypt pcre2 lz4 zlib; fi
+if [ "$#" -eq 0 ]; then set -- libtommath libtomcrypt pcre2 lz4 zlib tcl tk; fi
 for name do
-    case "$name" in libtommath|libtomcrypt|pcre2|lz4|zlib) ;; *) echo "Unsupported C dependency: $name" >&2; exit 2;; esac
+    case "$name" in libtommath|libtomcrypt|pcre2|lz4|zlib|tcl|tk) ;; *) echo "Unsupported dependency: $name" >&2; exit 2;; esac
     version=$(awk -F '|' -v n="$name" '$1==n {print $2}' "$root/vendor/sources.lock")
     [ -n "$version" ] || exit 1
     sh "$root/scripts/vendor.sh" extract "$name"
     src="$root/vendor/sources/$name-$version"
-    mkdir -p "$work" "$prefix/include" "$prefix/lib"
+    mkdir -p "$work" "$prefix/include" "$prefix/lib" "$runtime/bin"
     tmp=$(mktemp -d "$work/$name.XXXXXX")
     trap 'rm -rf "$tmp"' 0
     trap 'exit 1' HUP INT TERM
@@ -43,6 +44,46 @@ for name do
                 cp lib/liblz4.a "$prefix/lib/"
                 cp lib/lz4*.h "$prefix/include/"
                 ;;
+            tcl)
+                series=${version%.*}
+                cd unix
+                ./configure --prefix="$runtime" --libdir="$runtime/lib" --disable-shared
+                "$make_cmd"
+                "$make_cmd" install
+                [ -x "$runtime/bin/tclsh$series" ]
+                cat > "$runtime/bin/bk-tclsh" <<EOF
+#!/bin/sh
+root=\$(CDPATH= cd -- "\$(dirname -- "\$0")/.." && pwd)
+TCL_LIBRARY="\$root/lib/tcl$series"
+export TCL_LIBRARY
+exec "\$root/bin/tclsh$series" "\$@"
+EOF
+                chmod +x "$runtime/bin/bk-tclsh"
+                "$runtime/bin/bk-tclsh" <<'EOF'
+if {[package vcompare [info patchlevel] 8.6] < 0} {exit 1}
+puts [info patchlevel]
+exit
+EOF
+                ;;
+            tk)
+                series=${version%.*}
+                [ -x "$runtime/bin/bk-tclsh" ] || { echo "Build bundled Tcl first." >&2; exit 1; }
+                [ -f "$runtime/lib/tclConfig.sh" ] || { echo "Missing Tcl build configuration." >&2; exit 1; }
+                cd unix
+                ./configure --prefix="$runtime" --libdir="$runtime/lib" --with-tcl="$runtime/lib" --disable-shared
+                "$make_cmd"
+                "$make_cmd" install
+                [ -x "$runtime/bin/wish$series" ]
+                cat > "$runtime/bin/bk-wish" <<EOF
+#!/bin/sh
+root=\$(CDPATH= cd -- "\$(dirname -- "\$0")/.." && pwd)
+TCL_LIBRARY="\$root/lib/tcl$series"
+TK_LIBRARY="\$root/lib/tk$series"
+export TCL_LIBRARY TK_LIBRARY
+exec "\$root/bin/wish$series" "\$@"
+EOF
+                chmod +x "$runtime/bin/bk-wish"
+                ;;
             zlib)
                 ./configure --prefix="$prefix" --static
                 "$make_cmd"
@@ -50,7 +91,14 @@ for name do
                 ;;
         esac
     )
+    case "$name" in tcl|tk) output="$runtime";; *) output="$prefix";; esac
+    mkdir -p "$output/licenses/$name"
+    for notice in LICENSE LICENSE.md LICENSE.txt LICENCE COPYING README license.terms lib/LICENSE zlib.h; do
+        if [ -f "$src/$notice" ]; then
+            cp "$src/$notice" "$output/licenses/$name/$(printf '%s' "$notice" | tr / _)"
+        fi
+    done
     rm -rf "$tmp"
     trap - 0 HUP INT TERM
-    echo "$name $version built in $prefix"
+    echo "$name $version built in $output"
 done

@@ -53,20 +53,21 @@ HDRS = $(FSLAYER_HDRS) $(HASH_HDRS) $(MDBM_HDRS) \
 CC ?= gcc
 CFLAGS ?= -fno-builtin -g -O2 -Wall -Wno-parentheses -Wno-char-subscripts -Wno-format-y2k -Wstrict-prototypes -Wchar-subscripts -Wredundant-decls -Wextra -Wno-sign-compare -Wno-unused-parameter -Wdeclaration-after-statement -Wmissing-prototypes
 override CPPFLAGS += -I. $(LZ4_CPPFLAGS) $(ZLIB_CPPFLAGS)
-AR=ar rc
-RANLIB=ranlib
+AR ?= ar
+ARFLAGS = rc
+RANLIB ?= ranlib
 
 # no make depends
-$(OBJS) mdbm/mtst.o: $(HDRS)
+$(OBJS) mdbm/mtst.o: $(HDRS) $(wildcard ../conf.mk ../../build/config.mk)
 
 libc.a: $(OBJS)
 	$(if $(Q),@echo AR libc.a,)
 	$(Q)rm -f $@
-	$(Q)$(AR) $@ $(OBJS)
+	$(Q)$(AR) $(ARFLAGS) $@ $(OBJS)
 	-$(Q) ($(RANLIB) $@ || true) >/dev/null 2>&1
 
 mtst$(EXE): mdbm/mtst.o libc.a
-	$(Q)$(CC) -o $@ $^ $(XLIBS)
+	$(Q)$(CC) $(LDFLAGS) -o $@ $^ $(LZ4_LDFLAGS) $(ZLIB_LDFLAGS) $(XLIBS)
 
 .PHONY: clean
 clean:

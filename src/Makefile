@@ -313,6 +313,9 @@ CFLAGS	?= $(CC_DEBUG)
 export CFLAGS
 override CPPFLAGS += -Ilibc $(TOMCRYPT_CPPFLAGS) $(TOMMATH_CPPFLAGS) \
 	$(PCRE_CPPFLAGS) $(LZ4_CPPFLAGS) $(ZLIB_CPPFLAGS)
+ifeq ($(TCL_ORIGIN),bundled)
+override CPPFLAGS += -DBK_PRIVATE_TCL
+endif
 ifneq ($(BK_TCLSH_NAME),)
 override CPPFLAGS += -DBK_TCLSH_DEFAULT='"$(BK_TCLSH_NAME)"' -DBK_WISH_DEFAULT='"$(BK_WISH_NAME)"'
 endif
@@ -598,6 +601,10 @@ endif
 ifeq ($(TCL_ORIGIN),bundled)
 	sh ../scripts/stage-runtime.sh "$(IMGDIR)/runtime" "$(GUI_ENABLED)"
 endif
+	@for component in $(if $(filter bundled,$(TOMMATH_ORIGIN)),libtommath) $(if $(filter bundled,$(TOMCRYPT_ORIGIN)),libtomcrypt) $(if $(filter bundled,$(PCRE_ORIGIN)),pcre2) $(if $(filter bundled,$(LZ4_ORIGIN)),lz4) $(if $(filter bundled,$(ZLIB_ORIGIN)),zlib); do \
+	    mkdir -p "$(IMGDIR)/licenses"; \
+	    cp -R -P "../build/deps/licenses/$component" "$(IMGDIR)/licenses/" || exit 1; \
+	done
 	cp -f $(DATA) "$(IMGDIR)/"
 	cp -f $(CONTRIB) "$(IMGDIR)/contrib/"
 	$(MAKE) -C ../doc/nested install HTML="$(IMGDIR)/html"
@@ -709,7 +716,7 @@ libc/libc.a: libc/system.h
 sccs.h: PCRE
 .PHONY: PCRE
 PCRE:
-	@echo "Using system PCRE"
+	@echo "Using $(PCRE_ORIGIN) PCRE2"
 
 $(OBJ) bk.o: $(HDRS) conf.mk $(wildcard ../build/config.mk)
 

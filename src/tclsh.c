@@ -24,6 +24,36 @@
 #include "system.h"
 #include "sccs.h"
 
+#ifndef BK_TCLSH_DEFAULT
+#define BK_TCLSH_DEFAULT "tclsh"
+#endif
+#ifndef BK_WISH_DEFAULT
+#define BK_WISH_DEFAULT "wish"
+#endif
+
+/* Return an owned interpreter path. The explicit environment override wins. */
+char *
+bk_findInterpreter(int gui)
+{
+	char	*path, *env;
+
+	env = getenv(gui ? "BK_WISH" : "BK_TCLSH");
+	if (env && *env) return (strdup(env));
+#ifdef BK_PRIVATE_TCL
+	path = aprintf("%s/runtime/bin/bk-%s", bin, gui ? "wish" : "tclsh");
+	if (access(path, X_OK) == 0) return (path);
+	free(path);
+	return (0);
+#else
+	path = which(gui ? BK_WISH_DEFAULT : BK_TCLSH_DEFAULT);
+	unless (path) path = which(gui ? "wish" : "tclsh");
+	unless (path) path = which(gui ? "wish9.1" : "tclsh9.1");
+	unless (path) path = which(gui ? "wish9.0" : "tclsh9.0");
+	unless (path) path = which(gui ? "wish8.6" : "tclsh8.6");
+	return (path);
+#endif
+}
+
 int
 tclsh_main(int ac, char **av)
 {
@@ -31,12 +61,10 @@ tclsh_main(int ac, char **av)
 	int	ret;
 	pid_t	pid;
 
-	cmd = which("tclsh");
-	unless (cmd) cmd = which("tclsh8.6");
-	unless (cmd) cmd = which("tclsh9.0");
+	cmd = bk_findInterpreter(0);
 	unless (cmd) {
 		fprintf(stderr,
-		    "Cannot find system Tcl interpreter. Please install Tcl 8.6+.\n");
+		    "Cannot find configured Tcl interpreter (Tcl 8.6+ required).\n");
 		return (126);
 	}
 	av[0] = cmd;

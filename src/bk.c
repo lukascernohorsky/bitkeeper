@@ -1712,15 +1712,9 @@ launch_wish(char *script, char **av)
 	char	cmd_path[MAXPATH];
 	char	*argv[MAXARGS];
 
-	path = getenv("BK_WISH");
-	unless (path && *path) {
-		path = which("wish");
-		unless (path) path = which("wish8.6");
-		unless (path) path = which("wish9.0");
-		systemWish = path;
-	}
+	path = systemWish = bk_findInterpreter(1);
 	unless (path) {
-		fprintf(stderr, "Cannot find system Wish. Please install Tk.\n");
+		fprintf(stderr, "Cannot find configured Wish interpreter. Please install Tk.\n");
 		return (1);
 	}
 	putenv("BK_GUI=YES");

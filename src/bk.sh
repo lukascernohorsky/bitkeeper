@@ -1256,7 +1256,11 @@ __sortmerge()
 }
 
 _tclsh() {
-	for tcl_exe in tclsh tclsh8.6 tclsh9.0; do
+	if [ -n "$BK_TCLSH" ]; then exec "$BK_TCLSH" "$@"; fi
+	if [ -x "$BK_BIN/runtime/bin/bk-tclsh" ]; then
+		exec "$BK_BIN/runtime/bin/bk-tclsh" "$@"
+	fi
+	for tcl_exe in tclsh tclsh9.1 tclsh9.0 tclsh8.6; do
 		if command -v "$tcl_exe" >/dev/null 2>&1; then
 			exec "$tcl_exe" "$@"
 		fi
@@ -1274,7 +1278,10 @@ _wish() {
 	if [ -n "$BK_WISH" ]; then
 		exec "$BK_WISH" "$@"
 	fi
-	for wish_exe in wish wish8.6 wish9.0; do
+	if [ -x "$BK_BIN/runtime/bin/bk-wish" ]; then
+		exec "$BK_BIN/runtime/bin/bk-wish" "$@"
+	fi
+	for wish_exe in wish wish9.1 wish9.0 wish8.6; do
 		if command -v "$wish_exe" >/dev/null 2>&1; then
 			exec "$wish_exe" "$@"
 		fi
