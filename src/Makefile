@@ -52,7 +52,9 @@ $(error System Tcl 8.6 or higher is required. Set TCLSH to its executable)
 endif
 endif
 
+ifneq ($(MAKECMDGOALS),clean)
 include conf.mk
+endif
 
 ## Which hosts are used for producing nightly builds
 NIGHTLY_HOSTS	:= macos106 win7-vm debian40 debian40-64
@@ -302,6 +304,7 @@ DATA	= bkmsg.txt bkhelp.txt version \
 	dspec-changes-vv dspec-log dspec-prs
 
 CONTRIB = gui/ide/emacs/vc-bk.el contrib/git2bk.tcl
+GUI_ENABLED ?= yes
 DOCS	= GUI bkhelp.txt
 ALL	= PCRE $(LIBS) $(BINS) $(SCRIPTS) $(PSCR) $(XTRA) \
 	$(PROGS) $(DOCS) $(DATA)
@@ -310,8 +313,11 @@ CFLAGS	?= $(CC_DEBUG)
 export CFLAGS
 override CPPFLAGS += -Ilibc $(TOMCRYPT_CPPFLAGS) $(TOMMATH_CPPFLAGS) \
 	$(PCRE_CPPFLAGS) $(LZ4_CPPFLAGS) $(ZLIB_CPPFLAGS)
+ifneq ($(BK_TCLSH_NAME),)
+override CPPFLAGS += -DBK_TCLSH_DEFAULT='"$(BK_TCLSH_NAME)"' -DBK_WISH_DEFAULT='"$(BK_WISH_NAME)"'
+endif
 # Override this if you don't have it.
-RANLIB	= ranlib
+RANLIB	?= ranlib
 
 # list of C sources in bk
 SRCS	= bk.c $(OBJ:.o=.c)
@@ -567,7 +573,9 @@ import: import.sh port/$(SYS)_platform.sh
 # Quick and dirty target so we can make all the gui tools without the rest
 .PHONY: GUI
 GUI: PCRE $(BK)
+ifeq ($(GUI_ENABLED),yes)
 	@$(MAKE) -Cgui BK=$(HERE)/bk$(EXE) gui
+endif
 
 install: installdir
 ifneq ($(DESTDIR),)
@@ -583,8 +591,13 @@ installdir: all utils/registry.tcl
 	rm -rf "$(IMGDIR)"
 	mkdir -p "$(IMGDIR)/contrib"
 	cp -R -P www $(BINS) $(SCRIPTS) lscripts "$(IMGDIR)/"
+ifeq ($(GUI_ENABLED),yes)
 	mkdir -p "$(IMGDIR)/gui"
 	cp -R -P gui/lib gui/images "$(IMGDIR)/gui/"
+endif
+ifeq ($(TCL_ORIGIN),bundled)
+	sh ../scripts/stage-runtime.sh "$(IMGDIR)/runtime" "$(GUI_ENABLED)"
+endif
 	cp -f $(DATA) "$(IMGDIR)/"
 	cp -f $(CONTRIB) "$(IMGDIR)/contrib/"
 	$(MAKE) -C ../doc/nested install HTML="$(IMGDIR)/html"
@@ -698,7 +711,7 @@ sccs.h: PCRE
 PCRE:
 	@echo "Using system PCRE"
 
-$(OBJ) bk.o: $(HDRS)
+$(OBJ) bk.o: $(HDRS) conf.mk $(wildcard ../build/config.mk)
 
 # One interpreter writes both files. Serialize generation in parallel builds.
 cmd.h: cmd.tcl bk.sh $(filter bkd_%,$(SRCS))

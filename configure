@@ -1,0 +1,200 @@
+#!/bin/sh
+# Native POSIX-shell configuration frontend. No implicit downloads.
+set -eu
+root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+cd "$root"
+prefix=/usr/local
+bindir= bkdir= mandir= docdir=
+gui=yes
+deps=auto
+tommath= tomcrypt= pcre2= lz4= zlib= tcl= tk=
+die() { echo "configure: $*" >&2; exit 1; }
+usage() {
+    cat <<'EOF'
+Usage: ./configure [options]
+  --prefix=PATH         installation prefix (default /usr/local)
+  --bindir=PATH         directory for the bk command (default PREFIX/bin)
+  --libexecdir=PATH     BitKeeper's private runtime tree (default PREFIX/libexec/bitkeeper)
+  --mandir=PATH         public manual pages (default PREFIX/share/man)
+  --docdir=PATH         public documentation (default PREFIX/share/doc/bitkeeper)
+  --with-deps=MODE      auto (default), system or bundled
+  --with-tommath=MODE   override the global C dependency mode
+  --with-tomcrypt=MODE
+  --with-pcre2=MODE
+  --with-lz4=MODE
+  --with-zlib=MODE
+  --with-tcl=MODE
+  --with-tk=MODE        Tcl/Tk must form a compatible pair
+  --enable-gui         build graphical tools (default)
+  --disable-gui        build CLI and Tcl tools, not Tk tools
+  --help
+Environment: CC CFLAGS CPPFLAGS LDFLAGS AR RANLIB PKG_CONFIG TCLSH WISH.
+Native, in-tree builds only for now. Fetch/build bundled dependencies explicitly
+with make fetch-deps and make build-deps. Configure never accesses the network.
+EOF
+}
+for opt do
+    case "$opt" in
+        --help|-h) usage; exit 0;;
+        --prefix=*) prefix=${opt#*=};;
+        --bindir=*) bindir=${opt#*=};;
+        --libexecdir=*) bkdir=${opt#*=};;
+        --mandir=*) mandir=${opt#*=};;
+        --docdir=*) docdir=${opt#*=};;
+        --with-deps=*) deps=${opt#*=};;
+        --with-tommath=*) tommath=${opt#*=};;
+        --with-tomcrypt=*) tomcrypt=${opt#*=};;
+        --with-pcre2=*) pcre2=${opt#*=};;
+        --with-lz4=*) lz4=${opt#*=};;
+        --with-zlib=*) zlib=${opt#*=};;
+        --with-tcl=*) tcl=${opt#*=};;
+        --with-tk=*) tk=${opt#*=};;
+        --enable-gui) gui=yes;;
+        --disable-gui) gui=no;;
+        *) die "unknown option: $opt (see --help)";;
+    esac
+done
+for mode in "$deps" "${tommath:-$deps}" "${tomcrypt:-$deps}" "${pcre2:-$deps}" "${lz4:-$deps}" "${zlib:-$deps}" "${tcl:-$deps}" "${tk:-$deps}"; do
+    case "$mode" in auto|system|bundled) ;; *) die "invalid dependency mode: $mode";; esac
+done
+bindir=${bindir:-$prefix/bin}
+bkdir=${bkdir:-$prefix/libexec/bitkeeper}
+mandir=${mandir:-$prefix/share/man}
+docdir=${docdir:-$prefix/share/doc/bitkeeper}
+for path in "$root" "$prefix" "$bindir" "$bkdir" "$mandir" "$docdir"; do
+    case "$path" in /*) ;; *) die "absolute path required: $path";; esac
+    case "$path" in *[!A-Za-z0-9_./+-]*|*/../*|*/..|*/./*|*/.|*//*|*/|/) die "unsupported path: $path";; esac
+done
+[ "$bindir" != "$bkdir" ] || die "bindir and private runtime directory must differ"
+runtime="$root/build/runtime"
+tclmode=${tcl:-$deps}
+tkmode=${tk:-$deps}
+tcl_version() {
+    printf '%s\n' 'if {[package vcompare [info patchlevel] 8.6] < 0} {exit 1}; puts [info patchlevel]; exit' | "$1" 2>/dev/null
+}
+usable_tcl() {
+    candidate=$(command -v "$1" 2>/dev/null) || return 1
+    [ -x "$candidate" ] || return 1
+    version=$(tcl_version "$candidate") || return 1
+    case "$version" in [89].*|[1-9][0-9].*) ;; *) return 1;; esac
+    selected_tcl=$(CDPATH= cd -- "$(dirname -- "$candidate")" && pwd)/$(basename -- "$candidate")
+    selected_version=$version
+}
+find_tcl() {
+    if [ -n "${TCLSH:-}" ]; then usable_tcl "$TCLSH"; return; fi
+    if usable_tcl tclsh; then return 0; fi
+    oldifs=$IFS; IFS=:
+    for dir in $PATH; do
+        IFS=$oldifs
+        for candidate in "${dir:-.}"/tclsh[0-9]*; do
+            if usable_tcl "$candidate"; then return 0; fi
+        done
+        IFS=:
+    done
+    IFS=$oldifs
+    return 1
+}
+find_wish() {
+    series=$(printf '%s\n' "$selected_version" | cut -d. -f1,2)
+    if [ -n "${WISH:-}" ]; then
+        selected_wish=$(command -v "$WISH" 2>/dev/null) || return 1
+    else
+        selected_wish=$(command -v "wish$series" 2>/dev/null || command -v wish 2>/dev/null) || return 1
+    fi
+    [ -x "$selected_wish" ] || return 1
+    selected_wish=$(CDPATH= cd -- "$(dirname -- "$selected_wish")" && pwd)/$(basename -- "$selected_wish")
+}
+origin=
+selected_wish=
+if [ "$tclmode" != bundled ] && { [ "$gui" = no ] || [ "$tkmode" != bundled ]; }; then
+    if find_tcl; then
+        if [ "$gui" = no ] || find_wish; then origin=system; fi
+    fi
+fi
+if [ -z "$origin" ]; then
+    [ "$tclmode" != system ] || die "compatible system Tcl/Tk not found (Tcl >= 8.6, Tk required only for GUI)"
+    if [ "$gui" = yes ] && [ "$tkmode" = system ]; then die "cannot mix bundled Tcl with system Tk"; fi
+    [ -z "${TCLSH:-}" ] && [ -z "${WISH:-}" ] || die "explicit TCLSH/WISH failed or conflicts with bundled mode"
+    usable_tcl "$runtime/bin/bk-tclsh" || die "run make fetch-deps COMPONENTS=tcl and make build-deps COMPONENTS=tcl"
+    if [ "$gui" = yes ]; then
+        selected_wish="$runtime/bin/bk-wish"
+        [ -x "$selected_wish" ] || die "run make fetch-deps COMPONENTS=tk and make build-deps COMPONENTS=tk"
+    fi
+    origin=bundled
+fi
+echo "Tcl $selected_version: $origin ($selected_tcl)" >&2
+[ "$gui" = no ] || echo "Tk: $origin ($selected_wish; display test deferred)" >&2
+mkdir -p build
+tmp=$(mktemp -d "$root/build/.configure.XXXXXX")
+trap 'rm -rf "$tmp"' 0
+trap 'exit 1' HUP INT TERM
+# Store the options for subsequent native make invocations; no sourced user data
+# is generated without quoting it first.
+shellvar() {
+    printf "%s='" "$1"
+    printf '%s' "$2" | sed "s/'/'\\\\''/g"
+    printf "'\n"
+}
+{
+    shellvar DEPS_MODE "$deps"
+    shellvar TOMMATH_MODE "$tommath"
+    shellvar TOMCRYPT_MODE "$tomcrypt"
+    shellvar PCRE_MODE "$pcre2"
+    shellvar LZ4_MODE "$lz4"
+    shellvar ZLIB_MODE "$zlib"
+    for var in CC CFLAGS CPPFLAGS LDFLAGS AR RANLIB PKG_CONFIG; do
+        eval "present=\${$var+x}"
+        if [ "$present" = x ]; then
+            eval "value=\${$var}"
+            shellvar "$var" "$value"
+        fi
+    done
+} > "$tmp/config.env"
+(
+    cd src
+    set -a
+    . "$tmp/config.env"
+    set +a
+    BK_CONFIGURE=1 sh mkconf.sh > "$tmp/conf.mk"
+) || die "C dependency configuration failed"
+# In the historical runtime all executable and data lookups are relative to bk.
+# A generated link exposes the selected private Tcl/Tk to an in-tree executable.
+if [ -L src/runtime ]; then
+    [ "$(readlink src/runtime)" = ../build/runtime ] || die "refusing to replace unrelated src/runtime link"
+elif [ -e src/runtime ]; then
+    die "refusing to replace unrelated src/runtime"
+fi
+makevar() {
+    # Preserve ordinary compiler flags; reject multiline values.
+    case "$2" in *'
+'*) die "multiline make variable: $1";; esac
+    escaped=$(printf '%s' "$2" | sed -e 's/\$/$$/g' -e 's/#/\\#/g')
+    printf '%s := %s\n' "$1" "$escaped"
+}
+{
+    makevar PREFIX "$prefix"
+    makevar BINDIR "$bindir"
+    makevar BKDIR "$bkdir"
+    makevar MANDIR "$mandir"
+    makevar DOCDIR "$docdir"
+    makevar GUI_ENABLED "$gui"
+    makevar TCL_ORIGIN "$origin"
+    makevar TCLSH "$selected_tcl"
+    makevar WISH "$selected_wish"
+    makevar BK_TCLSH_NAME "$(basename -- "$selected_tcl")"
+    makevar BK_WISH_NAME "$(basename -- "${selected_wish:-wish}")"
+    for var in CFLAGS CPPFLAGS LDFLAGS AR RANLIB PKG_CONFIG; do
+        eval "present=\${$var+x}"
+        if [ "$present" = x ]; then
+            eval "value=\${$var}"
+            makevar "$var" "$value"
+            printf 'export %s\n' "$var"
+        fi
+    done
+} > "$tmp/config.mk"
+if [ -L src/runtime ]; then rm src/runtime; fi
+if [ "$origin" = bundled ]; then ln -s ../build/runtime src/runtime; fi
+mv "$tmp/config.env" build/config.env
+mv "$tmp/config.mk" build/config.mk
+mv "$tmp/conf.mk" src/conf.mk
+echo "Configuration complete. Run GNU make (gmake on BSD)."

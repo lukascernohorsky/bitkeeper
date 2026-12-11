@@ -1,24 +1,26 @@
-# Copyright 1999-2000 BitMover, Inc
-
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-
-#     http://www.apache.org/licenses/LICENSE-2.0
-
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-
-all:
-	$(MAKE) -C src all
-
+# GNU Make frontend. The legacy src/Makefile is still available.
+.DEFAULT_GOAL := all
+-include build/config.mk
+COMPONENTS ?=
+DESTDIR ?=
+.PHONY: all install clean check-config fetch-deps check-deps extract-deps build-deps config-summary
+check-config:
+	@test -f build/config.mk || { echo 'Run ./configure first.' >&2; exit 1; }
+all: check-config
+	+$(MAKE) -C src all
+install: check-config
+	+$(MAKE) -C src installdir
+	sh scripts/install.sh "$(CURDIR)/src/tmp/bitkeeper" "$(DESTDIR)" "$(BINDIR)" "$(BKDIR)" "$(MANDIR)" "$(DOCDIR)"
 clean:
-	$(MAKE) -C src clean
-
-install:
-	$(MAKE) -C src install DESTDIR="$(DESTDIR)"
-
-.PHONY: all clean install
+	+$(MAKE) -C src clean
+fetch-deps:
+	sh scripts/vendor.sh fetch $(COMPONENTS)
+check-deps:
+	sh scripts/vendor.sh check $(COMPONENTS)
+extract-deps:
+	sh scripts/vendor.sh extract $(COMPONENTS)
+build-deps:
+	+MAKE="$(MAKE)" sh scripts/build-deps.sh $(COMPONENTS)
+config-summary: check-config
+	@cat build/config.mk
+	@grep '_ORIGIN=' src/conf.mk
