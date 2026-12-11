@@ -29,6 +29,9 @@ for name do
     cp -R "$src/." "$tmp/"
     (
         cd "$tmp"
+        for patchfile in "$root/vendor/patches/$name-$version"/*.patch; do
+            [ ! -f "$patchfile" ] || patch -p1 < "$patchfile"
+        done
         case "$name" in
             libtommath)
                 "$make_cmd" libtommath.a

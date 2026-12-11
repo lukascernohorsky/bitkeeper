@@ -1,0 +1,41 @@
+#!/bin/sh
+# Offline unit/smoke tests for the build infrastructure.
+set -eu
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+for f in "$root/configure" "$root"/scripts/*.sh; do sh -n "$f"; done
+"$root/configure" --help >/dev/null
+if "$root/configure" --not-a-valid-option >/dev/null 2>&1; then exit 1; fi
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' 0
+trap 'exit 1' HUP INT TERM
+mkdir -p "$tmp/scripts" "$tmp/vendor/archives" "$tmp/fixture-1"
+cp "$root/scripts/vendor.sh" "$root/scripts/install.sh" "$tmp/scripts/"
+echo fixture > "$tmp/fixture-1/data"
+tar -czf "$tmp/vendor/archives/fixture.tar.gz" -C "$tmp" fixture-1
+file="$tmp/vendor/archives/fixture.tar.gz"
+if command -v sha256sum >/dev/null 2>&1; then
+    digest=$(sha256sum "$file" | awk '{print $1}')
+elif command -v sha256 >/dev/null 2>&1; then
+    digest=$(sha256 -q "$file")
+else
+    digest=$(shasum -a 256 "$file" | awk '{print $1}')
+fi
+printf 'fixture|1|fixture.tar.gz|%s|https://example.invalid/fixture.tar.gz\n' "$digest" > "$tmp/vendor/sources.lock"
+sh "$tmp/scripts/vendor.sh" check fixture
+sh "$tmp/scripts/vendor.sh" extract fixture
+test "$(cat "$tmp/vendor/sources/fixture-1/data")" = fixture
+if sh "$tmp/scripts/vendor.sh" check unknown; then exit 1; fi
+printf x >> "$file"
+if sh "$tmp/scripts/vendor.sh" check fixture; then exit 1; fi
+mkdir -p "$tmp/image/man/man1"
+printf '#!/bin/sh\nexit 0\n' > "$tmp/image/bk"
+chmod +x "$tmp/image/bk"
+touch "$tmp/image/man/man1/bk.1" "$tmp/image/man/man1/diff.1"
+sh "$tmp/scripts/install.sh" "$tmp/image" "$tmp/stage" /usr/bin /usr/lib/bitkeeper /usr/share/man /usr/share/doc/bitkeeper
+test "$(readlink "$tmp/stage/usr/bin/bk")" = ../lib/bitkeeper/bk
+test -x "$tmp/stage/usr/bin/bk"
+test -f "$tmp/stage/usr/share/man/man1/bk.1"
+test ! -f "$tmp/stage/usr/share/man/man1/diff.1"
+test ! -e "$tmp/stage/usr/lib/bitkeeper/runtime"
+"$tmp/stage/usr/bin/bk"
+echo "Offline build infrastructure tests passed."

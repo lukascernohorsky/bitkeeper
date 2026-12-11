@@ -24,3 +24,14 @@ build-deps:
 config-summary: check-config
 	@cat build/config.mk
 	@grep '_ORIGIN=' src/conf.mk
+
+.PHONY: dist dist-core dist-full test-build update-dep
+dist: dist-core
+dist-core:
+	sh scripts/dist.sh core
+dist-full:
+	sh scripts/dist.sh full
+test-build:
+	sh scripts/test-build.sh
+update-dep:
+	sh scripts/update-deps.sh "$(NAME)" "$(VERSION)" "$(ARCHIVE)" "$(SHA256)" "$(URL)"

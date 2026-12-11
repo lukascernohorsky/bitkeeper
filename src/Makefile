@@ -580,14 +580,9 @@ ifeq ($(GUI_ENABLED),yes)
 	@$(MAKE) -Cgui BK=$(HERE)/bk$(EXE) gui
 endif
 
-install: installdir
-ifneq ($(DESTDIR),)
-	install -d -m 0755 "$(DESTDIR)$(BINDIR)"
-	cp -R -P "$(IMGDIR)/." "$(DESTDIR)$(BINDIR)/"
-else
-	"$(IMGDIR)/bk$(EXE)" _install -d -f "$(BINDIR)"
-	@echo "BitKeeper is installed in $(BINDIR)"
-endif
+# The top-level install target is package-manager friendly.
+install:
+	+$(MAKE) -C .. install
 
 .PHONY: install installdir
 installdir: all utils/registry.tcl
@@ -603,7 +598,8 @@ ifeq ($(TCL_ORIGIN),bundled)
 endif
 	@for component in $(if $(filter bundled,$(TOMMATH_ORIGIN)),libtommath) $(if $(filter bundled,$(TOMCRYPT_ORIGIN)),libtomcrypt) $(if $(filter bundled,$(PCRE_ORIGIN)),pcre2) $(if $(filter bundled,$(LZ4_ORIGIN)),lz4) $(if $(filter bundled,$(ZLIB_ORIGIN)),zlib); do \
 	    mkdir -p "$(IMGDIR)/licenses"; \
-	    cp -R -P "../build/deps/licenses/$component" "$(IMGDIR)/licenses/" || exit 1; \
+	    version=$$(awk -F '|' -v n="$$component" '$$1==n {print $$2}' ../vendor/sources.lock); \
+	    cp -R -P "../build/deps/$$component-$$version/licenses/$$component" "$(IMGDIR)/licenses/" || exit 1; \
 	done
 	cp -f $(DATA) "$(IMGDIR)/"
 	cp -f $(CONTRIB) "$(IMGDIR)/contrib/"
@@ -612,7 +608,9 @@ ifeq ($(SYS),unix)
 	$(MAKE) -C ../man install BINDIR="$(IMGDIR)"
 else
 	$(MAKE) -C win32 install BINDIR="$(IMGDIR)"
+ifeq ($(GUI_ENABLED),yes)
 	cp utils/registry.tcl "$(IMGDIR)/gui/lib/"
+endif
 endif
 	chmod -R a+rX "$(IMGDIR)"
 

@@ -71,25 +71,55 @@ libtomcrypt libtommath liblz4`. Run `gmake` on BSD systems. The build,
 installer and tests use POSIX `sh`. On Unix, `BK_SHELL` can select an
 alternate POSIX-compatible runtime shell.
 
-The build discovers the development libraries with `pkg-config` or
-compiler probes. It prefers the system libraries. The bundled
-LibTomCrypt, LibTomMath, LZ4 and zlib sources provide a fallback.
-Set `BK_SYSTEM_LIBS=1` from the first build to require system libraries.
-Use `src/conf.mk.local` for library flag overrides and `TCLSH` to select
-the build interpreter.
-
-To stage a distribution package from a clean checkout:
+The top-level POSIX-shell configure script selects libraries by compiling and
+linking API probes. The default `auto` mode selects compatible system
+dependencies first; missing dependencies can be built from verified local
+archives. `system` forbids fallback, and `bundled` selects the pinned private
+versions. Tcl/Tk 8.6 or later is supported by design; compatibility with new
+upstream releases must be tested.
 
 ```sh
-BK_SYSTEM_LIBS=1 make -j8 install DESTDIR="$PWD/pkgroot" BINDIR=/usr/lib/bitkeeper
-mkdir -p "$PWD/pkgroot/usr/bin"
-ln -s ../lib/bitkeeper/bk "$PWD/pkgroot/usr/bin/bk"
+./configure --with-deps=system
+make -j4
+make install DESTDIR="$PWD/pkgroot"
 ```
 
-Keep the files installed under `BINDIR` together. The `bk` executable
-locates its scripts, help and Tcl/Tk applications relative to its
-resolved location. Declare the shared libraries and Tcl as runtime
-dependencies. GUI packages also need Tk (`wish`).
+Use `gmake` on FreeBSD. For a CLI-only package use `--disable-gui`.
+The package controls its directories:
+
+```sh
+./configure --prefix=/usr --libexecdir=/usr/lib/bitkeeper --with-deps=system
+make -j4
+make install DESTDIR="$PWD/pkgroot"
+```
+
+The public command is a relative symlink to the private runtime. The runtime
+tree must remain co-located for now because BitKeeper locates scripts and data
+relative to its executable. Public manual pages and reference documentation
+have independently configurable paths. The top-level install target does not
+invoke the historical `bk _install` or require an installed BitKeeper.
+
+Standalone or offline builds use explicit upstream archives:
+
+```sh
+make fetch-deps
+make check-deps
+./configure --with-deps=bundled
+make -j4
+make install DESTDIR="$PWD/pkgroot"
+```
+
+Network access is only requested by `fetch-deps`. See [vendor/README.md](vendor/README.md)
+and [packaging/README.md](packaging/README.md). `make config-summary` reports
+which providers were selected. `make test-build` tests archive verification
+and staging without requiring external downloads. `make dist-core` exports
+the committed source; `make dist-full` adds verified upstream archives.
+
+The new frontend currently supports native in-tree Unix builds. Full VPATH
+builds, cross-compilation, independent runtime data directories and Windows
+packaging still require follow-up work. Reconfigure after changing toolchain
+flags or dependency modes, and use `make clean` before rebuilding if changing
+the toolchain. The legacy `make -C src` build remains available.
 
 Building on Windows requires msys and is more involved. See the thread
 on the
