@@ -52,7 +52,7 @@ HDRS = $(FSLAYER_HDRS) $(HASH_HDRS) $(MDBM_HDRS) \
 
 CC ?= gcc
 CFLAGS ?= -fno-builtin -g -O2 -Wall -Wno-parentheses -Wno-char-subscripts -Wno-format-y2k -Wstrict-prototypes -Wchar-subscripts -Wredundant-decls -Wextra -Wno-sign-compare -Wno-unused-parameter -Wdeclaration-after-statement -Wmissing-prototypes
-CPPFLAGS = -I. $(LZ4_CPPFLAGS)
+override CPPFLAGS += -I. $(LZ4_CPPFLAGS) $(ZLIB_CPPFLAGS)
 AR=ar rc
 RANLIB=ranlib
 

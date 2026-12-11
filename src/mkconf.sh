@@ -117,171 +117,119 @@ test -z "$BK_STATIC" || {
 	export BK_STATIC
 }
 
-# if we don't have bk installed or we are not in a bk repository
-# then we can't populate our backup copies of libraries
-if [ "`bk repotype 2>/dev/null`" != "product" ]
-then	BK_NO_AUTOCLONE=1
+# Local settings are explicit; never clone or download components here.
+test ! -f ./conf.mk.local || . ./conf.mk.local
+if [ "$BK_CONFIGURE" != 1 ] && [ -f ../build/config.env ]; then
+    . ../build/config.env
 fi
-
-# load any local settings needed to override
-test -f ./conf.mk.local && . ./conf.mk.local
-
 PKG_CONFIG=${PKG_CONFIG:-pkg-config}
+DEPS_MODE=${DEPS_MODE:-auto}
+[ -z "$BK_SYSTEM_LIBS" ] || DEPS_MODE=system
+vendor_prefix="$(cd .. && pwd)/build/deps"
+case "$DEPS_MODE" in auto|system|bundled) ;; *) echo "Invalid DEPS_MODE: $DEPS_MODE" >&2; exit 1;; esac
+
+# Probe the API actually required by BitKeeper. Compile and link only:
+# target executables must not be executed during configuration.
+probe_api() {
+    case "$1" in
+        PCRE) cat > "$probe/test.c" <<'EOF'
+#define PCRE2_CODE_UNIT_WIDTH 8
+#include <pcre2.h>
+int main(void) { uint32_t v; return pcre2_config(PCRE2_CONFIG_UNICODE, &v) < 0; }
+EOF
+        ;;
+        TOMCRYPT) cat > "$probe/test.c" <<'EOF'
+#include <tomcrypt.h>
+int main(void) { return find_hash("sha1") < 0; }
+EOF
+        ;;
+        TOMMATH) cat > "$probe/test.c" <<'EOF'
+#include <tommath.h>
+int main(void) {
+    mp_int a;
+    char buf[64];
+    mp_err rc;
+    if (mp_init(&a) != MP_OKAY) return 1;
+    rc = mp_to_radix(&a, buf, sizeof(buf), 0, 36);
+    mp_clear(&a);
+    return rc != MP_OKAY;
+}
+EOF
+        ;;
+        LZ4) cat > "$probe/test.c" <<'EOF'
+#include <lz4.h>
+int main(void) { char buf[64]; return LZ4_compress_default("hello", buf, 5, sizeof(buf)) == 0; }
+EOF
+        ;;
+        ZLIB) cat > "$probe/test.c" <<'EOF'
+#include <zlib.h>
+int main(void) { return zlibVersion() == 0; }
+EOF
+        ;;
+        *) return 1;;
+    esac
+    # Compiler and flag variables intentionally undergo shell word splitting.
+    $CC $CCXTRA $CPPFLAGS $CFLAGS $2 "$probe/test.c" $LDFLAGS $3 -o "$probe/test" > "$probe/log" 2>&1
+}
 
 set_libcfg() (
-	NAME=$1
-	PC=$2
-	COMPONENT=$3
-	ldflags=${NAME}_LDFLAGS
-	cppflags=${NAME}_CPPFLAGS
-	SYSTEM=1
-
-	eval "flags=\${$ldflags-}"
-	if [ -n "$flags" ]; then
-		# The user already supplied linker flags for this library.
-		:
-	elif { [ -z "$BK_CRANK" ] || [ "$NAME" = PCRE ] || [ -n "$BK_SYSTEM_LIBS" ]; } &&
-	    "$PKG_CONFIG" --exists "$PC" 2>/dev/null; then
-		flags=$("$PKG_CONFIG" --cflags "$PC") || exit 1
-		eval "$cppflags=\$flags"
-		flags=$("$PKG_CONFIG" --libs "$PC") || exit 1
-		eval "$ldflags=\$flags"
-		if [ "$NAME" = TOMMATH ]; then
-			printf '%s\n' '#include <tommath.h>' \\
-			    'int main(void) { mp_int a; char buf[64]; if (mp_init(&a) != MP_OKAY) return 1; mp_err rc = mp_to_radix(&a, buf, sizeof(buf), 0, 36); mp_clear(&a); return rc != MP_OKAY; }' > "$probe/test.c"
-			$CC $CCXTRA $TOMMATH_CPPFLAGS -o "$probe/test" "$probe/test.c" $TOMMATH_LDFLAGS >/dev/null 2>&1 || {
-				echo "System LibTomMath lacks required mp_to_radix API" >&2
-				exit 1
-			}
-		fi
-	elif { [ -z "$BK_CRANK" ] || [ "$NAME" = PCRE ] || [ -n "$BK_SYSTEM_LIBS" ]; } &&
-	    "${NAME}_test"; then
-		:
-	elif [ "$NAME" = PCRE ] || [ -n "$BK_SYSTEM_LIBS" ]; then
-		echo "System $NAME development library required ($PC)" >&2
-		exit 1
-	else
-		if [ -n "$COMPONENT" ] &&
-		    [ ! -f "$COMPONENT/Makefile" ] && [ ! -f "$COMPONENT/makefile" ] &&
-		    { [ -n "$BK_NO_AUTOCLONE" ] || ! bk here add "$COMPONENT"; }; then
-			echo "Install the $PC development library or provide $COMPONENT" >&2
-			exit 1
-		fi
-		echo "Using bundled $NAME" >&2
-		"${NAME}_builtin" || exit 1
-		SYSTEM=0
-	fi
-	printf '%s\n' "${NAME}_SYSTEM=$SYSTEM" "export ${NAME}_SYSTEM"
-	eval "flags=\${$cppflags-}"
-	printf '%s\n' "$cppflags=$flags" "export $cppflags"
-	eval "flags=\${$ldflags-}"
-	printf '%s\n' "$ldflags=$flags" "export $ldflags" ""
+    name=$1
+    pc=$2
+    lib=$3
+    component=$4
+    # Indirection via a fixed, internal variable name.
+    var=${name}_MODE
+    eval "mode=\${$var-}"
+    mode=${mode:-$DEPS_MODE}
+    case "$mode" in auto|system|bundled) ;; *) echo "Invalid $var: $mode" >&2; exit 1;; esac
+    var=${name}_CPPFLAGS
+    eval "cf=\${$var-}"
+    var=${name}_LDFLAGS
+    eval "lf=\${$var-}"
+    origin=
+    if [ "$mode" != bundled ]; then
+        if [ -n "$cf$lf" ]; then
+            if probe_api "$name" "$cf" "$lf"; then origin=system
+            else echo "Invalid explicit flags for $name" >&2; cat "$probe/log" >&2; exit 1
+            fi
+        elif "$PKG_CONFIG" --exists "$pc" 2>/dev/null; then
+            cf=$("$PKG_CONFIG" --cflags "$pc") || exit 1
+            lf=$("$PKG_CONFIG" --libs "$pc") || exit 1
+            if probe_api "$name" "$cf" "$lf"; then origin=system; fi
+        fi
+        if [ -z "$origin" ]; then
+            cf=; lf="-l$lib"
+            if probe_api "$name" "$cf" "$lf"; then origin=system; fi
+        fi
+    fi
+    if [ -z "$origin" ] && [ "$mode" != system ]; then
+        cf="-I$vendor_prefix/include"
+        lf="$vendor_prefix/lib/lib$lib.a"
+        if [ -f "$lf" ] && probe_api "$name" "$cf" "$lf"; then
+            origin=bundled
+        fi
+    fi
+    if [ -z "$origin" ]; then
+        echo "No compatible $name library (mode=$mode, pkg-config=$pc)." >&2
+        if [ "$mode" != system ]; then
+            echo "Install the system development package or explicitly run make fetch-deps COMPONENTS=$component and make build-deps COMPONENTS=$component." >&2
+        fi
+        [ ! -f "$probe/log" ] || cat "$probe/log" >&2
+        exit 1
+    fi
+    echo "$name: $origin" >&2
+    # SYSTEM historically means 'do not compile the embedded source copy'.
+    # Both system libraries and separately built private archives satisfy it.
+    printf '%s\n' "${name}_SYSTEM=1" "export ${name}_SYSTEM" \
+        "${name}_ORIGIN=$origin" "${name}_CPPFLAGS=$cf" "export ${name}_CPPFLAGS" \
+        "${name}_LDFLAGS=$lf" "export ${name}_LDFLAGS" ""
 )
 
-PCRE_test() {
-	if pcre2-config --libs8 >/dev/null 2>&1; then
-		PCRE_CPPFLAGS=$(pcre2-config --cflags) || return 1
-		PCRE_LDFLAGS=$(pcre2-config --libs8)
-		return
-	fi
-	printf '%s\n' '#define PCRE2_CODE_UNIT_WIDTH 8' '#include <pcre2.h>' \
-	    'int main(void) { uint32_t v; return pcre2_config(PCRE2_CONFIG_UNICODE, &v) < 0; }' \
-	    > "$probe/test.c"
-	if $CC $CCXTRA -o "$probe/test" "$probe/test.c" -lpcre2-8 >/dev/null 2>&1; then
-		PCRE_CPPFLAGS=
-		PCRE_LDFLAGS=-lpcre2-8
-	elif $CC $CCXTRA -I/usr/local/include -o "$probe/test" "$probe/test.c" \
-	    -L/usr/local/lib -lpcre2-8 >/dev/null 2>&1; then
-		PCRE_CPPFLAGS="-I/usr/local/include"
-		PCRE_LDFLAGS="-L/usr/local/lib -lpcre2-8"
-	else
-		return 1
-	fi
-}
-
-set_libcfg PCRE libpcre2-8 || exit 1
-
-TOMCRYPT_test() {
-	# test for system tomcrypt library
-	echo "#include <tomcrypt.h>" > "$probe/test.c"
-	echo 'int main(void) { return find_hash("sha1") < 0; }' >> "$probe/test.c"
-	if $CC $CCXTRA -o "$probe/test" "$probe/test.c" -ltomcrypt >/dev/null 2>&1; then
-		TOMCRYPT_CPPFLAGS=
-		TOMCRYPT_LDFLAGS="-ltomcrypt"
-		true
-	else
-		false
-	fi
-}
-
-TOMCRYPT_builtin() {
-	TOMCRYPT_CPPFLAGS="-I`pwd`/tomcrypt/src/headers"
-	TOMCRYPT_LDFLAGS="`pwd`/tomcrypt/libtomcrypt.a"
-}
-
-set_libcfg TOMCRYPT libtomcrypt tomcrypt || exit 1
-
-TOMMATH_test() {
-	# test for system tomcrypt library
-	echo "#include <tommath.h>" > "$probe/test.c"
-	echo 'int main(void) { mp_int a; char buf[64]; if (mp_init(&a) != MP_OKAY) return 1; mp_err rc = mp_to_radix(&a, buf, sizeof(buf), 0, 36); mp_clear(&a); return rc != MP_OKAY; }' >> "$probe/test.c"
-	if $CC $CCXTRA -o "$probe/test" "$probe/test.c" -ltommath >/dev/null 2>&1; then
-		TOMMATH_CPPFLAGS=
-		TOMMATH_LDFLAGS="-ltommath"
-		true
-	else
-		false
-	fi
-}
-
-TOMMATH_builtin() {
-	TOMMATH_CPPFLAGS="-I`pwd`/tommath"
-	TOMMATH_LDFLAGS="`pwd`/tommath/libtommath.a"
-}
-
-set_libcfg TOMMATH libtommath tommath || exit 1
-
-LZ4_test() {
-	# test for system lz4 library
-	echo "#include <lz4.h>" > "$probe/test.c"
-	echo 'int main(void) { char buf[1000]; return LZ4_compress_default("hello", buf, 5, sizeof(buf)) == 0; }' >> "$probe/test.c"
-	if $CC $CCXTRA -o "$probe/test" "$probe/test.c" -llz4 >/dev/null 2>&1; then
-		LZ4_CPPFLAGS=
-		LZ4_LDFLAGS="-llz4"
-		true
-	else
-		false
-	fi
-}
-
-LZ4_builtin() {
-	LZ4_CPPFLAGS="-I`pwd`/libc/lz4"
-	LZ4_LDFLAGS=""
-}
-
-set_libcfg LZ4 liblz4 || exit 1
-
-ZLIB_test() {
-	# test for system zlib library
-	echo "#include <zlib.h>" > "$probe/test.c"
-	echo 'int main(void) { return zlibVersion() == 0; }' >> "$probe/test.c"
-	if $CC $CCXTRA -o "$probe/test" "$probe/test.c" -lz >/dev/null 2>&1; then
-		ZLIB_CPPFLAGS=
-		ZLIB_LDFLAGS="-lz"
-		true
-	else
-		false
-	fi
-	
-}
-
-ZLIB_builtin() {
-	# anything special to do here?
-	ZLIB_CPPFLAGS="-I`pwd`/libc/zlib"
-	ZLIB_LDFLAGS=""
-}
-
-set_libcfg ZLIB zlib || exit 1
+set_libcfg PCRE libpcre2-8 pcre2-8 pcre2 || exit 1
+set_libcfg TOMCRYPT libtomcrypt tomcrypt libtomcrypt || exit 1
+set_libcfg TOMMATH libtommath tommath libtommath || exit 1
+set_libcfg LZ4 liblz4 lz4 lz4 || exit 1
+set_libcfg ZLIB zlib z zlib || exit 1
 
 test "x$BK_VERBOSE_BUILD" != "x" && { echo V=1; }
 echo CC="$CC $CCXTRA"

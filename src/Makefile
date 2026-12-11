@@ -332,7 +332,7 @@ MISC	= bkmsg.doc t/doit.sh
 default:
 	$(MAKE) p
 
-SUBDIRS = libc $(wildcard tomcrypt tommath)
+SUBDIRS = libc
 
 all: $(ALL)
 
@@ -672,7 +672,7 @@ else
 endif
 
 # only depend on conf.mk.local if it exists
-conf.mk: mkconf.sh $(wildcard conf.mk.local)
+conf.mk: mkconf.sh $(wildcard conf.mk.local ../build/config.env)
 	sh mkconf.sh > $@ || { $(RM) $@; false; }
 
 %.o: %.c
