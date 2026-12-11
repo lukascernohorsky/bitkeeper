@@ -53,7 +53,7 @@ echo OK
 echo $N Generate a call graph with an external declaration .........$NL
 mkdir "$HERE/tommath" || fail
 printf '#include <tommath.h>\nvoid mp_sample(void) { mp_external(); }\n' > "$HERE/tommath/bn_mp_sample.c"
-( cd "$HERE/tommath" && bk tclsh "$BK_SRC/tommath/dep.tcl" ) \
+( cd "$HERE/tommath" && bk tclsh "$BK_SRC/../scripts/legacy/tommath-dep.tcl" ) \
     > "$HERE/dep.log" 2>&1 || fail -f "$HERE/dep.log"
 grep -q '^BN_MP_SAMPLE_C$' "$HERE/tommath/callgraph.txt" || fail
 grep -q 'define BN_MP_EXTERNAL_C' "$HERE/tommath/tommath_class.h" || fail
@@ -63,7 +63,7 @@ echo $N Preserve input bytes when filtering multiple markers .......$NL
 printf 'before\nSTART_INS\nstale\nEND_INS\nSTART_INS\nmore stale\nEND_INS\nafter' > "$HERE/template"
 printf 'insert' > "$HERE/insert"
 printf 'before\nSTART_INS\ninsertEND_INS\nSTART_INS\nEND_INS\nafter' > "$HERE/want"
-( cd "$HERE" && bk tclsh "$BK_SRC/tomcrypt/filter.tcl" template insert ) || fail
+( cd "$HERE" && bk tclsh "$BK_SRC/../scripts/legacy/tomcrypt-filter.tcl" template insert ) || fail
 cmp "$HERE/want" "$HERE/tmp.delme" || fail
 echo OK
 

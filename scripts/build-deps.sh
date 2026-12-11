@@ -2,7 +2,7 @@
 # Build explicitly requested dependencies in a private prefix, never /usr.
 set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-prefix="$root/build/deps"
+depsroot="$root/build/deps"
 runtime="$root/build/runtime"
 work="$root/build/vendor"
 make_cmd=${MAKE:-}
@@ -16,7 +16,13 @@ for name do
     [ -n "$version" ] || exit 1
     sh "$root/scripts/vendor.sh" extract "$name"
     src="$root/vendor/sources/$name-$version"
+    prefix="$depsroot/$name-$version"
     mkdir -p "$work" "$prefix/include" "$prefix/lib" "$runtime/bin"
+    case "$name" in
+        tcl) rm -f "$runtime/.tcl-version" "$runtime/.tk-version";;
+        tk) rm -f "$runtime/.tk-version";;
+        *) rm -f "$prefix/.complete";;
+    esac
     tmp=$(mktemp -d "$work/$name.XXXXXX")
     trap 'rm -rf "$tmp"' 0
     trap 'exit 1' HUP INT TERM
@@ -67,7 +73,7 @@ EOF
                 ;;
             tk)
                 series=${version%.*}
-                [ -x "$runtime/bin/bk-tclsh" ] || { echo "Build bundled Tcl first." >&2; exit 1; }
+                [ -x "$runtime/bin/bk-tclsh" ] && [ -f "$runtime/.tcl-version" ] || { echo "Build bundled Tcl first." >&2; exit 1; }
                 [ -f "$runtime/lib/tclConfig.sh" ] || { echo "Missing Tcl build configuration." >&2; exit 1; }
                 cd unix
                 ./configure --prefix="$runtime" --libdir="$runtime/lib" --with-tcl="$runtime/lib" --disable-shared
@@ -98,6 +104,10 @@ EOF
             cp "$src/$notice" "$output/licenses/$name/$(printf '%s' "$notice" | tr / _)"
         fi
     done
+    case "$name" in
+        tcl|tk) printf '%s\n' "$version" > "$runtime/.$name-version";;
+        *) printf '%s\n' "$version" > "$prefix/.complete";;
+    esac
     rm -rf "$tmp"
     trap - 0 HUP INT TERM
     echo "$name $version built in $output"

@@ -125,7 +125,7 @@ fi
 PKG_CONFIG=${PKG_CONFIG:-pkg-config}
 DEPS_MODE=${DEPS_MODE:-auto}
 [ -z "$BK_SYSTEM_LIBS" ] || DEPS_MODE=system
-vendor_prefix="$(cd .. && pwd)/build/deps"
+vendor_root="$(cd .. && pwd)/build/deps"
 case "$DEPS_MODE" in auto|system|bundled) ;; *) echo "Invalid DEPS_MODE: $DEPS_MODE" >&2; exit 1;; esac
 
 # Probe the API actually required by BitKeeper. Compile and link only:
@@ -203,9 +203,21 @@ set_libcfg() (
         fi
     fi
     if [ -z "$origin" ] && [ "$mode" != system ]; then
+        version=$(awk -F '|' -v n="$component" '$1==n {print $2}' ../vendor/sources.lock)
+        [ -n "$version" ] || exit 1
+        vendor_prefix="$vendor_root/$component-$version"
+        if [ ! -f "$vendor_prefix/.complete" ] && [ "$BK_BUILD_MISSING" = 1 ]; then
+            # Explicit configure may build from verified local archives, never fetch.
+            archive=$(awk -F '|' -v n="$component" '$1==n {print $3}' ../vendor/sources.lock)
+            if [ -f "../vendor/archives/$archive" ]; then
+                sh ../scripts/build-deps.sh "$component" >&2 || exit 1
+            fi
+        fi
         cf="-I$vendor_prefix/include"
         lf="$vendor_prefix/lib/lib$lib.a"
-        if [ -f "$lf" ] && probe_api "$name" "$cf" "$lf"; then
+        if [ -f "$vendor_prefix/.complete" ] &&
+            [ "$(cat "$vendor_prefix/.complete")" = "$version" ] &&
+            [ -f "$lf" ] && probe_api "$name" "$cf" "$lf"; then
             origin=bundled
         fi
     fi

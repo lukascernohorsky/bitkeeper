@@ -30,7 +30,9 @@ Usage: ./configure [options]
   --help
 Environment: CC CFLAGS CPPFLAGS LDFLAGS AR RANLIB PKG_CONFIG TCLSH WISH.
 Native, in-tree builds only for now. Fetch/build bundled dependencies explicitly
-with make fetch-deps and make build-deps. Configure never accesses the network.
+with make fetch-deps. Configure builds missing dependencies from verified local
+archives when needed; make build-deps can also prepare them explicitly.
+Configure never accesses the network.
 EOF
 }
 for opt do
@@ -115,10 +117,19 @@ if [ -z "$origin" ]; then
     [ "$tclmode" != system ] || die "compatible system Tcl/Tk not found (Tcl >= 8.6, Tk required only for GUI)"
     if [ "$gui" = yes ] && [ "$tkmode" = system ]; then die "cannot mix bundled Tcl with system Tk"; fi
     [ -z "${TCLSH:-}" ] && [ -z "${WISH:-}" ] || die "explicit TCLSH/WISH failed or conflicts with bundled mode"
-    usable_tcl "$runtime/bin/bk-tclsh" || die "run make fetch-deps COMPONENTS=tcl and make build-deps COMPONENTS=tcl"
+    locked_tcl=$(awk -F '|' '$1=="tcl" {print $2}' vendor/sources.lock)
+    locked_tk=$(awk -F '|' '$1=="tk" {print $2}' vendor/sources.lock)
+    if [ ! -f "$runtime/.tcl-version" ] || [ "$(cat "$runtime/.tcl-version")" != "$locked_tcl" ]; then
+        sh scripts/build-deps.sh tcl || die "run make fetch-deps COMPONENTS=tcl"
+    fi
+    usable_tcl "$runtime/bin/bk-tclsh" || die "private Tcl is not usable"
+    [ "$selected_version" = "$locked_tcl" ] || die "private Tcl does not match the manifest"
     if [ "$gui" = yes ]; then
+        if [ ! -f "$runtime/.tk-version" ] || [ "$(cat "$runtime/.tk-version")" != "$locked_tk" ]; then
+            sh scripts/build-deps.sh tk || die "run make fetch-deps COMPONENTS=tk"
+        fi
         selected_wish="$runtime/bin/bk-wish"
-        [ -x "$selected_wish" ] || die "run make fetch-deps COMPONENTS=tk and make build-deps COMPONENTS=tk"
+        [ -x "$selected_wish" ] || die "private Wish is not executable"
     fi
     origin=bundled
 fi
@@ -155,7 +166,7 @@ shellvar() {
     set -a
     . "$tmp/config.env"
     set +a
-    BK_CONFIGURE=1 sh mkconf.sh > "$tmp/conf.mk"
+    BK_CONFIGURE=1 BK_BUILD_MISSING=1 sh mkconf.sh > "$tmp/conf.mk"
 ) || die "C dependency configuration failed"
 # In the historical runtime all executable and data lookups are relative to bk.
 # A generated link exposes the selected private Tcl/Tk to an in-tree executable.

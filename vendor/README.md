@@ -25,3 +25,12 @@ issues. System libraries with distribution security patches remain preferred.
 The source cache is separate from build output. In system mode no archive
 should be needed. The archive manager alone does not integrate a dependency
 into the BitKeeper compiler or runtime.
+
+Private C dependencies are built into versioned, mutually isolated directories
+under build/deps. This prevents a bundled header from shadowing a system
+header of another dependency. A completion marker is written only after a
+successful build. Tcl and Tk are a paired private runtime under build/runtime.
+Configure may build from a verified cached archive if the selected dependency
+is missing; it never downloads an archive. The old copies of the four C
+libraries have been removed from the tracked source tree. Historical Tcl
+conversion helpers used by regression tests live in scripts/legacy instead.
