@@ -15,6 +15,8 @@ git archive --format=tar --prefix="$name/" HEAD > "$tmp/core.tar"
 if [ "$mode" = full ]; then
     # The full source release contains the original, verified upstream archives.
     # No compiled objects or prebuilt libraries are included.
+    git show HEAD:vendor/sources.lock > "$tmp/committed.lock"
+    cmp -s "$tmp/committed.lock" vendor/sources.lock || { echo "Commit the manifest before creating a full release." >&2; exit 1; }
     sh scripts/vendor.sh check
     mkdir -p "$tmp/tree/$name/vendor/archives"
     while IFS='|' read -r component version archive digest url; do

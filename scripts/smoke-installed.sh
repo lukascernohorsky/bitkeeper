@@ -1,7 +1,7 @@
 #!/bin/sh
 # Verify a staged installation. Run under xvfb-run for GUI tests on X11.
 set -eu
-[ "$#" -ge 1 ] || { echo "usage: $0 /path/to/bk [gui|cli]" >&2; exit 2; }
+[ "$#" -eq 2 ] || { echo "usage: $0 /path/to/bk [gui|cli]" >&2; exit 2; }
 bk=$1
 mode=$2
 "$bk" version

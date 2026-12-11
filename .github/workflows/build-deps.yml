@@ -1,0 +1,93 @@
+name: Build and package
+on:
+  push:
+    branches: [build/deps]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  debian:
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - mode: system
+            gui: gui
+          - mode: auto
+            gui: gui
+          - mode: system
+            gui: cli
+          - mode: bundled
+            gui: gui
+    steps:
+      - name: Install build tools
+        run: |
+          apt-get update
+          apt-get install -y build-essential pkgconf gperf groff ghostscript bison flex \
+            tcl tk libtommath-dev libtomcrypt-dev libpcre2-dev liblz4-dev zlib1g-dev \
+            git curl xz-utils ca-certificates xvfb xauth libx11-dev libxext-dev \
+            libxrender-dev libxft-dev libxss-dev libfontconfig1-dev
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Configure, build and test
+        env:
+          MODE: ${{ matrix.mode }}
+          GUI: ${{ matrix.gui }}
+        run: |
+          useradd -m -s /bin/sh bkci
+          chown -R bkci:bkci .
+          runuser -u bkci -- env MODE="$MODE" GUI="$GUI" BK_NONET=YES sh -ec '
+            make test-build
+            if [ "$MODE" = bundled ]; then make fetch-deps; fi
+            if [ "$GUI" = cli ]; then guiarg=--disable-gui; else guiarg=--enable-gui; fi
+            ./configure --prefix=/usr --libexecdir=/usr/lib/bitkeeper --with-deps="$MODE" "$guiarg"
+            make config-summary
+            make -j2
+            make install DESTDIR="$PWD/build/stage"
+            if [ "$MODE" = bundled ]; then
+              test -x build/stage/usr/lib/bitkeeper/runtime/bin/bk-tclsh
+            else
+              test ! -e vendor/archives
+              test ! -e build/stage/usr/lib/bitkeeper/runtime
+              if grep "_ORIGIN=bundled" src/conf.mk; then exit 1; fi
+            fi
+            if [ "$GUI" = gui ]; then
+              timeout 60 xvfb-run -a sh scripts/smoke-installed.sh "$PWD/build/stage/usr/bin/bk" gui
+            else
+              test ! -e build/stage/usr/lib/bitkeeper/gui
+              sh scripts/smoke-installed.sh "$PWD/build/stage/usr/bin/bk" cli
+            fi
+            make dist-core
+            if [ "$MODE" = bundled ]; then make dist-full; fi
+          '
+  freebsd:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b
+        with:
+          release: "15.0"
+          copyback: false
+          prepare: |
+            pkg install -y gmake pkgconf gperf groff ghostscript10 bison flex \
+              libtommath libtomcrypt pcre2 liblz4 tcl86 tk86 git
+          run: |
+            set -eu
+            pw useradd bkci -m -s /bin/sh
+            chown -R bkci:bkci .
+            su -m bkci -c '
+              set -eu
+              export BK_NONET=YES
+              gmake test-build
+              TCLSH=/usr/local/bin/tclsh8.6 WISH=/usr/local/bin/wish8.6 \
+                ./configure --prefix=/usr/local --with-deps=system
+              gmake config-summary
+              gmake -j2
+              gmake install DESTDIR="$PWD/build/stage"
+              test ! -e vendor/archives
+              test ! -e build/stage/usr/local/libexec/bitkeeper/runtime
+              sh scripts/smoke-installed.sh "$PWD/build/stage/usr/local/bin/bk" cli
+            '
