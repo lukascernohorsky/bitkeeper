@@ -1,0 +1,27 @@
+# External source archives
+
+The lock file is pipe-separated: component, upstream release, archive basename,
+SHA-256, HTTPS download URL. No archive or extracted source is tracked by Git.
+The source archive itself carries its upstream license and notices, which must
+be retained when redistributing it. LibTomMath: MIT; LibTomCrypt: public-domain
+upstream terms (see LICENSE); PCRE2: BSD-style; LZ4: BSD-2-Clause library and
+GPL-2.0 CLI; zlib: Zlib; Tcl/Tk: Tcl license (additional bundled components
+have their own notices).
+
+Run `sh scripts/vendor.sh fetch` to acquire archives explicitly, then
+`sh scripts/vendor.sh extract` to extract verified archives offline.
+Optional component names restrict the operation. `check` verifies the cache
+without networking or extraction. A corrupt cache entry is not overwritten
+automatically. Delete it and fetch again. Archive version changes require
+reviewing the upstream release, verifying its checksum and updating the lock
+file in a dedicated commit. Do not edit extracted source trees; use reviewed
+patches in a future patch workflow.
+
+Hashes: upstream GitHub asset digests (PCRE2, LZ4, zlib); FreeBSD Ports
+distfile hashes (LibTomMath and LibTomCrypt); Fossies and FreeBSD Ports
+(Tcl/Tk). These pinned upstream releases do not imply absence of security
+issues. System libraries with distribution security patches remain preferred.
+
+The source cache is separate from build output. In system mode no archive
+should be needed. The archive manager alone does not integrate a dependency
+into the BitKeeper compiler or runtime.

@@ -1,2 +1,7 @@
 .DS_Store
 .vscode/
+/vendor/archives/
+/vendor/sources/
+/build/
+/src/conf.mk
+/config.mk
