@@ -124,7 +124,8 @@ if [ -z "$origin" ]; then
     [ -z "${TCLSH:-}" ] && [ -z "${WISH:-}" ] || die "explicit TCLSH/WISH failed or conflicts with bundled mode"
     locked_tcl=$(awk -F '|' '$1=="tcl" {print $2}' vendor/sources.lock)
     locked_tk=$(awk -F '|' '$1=="tk" {print $2}' vendor/sources.lock)
-    if [ ! -f "$runtime/.tcl-version" ] || [ "$(cat "$runtime/.tcl-version")" != "$locked_tcl" ]; then
+    if [ ! -f "$runtime/.tcl-version" ] || [ "$(cat "$runtime/.tcl-version")" != "$locked_tcl" ] ||
+       { [ "$gui" = yes ] && [ ! -f "$root/build/vendor/tcl-$locked_tcl/unix/tclConfig.sh" ]; }; then
         sh scripts/build-deps.sh tcl || die "Tcl build failed; see preceding output (fetch-deps if archive is missing)"
     fi
     usable_tcl "$runtime/bin/bk-tclsh" || die "private Tcl is not usable"

@@ -39,3 +39,7 @@ Private Tcl/Tk 9.1 uses unpacked script libraries (`--disable-zipfs`) for
 relocatable staging. On X11, Tk 9.1's default bidirectional text support needs
 HarfBuzz development headers in addition to the X11 and Xft development tools.
 These are platform prerequisites, not managed BitKeeper archives.
+
+The private Tcl build tree is retained under `build/vendor/tcl-<version>`:
+Tk's upstream build needs Tcl's private headers and build-time configuration,
+not just the installed public headers. This tree is never packaged.

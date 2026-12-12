@@ -23,7 +23,15 @@ for name do
         tk) rm -f "$runtime/.tk-version";;
         *) rm -f "$prefix/.complete";;
     esac
-    tmp=$(mktemp -d "$work/$name.XXXXXX")
+    # Tk consumes Tcl's build-tree configuration and private headers.
+    # Keep the Tcl build tree at a stable path until Tk has been built.
+    if [ "$name" = tcl ]; then
+        tmp="$work/tcl-$version"
+        rm -rf "$tmp"
+        mkdir -p "$tmp"
+    else
+        tmp=$(mktemp -d "$work/$name.XXXXXX")
+    fi
     trap 'rm -rf "$tmp"' 0
     trap 'exit 1' HUP INT TERM
     cp -R "$src/." "$tmp/"
@@ -79,9 +87,12 @@ EOF
             tk)
                 series=${version%.*}
                 [ -x "$runtime/bin/bk-tclsh" ] && [ -f "$runtime/.tcl-version" ] || { echo "Build bundled Tcl first." >&2; exit 1; }
-                [ -f "$runtime/lib/tclConfig.sh" ] || { echo "Missing Tcl build configuration." >&2; exit 1; }
+                tclver=$(cat "$runtime/.tcl-version")
+                [ "${tclver%.*}" = "$series" ] || { echo "Tcl/Tk series mismatch." >&2; exit 1; }
+                tclbuild="$work/tcl-$tclver/unix"
+                [ -f "$tclbuild/tclConfig.sh" ] || { echo "Missing Tcl build configuration; rebuild Tcl." >&2; exit 1; }
                 cd unix
-                ./configure --prefix="$runtime" --libdir="$runtime/lib" --with-tcl="$runtime/lib" --disable-shared --disable-zipfs
+                ./configure --prefix="$runtime" --libdir="$runtime/lib" --with-tcl="$tclbuild" --disable-shared --disable-zipfs
                 "$make_cmd"
                 "$make_cmd" install
                 [ -x "$runtime/bin/wish$series" ]
@@ -114,7 +125,7 @@ EOF
         tcl|tk) printf '%s\n' "$version" > "$runtime/.$name-version";;
         *) printf '%s\n' "$version" > "$prefix/.complete";;
     esac
-    rm -rf "$tmp"
+    if [ "$name" != tcl ]; then rm -rf "$tmp"; fi
     trap - 0 HUP INT TERM
     echo "$name $version built in $output"
 done
