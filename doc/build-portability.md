@@ -218,10 +218,10 @@ the source tree, with an existing parent directory. No source snapshot
 is created: the generated Makefile references the original source paths.
 The frontend builds the main executable, libc, GUI, help and reference
 documentation and supports DESTDIR installs using the same installer.
-System Tcl/Tk and C libraries are currently required; private dependencies
-continue to use the established snapshot/in-tree configuration. The
-ordinary --builddir interface is unchanged. Regression harness integration
-and direct object builds with bundled components remain outstanding.
+System or private Tcl/Tk and C libraries are supported; see the private
+dependency section below. The
+ordinary --builddir interface is unchanged. The regression harness and direct object builds with bundled components
+have independent CI jobs.
 
 ## Object-tree regression harness
 

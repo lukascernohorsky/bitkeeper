@@ -158,6 +158,18 @@ jobs:
               test ! -e vendor/archives
               test ! -e build/stage/usr/local/libexec/bitkeeper/runtime
               sh scripts/smoke-installed.sh "$PWD/build/stage/usr/local/bin/bk" cli
+              work=$(mktemp -d)
+              trap "chmod -R u+w \"$work\"; rm -rf \"$work\"" 0
+              mkdir "$work/source"
+              git archive HEAD | tar -xf - -C "$work/source"
+              chmod -R a-w "$work/source"
+              TCLSH=/usr/local/bin/tclsh8.6 WISH=/usr/local/bin/wish8.6 \
+                "$work/source/configure" --objectdir="$work/objects" --with-deps=system --prefix=/usr/local
+              gmake -C "$work/objects" -j2
+              gmake -C "$work/objects" install DESTDIR="$work/stage"
+              sh "$work/source/scripts/smoke-installed.sh" "$work/stage/usr/local/bin/bk" cli
+              test ! -f "$work/source/src/conf.mk"
+              test ! -f "$work/source/src/bk"
             '
 
   debian-package:
@@ -247,3 +259,55 @@ jobs:
           name: bitkeeper-freebsd-tcl${{ matrix.series }}
           path: build/packages/*.pkg
           if-no-files-found: error
+
+  object-private:
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    timeout-minutes: 45
+    steps:
+      - name: Install build tools and target X11 libraries
+        run: |
+          apt-get update
+          apt-get install -y build-essential pkgconf gperf groff ghostscript bison flex \
+            tcl git curl xz-utils ca-certificates file perl xvfb xauth libx11-dev libxext-dev \
+            libxrender-dev libxft-dev libxss-dev libfontconfig1-dev libharfbuzz-dev
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Build private runtime without writing into the original source
+        run: |
+          set -eu
+          useradd -m -s /bin/sh bkci
+          chown -R bkci:bkci .
+          runuser -u bkci -- env BK_NONET=YES sh -ec '
+            work=$(mktemp -d)
+            trap "chmod -R u+w \"$work\"; rm -rf \"$work\"" 0
+            mkdir "$work/source" "$work/archives"
+            git archive HEAD | tar -xf - -C "$work/source"
+            export BK_VENDOR_ARCHIVES="$work/archives"
+            sh "$work/source/scripts/vendor.sh" fetch
+            chmod -R a-w "$work/source" "$work/archives"
+            "$work/source/configure" --objectdir="$work/private" --with-deps=bundled \
+              --prefix=/usr --libexecdir=/usr/lib/bitkeeper --disable-compat-links
+            make -C "$work/private" config-summary
+            test "$(grep -c "_ORIGIN=bundled" "$work/private/src/conf.mk")" -eq 5
+            test -d "$work/private/build/sources"
+            test -d "$work/private/build/vendor"
+            test -d "$work/private/build/deps"
+            test -x "$work/private/build/runtime/bin/bk-tclsh"
+            make -C "$work/private" -j2
+            make -C "$work/private" install DESTDIR="$work/stage"
+            test ! -L "$work/stage/usr/lib/bitkeeper/gui"
+            test -d "$work/stage/usr/lib/bitkeeper/licenses/libtommath"
+            test -d "$work/stage/usr/lib/bitkeeper/runtime/licenses/tcl"
+            if readelf -d "$work/private/src/bk" | grep -E "NEEDED.*(libtommath|libtomcrypt|libpcre2|liblz4|libz\.so)"; then exit 1; fi
+            mv "$work/stage" "$work/relocated"
+            xvfb-run -a sh "$work/source/scripts/smoke-installed.sh" "$work/relocated/usr/bin/bk" gui
+            "$work/relocated/usr/bin/bk" tclsh <<EOF
+          if {[package vcompare [info patchlevel] 9.1] < 0} {exit 1}
+          exit 0
+          EOF
+            test ! -e "$work/source/build"
+            test ! -e "$work/source/vendor/sources"
+            test ! -e "$work/source/vendor/archives"
+            test ! -e "$work/source/src/conf.mk"
+            test ! -e "$work/source/src/bk"
+          '

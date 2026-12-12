@@ -130,10 +130,13 @@ if [ -n "$objectdir" ]; then
     leaf=$(basename -- "$objectdir")
     case "$leaf" in .|..|/) die "invalid object directory";; esac
     root="$parent/$leaf"
+    [ "$root" != "$source_root" ] || die "object directory must differ from source"
     case "$root/" in "$source_root/"*) die "object directory must be outside source";; esac
     case "$source_root/" in "$root/"*) die "object directory must not contain source";; esac
     mkdir -p "$root"
     root=$(CDPATH= cd -- "$root" && pwd -P)
+    case "$root/" in "$source_root/"*) die "resolved object directory overlaps source";; esac
+    case "$source_root/" in "$root/"*) die "resolved object directory contains source";; esac
     [ -z "$(ls -A "$root")" ] || die "object directory must be empty"
     cd "$root"
     mkdir src
