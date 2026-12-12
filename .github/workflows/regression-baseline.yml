@@ -34,11 +34,21 @@ jobs:
           chmod 0600 /home/bkci/.ssh/authorized_keys
           /usr/sbin/sshd -o ListenAddress=127.0.0.1 -o PasswordAuthentication=no -o PermitRootLogin=no -o AllowUsers=bkci
           # BitKeeper may use a canonical FQDN rather than the container's short hostname.
-          fqdn=$(hostname -f 2>/dev/null || hostname)
-          printf '127.0.0.1 %s %s\n' "$fqdn" "$(hostname)" >> /etc/hosts
+          # Canonical name first; an appended duplicate is not sufficient.
+          short=$(hostname)
+          fqdn=bkci.example.test
+          {
+            printf '127.0.0.1 %s %s\n' "$fqdn" "$short"
+            cat /etc/hosts
+          } > /tmp/bkci-hosts
+          cat /tmp/bkci-hosts > /etc/hosts
+          rm /tmp/bkci-hosts
+          test "$(getent hosts "$short" | head -1 | awk '{print $2}')" = "$fqdn"
+          getent ahostsv4 "$fqdn" | grep -q '^127\.0\.0\.1 '
           ssh-keyscan -4 localhost 127.0.0.1 "$fqdn" > /home/bkci/.ssh/known_hosts
           chown bkci:bkci /home/bkci/.ssh/known_hosts
           runuser -u bkci -- ssh -o BatchMode=yes localhost true
+          runuser -u bkci -- ssh -o BatchMode=yes "$fqdn" true
           tini -s -- runuser -u bkci -- env BK_NONET=YES sh -ec '
             cd src
             make -j2
