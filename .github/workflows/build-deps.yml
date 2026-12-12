@@ -66,6 +66,9 @@ jobs:
             if [ "$GUI" = cli ]; then guiarg=--disable-gui; else guiarg=--enable-gui; fi
             ./configure --prefix=/usr --libexecdir=/usr/lib/bitkeeper --with-deps="$MODE" "$guiarg"
             make config-summary
+            test ! -x src/bk
+            make -j2 native-tools
+            test ! -x src/bk
             make -j2
             make install DESTDIR="$PWD/build/stage"
             test -L build/stage/usr/lib/bitkeeper/bkhelp.txt

@@ -29,7 +29,7 @@ Usage: ./configure [options]
   --enable-gui         build graphical tools (default)
   --disable-gui        build CLI and Tcl tools, not Tk tools
   --help
-Environment: CC LD CFLAGS CPPFLAGS LDFLAGS AR RANLIB PKG_CONFIG TCLSH WISH.
+Environment: CC LD CFLAGS CPPFLAGS LDFLAGS AR RANLIB PKG_CONFIG TCLSH WISH BUILD_TCLSH BUILD_CC.
 Native, in-tree builds only for now. Fetch/build bundled dependencies explicitly
 with make fetch-deps. Configure builds missing dependencies from verified local
 archives when needed; make build-deps can also prepare them explicitly.
@@ -139,6 +139,13 @@ if [ -z "$origin" ]; then
     fi
     origin=bundled
 fi
+# Generators execute on the build machine, independent of the runtime choice.
+build_tcl=${BUILD_TCLSH:-$selected_tcl}
+build_tcl=$(command -v "$build_tcl") || die "BUILD_TCLSH not found"
+build_version=$(tcl_version "$build_tcl") || die "BUILD_TCLSH must be a working native Tcl >= 8.6"
+case "$build_version" in [89].*|[1-9][0-9].*) ;; *) die "invalid build Tcl version: $build_version";; esac
+build_tcl=$(CDPATH= cd -- "$(dirname -- "$build_tcl")" && pwd)/$(basename -- "$build_tcl")
+echo "Build Tcl $build_version ($build_tcl)" >&2
 echo "Tcl $selected_version: $origin ($selected_tcl)" >&2
 [ "$gui" = no ] || echo "Tk: $origin ($selected_wish; display test deferred)" >&2
 mkdir -p build
@@ -198,6 +205,8 @@ makevar() {
     makevar GUI_ENABLED "$gui"
     makevar TCL_ORIGIN "$origin"
     makevar TCLSH "$selected_tcl"
+    makevar BUILD_TCLSH "$build_tcl"
+    makevar BUILD_CC "${BUILD_CC:-cc}"
     makevar WISH "$selected_wish"
     makevar BK_TCLSH_NAME "$(basename -- "$selected_tcl")"
     makevar BK_WISH_NAME "$(basename -- "${selected_wish:-wish}")"

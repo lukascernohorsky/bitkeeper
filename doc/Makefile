@@ -17,7 +17,7 @@ include ../src/host.mk
 
 bk_refcard.ps: bk_refcard.tr flip.tcl
 	groff -P-g -P-l $< > $@.tmp
-	"$(TCLSH)" flip.tcl < $@.tmp > $@
+	"$(BUILD_TCLSH)" flip.tcl < $@.tmp > $@
 	$(RM) $@.tmp
 
 bk_refcard.pdf: bk_refcard.ps bk_refcard.pdf.preformatted

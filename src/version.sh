@@ -16,14 +16,13 @@
 
 # generate the `bk bin`/version file for the current directory
 
-./bk repotype -q
-if [ "$?" -eq 3 ]; then
+if [ ! -d ../BitKeeper/etc ] && [ ! -d ../.bk ]; then
 	if [ -f bkvers.txt ]; then
 		cat bkvers.txt
 	else
 		stamp=${SOURCE_DATE_EPOCH:-$(git log -1 --format=%ct 2>/dev/null)}
 		stamp=${stamp:-$(date +%s)}
-		utc=$(BK_BUILD_EPOCH="$stamp" "${TCLSH:-tclsh}" <<'EOF'
+		utc=$(BK_BUILD_EPOCH="$stamp" "${BUILD_TCLSH:-${TCLSH:-tclsh}}" <<'EOF'
 puts [clock format $::env(BK_BUILD_EPOCH) -gmt 1 -format %Y%m%d%H%M%S]
 EOF
 		) || exit 1
@@ -45,4 +44,8 @@ else
 fi
 
 echo @BUILD_USER
-echo `./bk getuser -r`@`./bk gethost -r`
+if [ -d ../BitKeeper/etc ] || [ -d ../.bk ]; then
+    echo `./bk getuser -r`@`./bk gethost -r`
+else
+    printf '%s@%s\n' "$(id -un)" "$(hostname)"
+fi

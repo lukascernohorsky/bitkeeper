@@ -23,7 +23,7 @@ else
 	ICONS=
 endif
 
-REPO   := $(shell basename "`$(BK) -P root 2>/dev/null || echo ../..`")
+REPO   := $(notdir $(abspath ../..))
 LIBDIR	= lib
 GUIS	= revtool citool helptool difftool csettool fmtool fm3tool \
 	  msgtool renametool setuptool installtool outputtool bugform \
@@ -131,9 +131,10 @@ setuptool: $(COMMON) tkwizard.tcl setuptool.tcl
 	@(echo 'wm withdraw .' ; echo 'set ::tool_name $@'; cat $^) > $(LIBDIR)/$@
 
 installtool: ../port/$(SYS)_platform.tcl ../utils/installtool.tcl \
-	tkwizard.tcl bktheme.tcl common.tcl
-	@(echo 'wm withdraw .' ; echo 'set ::tool_name $@'; cat $^ ;\
-	 echo "image create photo bklogo -data {`$(BK) base64 < imgsrc/bklogo.gif`}";\
+	tkwizard.tcl bktheme.tcl common.tcl imgsrc/bklogo.gif ../../scripts/native-tool.tcl
+	@set -e; (echo 'wm withdraw .' ; echo 'set ::tool_name $@'; cat $(filter %.tcl,$(filter-out ../../scripts/native-tool.tcl,$^)); \
+	 logo=$("$(BUILD_TCLSH)" ../../scripts/native-tool.tcl base64 < imgsrc/bklogo.gif); \
+	 printf 'image create photo bklogo -data {%s}\n' "$logo"; \
 	 echo 'main') > $(LIBDIR)/installtool
 
 outputtool: $(COMMON) outputtool.tcl

@@ -24,6 +24,6 @@ STRING_HDRS = string/str.cfg string/local_string.h
 string: $(STRING_OBJS)
 
 string/str.cfg: string/mk_str_cfg.tcl string/local_string.h
-	$(Q)cd string && "$(TCLSH)" mk_str_cfg.tcl
+	$(Q)cd string && "$(BUILD_TCLSH)" mk_str_cfg.tcl
 
 JUNK += string/str.cfg

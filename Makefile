@@ -48,3 +48,7 @@ TESTS ?=
 .PHONY: test-regression
 test-regression: all
 	+cd src/t && MAKE="$(MAKE)" ./doit -i -j$(REGRESSION_JOBS) -t "$(CURDIR)/build/regression-full" $(TESTS)
+
+.PHONY: native-tools
+native-tools: check-config
+	+$(MAKE) -C src native-tools

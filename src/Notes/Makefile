@@ -8,7 +8,7 @@ all: www/index.html $(patsubst %.adoc,www/%.html,$(SRC))
 
 www/index.html: index.html.tcl $(SRC)
 	@mkdir -p www
-	"$(TCLSH)" index.html.tcl $(SRC) > $@
+	"$(BUILD_TCLSH)" index.html.tcl $(SRC) > $@
 
 www/%.html: %.adoc
 	@mkdir -p www

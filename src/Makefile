@@ -45,10 +45,10 @@ URL     := $(shell echo bk://work/$(ROOT) | sed s,/home/bk/,,)
 LOG	= $(shell echo LOG-`bk getuser`)
 
 # Export the selected interpreter to the documentation and libc builds.
-export TCLSH
+export TCLSH BUILD_TCLSH BUILD_CC
 ifneq ($(MAKECMDGOALS),clean)
-ifneq ($(shell printf '%s\n' 'puts [expr {[package vcompare [info patchlevel] 8.6] >= 0}]' | "$(TCLSH)" 2>/dev/null),1)
-$(error System Tcl 8.6 or higher is required. Set TCLSH to its executable)
+ifneq ($(shell printf '%s\n' 'puts [expr {[package vcompare [info patchlevel] 8.6] >= 0}]' | "$(BUILD_TCLSH)" 2>/dev/null),1)
+$(error Native Tcl 8.6 or higher is required. Set BUILD_TCLSH to its executable)
 endif
 endif
 
@@ -528,8 +528,13 @@ doc-clean: FORCE
 .PHONY: L-doc L-docs html-docs docs
 L-doc L-docs: bkhelp.txt
 
-bkhelp.txt: $(BK) version FORCE
-	$(MAKE) -C ../man/man2help BK="$(HERE)/bk$(EXE)" helptxt
+# Git and plain source distributions do not need a target bk for generators.
+# Keep the historical checkout mechanism for real BitKeeper repositories.
+ifneq ($(wildcard ../BitKeeper/etc ../.bk),)
+NATIVE_LEGACY_BK = $(BK)
+endif
+bkhelp.txt: $(NATIVE_LEGACY_BK) version FORCE
+	$(MAKE) -C ../man/man2help BK="$(HERE)/bk$(EXE)" BK_VERSION_FILE="$(HERE)/version" helptxt
 	cp ../man/man2help/helptxt $@
 
 html-docs: bkhelp.txt
@@ -549,13 +554,13 @@ docs: html-docs
 bkver.c: utils/bk_version FORCE
 	$(if $(Q),@echo Building $@,)
 	$(Q)echo "#include \"sccs.h\"" > bk.v
-	$(Q)echo "char *bk_platform = \""`./utils/bk_version`"\";" >> bk.v
+	$(Q)echo "char *bk_platform = \""`CC_FOR_BUILD="$(BUILD_CC)" ./utils/bk_version`"\";" >> bk.v
 	$(Q)echo "int test_release = "$(TRIAL)";" >> bk.v
 	$(Q)echo "time_t bk_build_timet = "`date +%s`";" >> bk.v
 	$(Q)echo "char *bk_build_dir = \""`pwd`"\";" >> bk.v
 	$(Q)mv -f bk.v bkver.c
 
-version: version.sh $(BK) utils/bk_version GUI FORCE
+version: version.sh $(NATIVE_LEGACY_BK) FORCE
 	$(SHELL) version.sh > $@
 
 %: %.sh
@@ -575,7 +580,7 @@ import: import.sh port/$(SYS)_platform.sh
 
 # Quick and dirty target so we can make all the gui tools without the rest
 .PHONY: GUI
-GUI: PCRE $(BK)
+GUI: $(NATIVE_LEGACY_BK)
 ifeq ($(GUI_ENABLED),yes)
 	@$(MAKE) -Cgui BK=$(HERE)/bk$(EXE) gui
 endif
@@ -721,17 +726,17 @@ $(OBJ) bk.o: $(HDRS) conf.mk $(wildcard ../build/config.mk)
 # One interpreter writes both files. Serialize generation in parallel builds.
 cmd.h: cmd.tcl bk.sh $(filter bkd_%,$(SRCS))
 	$(if $(Q),@echo Building $@,)
-	$(Q)"$(TCLSH)" cmd.tcl || (rm -f cmd.c cmd.h; exit 1)
+	$(Q)"$(BUILD_TCLSH)" cmd.tcl || (rm -f cmd.c cmd.h; exit 1)
 
 cmd.c: cmd.h
-	$(Q)test -f $@ || { "$(TCLSH)" cmd.tcl || { rm -f cmd.c cmd.h; exit 1; }; }
+	$(Q)test -f $@ || { "$(BUILD_TCLSH)" cmd.tcl || { rm -f cmd.c cmd.h; exit 1; }; }
 
 # This parses slib.c and extracts the meta-data keywords expanded
 # by kw2val() and passes them to gperf to generate hash lookup code.
 slib.o:	kw2val_lookup.c
 kw2val_lookup.c: slib.c kw2val.tcl
 	$(if $(Q),@echo Building $@,)
-	$(Q)"$(TCLSH)" kw2val.tcl slib.c || (rm -f kw2val_lookup.c; exit 1)
+	$(Q)"$(BUILD_TCLSH)" kw2val.tcl slib.c || (rm -f kw2val_lookup.c; exit 1)
 
 check-syntax:
 	$(CC) $(CFLAGS) $(CPPFLAGS) -c -S ${CHK_SOURCES} -o /dev/null
@@ -747,3 +752,7 @@ help:
 	@grep -E -h '^[-a-zA-Z_\ ]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-30s\033[0m %s\n", $$1, $$2}'
 	@echo Suggested: make -j12 image
 
+
+# Verify native code/data generators before the target executable exists.
+.PHONY: native-tools
+native-tools: cmd.h cmd.c kw2val_lookup.c version bkhelp.txt GUI

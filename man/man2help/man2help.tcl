@@ -27,6 +27,14 @@ proc writeBkverMacro {bkver} {
 }
 
 proc detectBkver {} {
+    if {[info exists ::env(BK_VERSION_FILE)] && $::env(BK_VERSION_FILE) ne ""} {
+        set data [readFile $::env(BK_VERSION_FILE)]
+        if {![regexp {(?m)^@VERS\r?\n([^\r\n]+)} $data -> v]} {
+            error "Missing @VERS in $::env(BK_VERSION_FILE)"
+        }
+        regsub {^bk-} $v {} v
+        return $v
+    }
     set candidates {../../src/bk ../../src/bk.exe bk}
     if {[info exists ::env(BK)] && $::env(BK) ne ""} {
         set candidates [linsert $candidates 0 $::env(BK)]

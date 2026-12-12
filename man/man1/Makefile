@@ -1,6 +1,6 @@
 include ../../src/host.mk
 
-VER=$$("$(TCLSH)" ../bkver.tcl)
+VER=$$("$(BUILD_TCLSH)" ../bkver.tcl)
 
 g: 
 	g groff -I.. -rC1 -rD1 -d BKVER=$(VER) *.1
@@ -30,4 +30,4 @@ h help:
 	GROFF_NO_SGR=1 groff -I.. -rhelpdoc=1 -P-u -P-b -Tascii -d BKVER=$(VER) *.1 | less -s
 
 deroff.out: *.1
-	"$(TCLSH)" ../../src/deroff.tcl *.1 > $@
+	"$(BUILD_TCLSH)" ../../src/deroff.tcl *.1 > $@

@@ -35,3 +35,14 @@ detection cannot accidentally discover the parent checkout.
 
 Do not advertise cross compilation or VPATH support before these tests pass.
 Native ARM64 CI does not constitute cross-compilation testing.
+
+## Implemented native generator separation
+
+BUILD_TCLSH is independently selected and checked by configure, and BUILD_CC
+is used by the native platform identifier helper. `make native-tools` builds
+the command table, keyword table, version, help and GUI scripts on Git or
+plain source trees without linking or executing the target bk. Native Tcl
+filters replace bk base64 and bk undos during generation. The original
+BitKeeper-checkout path is retained. The complete build is still native-only;
+target platform configuration, compiler/sysroot selection and remaining
+legacy installer tools require further work.

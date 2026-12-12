@@ -8,3 +8,7 @@ BK_SRC_ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 ifndef TCLSH
 TCLSH := $(shell command -v tclsh || command -v tclsh8.6 || command -v tclsh9.0 || command -v tclsh9.1)
 endif
+
+# Native tools may be overridden independently of the installed interpreter.
+BUILD_TCLSH ?= $(TCLSH)
+BUILD_CC ?= cc

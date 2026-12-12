@@ -1,7 +1,7 @@
 include ../src/host.mk
 
 FILES=man1/*.1
-VER=$$("$(TCLSH)" ./bkver.tcl)
+VER=$$("$(BUILD_TCLSH)" ./bkver.tcl)
 BK=../src/bk
 SOELIM?=$(shell command -v soelim)
 
