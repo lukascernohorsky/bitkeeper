@@ -61,6 +61,7 @@ lib:
 images:
 	$(Q)mkdir -p $@
 	$(Q)cp -R "$(GUI_SRCDIR)/imgsrc/." $@/
+	$(Q)chmod -R u+rwX $@
 	$(Q)test -z "$(ICONS)" || cp $(ICONS) $@/
 
 test: ordered $(DOIT) $(GUITEST) ../t/setup

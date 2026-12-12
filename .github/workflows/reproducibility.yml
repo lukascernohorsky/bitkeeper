@@ -39,10 +39,15 @@ jobs:
           mkdir "$work/source" "$work/gui-one" "$work/gui-two"
           git archive HEAD | tar -xf - -C "$work/source"
           chmod -R a-w "$work/source"
-          trap "chmod -R u+w \"$work/source\"; rm -rf \"$work\"" 0
+          trap "chmod -R u+w \"$work\"; rm -rf \"$work\"" 0
           for gui in gui-one gui-two; do
             make -C "$work/$gui" -f "$work/source/src/gui/Makefile" BUILD_TCLSH=/usr/bin/tclsh -j2 gui
             diff -r "$work/one/src/gui/lib" "$work/$gui/lib"
+            diff -r "$work/one/src/gui/images" "$work/$gui/images"
+            make -C "$work/$gui" -f "$work/source/src/gui/Makefile" BUILD_TCLSH=/usr/bin/tclsh clean
+            test ! -e "$work/$gui/images"
+            test ! -e "$work/$gui/lib"
+            make -C "$work/$gui" -f "$work/source/src/gui/Makefile" BUILD_TCLSH=/usr/bin/tclsh -j2 gui
             diff -r "$work/one/src/gui/images" "$work/$gui/images"
           done
           test ! -d "$work/source/src/gui/lib"
@@ -118,7 +123,16 @@ jobs:
               for f in "$work"/first/*.pkg; do
                 second="build/packages/$(basename "$f")"
                 sha256 "$f" "$second"
-                cmp "$f" "$second"
+                if ! cmp "$f" "$second"; then
+                  mkdir "$work/unpack-one" "$work/unpack-two"
+                  tar -xf "$f" -C "$work/unpack-one"
+                  tar -xf "$second" -C "$work/unpack-two"
+                  diff -qr "$work/unpack-one" "$work/unpack-two" || :
+                  tar -tvf "$f" > "$work/metadata-one"
+                  tar -tvf "$second" > "$work/metadata-two"
+                  diff -u "$work/metadata-one" "$work/metadata-two" || :
+                  exit 1
+                fi
               done
               for f in build/packages/*.pkg; do
                 test -f "$work/first/$(basename "$f")"

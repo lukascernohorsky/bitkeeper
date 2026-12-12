@@ -67,5 +67,5 @@ cp "$tree/LICENSE" "$tree/NOTICE" "$stage/usr/local/share/licenses/bitkeeper/"
     printf '@owner root\n@group wheel\n'
     (cd "$stage/usr/local" && find . \( -type f -o -type l \) -print | sed 's|^\./||' | LC_ALL=C sort)
 } > "$work/plist"
-pkg create -m "$meta" -p "$work/plist" -r "$stage" -o "$root/build/packages"
+pkg create -t "$SOURCE_DATE_EPOCH" -T 1 -m "$meta" -p "$work/plist" -r "$stage" -o "$root/build/packages"
 printf '%s\n' "FreeBSD package output: $root/build/packages"

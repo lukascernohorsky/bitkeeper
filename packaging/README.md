@@ -55,7 +55,8 @@ The package builders use the source snapshot's commit time as
 SOURCE_DATE_EPOCH by default (or a caller-provided epoch), a fixed locale and
 timezone, and a standard umask. Debian uses dpkg-buildflags file-prefix
 mapping and a deterministic changelog date. FreeBSD uses compiler
-file-prefix mapping and pkg create's SOURCE_DATE_EPOCH handling. The
+file-prefix mapping and an explicit pkg create timestamp (-t) with a single
+compression thread (-T 1). The
 reproducibility workflow compares complete .deb and .pkg files from two
 independent build directories, not .buildinfo or .changes metadata. A
 matching toolchain, package set and compression software are required.
