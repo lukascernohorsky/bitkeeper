@@ -53,8 +53,10 @@ jobs:
               archive=$(find build/dist -name "*-full.tar.gz" -print)
               mkdir -p build/archive
               tar -xzf "$archive" -C build/archive
+              export GIT_CEILING_DIRECTORIES="$PWD/build/archive"
               cd build/archive/bitkeeper-*
               test ! -d .git
+              if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then exit 1; fi
               make check-deps
             fi
             if [ "$GUI" = cli ]; then guiarg=--disable-gui; else guiarg=--enable-gui; fi

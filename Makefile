@@ -41,3 +41,10 @@ package-deb:
 	+sh scripts/package-deb.sh
 package-pkg:
 	+sh scripts/package-pkg.sh
+
+# Without TESTS, run the complete historical CLI regression suite.
+REGRESSION_JOBS ?= 2
+TESTS ?=
+.PHONY: test-regression
+test-regression: all
+	+cd src/t && MAKE="$(MAKE)" ./doit -i -j$(REGRESSION_JOBS) -t "$(CURDIR)/build/regression-full" $(TESTS)

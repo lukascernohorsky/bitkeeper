@@ -29,7 +29,7 @@ Usage: ./configure [options]
   --enable-gui         build graphical tools (default)
   --disable-gui        build CLI and Tcl tools, not Tk tools
   --help
-Environment: CC CFLAGS CPPFLAGS LDFLAGS AR RANLIB PKG_CONFIG TCLSH WISH.
+Environment: CC LD CFLAGS CPPFLAGS LDFLAGS AR RANLIB PKG_CONFIG TCLSH WISH.
 Native, in-tree builds only for now. Fetch/build bundled dependencies explicitly
 with make fetch-deps. Configure builds missing dependencies from verified local
 archives when needed; make build-deps can also prepare them explicitly.
@@ -159,7 +159,7 @@ shellvar() {
     shellvar PCRE_MODE "$pcre2"
     shellvar LZ4_MODE "$lz4"
     shellvar ZLIB_MODE "$zlib"
-    for var in CC CFLAGS CPPFLAGS LDFLAGS AR RANLIB PKG_CONFIG; do
+    for var in CC LD CFLAGS CPPFLAGS LDFLAGS AR RANLIB PKG_CONFIG; do
         eval "present=\${$var+x}"
         if [ "$present" = x ]; then
             eval "value=\${$var}"

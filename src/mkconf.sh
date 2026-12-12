@@ -28,6 +28,14 @@ ms_env()
 	LD="gcc -Wl,--stack,33554432"
 }
 
+# Local settings are explicit; never clone or download components here.
+test ! -f ./conf.mk.local || . ./conf.mk.local
+if [ "$BK_CONFIGURE" != 1 ] && [ -f ../build/config.env ]; then
+    set -a
+    . ../build/config.env
+    set +a
+fi
+
 test "X$CC" = X && CC=cc
 test "X$LD" = X && LD=$CC
 test "X$RANLIB" = X && RANLIB=ranlib
@@ -117,11 +125,6 @@ test -z "$BK_STATIC" || {
 	export BK_STATIC
 }
 
-# Local settings are explicit; never clone or download components here.
-test ! -f ./conf.mk.local || . ./conf.mk.local
-if [ "$BK_CONFIGURE" != 1 ] && [ -f ../build/config.env ]; then
-    . ../build/config.env
-fi
 PKG_CONFIG=${PKG_CONFIG:-pkg-config}
 DEPS_MODE=${DEPS_MODE:-auto}
 [ -z "$BK_SYSTEM_LIBS" ] || DEPS_MODE=system

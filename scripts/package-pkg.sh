@@ -22,6 +22,8 @@ meta="$work/meta"
 mkdir -p "$stage" "$meta"
 (
     cd "$tree"
+    export GIT_CEILING_DIRECTORIES="$work"
+    if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then exit 1; fi
     case "$tclpkg:$tkpkg" in
         tcl86:tk86) series=8.6;;
         tcl:tk) series=9.1;;

@@ -30,6 +30,8 @@ mv "$tree/debian/control.new" "$tree/debian/control"
 } > "$tree/debian/copyright"
 (
     cd "$tree"
+    export GIT_CEILING_DIRECTORIES="$work"
+    if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then exit 1; fi
     dpkg-buildpackage -b -us -uc
 )
 for f in "$work"/*.deb "$work"/*.changes "$work"/*.buildinfo; do
