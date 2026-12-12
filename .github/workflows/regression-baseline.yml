@@ -1,0 +1,52 @@
+name: Baseline master regressions
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  debian:
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    timeout-minutes: 60
+    steps:
+      - name: Install build and test dependencies
+        run: |
+          apt-get update
+          apt-get install -y build-essential pkgconf gperf groff ghostscript bison flex \
+            tcl tk libtommath-dev libtomcrypt-dev libpcre2-dev liblz4-dev zlib1g-dev \
+            git file perl rcs openssh-client netcat-openbsd net-tools openssh-server gdb diffutils patch gzip
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: master
+      - name: Run full CLI suite
+        run: |
+          useradd -m -s /bin/sh bkci
+          chown -R bkci:bkci .
+          # Local-only SSH server for legacy remote protocol tests.
+          install -d -m 0755 /run/sshd
+          install -d -m 0700 -o bkci -g bkci /home/bkci/.ssh
+          runuser -u bkci -- ssh-keygen -q -t ed25519 -N "" -f /home/bkci/.ssh/id_ed25519
+          cp /home/bkci/.ssh/id_ed25519.pub /home/bkci/.ssh/authorized_keys
+          chown bkci:bkci /home/bkci/.ssh/authorized_keys
+          chmod 0600 /home/bkci/.ssh/authorized_keys
+          /usr/sbin/sshd -o ListenAddress=127.0.0.1 -o PasswordAuthentication=no -o PermitRootLogin=no -o AllowUsers=bkci
+          # BitKeeper may use a canonical FQDN rather than the container's short hostname.
+          fqdn=$(hostname -f 2>/dev/null || hostname)
+          printf '127.0.0.1 %s %s\n' "$fqdn" "$(hostname)" >> /etc/hosts
+          ssh-keyscan -4 localhost 127.0.0.1 "$fqdn" > /home/bkci/.ssh/known_hosts
+          chown bkci:bkci /home/bkci/.ssh/known_hosts
+          runuser -u bkci -- ssh -o BatchMode=yes localhost true
+          runuser -u bkci -- env BK_NONET=YES sh -ec '
+            cd src
+            make -j2
+            cd t
+            ./doit -i -j2 -t /tmp/bk-baseline-regressions
+          '
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: master-regression-logs
+          path: |
+            src/t/output/
+            src/t/test_output.log
+          if-no-files-found: warn

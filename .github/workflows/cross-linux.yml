@@ -1,0 +1,57 @@
+name: Linux cross compilation
+on:
+  push:
+    branches: [build/deps]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: cross-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  linux-arm64:
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    timeout-minutes: 30
+    steps:
+      - name: Install native generators and target libraries
+        run: |
+          dpkg --add-architecture arm64
+          apt-get update
+          apt-get install -y build-essential gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu \
+            pkgconf gperf groff ghostscript bison flex tcl git file qemu-user \
+            libtommath-dev:arm64 libtomcrypt-dev:arm64 libpcre2-dev:arm64 \
+            liblz4-dev:arm64 zlib1g-dev:arm64 libc6-dev-arm64-cross
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Cross configure, compile and stage (no target execution)
+        run: |
+          set -eu
+          export PKG_CONFIG_LIBDIR=/usr/lib/aarch64-linux-gnu/pkgconfig:/usr/share/pkgconfig
+          export BUILD_TCLSH=/usr/bin/tclsh
+          export TARGET_TCLSH=tclsh8.6 TARGET_WISH=wish8.6
+          ./configure --build="$(cc -dumpmachine)" --host=aarch64-linux-gnu --with-deps=system --prefix=/usr --libexecdir=/usr/lib/bitkeeper
+          make config-summary
+          test ! -x src/bk
+          make -j2 native-tools
+          test ! -x src/bk
+          make -j2
+          make install DESTDIR="$PWD/build/stage"
+          test ! -e vendor/archives
+          test ! -e build/stage/usr/lib/bitkeeper/runtime
+          aarch64-linux-gnu-readelf -h build/stage/usr/lib/bitkeeper/bk | grep 'Machine:.*AArch64'
+          aarch64-linux-gnu-readelf -h src/libc/mtst | grep 'Machine:.*AArch64'
+          file build/stage/usr/lib/bitkeeper/bk
+      - name: Execute target binary separately under QEMU
+        run: |
+          set -eu
+          export BK_NONET=YES
+          # Multiarch target libraries live in /lib/aarch64-linux-gnu and /usr/lib/aarch64-linux-gnu.
+          qemu-aarch64 -L / build/stage/usr/lib/bitkeeper/bk version -s
+          qemu-aarch64 -L / build/stage/usr/lib/bitkeeper/bk version > build/target-version.txt
+          cat build/target-version.txt
+          grep -q 'for aarch64-unknown-linux' build/target-version.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: bitkeeper-cross-arm64
+          path: build/stage/usr/lib/bitkeeper/bk
+          if-no-files-found: error

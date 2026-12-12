@@ -147,7 +147,7 @@ unix_common_setup()
 	mkdir "$BK_LIMITPATH"
 	for f in awk expr sh grep egrep sed env test [ sleep getopts \
 	    basename dirname cat cp cut ln mkdir mv rm rmdir touch wc xargs \
-	    co rcs ssh rsh gzip gunzip remsh rcmd uname xterm vi tar \
+	    co rcs ssh rsh gzip gunzip remsh rcmd uname xterm vi tar netstat \
 	    chmod perl ls gdb bkdcp git realpath diff diff3 patch dd mktemp \
 	    tclsh tclsh8.6 tclsh9.0 tclsh9.1 wish wish8.6 wish9.0 wish9.1
 	do	p=`bk which -e $f`
