@@ -1,0 +1,38 @@
+#!/bin/sh
+# Build an unsigned local Debian binary package from a clean committed archive.
+set -eu
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+cd "$root"
+command -v dpkg-buildpackage >/dev/null 2>&1 || { echo "Install dpkg-dev and the debian/control build dependencies." >&2; exit 1; }
+rev=$(git rev-parse --short=12 HEAD)
+version=${PACKAGE_VERSION:-7.3.3+git$rev-1}
+maintainer=${PACKAGE_MAINTAINER:-Local BitKeeper build <maintainer@example.invalid>}
+case "$version" in ''|*[!0-9A-Za-z.+:~-]*) echo "Invalid Debian version" >&2; exit 2;; esac
+case "$maintainer" in *'
+'*) echo "Invalid maintainer" >&2; exit 2;; esac
+mkdir -p build/packages
+work=$(mktemp -d "$root/build/packages/.deb.XXXXXX")
+trap 'rm -rf "$work"' 0
+trap 'exit 1' HUP INT TERM
+archive=$(sh scripts/dist.sh core)
+tar -xzf "$archive" -C "$work"
+tree="$work/bitkeeper-$rev"
+cp -R "$tree/packaging/debian" "$tree/debian"
+# Binary-only local build; release maintainers provide the real source
+# package changelog and fully reviewed machine-readable copyright metadata.
+date=$(LC_ALL=C date -Ru)
+printf 'bitkeeper (%s) UNRELEASED; urgency=medium\n\n  * Local snapshot %s.\n\n -- %s  %s\n' "$version" "$rev" "$maintainer" "$date" > "$tree/debian/changelog"
+awk -v m="$maintainer" '/^Maintainer:/ {$0="Maintainer: " m} {print}' "$tree/debian/control" > "$tree/debian/control.new"
+mv "$tree/debian/control.new" "$tree/debian/control"
+{
+    printf '%s\n\n' 'Local development package. Upstream license and attribution follow; this is not a reviewed Debian copyright inventory.'
+    cat "$tree/LICENSE" "$tree/NOTICE"
+} > "$tree/debian/copyright"
+(
+    cd "$tree"
+    dpkg-buildpackage -b -us -uc
+)
+for f in "$work"/*.deb "$work"/*.changes "$work"/*.buildinfo; do
+    [ ! -f "$f" ] || cp "$f" "$root/build/packages/"
+done
+printf '%s\n' "Debian package output: $root/build/packages"

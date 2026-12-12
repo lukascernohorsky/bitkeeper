@@ -35,3 +35,16 @@ published or distribution-approved packages. Review maintainer identity,
 upstream release metadata, copyright notices, generated file lists and the
 distribution's policy before submitting a package. A core source tarball is
 suitable as the upstream source; a full tarball is for standalone builds.
+
+## Local binary packages
+
+From a clean Git checkout on Debian, install the Build-Depends from
+debian/control (as well as dpkg-dev), then run `make package-deb`.
+On FreeBSD, install the build dependencies listed in freebsd/Makefile,
+then run `gmake package-pkg`. Both targets build from a fresh core archive
+and put unsigned packages in build/packages. They do not install anything
+into the running system. Set PACKAGE_VERSION and PACKAGE_MAINTAINER to
+override the local development snapshot metadata. For system Tcl/Tk 9.x
+on FreeBSD use the matching TCLSH, WISH, TCL_PACKAGE and TK_PACKAGE
+environment variables. Local packages are not official distribution releases;
+copyright inventory, maintainer and policy review are still required.

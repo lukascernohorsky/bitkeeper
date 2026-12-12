@@ -2,7 +2,7 @@ Source: bitkeeper
 Section: vcs
 Priority: optional
 Maintainer: BitKeeper packaging team <maintainer@example.invalid>
-Build-Depends: debhelper-compat (= 13), pkgconf, gperf, groff (>= 1.23), ghostscript, bison, flex, libtommath-dev, libtomcrypt-dev, libpcre2-dev, liblz4-dev, zlib1g-dev, tcl, tk
+Build-Depends: debhelper-compat (= 13), pkgconf, file, perl, gperf, groff (>= 1.23), ghostscript, bison, flex, libtommath-dev, libtomcrypt-dev, libpcre2-dev, liblz4-dev, zlib1g-dev, tcl, tk
 Standards-Version: 4.7.0
 Rules-Requires-Root: no
 Homepage: https://github.com/lukascernohorsky/bitkeeper

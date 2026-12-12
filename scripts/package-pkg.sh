@@ -1,0 +1,52 @@
+#!/bin/sh
+# Create a local unsigned FreeBSD binary package from a clean source archive.
+set -eu
+[ "$(uname -s)" = FreeBSD ] || { echo "Run on FreeBSD." >&2; exit 2; }
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+cd "$root"
+rev=$(git rev-parse --short=12 HEAD)
+version=${PACKAGE_VERSION:-7.3.3.g$rev}
+maintainer=${PACKAGE_MAINTAINER:-maintainer@example.invalid}
+tclpkg=${TCL_PACKAGE:-tcl86}
+tkpkg=${TK_PACKAGE:-tk86}
+case "$version:$maintainer" in *[!A-Za-z0-9.+_:@-]*) echo "Invalid package metadata" >&2; exit 2;; esac
+mkdir -p build/packages
+work=$(mktemp -d "$root/build/packages/.pkg.XXXXXX")
+trap 'rm -rf "$work"' 0
+trap 'exit 1' HUP INT TERM
+archive=$(sh scripts/dist.sh core)
+tar -xzf "$archive" -C "$work"
+tree="$work/bitkeeper-$rev"
+stage="$work/stage"
+meta="$work/meta"
+mkdir -p "$stage" "$meta"
+(
+    cd "$tree"
+    ./configure --prefix=/usr/local --with-deps=system
+    gmake -j"${JOBS:-2}"
+    gmake test-build
+    gmake install DESTDIR="$stage"
+)
+mkdir -p "$stage/usr/local/share/licenses/bitkeeper"
+cp "$tree/LICENSE" "$tree/NOTICE" "$stage/usr/local/share/licenses/bitkeeper/"
+# pkg create consumes an explicit manifest and plist; use the installed
+# package database for the exact dependency names, origins and versions.
+{
+    printf 'name: "bitkeeper"\nversion: "%s"\norigin: "devel/bitkeeper"\n' "$version"
+    printf 'comment: "Distributed source control system"\ndesc: "BitKeeper development snapshot with command-line and Tcl/Tk graphical tools."\n'
+    printf 'maintainer: "%s"\nwww: "https://github.com/lukascernohorsky/bitkeeper"\nprefix: "/usr/local"\n' "$maintainer"
+    printf 'categories: ["devel"]\nlicenses: ["APACHE20"]\nlicenselogic: "single"\ndeps: {\n'
+    for dep in libtommath libtomcrypt pcre2 liblz4 "$tclpkg" "$tkpkg"; do
+        record=$(pkg query '%n %o %v' "$dep") || exit 1
+        set -- $record
+        [ "$#" -eq 3 ] || exit 1
+        printf '  "%s": { origin: "%s", version: "%s" },\n' "$1" "$2" "$3"
+    done
+    printf '}\n'
+} > "$meta/+MANIFEST"
+{
+    printf '@owner root\n@group wheel\n'
+    (cd "$stage/usr/local" && find . \( -type f -o -type l \) -print | sed 's|^\./||' | LC_ALL=C sort)
+} > "$work/plist"
+pkg create -m "$meta" -p "$work/plist" -r "$stage" -o "$root/build/packages"
+printf '%s\n' "FreeBSD package output: $root/build/packages"

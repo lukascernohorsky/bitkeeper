@@ -2,6 +2,11 @@
 %:
 	dh $@
 
+override_dh_auto_clean:
+	# The package builder uses a clean source archive.
+	# Do not configure or build during debian/rules clean.
+	if test -f build/config.mk; then $(MAKE) clean; fi
+
 override_dh_auto_configure:
 	./configure --prefix=/usr --libexecdir=/usr/lib/bitkeeper --with-deps=system
 
