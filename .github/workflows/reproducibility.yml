@@ -34,6 +34,19 @@ jobs:
               ./configure --builddir="$work/$n" --with-deps=system
             make -C "$work/$n" -j2
           done
+          # Generate GUI directly from a read-only source tree, no copied
+          # inputs in the two output directories.
+          mkdir "$work/source" "$work/gui-one" "$work/gui-two"
+          git archive HEAD | tar -xf - -C "$work/source"
+          chmod -R a-w "$work/source"
+          trap "chmod -R u+w \"$work/source\"; rm -rf \"$work\"" 0
+          for gui in gui-one gui-two; do
+            make -C "$work/$gui" -f "$work/source/src/gui/Makefile" BUILD_TCLSH=/usr/bin/tclsh -j2 gui
+            diff -r "$work/one/src/gui/lib" "$work/$gui/lib"
+            diff -r "$work/one/src/gui/images" "$work/$gui/images"
+          done
+          test ! -d "$work/source/src/gui/lib"
+          test ! -d "$work/source/src/gui/images"
           for path in src/bk src/bkver.c src/version src/bkhelp.txt src/gui/lib/installtool; do
             sha256sum "$work/one/$path" "$work/two/$path"
             cmp "$work/one/$path" "$work/two/$path"

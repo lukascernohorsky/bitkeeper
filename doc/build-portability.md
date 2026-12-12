@@ -135,3 +135,21 @@ invalidate a native or different-target cache. The CI private-runtime job
 checks ARM64 ELF headers and initializes the staged interpreters explicitly
 with QEMU and Xvfb after compilation. System X11/HarfBuzz libraries are still
 required for the target Tk. This is not a fully static standalone runtime.
+
+## First read-only-source component build
+
+GUI generation accepts an independent output directory without copying or
+linking its input files. For example:
+
+```sh
+mkdir -p /tmp/bk-gui-output
+make -C /tmp/bk-gui-output -f /path/to/bitkeeper/src/gui/Makefile \\
+    BUILD_TCLSH=/usr/bin/tclsh gui
+```
+
+The GUI Makefile resolves source prerequisites against GUI_SRCDIR and
+creates lib/ and images/ only in the working directory. CI uses two separate
+output directories with a read-only source tree and compares their output
+with the native full build. Legacy developer-only tags and test targets
+still assume an in-tree build. This is component-level out-of-tree support,
+not full VPATH support for BitKeeper's C and documentation build.

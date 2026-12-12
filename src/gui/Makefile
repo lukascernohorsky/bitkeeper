@@ -13,17 +13,22 @@
 # limitations under the License.
 # Makefile for BitKeeper GUIs
 
-include ../host.mk
+# Read-only source directory; generated Tcl and images stay in CURDIR.
+ifndef GUI_SRCDIR
+GUI_SRCDIR := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
+endif
+include $(GUI_SRCDIR)/../host.mk
+gui_sources = $(addprefix $(GUI_SRCDIR)/,$(1))
 
 ifneq ($(BK_WINDOWS),)
 	SYS=win32
-	ICONS=../win32/data/bk.ico
+	ICONS=$(GUI_SRCDIR)/../win32/data/bk.ico
 else
 	SYS=unix
 	ICONS=
 endif
 
-REPO   := $(notdir $(abspath ../..))
+REPO   := $(notdir $(abspath $(GUI_SRCDIR)/../..))
 LIBDIR	= lib
 GUIS	= revtool citool helptool difftool csettool fmtool fm3tool \
 	  msgtool renametool setuptool installtool outputtool bugform \
@@ -32,20 +37,18 @@ DOIT	= ../t/doit
 GUITEST = ../t/guitest.tcl
 BK	= ../../src/bk
 T	= $(REPO)/src/t
-COMMON	= ../port/$(SYS)_platform.tcl config.tcl bktheme.tcl tooltip.tcl \
-	  common.tcl
+COMMON	= $(call gui_sources,../port/$(SYS)_platform.tcl config.tcl bktheme.tcl tooltip.tcl common.tcl)
 SRC	= appState.tcl ciedit.tcl citool.tcl \
 	  common.tcl config.tcl csettool.tcl difflib.tcl difftool.tcl \
 	  fm3tool.tcl fmtool.tcl helptool.tcl msgtool.tcl \
 	  renametool.tcl revtool.tcl search.tcl search-l.tcl setuptool.tcl \
 	  ../port/$(SYS)_platform.tcl fmlib.tcl
 
-default: notes/BUILD
-	@cat notes/BUILD
+default: $(GUI_SRCDIR)/notes/BUILD
+	@cat $<
 
-.PHONY: ordered
-ordered: lib images
-	$(Q)$(MAKE) $(GUIS)
+.PHONY: ordered gui guis images $(GUIS)
+ordered: images $(GUIS)
 
 gui guis: ordered
 	@echo GUIs are up-to-date
@@ -57,7 +60,7 @@ lib:
 
 images:
 	$(Q)mkdir -p $@
-	$(Q)cp -R imgsrc/. $@/
+	$(Q)cp -R "$(GUI_SRCDIR)/imgsrc/." $@/
 	$(Q)test -z "$(ICONS)" || cp $(ICONS) $@/
 
 test: ordered $(DOIT) $(GUITEST) ../t/setup
@@ -94,50 +97,49 @@ wc: $(SRC)
 
 FORCE:
 
-bugform: $(COMMON) search.tcl appState.tcl buglib.tcl bugform.tcl
+bugform: $(COMMON) $(call gui_sources,search.tcl appState.tcl buglib.tcl bugform.tcl)
 	@(echo 'wm withdraw .' ;  cat $^) > $(LIBDIR)/bugform
 
-supportform: $(COMMON) search.tcl appState.tcl supportlib.tcl supportform.tcl
+supportform: $(COMMON) $(call gui_sources,search.tcl appState.tcl supportlib.tcl supportform.tcl)
 	@(echo 'wm withdraw .' ;  cat $^)  > $(LIBDIR)/supportform
 
-citool: $(COMMON) appState.tcl ciedit.tcl search-l.tcl citool.tcl
+citool: $(COMMON) $(call gui_sources,appState.tcl ciedit.tcl search-l.tcl citool.tcl)
 	@(echo "wm withdraw ." ; echo "set ::tool_name $@"; cat $^) > $(LIBDIR)/$@
 
-csettool: $(COMMON) search.tcl appState.tcl difflib.tcl csettool.tcl
+csettool: $(COMMON) $(call gui_sources,search.tcl appState.tcl difflib.tcl csettool.tcl)
 	@(echo 'wm withdraw .' ; echo 'set ::tool_name $@'; cat $^) > $(LIBDIR)/$@
 
-difftool: $(COMMON) search.tcl appState.tcl difflib.tcl difftool.tcl
+difftool: $(COMMON) $(call gui_sources,search.tcl appState.tcl difflib.tcl difftool.tcl)
 	@(echo 'wm withdraw .' ; echo 'set ::tool_name $@'; cat $^) > $(LIBDIR)/$@
 
-fmtool: $(COMMON) appState.tcl difflib.tcl fmlib.tcl fmtool.tcl
+fmtool: $(COMMON) $(call gui_sources,appState.tcl difflib.tcl fmlib.tcl fmtool.tcl)
 	@(echo 'wm withdraw .' ; echo 'set ::tool_name $@'; cat $^) > $(LIBDIR)/$@
 
-fm3tool: $(COMMON) appState.tcl tooltip.tcl difflib.tcl fm3tool.tcl
+fm3tool: $(COMMON) $(call gui_sources,appState.tcl tooltip.tcl difflib.tcl fm3tool.tcl)
 	@(echo 'wm withdraw .' ; echo 'set ::tool_name $@'; cat $^) > $(LIBDIR)/$@
 
-helptool: $(COMMON) appState.tcl helptool.tcl
+helptool: $(COMMON) $(call gui_sources,appState.tcl helptool.tcl)
 	@(echo 'wm withdraw .' ; echo 'set ::tool_name $@'; cat $^) > $(LIBDIR)/$@
 
-msgtool: $(COMMON) msgtool.tcl
+msgtool: $(COMMON) $(call gui_sources,msgtool.tcl)
 	@(echo "wm withdraw ."; echo 'set ::tool_name $@'; cat $^) > $(LIBDIR)/$@
 
-renametool: $(COMMON) appState.tcl renametool.tcl
+renametool: $(COMMON) $(call gui_sources,appState.tcl renametool.tcl)
 	@(echo 'wm withdraw .' ; echo 'set ::tool_name $@'; cat $^) > $(LIBDIR)/$@
 
-revtool: $(COMMON) search.tcl appState.tcl revtool.tcl
+revtool: $(COMMON) $(call gui_sources,search.tcl appState.tcl revtool.tcl)
 	@(echo 'wm withdraw .' ; echo 'set ::tool_name $@'; cat $^) > $(LIBDIR)/$@
 
-setuptool: $(COMMON) tkwizard.tcl setuptool.tcl
+setuptool: $(COMMON) $(call gui_sources,tkwizard.tcl setuptool.tcl)
 	@(echo 'wm withdraw .' ; echo 'set ::tool_name $@'; cat $^) > $(LIBDIR)/$@
 
-installtool: ../port/$(SYS)_platform.tcl ../utils/installtool.tcl \
-	tkwizard.tcl bktheme.tcl common.tcl imgsrc/bklogo.gif ../../scripts/native-tool.tcl
-	@set -e; (echo 'wm withdraw .' ; echo 'set ::tool_name $@'; cat $(filter %.tcl,$(filter-out ../../scripts/native-tool.tcl,$^)); \
-	 logo=$$("$(BUILD_TCLSH)" ../../scripts/native-tool.tcl base64 < imgsrc/bklogo.gif); \
+installtool: $(call gui_sources,../port/$(SYS)_platform.tcl ../utils/installtool.tcl tkwizard.tcl bktheme.tcl common.tcl imgsrc/bklogo.gif ../../scripts/native-tool.tcl)
+	@set -e; (echo 'wm withdraw .' ; echo 'set ::tool_name $@'; cat $(filter %.tcl,$(filter-out %/native-tool.tcl,$^)); \
+	 logo=$$("$(BUILD_TCLSH)" "$(GUI_SRCDIR)/../../scripts/native-tool.tcl" base64 < "$(GUI_SRCDIR)/imgsrc/bklogo.gif"); \
 	 printf 'image create photo bklogo -data {%s}\n' "$$logo"; \
 	 echo 'main') > $(LIBDIR)/installtool
 
-outputtool: $(COMMON) outputtool.tcl
+outputtool: $(COMMON) $(call gui_sources,outputtool.tcl)
 	@(	echo 'wm withdraw .' ;		\
 		cat $(filter %.tcl,$^) ;	\
 	) > $(LIBDIR)/outputtool
