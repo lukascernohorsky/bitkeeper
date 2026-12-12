@@ -209,17 +209,24 @@ set_libcfg() (
         version=$(awk -F '|' -v n="$component" '$1==n {print $2}' ../vendor/sources.lock)
         [ -n "$version" ] || exit 1
         vendor_prefix="$vendor_root/$component-$version"
-        if [ ! -f "$vendor_prefix/.complete" ] && [ "$BK_BUILD_MISSING" = 1 ]; then
+        # Do not reuse native archives for a target architecture, or vice versa.
+        CC="$CC" AR="${AR:-ar}" RANLIB="$RANLIB" sh ../scripts/dependency-key.sh > "$probe/toolchain" || exit 1
+        if { [ ! -f "$vendor_prefix/.complete" ] ||
+             [ "$(cat "$vendor_prefix/.complete")" != "$version" ] ||
+             ! cmp -s "$probe/toolchain" "$vendor_prefix/.toolchain"; } &&
+             [ "$BK_BUILD_MISSING" = 1 ]; then
             # Explicit configure may build from verified local archives, never fetch.
             archive=$(awk -F '|' -v n="$component" '$1==n {print $3}' ../vendor/sources.lock)
             if [ -f "../vendor/archives/$archive" ]; then
-                sh ../scripts/build-deps.sh "$component" >&2 || exit 1
+                CC="$CC" AR="${AR:-ar}" RANLIB="$RANLIB" BK_CONFIGURE=1 \
+                    sh ../scripts/build-deps.sh "$component" >&2 || exit 1
             fi
         fi
         cf="-I$vendor_prefix/include"
         lf="$vendor_prefix/lib/lib$lib.a"
         if [ -f "$vendor_prefix/.complete" ] &&
             [ "$(cat "$vendor_prefix/.complete")" = "$version" ] &&
+            cmp -s "$probe/toolchain" "$vendor_prefix/.toolchain" &&
             [ -f "$lf" ] && probe_api "$name" "$cf" "$lf"; then
             origin=bundled
         fi

@@ -37,7 +37,8 @@ Usage: ./configure [options]
   --disable-gui        build CLI and Tcl tools, not Tk tools
   --help
 Environment: CC LD CFLAGS CPPFLAGS LDFLAGS AR RANLIB PKG_CONFIG TCLSH WISH BUILD_TCLSH BUILD_CC.
-Cross builds currently support Linux GNU targets with system dependencies only.
+Cross builds support Linux GNU targets with system or private C libraries.
+Target Tcl/Tk must be supplied by the target system.
 Set PKG_CONFIG_LIBDIR (or a target PKG_CONFIG wrapper), and optionally
 TARGET_TCLSH/TARGET_WISH (target command names, not build-machine paths).
 --builddir creates an independent source snapshot,
@@ -116,10 +117,11 @@ if [ -n "$build$host$sysroot" ]; then
         [ "$(uname -s)" = Linux ] || die "cross build machine must run Linux"
         case "$host" in aarch64-*-linux-gnu*|aarch64-linux-gnu*|x86_64-*-linux-gnu*|x86_64-linux-gnu*) ;; *) die "cross target currently limited to Linux GNU aarch64 or x86_64";; esac
         cross=yes
-        [ "$deps" = system ] || die "cross builds require --with-deps=system"
-        for mode in "$tommath" "$tomcrypt" "$pcre2" "$lz4" "$zlib" "$tcl" "$tk"; do
-            [ -z "$mode" ] || [ "$mode" = system ] || die "cross builds cannot select private or auto dependencies"
-        done
+        [ "${tcl:-$deps}" != bundled ] || die "cross builds require system target Tcl (--with-tcl=system)"
+        [ "$gui" = no ] || [ "${tk:-$deps}" != bundled ] || die "cross builds require system target Tk (--with-tk=system)"
+        BK_DEP_BUILD=$build
+        BK_DEP_HOST=$host
+        export BK_DEP_BUILD BK_DEP_HOST
         CC=${CC:-$host-gcc}
         LD=${LD:-$CC}
         AR=${AR:-$host-ar}
@@ -128,8 +130,13 @@ if [ -n "$build$host$sysroot" ]; then
         [ "$actual" = "$host" ] || die "CC target ($actual) differs from --host ($host)"
         command -v "$AR" >/dev/null || die "target AR not found"
         command -v "$RANLIB" >/dev/null || die "target RANLIB not found"
-        [ -n "${PKG_CONFIG_LIBDIR:-}" ] || [ -n "${PKG_CONFIG:-}" ] ||
-            die "set target PKG_CONFIG_LIBDIR or a target PKG_CONFIG wrapper"
+        for mode in "${tommath:-$deps}" "${tomcrypt:-$deps}" "${pcre2:-$deps}" "${lz4:-$deps}" "${zlib:-$deps}"; do
+            if [ "$mode" != bundled ]; then
+                [ -n "${PKG_CONFIG_LIBDIR:-}" ] || [ -n "${PKG_CONFIG:-}" ] ||
+                    die "set target PKG_CONFIG_LIBDIR or a target PKG_CONFIG wrapper"
+                break
+            fi
+        done
         # PKG_CONFIG_PATH must be explicitly target-only, never an ambient host path.
         PKG_CONFIG_PATH=
         export PKG_CONFIG_PATH
@@ -276,7 +283,7 @@ shellvar() {
     shellvar PCRE_MODE "$pcre2"
     shellvar LZ4_MODE "$lz4"
     shellvar ZLIB_MODE "$zlib"
-    for var in CC LD CFLAGS CPPFLAGS LDFLAGS AR RANLIB PKG_CONFIG PKG_CONFIG_LIBDIR PKG_CONFIG_SYSROOT_DIR PKG_CONFIG_PATH; do
+    for var in CC LD CFLAGS CPPFLAGS LDFLAGS AR RANLIB PKG_CONFIG PKG_CONFIG_LIBDIR PKG_CONFIG_SYSROOT_DIR PKG_CONFIG_PATH BK_DEP_BUILD BK_DEP_HOST; do
         eval "present=\${$var+x}"
         if [ "$present" = x ]; then
             eval "value=\${$var}"

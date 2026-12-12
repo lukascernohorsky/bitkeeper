@@ -98,3 +98,14 @@ file uses a fixed build identity. The reproducibility workflow additionally
 passes compiler file-prefix-map flags and compares two native binary builds
 from different directories. This is not a guarantee of byte-identical
 packages, generated PDF documentation or builds with different toolchains.
+
+## Private C libraries in Linux cross builds
+
+The five C libraries can now be compiled with the target toolchain from
+verified upstream archives. Use --with-deps=bundled --with-tcl=system
+--with-tk=system. PCRE2 receives explicit build/host triplets; the other
+libraries receive target CC, AR and RANLIB. A toolchain stamp prevents
+reusing incompatible private archives. Clean BitKeeper objects when changing
+compilers or flags, or use independent build directories. Target Tcl/Tk
+cross compilation remains unsupported. CI verifies all five archives and
+checks that the final ELF does not dynamically depend on those libraries.

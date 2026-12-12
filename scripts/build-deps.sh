@@ -2,6 +2,13 @@
 # Build explicitly requested dependencies in a private prefix, never /usr.
 set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+# Explicit configure supplies its pending toolchain. Standalone make
+# build-deps reuses the saved configuration, not the ambient host compiler.
+if [ "${BK_CONFIGURE:-}" != 1 ] && [ -f "$root/build/config.env" ]; then
+    set -a
+    . "$root/build/config.env"
+    set +a
+fi
 depsroot="$root/build/deps"
 runtime="$root/build/runtime"
 work="$root/build/vendor"
@@ -11,6 +18,10 @@ if [ -z "$make_cmd" ]; then
 fi
 if [ "$#" -eq 0 ]; then set -- libtommath libtomcrypt pcre2 lz4 zlib tcl tk; fi
 for name do
+    case "$name" in
+        tcl|tk)
+            [ -z "${BK_DEP_HOST:-}" ] || { echo "Target Tcl/Tk must be supplied by the target system." >&2; exit 1; };;
+    esac
     case "$name" in libtommath|libtomcrypt|pcre2|lz4|zlib|tcl|tk) ;; *) echo "Unsupported dependency: $name" >&2; exit 2;; esac
     version=$(awk -F '|' -v n="$name" '$1==n {print $2}' "$root/vendor/sources.lock")
     [ -n "$version" ] || exit 1
@@ -21,7 +32,7 @@ for name do
     case "$name" in
         tcl) rm -f "$runtime/.tcl-version" "$runtime/.tk-version";;
         tk) rm -f "$runtime/.tk-version";;
-        *) rm -f "$prefix/.complete";;
+        *) rm -f "$prefix/.complete" "$prefix/.toolchain";;
     esac
     # Tk consumes Tcl's build-tree configuration and private headers.
     # Keep the Tcl build tree at a stable path until Tk has been built.
@@ -40,24 +51,29 @@ for name do
         for patchfile in "$root/vendor/patches/$name-$version"/*.patch; do
             [ ! -f "$patchfile" ] || patch -p1 < "$patchfile"
         done
+        # Autoconf needs both triplets to avoid executing target probes.
+        set --
+        if [ -n "${BK_DEP_HOST:-}" ]; then
+            set -- "--build=$BK_DEP_BUILD" "--host=$BK_DEP_HOST"
+        fi
         case "$name" in
             libtommath)
-                "$make_cmd" libtommath.a
+                "$make_cmd" CC="${CC:-cc}" AR="${AR:-ar}" RANLIB="${RANLIB:-ranlib}" libtommath.a
                 cp libtommath.a "$prefix/lib/"
                 cp tommath.h "$prefix/include/"
                 ;;
             libtomcrypt)
-                "$make_cmd" libtomcrypt.a
+                "$make_cmd" CC="${CC:-cc}" AR="${AR:-ar}" RANLIB="${RANLIB:-ranlib}" libtomcrypt.a
                 cp libtomcrypt.a "$prefix/lib/"
                 cp src/headers/*.h "$prefix/include/"
                 ;;
             pcre2)
-                ./configure --prefix="$prefix" --libdir="$prefix/lib" --disable-shared --enable-static --disable-pcre2-16 --disable-pcre2-32
+                ./configure "$@" --prefix="$prefix" --libdir="$prefix/lib" --disable-shared --enable-static --disable-pcre2-16 --disable-pcre2-32
                 "$make_cmd"
                 "$make_cmd" install
                 ;;
             lz4)
-                "$make_cmd" -C lib liblz4.a
+                "$make_cmd" -C lib CC="${CC:-cc}" AR="${AR:-ar}" RANLIB="${RANLIB:-ranlib}" liblz4.a
                 cp lib/liblz4.a "$prefix/lib/"
                 cp lib/lz4*.h "$prefix/include/"
                 ;;
@@ -123,7 +139,8 @@ EOF
     done
     case "$name" in
         tcl|tk) printf '%s\n' "$version" > "$runtime/.$name-version";;
-        *) printf '%s\n' "$version" > "$prefix/.complete";;
+        *) sh "$root/scripts/dependency-key.sh" > "$prefix/.toolchain"
+           printf '%s\n' "$version" > "$prefix/.complete";;
     esac
     if [ "$name" != tcl ]; then rm -rf "$tmp"; fi
     trap - 0 HUP INT TERM
