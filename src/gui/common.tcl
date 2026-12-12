@@ -12,6 +12,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+if {![info exists ::env(BK_DATA)] && [info exists ::env(BK_BIN)]} {
+	set ::env(BK_DATA) $::env(BK_BIN)
+}
+
 if {[info exists ::env(BK_DEBUG_GUI)]} {
 	proc InCommand {} {
 		uplevel {puts "[string repeat { } [expr {[info level] - 1}]][info level 0]"}

@@ -1844,7 +1844,7 @@ proc widgets {} \
 		set gc(histfile) [file join $gc(bkdir) ".bkhistory"]
 	}
 
-	image create photo iconClose -file $::env(BK_BIN)/gui/images/close.png
+	image create photo iconClose -file $::env(BK_DATA)/gui/images/close.png
 
 	ttk::frame .menus
 	    ttk::button .menus.quit -text "Quit" -command done

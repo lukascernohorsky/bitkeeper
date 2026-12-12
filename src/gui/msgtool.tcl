@@ -162,7 +162,7 @@ proc widgets {} \
 	set widgets(no) $widgets(buttonFrame).no
 
 	## Bk Logo
-	set image "$env(BK_BIN)/gui/images/bklogo.gif"
+	set image "$env(BK_DATA)/gui/images/bklogo.gif"
 	if {[file exists $image]} {
 		set bklogo [image create photo -file $image]
 		ttk::label $widgets(logo) -image $bklogo \

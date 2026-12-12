@@ -7,6 +7,7 @@ cd "$root"
 prefix=/usr/local
 bindir= bkdir= datadir= mandir= docdir=
 gui=yes
+compat=yes
 deps=auto
 build= host= sysroot=
 cross=no
@@ -37,6 +38,7 @@ Usage: ./configure [options]
   --with-tk=MODE        Tcl/Tk must form a compatible pair
   --enable-gui         build graphical tools (default)
   --disable-gui        build CLI and Tcl tools, not Tk tools
+  --disable-compat-links omit historical BK_BIN data links (experimental)
   --help
 Environment: CC LD CFLAGS CPPFLAGS LDFLAGS AR RANLIB PKG_CONFIG TCLSH WISH BUILD_TCLSH BUILD_CC.
 Cross builds support Linux GNU targets with system or private C libraries.
@@ -94,6 +96,8 @@ for opt do
         --with-tk=*) tk=${opt#*=};;
         --enable-gui) gui=yes;;
         --disable-gui) gui=no;;
+        --disable-compat-links) compat=no;;
+        --enable-compat-links) compat=yes;;
         *) die "unknown option: $opt (see --help)";;
     esac
 done
@@ -323,6 +327,7 @@ makevar() {
     makevar MANDIR "$mandir"
     makevar DOCDIR "$docdir"
     makevar GUI_ENABLED "$gui"
+    makevar COMPAT_LINKS "$compat"
     makevar TCL_ORIGIN "$origin"
     makevar TCLSH "$selected_tcl"
     makevar BUILD_TCLSH "$build_tcl"

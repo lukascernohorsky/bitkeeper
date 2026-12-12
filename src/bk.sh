@@ -1607,7 +1607,7 @@ _latest() {
 }
 
 _catcomments() {
-	bk tclsh "$BK_BIN/gui/lib/catcomments.l"
+	bk tclsh "${BK_DATA:-$BK_BIN}/gui/lib/catcomments.l"
 }
 
 _changed_files() {

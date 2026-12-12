@@ -342,9 +342,9 @@ proc search_widgets {w s} \
 	search_init $w $s
 
 	set prevImage [image create photo \
-			   -file $env(BK_BIN)/gui/images/previous.gif]
+			   -file $env(BK_DATA)/gui/images/previous.gif]
 	set nextImage [image create photo \
-			   -file $env(BK_BIN)/gui/images/next.gif]
+			   -file $env(BK_DATA)/gui/images/next.gif]
 	ttk::label $search(plabel) -width 11 -textvariable search(prompt)
 
 	# XXX: Make into a pulldown-menu! like is sccstool

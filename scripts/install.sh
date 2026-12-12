@@ -1,9 +1,11 @@
 #!/bin/sh
 # Install executable and data trees using relocatable compatibility symlinks.
 set -eu
-[ "$#" -eq 7 ] || exit 2
+[ "$#" -eq 7 ] || [ "$#" -eq 8 ] || exit 2
 img=$1 dest=$2 bindir=$3 bkdir=$4 datadir=$5 mandir=$6 docdir=$7
+compat=${8:-yes}
 die() { echo "install: $*" >&2; exit 1; }
+case "$compat" in yes|no) ;; *) die "compatibility links must be yes or no";; esac
 case "$dest" in ''|/*) ;; *) die "DESTDIR must be absolute";; esac
 for path in "$bindir" "$bkdir" "$datadir" "$mandir" "$docdir"; do
     case "$path" in /*) ;; *) die "absolute installation path required: $path";; esac
@@ -53,11 +55,27 @@ for entry in "$img"/*; do
     name=$(basename -- "$entry")
     if is_data "$name"; then
         cp -R -P "$entry" "$dest$datadir/"
-        ln -sfn "$(relative "$bkdir" "$datadir/$name")" "$dest$bkdir/$name"
+        if [ "$compat" = yes ]; then
+            ln -sfn "$(relative "$bkdir" "$datadir/$name")" "$dest$bkdir/$name"
+        elif [ -L "$dest$bkdir/$name" ]; then
+            rm "$dest$bkdir/$name"
+        fi
     else
         cp -R -P "$entry" "$dest$bkdir/"
     fi
 done
+# A single relative descriptor allows data lookup after relocating DESTDIR.
+descriptor="$dest$bkdir/.bk-data-path"
+if [ -e "$descriptor" ] && [ ! -f "$descriptor" ]; then
+    die "invalid existing data descriptor: $descriptor"
+fi
+[ ! -L "$descriptor" ] || die "refusing to overwrite descriptor symlink"
+tmp=$(mktemp "$dest$bkdir/.data-path.XXXXXX")
+trap 'rm -f "$tmp"' 0
+trap 'exit 1' HUP INT TERM
+printf '%s\n' "$(relative "$bkdir" "$datadir")" > "$tmp"
+chmod 0644 "$tmp"
+mv -f "$tmp" "$descriptor"
 # Preserve the full private manual tree for bk help, but only publish
 # BitKeeper-namespaced pages to avoid clashes with system commands.
 for page in "$img"/man/man1/bk*.1; do

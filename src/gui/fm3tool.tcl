@@ -258,9 +258,9 @@ proc search_widgets {w s} \
 	search_init $w $s
 
 	set prevImage [image create photo \
-			   -file $env(BK_BIN)/gui/images/previous.gif]
+			   -file $env(BK_DATA)/gui/images/previous.gif]
 	set nextImage [image create photo \
-			   -file $env(BK_BIN)/gui/images/next.gif]
+			   -file $env(BK_DATA)/gui/images/next.gif]
 
 	ttk::label $search(plabel) -textvariable search(prompt)
 
@@ -1340,9 +1340,9 @@ proc widgets {} \
 	ttk::panedwindow .panes -orient vertical
 
 	set prevImage [image create photo \
-			   -file $env(BK_BIN)/gui/images/previous.gif]
+			   -file $env(BK_DATA)/gui/images/previous.gif]
 	set nextImage [image create photo \
-			   -file $env(BK_BIN)/gui/images/next.gif]
+			   -file $env(BK_DATA)/gui/images/next.gif]
 	ttk::frame .menu
 	    set m .menu.diffs.m
 	    ttk::menubutton .menu.diffs -text "Goto" -menu $m
@@ -1530,7 +1530,7 @@ proc widgets {} \
     		    -yscrollcommand [list $menu.yscroll set]
 		ttk::scrollbar $menu.yscroll -orient vertical \
 		    -command [list $menu.t yview]
-		set bin $env(BK_BIN)
+		set bin $env(BK_DATA)
 		set logo [file join $bin gui images "bklogo.gif"]
 		if {[file exists $logo]} {
 		    image create photo bklogo -file $logo

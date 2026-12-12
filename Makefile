@@ -3,6 +3,7 @@
 -include build/config.mk
 COMPONENTS ?=
 DESTDIR ?=
+COMPAT_LINKS ?= yes
 .PHONY: all install clean check-config fetch-deps check-deps extract-deps build-deps config-summary
 check-config:
 	@test -f build/config.mk || { echo 'Run ./configure first.' >&2; exit 1; }
@@ -10,7 +11,7 @@ all: check-config
 	+$(MAKE) -C src all
 install: check-config
 	+$(MAKE) -C src installdir
-	sh scripts/install.sh "$(CURDIR)/src/tmp/bitkeeper" "$(DESTDIR)" "$(BINDIR)" "$(BKDIR)" "$(DATADIR)" "$(MANDIR)" "$(DOCDIR)"
+	sh scripts/install.sh "$(CURDIR)/src/tmp/bitkeeper" "$(DESTDIR)" "$(BINDIR)" "$(BKDIR)" "$(DATADIR)" "$(MANDIR)" "$(DOCDIR)" "$(COMPAT_LINKS)"
 clean:
 	+$(MAKE) -C src clean
 fetch-deps:

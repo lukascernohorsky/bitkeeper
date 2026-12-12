@@ -320,7 +320,7 @@ proc widgets {} \
 
 	::tkwizard::tkwizard . -title "BK Setup Assistant" -sequential 1 
 
-	set image "$env(BK_BIN)/gui/images/bklogo.gif"
+	set image "$env(BK_DATA)/gui/images/bklogo.gif"
 	if {[file exists $image]} {
 		set bklogo [image create photo -file $image]
 		. configure -icon $bklogo
