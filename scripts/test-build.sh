@@ -48,4 +48,15 @@ test -f "$tmp/relocated/usr/lib/bitkeeper/gui/lib/citool"
 "$tmp/relocated/usr/bin/bk"
 mv "$tmp/relocated" "$tmp/stage"
 "$tmp/stage/usr/bin/bk"
+# Native Tcl filters must preserve bytes and match the legacy formats.
+tcl=${BUILD_TCLSH:-${TCLSH:-}}
+if [ -z "$tcl" ]; then
+    tcl=$(command -v tclsh || command -v tclsh9.1 || command -v tclsh9.0 || command -v tclsh8.6)
+fi
+printf 'a\r\nb\r\rc\r\032ignored' | "$tcl" "$root/scripts/native-tool.tcl" undos > "$tmp/actual"
+printf 'a\nb\nc\n' > "$tmp/expected"
+cmp "$tmp/actual" "$tmp/expected"
+printf '\000\377\001' | "$tcl" "$root/scripts/native-tool.tcl" base64 > "$tmp/actual"
+printf 'AP8B\n' > "$tmp/expected"
+cmp "$tmp/actual" "$tmp/expected"
 echo "Offline build infrastructure tests passed."

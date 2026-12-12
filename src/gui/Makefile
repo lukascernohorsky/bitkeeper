@@ -133,8 +133,8 @@ setuptool: $(COMMON) tkwizard.tcl setuptool.tcl
 installtool: ../port/$(SYS)_platform.tcl ../utils/installtool.tcl \
 	tkwizard.tcl bktheme.tcl common.tcl imgsrc/bklogo.gif ../../scripts/native-tool.tcl
 	@set -e; (echo 'wm withdraw .' ; echo 'set ::tool_name $@'; cat $(filter %.tcl,$(filter-out ../../scripts/native-tool.tcl,$^)); \
-	 logo=$("$(BUILD_TCLSH)" ../../scripts/native-tool.tcl base64 < imgsrc/bklogo.gif); \
-	 printf 'image create photo bklogo -data {%s}\n' "$logo"; \
+	 logo=$$("$(BUILD_TCLSH)" ../../scripts/native-tool.tcl base64 < imgsrc/bklogo.gif); \
+	 printf 'image create photo bklogo -data {%s}\n' "$$logo"; \
 	 echo 'main') > $(LIBDIR)/installtool
 
 outputtool: $(COMMON) outputtool.tcl
