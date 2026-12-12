@@ -485,7 +485,7 @@ typedef	enum {
 typedef	u32		ser_t;
 typedef	unsigned short	sum_t;
 
-#include "cmd.h"
+#include <cmd.h>
 
 /*
  * Struct delta - describes a single delta entry.

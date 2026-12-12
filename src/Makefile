@@ -108,189 +108,12 @@ G	=-g
 TRIAL	=0
 IMGDIR	=$(HERE)/tmp/bitkeeper
 
-# Handle warning arguments in GCC
-#
-# -Wall enables a bunch of warnings by default
-# -Wno-parentheses shuts up "suggest parentheses around assignment ...".
-#  Unfortunately it also turns off dangling else warnings.
-# -Wno-char-subscripts shuts up "subscript has type char", which comes
-#  up all the time with broken <ctype.h> implementations.  
-#  (renabled in GCC3 since it supresses warnings in system files by default)
-# -Wno-format-y2k supresses complains about '%y' in strftime formats
-# -Wstrict-prototypes    Don't allow non-ansi function declarations
-WARNINGS=-Wall -Wno-parentheses -Wno-char-subscripts -Wno-format-y2k \
-	-Wstrict-prototypes
+include compiler.mk
 
-# Warnings enabled with GCC newer than 3.0
-#
-# -Wredundant-decls	  Declaring same function twice
-# -Wmissing-declarations  Functions without a prototype
-WARNINGS_GCC3=-Wchar-subscripts -Wredundant-decls -Wmissing-declarations
-
-# Warnings enabled with GCC newer than 4.0
-#
-# -Wextra  enable a bunch of random things (called -Wextra in newer gccs)
-# -Wno-pointer-sign  Suppress warnings about changing the signs of pointers
-# -Wno-sign-compare  Suppress warnings about comparing signed and unsigned vars
-# -Wno-unsed-parameter Support warnings about function parameters that are 
-#  no used
-# -Wno-missing-field-initializers
-# -Wdeclaration-after-statement Warn if someone does a C++ thing of declaring
-#  a variable in the middle of a block
-WARNINGS_GCC4=-Wextra -Wno-pointer-sign -Wno-sign-compare \
-	-Wno-unused-parameter -Wno-missing-field-initializers \
-	-Wdeclaration-after-statement -Wpointer-arith
-
-# Warnings enabled with GCC newer than 5.0
-#
-# -Wno-unusedr-esult Do not warn if a caller ignores return value
-WARNINGS_GCC5=-Wno-unused-result
-
-WARNINGS_GCC6= -Wno-misleading-indentation
-
-# XXX could not get -Wimplicit-fallthrough=3 to work
-WARNINGS_GCC7= -Wno-implicit-fallthrough
-WARNINGS_GCC14= -Wno-dangling-pointer -Wno-misleading-indentation -Wno-unused-function
-
-# Other options to consider enabling in the future:
-#
-# -Wnested-externs Prototypes declared in a function
-# -Wwrite-string warn in string constant is passed to a char *
-# -Wmissing-prototypes
-# -Wunused-parameter
-# -Wold-style-definition Would be nice, but zlib falls all over here
-
-GCC_MAJOR_REV=$(shell $(CC) -dumpversion | sed 's/\..*//')
-GCC_MINOR_REV=$(shell $(CC) -dumpversion | sed 's/.*\.//')
-ifeq ($(GCC_MAJOR_REV),3)
-	WARNINGS += $(WARNINGS_GCC3)
-endif
-ifeq ($(GCC_MAJOR_REV),4)
-	WARNINGS += $(WARNINGS_GCC3) $(WARNINGS_GCC4)
-	ifeq ($(shell expr $(GCC_MINOR_REV) \> 5), 1)
-		WARNINGS += -Wno-unused-result
-	endif
-endif
-ifeq ($(GCC_MAJOR_REV),5)
-	WARNINGS += $(WARNINGS_GCC3) $(WARNINGS_GCC4) $(WARNINGS_GCC5)
-endif
-ifeq ($(GCC_MAJOR_REV),6)
-	WARNINGS += $(WARNINGS_GCC3) $(WARNINGS_GCC4) $(WARNINGS_GCC5) \
-		    $(WARNINGS_GCC6)
-endif
-ifeq ($(GCC_MAJOR_REV),7)
-	WARNINGS += $(WARNINGS_GCC3) $(WARNINGS_GCC4) $(WARNINGS_GCC5) \
-		    $(WARNINGS_GCC6) $(WARNINGS_GCC7)
-endif
-ifeq ($(GCC_MAJOR_REV),8)
-	WARNINGS += $(WARNINGS_GCC3) $(WARNINGS_GCC4) $(WARNINGS_GCC5) \
-		    $(WARNINGS_GCC6) $(WARNINGS_GCC7) $(WARNINGS_GCC8)
-endif
-ifeq ($(GCC_MAJOR_REV),14)
-	WARNINGS += $(WARNINGS_GCC3) $(WARNINGS_GCC4) $(WARNINGS_GCC5) \
-		    $(WARNINGS_GCC6) $(WARNINGS_GCC7) $(WARNINGS_GCC14)
-endif
-
-TRACE = -DUSE_TRACE
-
-ifeq ($(shell uname -s), Darwin)
-	XLIBS += -lresolv
-	G	+= -DNOPROC
-endif
-
-ifeq (clang, $(findstring clang, $(shell $(CC) --version)))
-	WARNINGS += -Wno-unused-value -Wno-empty-body -Wno-self-assign
-endif
-
-GCCOPTS=
-CC_DEBUG=$(GCCOPTS) $G $(WARNINGS) $(TRACE)
-CC_FAST_DEBUG=$(GCCOPTS) $G -O2 $(WARNINGS) $(TRACE)
-CC_FAST	=$(CC_FAST_DEBUG)
-CC_WALL=$(GCCOPTS) $G -DLINT $(WARNINGS) $(TRACE)
 BINS	= $(BK) $(BKGUI)
 
-# List of all objects in bk other than bk.o. Keep it sorted.
-# But put bkver.o/cmd.o first, they generate headers.
-OBJ =	bkver.o cmd.o \
-	abort.o adler32.o alias.o admin.o annotate.o attributes.o \
-	bam.o bisect.o bkd.o bkd_bam.o bkd_cd.o \
-	bkd_changes.o bkd_client.o bkd_clone.o bkd_cmdtab.o \
-	bkd_findkey.o bkd_http.o \
-	bkd_id.o bkd_kill.o bkd_level.o bkd_misc.o bkd_nested.o \
-	bkd_partition.o bkd_pull.o bkd_push.o bkd_pwd.o \
-	bkd_r2c.o \
-	bkd_rclone.o bkd_rootkey.o bkd_status.o bkd_synckeys.o bkd_version.o \
-	bkverinfo.o \
-	cat.o cfile.o changes.o config.o \
-	check.o checksum.o clean.o cleanpath.o clone.o \
-	cmdlog.o \
-	collapse.o comment.o comments.o commit.o comps.o compress.o \
-	contrib/cat.o \
-	contrib/test.o \
-	converge.o \
-	cp.o \
-	crypto.o \
-	cset.o cset_inex.o csetprune.o csets.o cweave.o \
-	dataheap.o dbfile.o delta.o diff.o dspec.o \
-	export.o \
-	fast-import.o fast-export.o features.o findmerge.o \
-	find.o findcset.o fixtool.o fsl.o fslayer.o \
-	g2bk.o gca.o get.o gethelp.o \
-	gethost.o gettemp.o getuser.o gfiles.o glob.o \
-	gnupatch.o graft.o grep.o \
-	hash_nokey.o \
-	heapdump.o help.o here.o here_check.o hostme.o http.o \
-	idcache.o isascii.o info.o \
-	key2rev.o key2path.o kill.o kv.o \
-	libcommit.o libdiff.o libgraph.o librange.o \
-	libsfiles.o lines.o \
-	localtm.o lock.o locking.o \
-	mail.o merge.o mklock.o \
-	mailslot.o \
-	mtime.o mv.o names.o ndiff.o nested.o newroot.o \
-	opark.o \
-	parent.o park.o partition.o \
-	patch.o \
-	pending.o preference.o proj.o \
-	poly.o \
-	populate.o \
-	port/bkd_server.o \
-	port/check_rsh.o \
-	port/gethomedir.o \
-	port/gethost.o port/getinput.o \
-	port/getrealname.o port/getrusage.o port/globalroot.o port/gui.o \
-	port/hostColonPath.o port/http_proxy.o \
-	port/mail.o port/mnext.o port/networkfs.o \
-	port/notifier.o port/ns_sock_host2ip.o port/platforminit.o \
-	port/sccs_getuser.o port/sccs_lockfile.o \
-	port/startmenu.o \
-	port/svcinfo.o \
-	port/uninstall.o \
-	progress.o \
-	prs.o pull.o push.o pwd.o \
-	randombits.o randseed.o range.o rcheck.o rclone.o \
-	rcs2bk.o rcsparse.o \
-	receive.o redblack.o regex.o registry.o renumber.o \
-	remap.o	remote.o \
-	repo.o repos.o repogca.o repostats.o repotype.o \
-	resolve.o resolve_binaries.o resolve_contents.o \
-	resolve_create.o resolve_filetypes.o \
-	resolve_flags.o resolve_generic.o resolve_modes.o \
-	resolve_renames.o resolve_tags.o restore.o review.o \
-	rm.o rmdel.o rmgone.o \
-	root.o rset.o sane.o scat.o sccs.o sccs2bk.o \
-	sccslog.o sccs_mv.o search.o sec2hms.o send.o sendbug.o \
-	set.o setup.o sfio.o shrink.o sinfo.o \
-	slib.o smerge.o sort.o startmenu.o \
-	stat.o stattest.o status.o stripdel.o synckeys.o \
-	tagmerge.o testcode.o tclsh.o takepatch.o \
-	testdates.o time.o timestamp.o touch.o trigger.o \
-	unbk.o undo.o undos.o unedit.o \
-	unique.o uninstall.o unlink.o unlock.o unpull.o unrm.o unwrap.o upgrade.o \
-	urlinfo.o \
-	utils.o uu.o what.o which.o \
-	xfile.o xflags.o \
-	zone.o
+include objects.mk
+
 SCRIPTS	= bk.script import git2bk \
 	uuwrap unuuwrap gzip_uuwrap ungzip_uuwrap \
 	b64wrap unb64wrap gzip_b64wrap ungzip_b64wrap
@@ -311,7 +134,7 @@ ALL	= PCRE $(LIBS) $(BINS) $(SCRIPTS) $(PSCR) $(XTRA) \
 
 CFLAGS	?= $(CC_DEBUG)
 export CFLAGS
-override CPPFLAGS += -Ilibc $(TOMCRYPT_CPPFLAGS) $(TOMMATH_CPPFLAGS) \
+override CPPFLAGS += -I. -Ilibc $(TOMCRYPT_CPPFLAGS) $(TOMMATH_CPPFLAGS) \
 	$(PCRE_CPPFLAGS) $(LZ4_CPPFLAGS) $(ZLIB_CPPFLAGS)
 ifeq ($(TCL_ORIGIN),bundled)
 override CPPFLAGS += -DBK_PRIVATE_TCL

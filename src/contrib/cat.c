@@ -31,7 +31,7 @@
  */
 
 #include "../sccs.h"
-#include "../cmd.h"
+#include <cmd.h>
 
 int bflag, eflag, nflag, sflag, tflag, vflag;
 int rval;

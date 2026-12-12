@@ -14,7 +14,17 @@
 # limitations under the License.
 
 set here [file dirname [file normalize $argv0]]
-cd $here
+if {$argc > 1} {
+    puts stderr "usage: cmd.tcl ?output-directory?"
+    exit 2
+}
+if {$argc == 1} {
+    set output [file normalize [lindex $argv 0]]
+    file mkdir $output
+    cd $output
+} else {
+    cd $here
+}
 
 proc cstr {s} {
     if {$s eq ""} {return 0}
@@ -480,7 +490,7 @@ foreach line [split $data "\n"] {
 puts $hout "\n#endif"
 close $hout
 
-set bksh [open "bk.sh" r]
+set bksh [open [file join $here bk.sh] r]
 while {[gets $bksh line] >= 0} {
     if {[regexp {^_(\w+)\(\)} $line -> name]} {
         lappend entries [list $name CMD_BK_SH 0 "" 0]
@@ -489,7 +499,7 @@ while {[gets $bksh line] >= 0} {
 close $bksh
 
 array unset rmts sfio_main
-set bkd_files [glob -nocomplain bkd_*.c]
+set bkd_files [lsort [glob -nocomplain -directory $here bkd_*.c]]
 foreach f $bkd_files {
     set fh [open $f r]
     while {[gets $fh line] >= 0} {

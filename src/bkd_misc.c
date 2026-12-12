@@ -15,7 +15,7 @@
  */
 
 #include "bkd.h"
-#include "cmd.h"
+#include <cmd.h>
 
 int
 cmd_quit(int ac, char **av)

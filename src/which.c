@@ -15,7 +15,7 @@
  */
 
 #include "sccs.h"
-#include "cmd.h"
+#include <cmd.h>
 
 int
 which_main(int ac, char **av)

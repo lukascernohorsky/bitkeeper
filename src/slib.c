@@ -14919,7 +14919,7 @@ printTagDetails(sccs *s, ser_t d, symbol *sym, char *out)
  * generated during the build by kw2val.pl and gperf (see the
  * Makefile).
  */
-#include "kw2val_lookup.c"
+#include <kw2val_lookup.c>
 
 #define	notKeyword -1
 #define	nullVal    0

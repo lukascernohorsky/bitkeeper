@@ -187,3 +187,25 @@ CI builds two independent libc.a and mtst outputs using a read-only source
 tree, compares archive members and exported symbols with the in-tree build,
 compares generated headers, and exercises mtst. This does not yet separate
 the main bk executable's object files from its source directory.
+
+## Separate main executable objects (experimental)
+
+The Unix-only src/Makefile.objects reuses the native object inventory and
+compiler options. It compiles C files directly from the source directory,
+creates all generated command/keyword tables and version metadata in the
+object directory, builds libc there, and generates help independently.
+For now supply the configuration from a separate configured snapshot:
+
+```sh
+mkdir -p /tmp/bk-objects
+make -C /tmp/bk-objects -f /path/to/bitkeeper/src/Makefile.objects \
+    BK_CONFIG_FILE=/path/to/configured/build/config.mk \
+    BK_OBJECT_CONFIG=/path/to/configured/src/conf.mk all
+```
+
+This target does not create an install image, build GUI assets or run the
+source-tree regression harness. Those operations and direct out-of-tree
+configuration are the next integration steps. Use a fresh Git or release
+source tree, not a legacy BitKeeper repository. CI checks the executable,
+command tables and help against the ordinary configured build and checks
+that no source objects are created.

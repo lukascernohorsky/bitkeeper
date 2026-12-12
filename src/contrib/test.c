@@ -11,7 +11,7 @@
  */
 
 #include "../sccs.h"
-#include "../cmd.h"
+#include <cmd.h>
 
 #if 0
 static void error(const char *, ...);

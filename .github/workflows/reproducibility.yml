@@ -173,3 +173,48 @@ jobs:
                 test -f "$work/first/$(basename "$f")"
               done
             '
+
+  external-objects:
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    timeout-minutes: 30
+    steps:
+      - name: Install build dependencies
+        run: |
+          apt-get update
+          apt-get install -y build-essential pkgconf gperf groff ghostscript bison flex \
+            tcl tk libtommath-dev libtomcrypt-dev libpcre2-dev liblz4-dev zlib1g-dev git file perl
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Build bk from read-only source paths
+        run: |
+          set -eu
+          useradd -m -s /bin/sh bkci
+          chown -R bkci:bkci .
+          runuser -u bkci -- env BK_NONET=YES sh -ec '
+            export SOURCE_DATE_EPOCH="$(git show -s --format=%ct HEAD)" LC_ALL=C TZ=UTC
+            work=$(mktemp -d)
+            trap "chmod -R u+w \"$work\"; rm -rf \"$work\"" 0
+            ./configure --builddir="$work/configured" --with-deps=system
+            make -C "$work/configured" -j2
+            mkdir "$work/source" "$work/objects"
+            git archive HEAD | tar -xf - -C "$work/source"
+            chmod -R a-w "$work/source"
+            make -C "$work/objects" -f "$work/source/src/Makefile.objects" -j2 \
+              BK_CONFIG_FILE="$work/configured/build/config.mk" BK_OBJECT_CONFIG="$work/configured/src/conf.mk" native-tools
+            test ! -x "$work/objects/bk"
+            make -C "$work/objects" -f "$work/source/src/Makefile.objects" -j2 \
+              BK_CONFIG_FILE="$work/configured/build/config.mk" BK_OBJECT_CONFIG="$work/configured/src/conf.mk" all
+            cmp "$work/configured/src/cmd.h" "$work/objects/cmd.h"
+            cmp "$work/configured/src/cmd.c" "$work/objects/cmd.c"
+            cmp "$work/configured/src/kw2val_lookup.c" "$work/objects/kw2val_lookup.c"
+            cmp "$work/configured/src/bkhelp.txt" "$work/objects/bkhelp.txt"
+            test ! -e "$work/source/src/cmd.h"
+            test ! -e "$work/source/src/bk"
+            test -z "$(find "$work/source" -name "*.o" -print)"
+            "$work/objects/bk" version
+            "$work/objects/bk" help bk >/dev/null
+            "$work/objects/bk" tclsh <<EOF
+          if {[package vcompare [info patchlevel] 8.6] < 0} {exit 1}
+          puts [info patchlevel]
+          EOF
+          '

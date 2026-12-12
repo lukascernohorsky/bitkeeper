@@ -1,0 +1,99 @@
+# Handle warning arguments in GCC
+#
+# -Wall enables a bunch of warnings by default
+# -Wno-parentheses shuts up "suggest parentheses around assignment ...".
+#  Unfortunately it also turns off dangling else warnings.
+# -Wno-char-subscripts shuts up "subscript has type char", which comes
+#  up all the time with broken <ctype.h> implementations.  
+#  (renabled in GCC3 since it supresses warnings in system files by default)
+# -Wno-format-y2k supresses complains about '%y' in strftime formats
+# -Wstrict-prototypes    Don't allow non-ansi function declarations
+WARNINGS=-Wall -Wno-parentheses -Wno-char-subscripts -Wno-format-y2k \
+	-Wstrict-prototypes
+
+# Warnings enabled with GCC newer than 3.0
+#
+# -Wredundant-decls	  Declaring same function twice
+# -Wmissing-declarations  Functions without a prototype
+WARNINGS_GCC3=-Wchar-subscripts -Wredundant-decls -Wmissing-declarations
+
+# Warnings enabled with GCC newer than 4.0
+#
+# -Wextra  enable a bunch of random things (called -Wextra in newer gccs)
+# -Wno-pointer-sign  Suppress warnings about changing the signs of pointers
+# -Wno-sign-compare  Suppress warnings about comparing signed and unsigned vars
+# -Wno-unsed-parameter Support warnings about function parameters that are 
+#  no used
+# -Wno-missing-field-initializers
+# -Wdeclaration-after-statement Warn if someone does a C++ thing of declaring
+#  a variable in the middle of a block
+WARNINGS_GCC4=-Wextra -Wno-pointer-sign -Wno-sign-compare \
+	-Wno-unused-parameter -Wno-missing-field-initializers \
+	-Wdeclaration-after-statement -Wpointer-arith
+
+# Warnings enabled with GCC newer than 5.0
+#
+# -Wno-unusedr-esult Do not warn if a caller ignores return value
+WARNINGS_GCC5=-Wno-unused-result
+
+WARNINGS_GCC6= -Wno-misleading-indentation
+
+# XXX could not get -Wimplicit-fallthrough=3 to work
+WARNINGS_GCC7= -Wno-implicit-fallthrough
+WARNINGS_GCC14= -Wno-dangling-pointer -Wno-misleading-indentation -Wno-unused-function
+
+# Other options to consider enabling in the future:
+#
+# -Wnested-externs Prototypes declared in a function
+# -Wwrite-string warn in string constant is passed to a char *
+# -Wmissing-prototypes
+# -Wunused-parameter
+# -Wold-style-definition Would be nice, but zlib falls all over here
+
+GCC_MAJOR_REV=$(shell $(CC) -dumpversion | sed 's/\..*//')
+GCC_MINOR_REV=$(shell $(CC) -dumpversion | sed 's/.*\.//')
+ifeq ($(GCC_MAJOR_REV),3)
+	WARNINGS += $(WARNINGS_GCC3)
+endif
+ifeq ($(GCC_MAJOR_REV),4)
+	WARNINGS += $(WARNINGS_GCC3) $(WARNINGS_GCC4)
+	ifeq ($(shell expr $(GCC_MINOR_REV) \> 5), 1)
+		WARNINGS += -Wno-unused-result
+	endif
+endif
+ifeq ($(GCC_MAJOR_REV),5)
+	WARNINGS += $(WARNINGS_GCC3) $(WARNINGS_GCC4) $(WARNINGS_GCC5)
+endif
+ifeq ($(GCC_MAJOR_REV),6)
+	WARNINGS += $(WARNINGS_GCC3) $(WARNINGS_GCC4) $(WARNINGS_GCC5) \
+		    $(WARNINGS_GCC6)
+endif
+ifeq ($(GCC_MAJOR_REV),7)
+	WARNINGS += $(WARNINGS_GCC3) $(WARNINGS_GCC4) $(WARNINGS_GCC5) \
+		    $(WARNINGS_GCC6) $(WARNINGS_GCC7)
+endif
+ifeq ($(GCC_MAJOR_REV),8)
+	WARNINGS += $(WARNINGS_GCC3) $(WARNINGS_GCC4) $(WARNINGS_GCC5) \
+		    $(WARNINGS_GCC6) $(WARNINGS_GCC7) $(WARNINGS_GCC8)
+endif
+ifeq ($(GCC_MAJOR_REV),14)
+	WARNINGS += $(WARNINGS_GCC3) $(WARNINGS_GCC4) $(WARNINGS_GCC5) \
+		    $(WARNINGS_GCC6) $(WARNINGS_GCC7) $(WARNINGS_GCC14)
+endif
+
+TRACE = -DUSE_TRACE
+
+ifeq ($(shell uname -s), Darwin)
+	XLIBS += -lresolv
+	G	+= -DNOPROC
+endif
+
+ifeq (clang, $(findstring clang, $(shell $(CC) --version)))
+	WARNINGS += -Wno-unused-value -Wno-empty-body -Wno-self-assign
+endif
+
+GCCOPTS=
+CC_DEBUG=$(GCCOPTS) $G $(WARNINGS) $(TRACE)
+CC_FAST_DEBUG=$(GCCOPTS) $G -O2 $(WARNINGS) $(TRACE)
+CC_FAST	=$(CC_FAST_DEBUG)
+CC_WALL=$(GCCOPTS) $G -DLINT $(WARNINGS) $(TRACE)
