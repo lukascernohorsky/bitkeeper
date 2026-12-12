@@ -1,0 +1,36 @@
+name: Reproducible native build
+on:
+  push:
+    branches: [build/deps]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  debian:
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    timeout-minutes: 30
+    steps:
+      - name: Install build dependencies
+        run: |
+          apt-get update
+          apt-get install -y build-essential pkgconf gperf groff ghostscript bison flex \
+            tcl tk libtommath-dev libtomcrypt-dev libpcre2-dev liblz4-dev zlib1g-dev git file perl
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Compare two independent builds
+        run: |
+          set -eu
+          export BK_NONET=YES
+          export SOURCE_DATE_EPOCH="$(git show -s --format=%ct HEAD)"
+          export LC_ALL=C TZ=UTC
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' 0
+          for n in one two; do
+            CFLAGS="-O2 -g -ffile-prefix-map=$work/$n=/usr/src/bitkeeper" \
+              ./configure --builddir="$work/$n" --with-deps=system
+            make -C "$work/$n" -j2
+          done
+          for path in src/bk src/bkver.c src/version src/bkhelp.txt src/gui/lib/installtool; do
+            sha256sum "$work/one/$path" "$work/two/$path"
+            cmp "$work/one/$path" "$work/two/$path"
+          done

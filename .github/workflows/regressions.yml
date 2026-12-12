@@ -7,7 +7,7 @@ permissions:
   contents: read
 concurrency:
   group: legacy-regression-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   debian:
     runs-on: ubuntu-24.04

@@ -7,7 +7,7 @@ permissions:
   contents: read
 concurrency:
   group: build-deps-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   debian:
     runs-on: ${{ matrix.runner }}
@@ -54,6 +54,10 @@ jobs:
               make fetch-deps
               make dist-full
               archive=$(find build/dist -name "*-full.tar.gz" -print)
+              cp "$archive" build/first-full.tar.gz
+              make dist-full
+              cmp "$archive" build/first-full.tar.gz
+              rm build/first-full.tar.gz
               archive_work=$(mktemp -d)
               trap "rm -rf \"$archive_work\"" 0
               tar -xzf "$archive" -C "$archive_work"
@@ -102,7 +106,14 @@ jobs:
             if [ "$GUI" = gui ]; then
               (cd src/t && xvfb-run -a ./doit -g -t "$PWD/../../build/gui-regression" g.wish)
             fi
-            if [ "$MODE" != bundled ] && [ "$GUI" != cli ]; then make dist-core; fi
+            if [ "$MODE" != bundled ] && [ "$GUI" != cli ]; then
+              make dist-core
+              archive=$(find build/dist -name "*-core.tar.gz" -print)
+              cp "$archive" build/first-core.tar.gz
+              make dist-core
+              cmp "$archive" build/first-core.tar.gz
+              rm build/first-core.tar.gz
+            fi
           '
   freebsd:
     runs-on: ubuntu-24.04

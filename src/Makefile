@@ -550,15 +550,18 @@ html-docs: bkhelp.txt
 
 docs: html-docs
 
-# This must be rebuilt every time because it includes the build time
+# Re-evaluate the build metadata; SOURCE_DATE_EPOCH permits stable output.
 bkver.c: utils/bk_version FORCE
 	$(if $(Q),@echo Building $@,)
 	$(Q)echo "#include \"sccs.h\"" > bk.v
 	$(Q)echo "char *bk_platform = \""$(if $(BK_TARGET_PLATFORM),$(BK_TARGET_PLATFORM),`CC_FOR_BUILD="$(BUILD_CC)" ./utils/bk_version`)"\";" >> bk.v
 	$(Q)echo "int test_release = "$(TRIAL)";" >> bk.v
-	$(Q)echo "time_t bk_build_timet = "`date +%s`";" >> bk.v
-	$(Q)echo "char *bk_build_dir = \""`pwd`"\";" >> bk.v
-	$(Q)mv -f bk.v bkver.c
+	$(Q)stamp=$${SOURCE_DATE_EPOCH:-$$(date +%s)}; \
+	case "$$stamp" in ''|*[!0-9]*) echo "Invalid SOURCE_DATE_EPOCH" >&2; exit 1;; esac; \
+	stamp=$$(printf '%s\n' "$$stamp" | sed 's/^0*//'); \
+	if [ -n "$$SOURCE_DATE_EPOCH" ]; then dir=/usr/src/bitkeeper; else dir=$$(pwd); fi; \
+	printf 'time_t bk_build_timet = %s;\nchar *bk_build_dir = "%s";\n' "$${stamp:-0}" "$$dir" >> bk.v
+	$(Q)if cmp -s bk.v bkver.c; then rm -f bk.v; else mv -f bk.v bkver.c; fi
 
 version: version.sh $(NATIVE_LEGACY_BK) FORCE
 	$(SHELL) version.sh > $@

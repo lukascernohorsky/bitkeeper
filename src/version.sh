@@ -48,7 +48,9 @@ else
 fi
 
 echo @BUILD_USER
-if [ -d ../BitKeeper/etc ] || [ -d ../.bk ]; then
+if [ -n "${SOURCE_DATE_EPOCH:-}" ]; then
+    printf '%s\n' 'reproducible@build'
+elif [ -d ../BitKeeper/etc ] || [ -d ../.bk ]; then
     echo `./bk getuser -r`@`./bk gethost -r`
 else
     printf '%s@%s\n' "$(id -un)" "$(hostname)"

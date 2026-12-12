@@ -87,3 +87,14 @@ an explicit child subreaper (tini) to avoid container PID 1 retaining orphan
 zombies from the lock tests. These measures do not change assertions or ignore
 failures. Compare BAD.t.* artifacts before attributing remaining failures to
 the dependency migration.
+
+## Reproducible source archives and build metadata
+
+Core and full archives use Git archive extra-file support (Git 2.29 or
+newer), pinned commit time, normalized archive file modes and gzip -n.
+CI compares two archives byte for byte. With SOURCE_DATE_EPOCH, generated
+bkver.c uses the supplied epoch and a stable build directory; the version
+file uses a fixed build identity. The reproducibility workflow additionally
+passes compiler file-prefix-map flags and compares two native binary builds
+from different directories. This is not a guarantee of byte-identical
+packages, generated PDF documentation or builds with different toolchains.
