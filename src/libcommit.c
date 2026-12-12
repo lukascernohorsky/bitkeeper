@@ -113,7 +113,7 @@ getMsgv(char *msg_name, char **bkargs, char *prefix, char b, FILE *outf)
 	char	buf[MAXLINE], pattern[MAXLINE];
 
 	unless (msg_name) return (0);
-	sprintf(buf, "%s/bkmsg.txt", bin);
+	sprintf(buf, "%s/bkmsg.txt", bk_data);
 	unless (f = fopen(buf, "rt")) {
 		fprintf(stderr, "Unable to open %s\n", buf);
 		exit(1);

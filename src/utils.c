@@ -1918,6 +1918,9 @@ bk_searchFile(char *base)
 	if (exists(buf)) return (strdup(buf));
 	sprintf(buf, "%s/BitKeeper/etc/%s", globalroot(), base);
 	if (exists(buf)) return (strdup(buf));
+	concat_path(buf, bk_data, base);
+	if (exists(buf)) return (strdup(buf));
+	/* Preserve legacy overrides in older mixed-layout installations. */
 	concat_path(buf, bin, base);
 	if (exists(buf)) return (strdup(buf));
 	return (0);

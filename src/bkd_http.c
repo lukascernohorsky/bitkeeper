@@ -2011,7 +2011,7 @@ http_cat(char *page)
 	/* handle reserved namespace */
 	// XXX search both dirs? which order?
 	if (strneq(fpath, "BitKeeper/www/", 14)) {
-		file = aprintf("%s/www/%s", bin, fpath + 14);
+		file = aprintf("%s/www/%s", bk_data, fpath + 14);
 	} else {
 		file = fpath;
 	}

@@ -26,7 +26,7 @@
 #define	BK "bk"
 
 int	bk_no_repo_lock = 0;	/* BK_NO_REPO_LOCK is set, used in wrlocked() */
-char	*editor = 0, *bin = 0;
+char	*editor = 0, *bin = 0, *bk_data = 0;
 char	*BitKeeper = "BitKeeper/";	/* XXX - reset this? */
 char	**bk_environ;
 jmp_buf	exit_buf;
@@ -1733,7 +1733,7 @@ launch_wish(char *script, char **av)
 	if (strchr(script, '/')) {
 		snprintf(cmd_path, sizeof(cmd_path), "%s", script);
 	} else {
-		snprintf(cmd_path, sizeof(cmd_path), "%s/gui/lib/%s", bin, script);
+		snprintf(cmd_path, sizeof(cmd_path), "%s/gui/lib/%s", bk_data, script);
 	}
 	argv[++ac] = cmd_path;
 	unless (exists(cmd_path)) {

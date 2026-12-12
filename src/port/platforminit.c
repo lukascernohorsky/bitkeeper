@@ -23,6 +23,56 @@
  * Copyright (c) 2001 Andrew Chang       All rights reserved.
  */
 
+/* The package records a relative data root beside the executable.
+ * A missing descriptor preserves the historical in-tree/Windows layout.
+ * Never use an inherited BK_DATA to select files from another installation.
+ */
+private void
+initDataRoot(void)
+{
+	bk_data = bin;
+#ifndef WIN32
+	{
+		char path[MAXPATH], rel[MAXPATH], *resolved;
+		FILE *f;
+		struct stat st;
+		int n;
+
+		n = snprintf(path, sizeof(path), "%s/.bk-data-path", bin);
+		if ((n < 0) || (n >= sizeof(path))) goto invalid;
+		f = fopen(path, "r");
+		if (!f) {
+			if (errno == ENOENT) return;
+			goto invalid;
+		}
+		if (!fgets(rel, sizeof(rel), f) ||
+		    !strchr(rel, '\n') || (fgetc(f) != EOF) || ferror(f)) {
+			fclose(f);
+			goto invalid;
+		}
+		fclose(f);
+		chop(rel);
+		if (!rel[0] || IsFullPath(rel) ||
+		    strspn(rel, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_./+-") != strlen(rel)) {
+			goto invalid;
+		}
+		n = snprintf(path, sizeof(path), "%s/%s", bin, rel);
+		if ((n < 0) || (n >= sizeof(path))) goto invalid;
+		resolved = realpath(path, 0);
+		if (!resolved || (strlen(resolved) >= MAXPATH) ||
+		    stat(resolved, &st) || !S_ISDIR(st.st_mode)) {
+			free(resolved);
+			goto invalid;
+		}
+		bk_data = resolved;
+		return;
+invalid:
+		fprintf(stderr, "BitKeeper: invalid or unavailable data directory in %s/.bk-data-path\n", bin);
+		exit(1);
+	}
+#endif
+}
+
 void
 platformInit(char **av)
 {
@@ -225,6 +275,7 @@ platformInit(char **av)
 	localName2bkName(buf, buf);
 	cleanPath(buf, buf);	/* sanitize pathname */
 	bin = buf; /* buf is static */
+	initDataRoot();
 
 	/* save original path before the toplevel bk */
 	unless ((t = getenv("BK_OLDPATH")) && *t) {
@@ -275,6 +326,7 @@ platformInit(char **av)
 	verbose((stderr, "set PATH='%s'\n", p));
 	free(p);
 	safe_putenv("BK_BIN=%s", bin);
+	safe_putenv("BK_DATA=%s", bk_data);
 	verbose((stderr, "set BK_BIN='%s'\n", bin));
 
 	/* stomp on any vars I don't want in the user's env */

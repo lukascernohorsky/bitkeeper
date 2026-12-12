@@ -774,7 +774,7 @@ doit(int dash)
 		T_DEBUG("Reading dspec from %s", specf ? specf : "(not found)");
 		unless (specf && (opts.dspec = loadfile(specf, 0))) {
 			fprintf(stderr,
-			    "changes: cant find %s/%s\n", bin, spec);
+			    "changes: cant find %s/%s\n", bk_data, spec);
 			exit(1);
 		}
 		free(specf);

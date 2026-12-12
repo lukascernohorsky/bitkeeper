@@ -51,7 +51,7 @@ gethelp(char *helptxt, char *topic, char *bkarg, char *prefix, FILE *outf)
 	char	*t;
 
 	unless (helptxt) {
-		sprintf(buf, "%s/bkhelp.txt", bin);
+		sprintf(buf, "%s/bkhelp.txt", bk_data);
 		helptxt = buf;
 	}
 	f = fopen(helptxt, "rt");
@@ -173,7 +173,7 @@ helptopics_main(int ac, char **av)
 	    	}
 	}
 	unless (file) {
-		sprintf(buf, "%s/bkhelp.txt", bin);
+		sprintf(buf, "%s/bkhelp.txt", bk_data);
 		file = buf;
 	}
 	unless (f = fopen(file, "rt")) {
@@ -242,7 +242,7 @@ helpsearch_main(int ac, char **av)
 	unless (word = av[optind]) usage();
 	len = strlen(word);
 	unless (file) {
-		sprintf(buf, "%s/bkhelp.txt", bin);
+		sprintf(buf, "%s/bkhelp.txt", bk_data);
 		file = buf;
 	}
 	unless (f = fopen(file, "rt")) {

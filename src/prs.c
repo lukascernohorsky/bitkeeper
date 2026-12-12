@@ -146,7 +146,7 @@ log_main(int ac, char **av)
 		T_DEBUG("Reading dspec from %s", specf ? specf : "(not found)");
 		unless (specf && (opts->dspec = loadfile(specf, 0))) {
 			fprintf(stderr,
-			    "%s: cant find %s/%s\n", av[0], bin, spec);
+			    "%s: cant find %s/%s\n", av[0], bk_data, spec);
 			return (1);
 		}
 		free(specf);

@@ -1712,6 +1712,7 @@ char	*bkver(char *key);
 
 extern	char	*editor;
 extern	char	*bin;
+extern	char	*bk_data;
 extern	char	*BitKeeper;
 extern	int	spawn_tcl;
 extern	char	*bk_findInterpreter(int gui);
