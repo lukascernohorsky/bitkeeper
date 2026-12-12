@@ -4,7 +4,7 @@ set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 cd "$root"
 prefix=/usr/local
-bindir= bkdir= mandir= docdir=
+bindir= bkdir= datadir= mandir= docdir=
 gui=yes
 deps=auto
 tommath= tomcrypt= pcre2= lz4= zlib= tcl= tk=
@@ -15,6 +15,7 @@ Usage: ./configure [options]
   --prefix=PATH         installation prefix (default /usr/local)
   --bindir=PATH         directory for the bk command (default PREFIX/bin)
   --libexecdir=PATH     BitKeeper's private runtime tree (default PREFIX/libexec/bitkeeper)
+  --datadir=PATH        BitKeeper data directory (default PREFIX/share/bitkeeper)
   --mandir=PATH         public manual pages (default PREFIX/share/man)
   --docdir=PATH         public documentation (default PREFIX/share/doc/bitkeeper)
   --with-deps=MODE      auto (default), system or bundled
@@ -41,6 +42,7 @@ for opt do
         --prefix=*) prefix=${opt#*=};;
         --bindir=*) bindir=${opt#*=};;
         --libexecdir=*) bkdir=${opt#*=};;
+        --datadir=*) datadir=${opt#*=};;
         --mandir=*) mandir=${opt#*=};;
         --docdir=*) docdir=${opt#*=};;
         --with-deps=*) deps=${opt#*=};;
@@ -61,13 +63,16 @@ for mode in "$deps" "${tommath:-$deps}" "${tomcrypt:-$deps}" "${pcre2:-$deps}" "
 done
 bindir=${bindir:-$prefix/bin}
 bkdir=${bkdir:-$prefix/libexec/bitkeeper}
+datadir=${datadir:-$prefix/share/bitkeeper}
 mandir=${mandir:-$prefix/share/man}
 docdir=${docdir:-$prefix/share/doc/bitkeeper}
-for path in "$root" "$prefix" "$bindir" "$bkdir" "$mandir" "$docdir"; do
+for path in "$root" "$prefix" "$bindir" "$bkdir" "$datadir" "$mandir" "$docdir"; do
     case "$path" in /*) ;; *) die "absolute path required: $path";; esac
     case "$path" in *[!A-Za-z0-9_./+-]*|*/../*|*/..|*/./*|*/.|*//*|*/|/) die "unsupported path: $path";; esac
 done
 [ "$bindir" != "$bkdir" ] || die "bindir and private runtime directory must differ"
+case "$datadir/" in "$bkdir/"*|"$bindir/"*) die "data directory must not be within the executable directories";; esac
+case "$bkdir/" in "$datadir/"*) die "private runtime must not be within the data directory";; esac
 runtime="$root/build/runtime"
 tclmode=${tcl:-$deps}
 tkmode=${tk:-$deps}
@@ -186,6 +191,7 @@ makevar() {
     makevar PREFIX "$prefix"
     makevar BINDIR "$bindir"
     makevar BKDIR "$bkdir"
+    makevar DATADIR "$datadir"
     makevar MANDIR "$mandir"
     makevar DOCDIR "$docdir"
     makevar GUI_ENABLED "$gui"

@@ -10,7 +10,7 @@ all: check-config
 	+$(MAKE) -C src all
 install: check-config
 	+$(MAKE) -C src installdir
-	sh scripts/install.sh "$(CURDIR)/src/tmp/bitkeeper" "$(DESTDIR)" "$(BINDIR)" "$(BKDIR)" "$(MANDIR)" "$(DOCDIR)"
+	sh scripts/install.sh "$(CURDIR)/src/tmp/bitkeeper" "$(DESTDIR)" "$(BINDIR)" "$(BKDIR)" "$(DATADIR)" "$(MANDIR)" "$(DOCDIR)"
 clean:
 	+$(MAKE) -C src clean
 fetch-deps:

@@ -46,6 +46,8 @@ jobs:
             make config-summary
             make -j2
             make install DESTDIR="$PWD/build/stage"
+            test -L build/stage/usr/lib/bitkeeper/bkhelp.txt
+            test -f build/stage/usr/share/bitkeeper/bkhelp.txt
             if [ "$MODE" = bundled ]; then
               test -x build/stage/usr/lib/bitkeeper/runtime/bin/bk-tclsh
             else

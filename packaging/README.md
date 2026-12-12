@@ -23,9 +23,11 @@ gmake install DESTDIR="$PWD/pkgroot"
 sh scripts/smoke-installed.sh "$PWD/pkgroot/usr/local/bin/bk" cli
 ```
 
-The packaged private tree stays together until the BK_BIN runtime path audit
-is complete. The public executable, manuals and reference documents have
-independent destinations. Use `--disable-gui` for a Tk-free server build.
+GUI, web, help and dspec data are physically installed under `--datadir`
+(default PREFIX/share/bitkeeper). Relative compatibility links in the private
+runtime preserve historical BK_BIN access. Package managers must include these
+links in their file lists. The public executable, manuals and reference
+documents have independent destinations. Use `--disable-gui` for a Tk-free server build.
 Do not declare or install bundled libraries in system mode.
 
 The Debian and FreeBSD directories are reference packaging recipes, not

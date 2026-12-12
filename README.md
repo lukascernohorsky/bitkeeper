@@ -93,10 +93,11 @@ make -j4
 make install DESTDIR="$PWD/pkgroot"
 ```
 
-The public command is a relative symlink to the private runtime. The runtime
-tree must remain co-located for now because BitKeeper locates scripts and data
-relative to its executable. Public manual pages and reference documentation
-have independently configurable paths. The top-level install target does not
+The public command is a relative symlink to the private runtime. GUI, web,
+help and dspec data are installed under `--datadir` (default
+`PREFIX/share/bitkeeper`). Relative compatibility links preserve existing
+BK_BIN lookups, including when a staging tree is relocated. Public manual
+pages and reference documentation have independently configurable paths. The top-level install target does not
 invoke the historical `bk _install` or require an installed BitKeeper.
 
 Standalone or offline builds use explicit upstream archives:
@@ -116,7 +117,7 @@ and staging without requiring external downloads. `make dist-core` exports
 the committed source; `make dist-full` adds verified upstream archives.
 
 The new frontend currently supports native in-tree Unix builds. Full VPATH
-builds, cross-compilation, independent runtime data directories and Windows
+builds, cross-compilation, native runtime lookup without compatibility links and Windows
 packaging still require follow-up work. Reconfigure after changing toolchain
 flags or dependency modes, and use `make clean` before rebuilding if changing
 the toolchain. The legacy `make -C src` build remains available.

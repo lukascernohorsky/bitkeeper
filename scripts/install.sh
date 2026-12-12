@@ -1,26 +1,65 @@
 #!/bin/sh
-# Stage the historical co-located runtime without the legacy bk _install.
+# Install executable and data trees using relocatable compatibility symlinks.
 set -eu
-[ "$#" -eq 6 ] || exit 2
-img=$1 dest=$2 bindir=$3 bkdir=$4 mandir=$5 docdir=$6
-case "$dest" in ''|/*) ;; *) echo "DESTDIR must be absolute" >&2; exit 1;; esac
-[ -x "$img/bk" ] || { echo "Missing staged bk executable" >&2; exit 1; }
+[ "$#" -eq 7 ] || exit 2
+img=$1 dest=$2 bindir=$3 bkdir=$4 datadir=$5 mandir=$6 docdir=$7
+die() { echo "install: $*" >&2; exit 1; }
+case "$dest" in ''|/*) ;; *) die "DESTDIR must be absolute";; esac
+for path in "$bindir" "$bkdir" "$datadir" "$mandir" "$docdir"; do
+    case "$path" in /*) ;; *) die "absolute installation path required: $path";; esac
+    case "$path" in *[!A-Za-z0-9_./+-]*|*/../*|*/..|*/./*|*/.|*//*|*/|/) die "unsupported installation path: $path";; esac
+done
+[ "$bindir" != "$bkdir" ] || die "bindir and private runtime directory must differ"
+case "$datadir/" in "$bkdir/"*|"$bindir/"*) die "data directory overlaps executable directories";; esac
+case "$bkdir/" in "$datadir/"*) die "private runtime overlaps data directory";; esac
+[ -x "$img/bk" ] || die "missing staged bk executable"
 target="$dest$bindir/bk"
 if [ -e "$target" ] && [ ! -L "$target" ]; then
-    echo "Refusing to overwrite existing non-symlink $target" >&2; exit 1
+    die "refusing to overwrite existing non-symlink $target"
 fi
 if [ ! -d "$img/runtime" ] && [ -e "$dest$bkdir/runtime" ]; then
-    echo "Existing private Tcl/Tk runtime: use a clean staging directory or remove the old runtime explicitly." >&2; exit 1
+    die "existing private Tcl/Tk runtime: use a clean staging directory or remove the old runtime explicitly"
 fi
-# Relative link within the final filesystem; DESTDIR never becomes a runtime path.
-rel=$(awk -v from="$bindir" -v to="$bkdir/bk" 'BEGIN {
-    n=split(from,a,"/"); m=split(to,b,"/"); i=1
-    while (i<=n && i<=m && a[i]==b[i]) i++
-    for(j=i;j<=n;j++) printf "../"
-    for(j=i;j<=m;j++) printf "%s%s",b[j],(j<m?"/":"")
-}')
-mkdir -p "$dest$bkdir" "$dest$bindir" "$dest$mandir/man1" "$dest$docdir"
-cp -R -P "$img/." "$dest$bkdir/"
+relative() {
+    awk -v from="$1" -v to="$2" 'BEGIN {
+        n=split(from,a,"/"); m=split(to,b,"/"); i=1
+        while (i<=n && i<=m && a[i]==b[i]) i++
+        for(j=i;j<=n;j++) printf "../"
+        for(j=i;j<=m;j++) printf "%s%s",b[j],(j<m?"/":"")
+    }'
+}
+is_data() {
+    case "$1" in gui|www|html|bkhelp.txt|bkmsg.txt|dspec-*) return 0;; *) return 1;; esac
+}
+# Preflight the compatibility links: never silently remove a previous
+# installation or a different package's link.
+check_link() {
+    if [ -L "$1" ]; then
+        [ "$(readlink "$1")" = "$2" ] || die "existing link $1 points elsewhere; migrate explicitly"
+    elif [ -e "$1" ]; then
+        die "existing file or directory $1; use a clean staging tree or migrate explicitly"
+    fi
+}
+rel=$(relative "$bindir" "$bkdir/bk")
+check_link "$target" "$rel"
+for entry in "$img"/*; do
+    name=$(basename -- "$entry")
+    if is_data "$name"; then
+        check_link "$dest$bkdir/$name" "$(relative "$bkdir" "$datadir/$name")"
+    fi
+done
+mkdir -p "$dest$bkdir" "$dest$bindir" "$dest$datadir" "$dest$mandir/man1" "$dest$docdir"
+for entry in "$img"/*; do
+    name=$(basename -- "$entry")
+    if is_data "$name"; then
+        cp -R -P "$entry" "$dest$datadir/"
+        ln -sfn "$(relative "$bkdir" "$datadir/$name")" "$dest$bkdir/$name"
+    else
+        cp -R -P "$entry" "$dest$bkdir/"
+    fi
+done
+# Preserve the full private manual tree for bk help, but only publish
+# BitKeeper-namespaced pages to avoid clashes with system commands.
 for page in "$img"/man/man1/bk*.1; do
     [ ! -f "$page" ] || install -m 0644 "$page" "$dest$mandir/man1/"
 done
@@ -28,4 +67,4 @@ for file in RELEASE-NOTES.md bk_refcard.pdf bk_refcard.ps; do
     [ ! -f "$img/$file" ] || install -m 0644 "$img/$file" "$dest$docdir/"
 done
 ln -sfn "$rel" "$target"
-echo "Installed BitKeeper runtime in $dest$bkdir"
+echo "Installed BitKeeper runtime in $dest$bkdir and data in $dest$datadir"

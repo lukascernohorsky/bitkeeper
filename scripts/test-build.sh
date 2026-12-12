@@ -27,15 +27,25 @@ test "$(cat "$tmp/vendor/sources/fixture-1/data")" = fixture
 if sh "$tmp/scripts/vendor.sh" check unknown; then exit 1; fi
 printf x >> "$file"
 if sh "$tmp/scripts/vendor.sh" check fixture; then exit 1; fi
-mkdir -p "$tmp/image/man/man1"
+mkdir -p "$tmp/image/man/man1" "$tmp/image/gui/lib"
+printf "help fixture\n" > "$tmp/image/bkhelp.txt"
+printf "GUI fixture\n" > "$tmp/image/gui/lib/citool"
 printf '#!/bin/sh\nexit 0\n' > "$tmp/image/bk"
 chmod +x "$tmp/image/bk"
 touch "$tmp/image/man/man1/bk.1" "$tmp/image/man/man1/diff.1"
-sh "$tmp/scripts/install.sh" "$tmp/image" "$tmp/stage" /usr/bin /usr/lib/bitkeeper /usr/share/man /usr/share/doc/bitkeeper
+sh "$tmp/scripts/install.sh" "$tmp/image" "$tmp/stage" /usr/bin /usr/lib/bitkeeper /usr/share/bitkeeper /usr/share/man /usr/share/doc/bitkeeper
 test "$(readlink "$tmp/stage/usr/bin/bk")" = ../lib/bitkeeper/bk
 test -x "$tmp/stage/usr/bin/bk"
 test -f "$tmp/stage/usr/share/man/man1/bk.1"
 test ! -f "$tmp/stage/usr/share/man/man1/diff.1"
 test ! -e "$tmp/stage/usr/lib/bitkeeper/runtime"
+test -L "$tmp/stage/usr/lib/bitkeeper/gui"
+test -f "$tmp/stage/usr/share/bitkeeper/gui/lib/citool"
+cmp "$tmp/stage/usr/lib/bitkeeper/bkhelp.txt" "$tmp/stage/usr/share/bitkeeper/bkhelp.txt"
+sh "$tmp/scripts/install.sh" "$tmp/image" "$tmp/stage" /usr/bin /usr/lib/bitkeeper /usr/share/bitkeeper /usr/share/man /usr/share/doc/bitkeeper
+mv "$tmp/stage" "$tmp/relocated"
+test -f "$tmp/relocated/usr/lib/bitkeeper/gui/lib/citool"
+"$tmp/relocated/usr/bin/bk"
+mv "$tmp/relocated" "$tmp/stage"
 "$tmp/stage/usr/bin/bk"
 echo "Offline build infrastructure tests passed."
