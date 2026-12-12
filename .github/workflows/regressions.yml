@@ -13,6 +13,10 @@ jobs:
     runs-on: ubuntu-24.04
     container: debian:trixie
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        layout: [in-tree, object]
     steps:
       - name: Install build and test dependencies
         run: |
@@ -49,16 +53,26 @@ jobs:
           chown bkci:bkci /home/bkci/.ssh/known_hosts
           runuser -u bkci -- ssh -o BatchMode=yes localhost true
           runuser -u bkci -- ssh -o BatchMode=yes "$fqdn" true
-          tini -s -- runuser -u bkci -- env BK_NONET=YES sh -ec '
-            ./configure --with-deps=system
-            make -j2
-            make test-regression REGRESSION_JOBS=2
-          '
+          if [ "${{ matrix.layout }}" = object ]; then
+            chmod -R a-w .
+            tini -s -- runuser -u bkci -- env BK_NONET=YES sh -ec '
+              ./configure --objectdir=/tmp/bk-regression-objects --with-deps=system
+              make -C /tmp/bk-regression-objects -j2
+              make -C /tmp/bk-regression-objects test-regression REGRESSION_JOBS=2
+            '
+          else
+            tini -s -- runuser -u bkci -- env BK_NONET=YES sh -ec '
+              ./configure --with-deps=system
+              make -j2
+              make test-regression REGRESSION_JOBS=2
+            '
+          fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: legacy-regression-logs
+          name: legacy-regression-logs-${{ matrix.layout }}
           path: |
             src/t/output/
             src/t/test_output.log
+            /tmp/bk-regression-objects/src/t/output/
           if-no-files-found: warn

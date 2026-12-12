@@ -37,4 +37,13 @@ config-summary:
 # Preserve the configuration; generated products may be rebuilt independently.
 clean:
 	+$(MAKE) -C src -f "$(SRC)/Makefile.objects" $(PASS) BK_OBJECT_CONFIG="$(BK_OBJECT_CONFIG)" clean
-	rm -rf src/gui doc image
+	rm -rf src/gui doc image man-input src/t
+	$(RM) src/.bk-data-path src/lscripts src/contrib/git2bk.tcl
+
+REGRESSION_JOBS ?= 2
+TESTS ?=
+.PHONY: test-regression
+test-regression: installdir
+	@test "$(BK_CROSS)" != yes || { echo "Run regression tests on the target system." >&2; exit 1; }
+	sh "$(BK_OBJECT_SOURCE)/scripts/prepare-object-tests.sh" "$(BK_OBJECT_SOURCE)" "$(CURDIR)"
+	+cd src/t && BK_TEST_SOURCE="$(SRC)" BK_CONFIG_FILE="$(BK_CONFIG_FILE)" BK_ROOT="$(CURDIR)" MAKE="$(MAKE)" ./doit -i -j$(REGRESSION_JOBS) -t "$(CURDIR)/build/regression-full" $(TESTS)

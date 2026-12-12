@@ -1,4 +1,4 @@
-BK_SRC=$(bk bin)
+BK_SRC=${BK_TEST_SOURCE:-$(bk bin)}
 BK_ROOT=$(dirname "$BK_SRC")
 
 echo $N Quote array lengths in generated C code ...................$NL

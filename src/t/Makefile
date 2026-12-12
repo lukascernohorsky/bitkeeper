@@ -14,7 +14,11 @@
 
 # Makefile for the regression tests
 
+ifneq ($(strip $(BK_TEST_SOURCE)),)
+include $(BK_TEST_SOURCE)/host.mk
+else
 include ../host.mk
+endif
 
 ifneq ($(BK_WINDOWS),)
 	EXE=.exe
@@ -43,7 +47,13 @@ all: doit
 	exit $$status
 
 doit: doit.sh
+ifneq ($(strip $(BK_TEST_SOURCE)),)
+	sh "$(BK_TEST_SOURCE)/substvars.sh" "$<" > $@.tmp
+	chmod +x $@.tmp
+	mv $@.tmp $@
+else
 	cd .. && $(MAKE) t/doit
+endif
 
 output/OUT.t.%: t.% ../bk$(EXE) doit
 	@mkdir -p output

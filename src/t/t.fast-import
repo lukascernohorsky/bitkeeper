@@ -49,7 +49,7 @@ git config user.name bk
 git config user.email bk@bitkeeper.bk
 
 # create some files
-cat "`bk bin`"/slib.c > c-code.txt
+cat "${BK_TEST_SOURCE:-$(bk bin)}/slib.c" > c-code.txt
 echo "some contents" > text-file-move
 echo "afile" > afile
 echo "text" > text-to-binary

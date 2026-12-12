@@ -222,3 +222,15 @@ System Tcl/Tk and C libraries are currently required; private dependencies
 continue to use the established snapshot/in-tree configuration. The
 ordinary --builddir interface is unchanged. Regression harness integration
 and direct object builds with bundled components remain outstanding.
+
+## Object-tree regression harness
+
+The generated object-tree Makefile also accepts test-regression,
+REGRESSION_JOBS and TESTS. It first generates the install image, then
+creates a writable copy of the test scenarios and fixtures in src/t.
+The C sources and developer Tcl generators are read directly from the
+original source via BK_TEST_SOURCE. No source C files are copied or
+symlinked into the object directory. The test binary uses the generated
+image for runtime data and the ordinary test harness. The CI matrix runs
+the same full legacy suite for both layouts. The object variant marks the
+original checkout read-only. This extension is under CI validation.
