@@ -15,9 +15,17 @@
 fslayer.fake:
 	$(MAKE) -C.. fslayer
 
-fslayer/fslayer.makefile: fslayer/gen_fslayer.tcl fslayer/win_remap.h
-	cd fslayer && "$(BUILD_TCLSH)" gen_fslayer.tcl
+fslayer/fslayer.makefile: $(LIBC_SRCDIR)/fslayer/gen_fslayer.tcl $(LIBC_SRCDIR)/fslayer/win_remap.h
+	mkdir -p fslayer
+	cd fslayer && "$(BUILD_TCLSH)" "$(LIBC_SRCDIR)/fslayer/gen_fslayer.tcl" .
 
 .PHONY: fslayer.fake
 
 include fslayer/fslayer.makefile
+
+# Recover the entire generated set if an individual file was removed.
+FSLAYER_GENERATED := $(FSLAYER_HDRS) $(FSLAYER_OBJS:.o=.c)
+ifneq ($(strip $(filter-out $(wildcard $(FSLAYER_GENERATED)),$(FSLAYER_GENERATED))),)
+.PHONY: fslayer-regenerate
+fslayer/fslayer.makefile: fslayer-regenerate
+endif

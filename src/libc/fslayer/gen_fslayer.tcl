@@ -18,7 +18,15 @@
 #   fslayer_XXX_stub.c
 #   fslayer.makefile
 
+if {$argc > 1} {
+    puts stderr "usage: gen_fslayer.tcl ?output-directory?"
+    exit 2
+}
 set here [file dirname [info script]]
+if {$argc == 1} {
+    set here [lindex $argv 0]
+}
+file mkdir $here
 cd $here
 
 set bigcmt [join {

@@ -23,7 +23,7 @@
 #include <strings.h>	// BSD funcs
 
 #ifndef	MK_STR_CFG
-#include "string/str.cfg"
+#include <string/str.cfg>
 #endif
 
 #ifdef	BK_STR_MEMMEM

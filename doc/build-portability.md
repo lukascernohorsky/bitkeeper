@@ -166,3 +166,24 @@ output locations. CI compares the reference PostScript, compiled help and
 nested HTML against the in-tree build. PDF generation is exercised, but
 individual PDF bytes are not asserted separately in this component test.
 The legacy manball/man2html targets still need a separate migration.
+
+## Separate internal C library objects
+
+src/libc/Makefile supports an independent object directory with the original
+source Makefile, a selected build/config.mk (BK_CONFIG_FILE) and matching
+src/conf.mk (LIBC_CONFIG) from a configured build. The generated fslayer
+stubs and string compatibility configuration live in that object directory,
+and C compilation uses the source path and generated-header path separately.
+For example:
+
+```sh
+mkdir -p /tmp/bk-libc
+make -C /tmp/bk-libc -f /path/to/bitkeeper/src/libc/Makefile \
+    BK_CONFIG_FILE=/path/to/configured/build/config.mk \
+    LIBC_CONFIG=/path/to/configured/src/conf.mk all
+```
+
+CI builds two independent libc.a and mtst outputs using a read-only source
+tree, compares archive members and exported symbols with the in-tree build,
+compares generated headers, and exercises mtst. This does not yet separate
+the main bk executable's object files from its source directory.

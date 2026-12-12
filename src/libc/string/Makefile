@@ -23,7 +23,8 @@ STRING_HDRS = string/str.cfg string/local_string.h
 
 string: $(STRING_OBJS)
 
-string/str.cfg: string/mk_str_cfg.tcl string/local_string.h
-	$(Q)cd string && "$(BUILD_TCLSH)" mk_str_cfg.tcl
+string/str.cfg: $(LIBC_SRCDIR)/string/mk_str_cfg.tcl $(LIBC_SRCDIR)/string/local_string.h
+	$(Q)mkdir -p string
+	$(Q)cd string && CC="$(CC)" "$(BUILD_TCLSH)" "$(LIBC_SRCDIR)/string/mk_str_cfg.tcl" "$(LIBC_SRCDIR)/string"
 
 JUNK += string/str.cfg

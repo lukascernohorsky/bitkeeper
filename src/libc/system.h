@@ -498,6 +498,6 @@ char	*webdecode(char *data, char **buf, int *sizep);
 char	*which(char *prog);
 
 
-#include "fslayer/fslayer.h"
+#include <fslayer/fslayer.h>
 
 #endif /* _SYSTEM_H */

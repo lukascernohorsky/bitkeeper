@@ -66,6 +66,26 @@ jobs:
           test ! -f "$work/source/man/bkver-macro"
           test ! -f "$work/source/doc/www/nested.html"
           test ! -f "$work/source/doc/bk_refcard.ps"
+          # Compile the internal C library directly from read-only sources.
+          ar t "$work/one/src/libc/libc.a" > "$work/reference-members"
+          nm -g --defined-only "$work/one/src/libc/libc.a" | awk "NF==3 {print \$2,\$3}" | sort > "$work/reference-symbols"
+          for name in libc-one libc-two; do
+            mkdir "$work/$name"
+            make -C "$work/$name" -f "$work/source/src/libc/Makefile" -j2 all \
+              BK_CONFIG_FILE="$work/one/build/config.mk" LIBC_CONFIG="$work/one/src/conf.mk"
+            ar t "$work/$name/libc.a" > "$work/$name/members"
+            nm -g --defined-only "$work/$name/libc.a" | awk "NF==3 {print \$2,\$3}" | sort > "$work/$name/symbols"
+            cmp "$work/reference-members" "$work/$name/members"
+            cmp "$work/reference-symbols" "$work/$name/symbols"
+            cmp "$work/one/src/libc/string/str.cfg" "$work/$name/string/str.cfg"
+            cmp "$work/one/src/libc/fslayer/fslayer.h" "$work/$name/fslayer/fslayer.h"
+            "$work/$name/mtst" > "$work/$name/mtst.log" 2>&1
+            if grep -Ei "failed|cannot|can not|###" "$work/$name/mtst.log"; then exit 1; fi
+            grep -q "checking delete.*OK" "$work/$name/mtst.log"
+          done
+          test ! -e "$work/source/src/libc/libc.a"
+          test ! -e "$work/source/src/libc/string/str.cfg"
+          test ! -e "$work/source/src/libc/fslayer/fslayer.h"
           for path in src/bk src/bkver.c src/version src/bkhelp.txt src/gui/lib/installtool; do
             sha256sum "$work/one/$path" "$work/two/$path"
             cmp "$work/one/$path" "$work/two/$path"

@@ -13,6 +13,14 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+if {$argc > 1} {
+    puts stderr "usage: mk_str_cfg.tcl ?source-directory?"
+    exit 2
+}
+set srcdir [pwd]
+if {$argc == 1} {
+    set srcdir [file normalize [lindex $argv 0]]
+}
 set tmp "cfgtest[pid].c"
 set defset {}
 set lines {}
@@ -20,7 +28,7 @@ set lines {}
 set out [open $tmp w]
 puts $out "#define MK_STR_CFG"
 
-set fh [open "local_string.h" r]
+set fh [open [file join $srcdir local_string.h] r]
 set lineno 0
 while {[gets $fh line] >= 0} {
     incr lineno
@@ -35,7 +43,7 @@ puts $out "#include \"local_string.h\""
 close $out
 
 set cc [expr {[info exists ::env(CC)] ? $::env(CC) : "gcc"}]
-set cmd "$cc -I.. -Wredundant-decls $tmp"
+set cmd [concat $cc [list -I.. -I[file dirname $srcdir] -I$srcdir -Wredundant-decls -fsyntax-only $tmp]]
 set gcc [open "|$cmd 2>@1" r]
 while {[gets $gcc line] >= 0} {
     if {[regexp {local_string\.h:(\d+)} $line -> lnum]} {
