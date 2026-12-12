@@ -17,7 +17,7 @@ rel=$(awk -v from="$bindir" -v to="$bkdir/bk" 'BEGIN {
     n=split(from,a,"/"); m=split(to,b,"/"); i=1
     while (i<=n && i<=m && a[i]==b[i]) i++
     for(j=i;j<=n;j++) printf "../"
-    for(j=i;j<=m;j++) printf "%s%s",b[j],j<m?"/":""
+    for(j=i;j<=m;j++) printf "%s%s",b[j],(j<m?"/":"")
 }')
 mkdir -p "$dest$bkdir" "$dest$bindir" "$dest$mandir/man1" "$dest$docdir"
 cp -R -P "$img/." "$dest$bkdir/"

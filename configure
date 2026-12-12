@@ -72,7 +72,7 @@ runtime="$root/build/runtime"
 tclmode=${tcl:-$deps}
 tkmode=${tk:-$deps}
 tcl_version() {
-    printf '%s\n' 'if {[package vcompare [info patchlevel] 8.6] < 0} {exit 1}; puts [info patchlevel]; exit' | "$1" 2>/dev/null
+    printf '%s\n' 'if {[package vcompare [info patchlevel] 8.6] < 0 || ![llength [info commands auto_load]]} {exit 1}; puts [info patchlevel]; exit' | "$1" 2>/dev/null
 }
 usable_tcl() {
     candidate=$(command -v "$1" 2>/dev/null) || return 1
@@ -120,13 +120,13 @@ if [ -z "$origin" ]; then
     locked_tcl=$(awk -F '|' '$1=="tcl" {print $2}' vendor/sources.lock)
     locked_tk=$(awk -F '|' '$1=="tk" {print $2}' vendor/sources.lock)
     if [ ! -f "$runtime/.tcl-version" ] || [ "$(cat "$runtime/.tcl-version")" != "$locked_tcl" ]; then
-        sh scripts/build-deps.sh tcl || die "run make fetch-deps COMPONENTS=tcl"
+        sh scripts/build-deps.sh tcl || die "Tcl build failed; see preceding output (fetch-deps if archive is missing)"
     fi
     usable_tcl "$runtime/bin/bk-tclsh" || die "private Tcl is not usable"
     [ "$selected_version" = "$locked_tcl" ] || die "private Tcl does not match the manifest"
     if [ "$gui" = yes ]; then
         if [ ! -f "$runtime/.tk-version" ] || [ "$(cat "$runtime/.tk-version")" != "$locked_tk" ]; then
-            sh scripts/build-deps.sh tk || die "run make fetch-deps COMPONENTS=tk"
+            sh scripts/build-deps.sh tk || die "Tk build failed; see preceding output (fetch-deps if archive is missing)"
         fi
         selected_wish="$runtime/bin/bk-wish"
         [ -x "$selected_wish" ] || die "private Wish is not executable"

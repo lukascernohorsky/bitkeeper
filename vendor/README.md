@@ -34,3 +34,8 @@ Configure may build from a verified cached archive if the selected dependency
 is missing; it never downloads an archive. The old copies of the four C
 libraries have been removed from the tracked source tree. Historical Tcl
 conversion helpers used by regression tests live in scripts/legacy instead.
+
+Private Tcl/Tk 9.1 uses unpacked script libraries (`--disable-zipfs`) for
+relocatable staging. On X11, Tk 9.1's default bidirectional text support needs
+HarfBuzz development headers in addition to the X11 and Xft development tools.
+These are platform prerequisites, not managed BitKeeper archives.

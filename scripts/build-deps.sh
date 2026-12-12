@@ -56,7 +56,7 @@ for name do
             tcl)
                 series=${version%.*}
                 cd unix
-                ./configure --prefix="$runtime" --libdir="$runtime/lib" --disable-shared
+                ./configure --prefix="$runtime" --libdir="$runtime/lib" --disable-shared --disable-zipfs
                 "$make_cmd"
                 "$make_cmd" install
                 [ -x "$runtime/bin/tclsh$series" ]
@@ -68,18 +68,20 @@ export TCL_LIBRARY
 exec "\$root/bin/tclsh$series" "\$@"
 EOF
                 chmod +x "$runtime/bin/bk-tclsh"
-                "$runtime/bin/bk-tclsh" <<'EOF'
+                test -f "$runtime/lib/tcl$series/init.tcl"
+                cat > "$tmp/check-tcl.tcl" <<'EOF'
 if {[package vcompare [info patchlevel] 8.6] < 0} {exit 1}
+if {![llength [info commands auto_load]]} {error "Tcl initialization failed"}
 puts [info patchlevel]
-exit
 EOF
+                "$runtime/bin/bk-tclsh" "$tmp/check-tcl.tcl"
                 ;;
             tk)
                 series=${version%.*}
                 [ -x "$runtime/bin/bk-tclsh" ] && [ -f "$runtime/.tcl-version" ] || { echo "Build bundled Tcl first." >&2; exit 1; }
                 [ -f "$runtime/lib/tclConfig.sh" ] || { echo "Missing Tcl build configuration." >&2; exit 1; }
                 cd unix
-                ./configure --prefix="$runtime" --libdir="$runtime/lib" --with-tcl="$runtime/lib" --disable-shared
+                ./configure --prefix="$runtime" --libdir="$runtime/lib" --with-tcl="$runtime/lib" --disable-shared --disable-zipfs
                 "$make_cmd"
                 "$make_cmd" install
                 [ -x "$runtime/bin/wish$series" ]
@@ -92,6 +94,7 @@ export TCL_LIBRARY TK_LIBRARY
 exec "\$root/bin/wish$series" "\$@"
 EOF
                 chmod +x "$runtime/bin/bk-wish"
+                test -f "$runtime/lib/tk$series/tk.tcl"
                 ;;
             zlib)
                 ./configure --prefix="$prefix" --static

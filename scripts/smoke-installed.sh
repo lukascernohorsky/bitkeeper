@@ -6,7 +6,7 @@ bk=$1
 mode=$2
 "$bk" version
 "$bk" tclsh <<'EOF'
-if {[package vcompare [info patchlevel] 8.6] < 0} {exit 1}
+if {[package vcompare [info patchlevel] 8.6] < 0 || ![llength [info commands auto_load]]} {exit 1}
 puts "Tcl [info patchlevel]"
 exit 0
 EOF
