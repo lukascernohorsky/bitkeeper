@@ -28,7 +28,7 @@ jobs:
           apt-get update
           apt-get install -y build-essential pkgconf gperf groff ghostscript bison flex \
             tcl tk libtommath-dev libtomcrypt-dev libpcre2-dev liblz4-dev zlib1g-dev \
-            git curl xz-utils ca-certificates xvfb xauth libx11-dev libxext-dev \
+            git curl xz-utils ca-certificates file perl xvfb xauth libx11-dev libxext-dev \
             libxrender-dev libxft-dev libxss-dev libfontconfig1-dev libharfbuzz-dev
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Configure, build and test

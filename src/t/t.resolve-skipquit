@@ -162,4 +162,8 @@ test ! -f 1 -a ! -f 2 -a ! -f 3 -a -f 4 || fail
 bk _test ! -f SCCS/a.1 -a ! -f SCCS/a.2 -a ! -f SCCS/a.3 -a ! -f SCCS/a.4 || fail
 cd ..
 cmpfiles WANT RESYNC/4
+# This case intentionally stops with a pending resolve. Abort only after
+# checking its contents, so the harness can still detect real temp-file leaks.
+bk abort -f || fail
+test ! -d RESYNC || fail
 echo OK
