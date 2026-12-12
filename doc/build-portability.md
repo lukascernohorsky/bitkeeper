@@ -209,3 +209,16 @@ configuration are the next integration steps. Use a fresh Git or release
 source tree, not a legacy BitKeeper repository. CI checks the executable,
 command tables and help against the ordinary configured build and checks
 that no source objects are created.
+
+## Direct object-directory configuration and install (experimental)
+
+Use `./configure --objectdir=/tmp/bk-objects --with-deps=system` followed
+by GNU make in that directory. The destination must be empty, outside
+the source tree, with an existing parent directory. No source snapshot
+is created: the generated Makefile references the original source paths.
+The frontend builds the main executable, libc, GUI, help and reference
+documentation and supports DESTDIR installs using the same installer.
+System Tcl/Tk and C libraries are currently required; private dependencies
+continue to use the established snapshot/in-tree configuration. The
+ordinary --builddir interface is unchanged. Regression harness integration
+and direct object builds with bundled components remain outstanding.

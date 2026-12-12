@@ -3,7 +3,9 @@
 set -eu
 caller=$(pwd -P)
 root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+source_root=$root
 cd "$root"
+objectdir=
 prefix=/usr/local
 bindir= bkdir= datadir= mandir= docdir=
 gui=yes
@@ -19,6 +21,7 @@ usage() {
     cat <<'EOF'
 Usage: ./configure [options]
   --builddir=PATH       configure a separate committed source snapshot (Git checkout)
+  --objectdir=PATH      configure a separate object tree (system dependencies only)
   --build=TRIPLET       build-machine compiler triplet (optional)
   --host=TRIPLET        target compiler triplet (Linux GNU cross builds)
   --with-sysroot=PATH   optional target compiler and pkg-config sysroot
@@ -57,6 +60,11 @@ builddir=
 count=$#
 for opt do
     case "$opt" in
+        --objectdir=*)
+            [ -z "$objectdir" ] || die "duplicate --objectdir"
+            objectdir=${opt#*=}
+            [ -n "$objectdir" ] || die "empty --objectdir"
+            ;;
         --builddir=*)
             [ -z "$builddir" ] || die "duplicate --builddir"
             builddir=${opt#*=}
@@ -65,6 +73,7 @@ for opt do
     esac
 done
 if [ -n "$builddir" ]; then
+    [ -z "$objectdir" ] || die "--builddir and --objectdir are mutually exclusive"
     case "$builddir" in /*) ;; *) builddir="$caller/$builddir";; esac
     # POSIX positional-argument rotation preserves exact option values.
     while [ "$count" -gt 0 ]; do
@@ -77,6 +86,7 @@ fi
 for opt do
     case "$opt" in
         --help|-h) usage; exit 0;;
+        --objectdir=*) :;;
         --build=*) build=${opt#*=};;
         --host=*) host=${opt#*=};;
         --with-sysroot=*) sysroot=${opt#*=};;
@@ -104,6 +114,35 @@ done
 for mode in "$deps" "${tommath:-$deps}" "${tomcrypt:-$deps}" "${pcre2:-$deps}" "${lz4:-$deps}" "${zlib:-$deps}" "${tcl:-$deps}" "${tk:-$deps}"; do
     case "$mode" in auto|system|bundled) ;; *) die "invalid dependency mode: $mode";; esac
 done
+if [ -n "$objectdir" ]; then
+    # The initial direct object build is restricted to system dependencies.
+    # This avoids sharing or modifying a private dependency cache in the source.
+    for mode in "${tommath:-$deps}" "${tomcrypt:-$deps}" "${pcre2:-$deps}" "${lz4:-$deps}" "${zlib:-$deps}" "${tcl:-$deps}" "${tk:-$deps}"; do
+        [ "$mode" = system ] || die "--objectdir currently requires --with-deps=system"
+    done
+    case "$(uname -s)" in Linux|FreeBSD|NetBSD|OpenBSD|DragonFly|Darwin) ;; *) die "unsupported object build platform";; esac
+    [ ! -d "$source_root/.bk" ] && [ ! -d "$source_root/BitKeeper/etc" ] ||
+        die "object builds require Git or plain release sources"
+    case "$objectdir" in /*) ;; *) objectdir="$caller/$objectdir";; esac
+    for path in "$source_root" "$objectdir"; do
+        case "$path" in *[!A-Za-z0-9_./+-]*) die "unsupported object/source path: $path";; esac
+    done
+    [ ! -L "$objectdir" ] || die "object directory must not be a symlink"
+    # Resolve before creating child directories; never create output under source.
+    parent=$(dirname -- "$objectdir")
+    [ -d "$parent" ] || die "object directory parent must exist"
+    parent=$(CDPATH= cd -- "$parent" && pwd -P)
+    leaf=$(basename -- "$objectdir")
+    case "$leaf" in .|..|/) die "invalid object directory";; esac
+    root="$parent/$leaf"
+    case "$root/" in "$source_root/"*) die "object directory must be outside source";; esac
+    case "$source_root/" in "$root/"*) die "object directory must not contain source";; esac
+    mkdir -p "$root"
+    root=$(CDPATH= cd -- "$root" && pwd -P)
+    [ -z "$(ls -A "$root")" ] || die "object directory must be empty"
+    cd "$root"
+    mkdir src
+fi
 # GNU-compatible compiler triplets; a cross build never runs target programs.
 # Restrict the initial cross implementation to Linux GNU on both sides.
 # Keep the established native paths on other operating systems.
@@ -324,7 +363,7 @@ shellvar() {
     set -a
     . "$tmp/config.env"
     set +a
-    BK_CONFIGURE=1 BK_BUILD_MISSING=1 sh mkconf.sh > "$tmp/conf.mk"
+    BK_CONFIGURE=1 BK_BUILD_MISSING=1 sh "$source_root/src/mkconf.sh" > "$tmp/conf.mk"
 ) || die "C dependency configuration failed"
 # In the historical runtime all executable and data lookups are relative to bk.
 # A generated link exposes the selected private Tcl/Tk to an in-tree executable.
@@ -374,4 +413,12 @@ if [ "$origin" = bundled ]; then ln -s ../build/runtime src/runtime; fi
 mv "$tmp/config.env" build/config.env
 mv "$tmp/config.mk" build/config.mk
 mv "$tmp/conf.mk" src/conf.mk
-echo "Configuration complete. Run GNU make (gmake on BSD)."
+if [ -n "$objectdir" ]; then
+    {
+        printf 'BK_OBJECT_SOURCE := %s\n' "$source_root"
+        printf 'include $(BK_OBJECT_SOURCE)/Makefile.out\n'
+    } > Makefile
+    echo "Configuration complete. Run GNU make in $root."
+else
+    echo "Configuration complete. Run GNU make (gmake on BSD)."
+fi

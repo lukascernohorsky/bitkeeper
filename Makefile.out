@@ -1,0 +1,40 @@
+# Frontend for configure --objectdir; all outputs stay below CURDIR.
+.DEFAULT_GOAL := all
+.DELETE_ON_ERROR:
+include build/config.mk
+DESTDIR ?=
+COMPAT_LINKS ?= yes
+BK_CONFIG_FILE := $(CURDIR)/build/config.mk
+BK_OBJECT_CONFIG := $(CURDIR)/src/conf.mk
+PASS = BK_CONFIG_FILE="$(BK_CONFIG_FILE)"
+SRC := $(BK_OBJECT_SOURCE)/src
+DOC := $(BK_OBJECT_SOURCE)/doc
+MAN := $(BK_OBJECT_SOURCE)/man
+IMG := $(CURDIR)/image
+.PHONY: all native-tools objects gui docs install installdir config-summary clean
+all: objects gui docs
+objects:
+	+$(MAKE) -C src -f "$(SRC)/Makefile.objects" $(PASS) BK_OBJECT_CONFIG="$(BK_OBJECT_CONFIG)" all
+native-tools:
+	+$(MAKE) -C src -f "$(SRC)/Makefile.objects" $(PASS) BK_OBJECT_CONFIG="$(BK_OBJECT_CONFIG)" native-tools
+gui:
+ifeq ($(GUI_ENABLED),yes)
+	mkdir -p src/gui
+	+$(MAKE) -C src/gui -f "$(SRC)/gui/Makefile" $(PASS) gui
+endif
+docs:
+	mkdir -p doc doc/nested
+	+$(MAKE) -C doc -f "$(DOC)/Makefile" $(PASS) all
+	+$(MAKE) -C doc/nested -f "$(DOC)/nested/Makefile" $(PASS) all
+installdir: all
+	sh "$(BK_OBJECT_SOURCE)/scripts/stage-objects.sh" "$(BK_OBJECT_SOURCE)" "$(CURDIR)" "$(IMG)" "$(GUI_ENABLED)"
+	+$(MAKE) -C doc/nested -f "$(DOC)/nested/Makefile" $(PASS) install HTML="$(IMG)/html"
+install: installdir
+	sh "$(BK_OBJECT_SOURCE)/scripts/install.sh" "$(IMG)" "$(DESTDIR)" "$(BINDIR)" "$(BKDIR)" "$(DATADIR)" "$(MANDIR)" "$(DOCDIR)" "$(COMPAT_LINKS)"
+config-summary:
+	@cat build/config.mk
+	@grep '_ORIGIN=' src/conf.mk
+# Preserve the configuration; generated products may be rebuilt independently.
+clean:
+	+$(MAKE) -C src -f "$(SRC)/Makefile.objects" $(PASS) BK_OBJECT_CONFIG="$(BK_OBJECT_CONFIG)" clean
+	rm -rf src/gui doc image

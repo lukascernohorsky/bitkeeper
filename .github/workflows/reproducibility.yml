@@ -183,7 +183,7 @@ jobs:
         run: |
           apt-get update
           apt-get install -y build-essential pkgconf gperf groff ghostscript bison flex \
-            tcl tk libtommath-dev libtomcrypt-dev libpcre2-dev liblz4-dev zlib1g-dev git file perl
+            tcl tk libtommath-dev libtomcrypt-dev libpcre2-dev liblz4-dev zlib1g-dev git file perl xvfb xauth
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Build bk from read-only source paths
         run: |
@@ -217,4 +217,19 @@ jobs:
           if {[package vcompare [info patchlevel] 8.6] < 0} {exit 1}
           puts [info patchlevel]
           EOF
+            "$work/source/configure" --objectdir="$work/direct" --with-deps=system --prefix=/usr --libexecdir=/usr/lib/bitkeeper --disable-compat-links
+            make -C "$work/direct" -j2 native-tools
+            test ! -x "$work/direct/src/bk"
+            make -C "$work/direct" -j2 all
+            make -C "$work/direct" install DESTDIR="$work/stage"
+            test ! -e "$work/stage/usr/lib/bitkeeper/gui"
+            mv "$work/stage" "$work/relocated"
+            xvfb-run -a sh "$work/source/scripts/smoke-installed.sh" "$work/relocated/usr/bin/bk" gui
+            test -s "$work/relocated/usr/share/man/man1/bk-bk.1"
+            test -s "$work/relocated/usr/share/doc/bitkeeper/bk_refcard.pdf"
+            cmp "$work/configured/src/cmd.c" "$work/direct/src/cmd.c"
+            cmp "$work/configured/src/bkhelp.txt" "$work/direct/src/bkhelp.txt"
+            test ! -e "$work/source/build/config.mk"
+            test ! -e "$work/source/src/conf.mk"
+            test -z "$(find "$work/source" -name "*.o" -print)"
           '
