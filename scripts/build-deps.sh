@@ -16,7 +16,10 @@ make_cmd=${MAKE:-}
 if [ -z "$make_cmd" ]; then
     if command -v gmake >/dev/null 2>&1; then make_cmd=gmake; else make_cmd=make; fi
 fi
-if [ "$#" -eq 0 ]; then set -- libtommath libtomcrypt pcre2 lz4 zlib tcl tk; fi
+if [ "$#" -eq 0 ]; then
+    set -- libtommath libtomcrypt pcre2 lz4 zlib
+    if [ -z "${BK_DEP_HOST:-}" ]; then set -- "$@" tcl tk; fi
+fi
 for name do
     case "$name" in
         tcl|tk)

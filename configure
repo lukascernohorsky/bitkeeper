@@ -10,6 +10,8 @@ gui=yes
 deps=auto
 build= host= sysroot=
 cross=no
+# Avoid inheriting stale cross markers when reconfiguring natively.
+unset BK_DEP_BUILD BK_DEP_HOST BK_TARGET_PLATFORM
 tommath= tomcrypt= pcre2= lz4= zlib= tcl= tk=
 die() { echo "configure: $*" >&2; exit 1; }
 usage() {
@@ -144,6 +146,7 @@ if [ -n "$build$host$sysroot" ]; then
             case "$sysroot" in /*) ;; *) die "sysroot must be absolute";; esac
             case "$sysroot" in *[!A-Za-z0-9_./+-]*) die "unsupported sysroot path";; esac
             [ -d "$sysroot" ] || die "sysroot does not exist"
+            CC="$CC --sysroot=$sysroot"
             CPPFLAGS="${CPPFLAGS:-} --sysroot=$sysroot"
             LDFLAGS="${LDFLAGS:-} --sysroot=$sysroot"
             PKG_CONFIG_SYSROOT_DIR="$sysroot"
@@ -237,13 +240,13 @@ if [ -z "$origin" ]; then
     locked_tk=$(awk -F '|' '$1=="tk" {print $2}' vendor/sources.lock)
     if [ ! -f "$runtime/.tcl-version" ] || [ "$(cat "$runtime/.tcl-version")" != "$locked_tcl" ] ||
        { [ "$gui" = yes ] && [ ! -f "$root/build/vendor/tcl-$locked_tcl/unix/tclConfig.sh" ]; }; then
-        sh scripts/build-deps.sh tcl || die "Tcl build failed; see preceding output (fetch-deps if archive is missing)"
+        BK_CONFIGURE=1 sh scripts/build-deps.sh tcl || die "Tcl build failed; see preceding output (fetch-deps if archive is missing)"
     fi
     usable_tcl "$runtime/bin/bk-tclsh" || die "private Tcl is not usable"
     [ "$selected_version" = "$locked_tcl" ] || die "private Tcl does not match the manifest"
     if [ "$gui" = yes ]; then
         if [ ! -f "$runtime/.tk-version" ] || [ "$(cat "$runtime/.tk-version")" != "$locked_tk" ]; then
-            sh scripts/build-deps.sh tk || die "Tk build failed; see preceding output (fetch-deps if archive is missing)"
+            BK_CONFIGURE=1 sh scripts/build-deps.sh tk || die "Tk build failed; see preceding output (fetch-deps if archive is missing)"
         fi
         selected_wish="$runtime/bin/bk-wish"
         [ -x "$selected_wish" ] || die "private Wish is not executable"

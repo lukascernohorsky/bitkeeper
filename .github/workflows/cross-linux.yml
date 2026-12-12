@@ -48,7 +48,7 @@ jobs:
           make install DESTDIR="$PWD/build/stage"
           if [ "$MODE" = bundled ]; then
             test "$(grep -c '_ORIGIN=bundled' src/conf.mk)" -eq 5
-            ! aarch64-linux-gnu-readelf -d src/bk | grep -E 'NEEDED.*(libtommath|libtomcrypt|libpcre2|liblz4|libz\.so)'
+            if aarch64-linux-gnu-readelf -d src/bk | grep -E 'NEEDED.*(libtommath|libtomcrypt|libpcre2|liblz4|libz\.so)'; then exit 1; fi
             for lib in build/deps/*/lib/*.a; do
               aarch64-linux-gnu-readelf -h "$lib" > build/archive-elf.txt
               grep -q 'Machine:.*AArch64' build/archive-elf.txt

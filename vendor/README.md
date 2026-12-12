@@ -43,3 +43,10 @@ These are platform prerequisites, not managed BitKeeper archives.
 The private Tcl build tree is retained under `build/vendor/tcl-<version>`:
 Tk's upstream build needs Tcl's private headers and build-time configuration,
 not just the installed public headers. This tree is never packaged.
+
+For Linux cross builds, configure with the target triplet before running
+`make build-deps`. With no COMPONENTS it builds only the five C libraries
+in cross mode. Native Tcl/Tk is not mixed into a target private runtime.
+The `.toolchain` stamp records compiler identity, flags and triplets, so
+reconfiguration rebuilds private libraries rather than silently reusing
+archives for a different target.
