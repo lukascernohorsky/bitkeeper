@@ -1,6 +1,7 @@
 #!/usr/bin/env tclsh
 
 set ::env(GROFF_NO_SGR) 1
+set helpSrc [file dirname [file normalize [info script]]]
 
 proc inputLines {paths} {
     yield
@@ -34,9 +35,12 @@ proc summary {section} {
     set roff "$section.roff"
     set out [open $roff w]
 
-    set macros [open "../bk-macros" r]
+    set macros [open [file join $::helpSrc .. bk-macros] r]
     set macroText [read $macros]
     close $macros
+    if {[info exists ::env(HELP_MACRO_FILE)] && $::env(HELP_MACRO_FILE) eq "bkver-macro"} {
+        set macroText [string map {".so ../bkver-macro" ".so bkver-macro"} $macroText]
+    }
     puts -nonewline $out $macroText
     if {![string match "*\n" $macroText]} {puts $out ""}
 
@@ -52,8 +56,9 @@ proc summary {section} {
         puts $out "the $section category"
     }
 
-    if {[file readable "$section.description"]} {
-        set desc [open "$section.description" r]
+    set description [file join $::helpSrc "$section.description"]
+    if {[file readable $description]} {
+        set desc [open $description r]
         puts -nonewline $out [read $desc]
         close $desc
     }
@@ -67,7 +72,11 @@ proc summary {section} {
     file delete "$section.summaries"
     close $out
 
-    set formatted [exec groff -rhelpdoc=1 -I.. -P-u -P-b -Tascii < $roff 2>@ stderr]
+    set includedir ..
+    if {[info exists ::env(HELP_INCLUDE)]} {
+        set includedir $::env(HELP_INCLUDE)
+    }
+    set formatted [exec groff -rhelpdoc=1 -I$includedir -P-u -P-b -Tascii < $roff 2>@ stderr]
     set done [open "$section.done" w]
     puts $done "help://$section"
     puts $done "help://$section.sum"
