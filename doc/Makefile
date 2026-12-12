@@ -26,7 +26,11 @@ bk_refcard.ps: $(DOC_SRCDIR)/bk_refcard.tr $(DOC_SRCDIR)/flip.tcl
 
 bk_refcard.pdf: bk_refcard.ps $(DOC_SRCDIR)/bk_refcard.pdf.preformatted
 	if command -v ps2pdf >/dev/null 2>&1; then \
-		ps2pdf $< $@; \
+		if [ -n "$SOURCE_DATE_EPOCH" ]; then \
+			ps2pdf -dOmitInfoDate -dOmitID -dOmitXMP $< $@; \
+		else \
+			ps2pdf $< $@; \
+		fi; \
 	else \
 		cp "$(DOC_SRCDIR)/bk_refcard.pdf.preformatted" $@; \
 	fi

@@ -60,6 +60,7 @@ jobs:
             make -C "$work/$name/nested" -f "$work/source/doc/nested/Makefile" BUILD_TCLSH=/usr/bin/tclsh install HTML="$work/$name/html"
             make -C "$work/$name/help" -f "$work/source/man/man2help/Makefile" BUILD_TCLSH=/usr/bin/tclsh BK_VERSION_FILE="$work/one/src/version" helptxt
             cmp "$work/one/doc/bk_refcard.ps" "$work/$name/refcard/bk_refcard.ps"
+            cmp "$work/one/doc/bk_refcard.pdf" "$work/$name/refcard/bk_refcard.pdf"
             cmp "$work/one/src/bkhelp.txt" "$work/$name/help/helptxt"
             diff -r "$work/reference-html" "$work/$name/html"
           done
