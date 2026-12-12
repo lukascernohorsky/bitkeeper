@@ -11,7 +11,7 @@ tclpkg=${TCL_PACKAGE:-tcl86}
 tkpkg=${TK_PACKAGE:-tk86}
 case "$version:$maintainer" in *[!A-Za-z0-9.+_:@-]*) echo "Invalid package metadata" >&2; exit 2;; esac
 mkdir -p build/packages
-work=$(mktemp -d "$root/build/packages/.pkg.XXXXXX")
+work=$(mktemp -d "${TMPDIR:-/tmp}/bk-package-pkg.XXXXXX")
 trap 'rm -rf "$work"' 0
 trap 'exit 1' HUP INT TERM
 archive=$(sh scripts/dist.sh core)

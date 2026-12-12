@@ -5,6 +5,9 @@ on:
   pull_request:
 permissions:
   contents: read
+concurrency:
+  group: build-deps-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   debian:
     runs-on: ${{ matrix.runner }}
@@ -51,10 +54,11 @@ jobs:
               make fetch-deps
               make dist-full
               archive=$(find build/dist -name "*-full.tar.gz" -print)
-              mkdir -p build/archive
-              tar -xzf "$archive" -C build/archive
-              export GIT_CEILING_DIRECTORIES="$PWD/build/archive"
-              cd build/archive/bitkeeper-*
+              archive_work=$(mktemp -d)
+              trap "rm -rf \"$archive_work\"" 0
+              tar -xzf "$archive" -C "$archive_work"
+              export GIT_CEILING_DIRECTORIES="$archive_work"
+              cd "$archive_work"/bitkeeper-*
               test ! -d .git
               if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then exit 1; fi
               make check-deps
@@ -165,7 +169,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b
         with:
-          release: "15.0"
+          release: "15.1"
           copyback: true
           prepare: |
             mkdir -p /usr/local/etc/pkg/repos

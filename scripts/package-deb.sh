@@ -11,7 +11,7 @@ case "$version" in ''|*[!0-9A-Za-z.+:~-]*) echo "Invalid Debian version" >&2; ex
 case "$maintainer" in *'
 '*) echo "Invalid maintainer" >&2; exit 2;; esac
 mkdir -p build/packages
-work=$(mktemp -d "$root/build/packages/.deb.XXXXXX")
+work=$(mktemp -d "${TMPDIR:-/tmp}/bk-package-deb.XXXXXX")
 trap 'rm -rf "$work"' 0
 trap 'exit 1' HUP INT TERM
 archive=$(sh scripts/dist.sh core)
