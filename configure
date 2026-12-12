@@ -41,8 +41,8 @@ Usage: ./configure [options]
   --disable-compat-links omit historical BK_BIN data links (experimental)
   --help
 Environment: CC LD CFLAGS CPPFLAGS LDFLAGS AR RANLIB PKG_CONFIG TCLSH WISH BUILD_TCLSH BUILD_CC.
-Cross builds support Linux GNU targets with system or private C libraries.
-Target Tcl/Tk must be supplied by the target system.
+Cross builds support Linux GNU targets with system or private C libraries
+and an optional private target Tcl/Tk runtime.
 Set PKG_CONFIG_LIBDIR (or a target PKG_CONFIG wrapper), and optionally
 TARGET_TCLSH/TARGET_WISH (target command names, not build-machine paths).
 --builddir creates an independent source snapshot,
@@ -123,8 +123,6 @@ if [ -n "$build$host$sysroot" ]; then
         [ "$(uname -s)" = Linux ] || die "cross build machine must run Linux"
         case "$host" in aarch64-*-linux-gnu*|aarch64-linux-gnu*|x86_64-*-linux-gnu*|x86_64-linux-gnu*) ;; *) die "cross target currently limited to Linux GNU aarch64 or x86_64";; esac
         cross=yes
-        [ "${tcl:-$deps}" != bundled ] || die "cross builds require system target Tcl (--with-tcl=system)"
-        [ "$gui" = no ] || [ "${tk:-$deps}" != bundled ] || die "cross builds require system target Tk (--with-tk=system)"
         BK_DEP_BUILD=$build
         BK_DEP_HOST=$host
         export BK_DEP_BUILD BK_DEP_HOST
@@ -229,7 +227,19 @@ if [ "$cross" = yes ]; then
     for interpreter in "$target_tcl" "$target_wish"; do
         case "$interpreter" in ''|*[!A-Za-z0-9_.+-]*) die "target interpreter must be a command basename";; esac
     done
-    origin=system
+    # Retain this native interpreter even when the target runtime is private.
+    BUILD_TCLSH=$selected_tcl
+    export BUILD_TCLSH
+    if [ "$tclmode" = bundled ] || { [ "$gui" = yes ] && [ "$tkmode" = bundled ]; }; then
+        [ "$tclmode" != system ] || die "cannot mix system target Tcl with private Tk"
+        [ "$gui" = no ] || [ "$tkmode" != system ] || die "cannot mix private Tcl with system target Tk"
+        # The common private-runtime branch below builds the target pair.
+        origin=
+        target_tcl=bk-tclsh
+        target_wish=bk-wish
+    else
+        origin=system
+    fi
     selected_wish=$target_wish
 elif [ "$tclmode" != bundled ] && { [ "$gui" = no ] || [ "$tkmode" != bundled ]; }; then
     if find_tcl; then
@@ -242,14 +252,25 @@ if [ -z "$origin" ]; then
     [ -z "${TCLSH:-}" ] && [ -z "${WISH:-}" ] || die "explicit TCLSH/WISH failed or conflicts with bundled mode"
     locked_tcl=$(awk -F '|' '$1=="tcl" {print $2}' vendor/sources.lock)
     locked_tk=$(awk -F '|' '$1=="tk" {print $2}' vendor/sources.lock)
-    if [ ! -f "$runtime/.tcl-version" ] || [ "$(cat "$runtime/.tcl-version")" != "$locked_tcl" ] ||
+    # Private runtime caches must also distinguish the build/target toolchain.
+    key=$(sh scripts/dependency-key.sh) || die "cannot identify runtime toolchain"
+    runtime_matches() {
+        [ -f "$runtime/.$1-toolchain" ] &&
+            [ "$(cat "$runtime/.$1-toolchain")" = "$key" ]
+    }
+    if [ ! -f "$runtime/.tcl-version" ] || [ "$(cat "$runtime/.tcl-version")" != "$locked_tcl" ] || ! runtime_matches tcl ||
        { [ "$gui" = yes ] && [ ! -f "$root/build/vendor/tcl-$locked_tcl/unix/tclConfig.sh" ]; }; then
         BK_CONFIGURE=1 sh scripts/build-deps.sh tcl || die "Tcl build failed; see preceding output (fetch-deps if archive is missing)"
     fi
-    usable_tcl "$runtime/bin/bk-tclsh" || die "private Tcl is not usable"
-    [ "$selected_version" = "$locked_tcl" ] || die "private Tcl does not match the manifest"
+    if [ "$cross" = no ]; then
+        usable_tcl "$runtime/bin/bk-tclsh" || die "private Tcl is not usable"
+        [ "$selected_version" = "$locked_tcl" ] || die "private Tcl does not match the manifest"
+    else
+        [ -x "$runtime/bin/tclsh${locked_tcl%.*}" ] || die "target Tcl was not built"
+        # selected_tcl continues to refer to the native generator.
+    fi
     if [ "$gui" = yes ]; then
-        if [ ! -f "$runtime/.tk-version" ] || [ "$(cat "$runtime/.tk-version")" != "$locked_tk" ]; then
+        if [ ! -f "$runtime/.tk-version" ] || [ "$(cat "$runtime/.tk-version")" != "$locked_tk" ] || ! runtime_matches tk; then
             BK_CONFIGURE=1 sh scripts/build-deps.sh tk || die "Tk build failed; see preceding output (fetch-deps if archive is missing)"
         fi
         selected_wish="$runtime/bin/bk-wish"
@@ -265,7 +286,7 @@ case "$build_version" in [89].*|[1-9][0-9].*) ;; *) die "invalid build Tcl versi
 build_tcl=$(CDPATH= cd -- "$(dirname -- "$build_tcl")" && pwd)/$(basename -- "$build_tcl")
 echo "Build Tcl $build_version ($build_tcl)" >&2
 if [ "$cross" = yes ]; then
-    echo "Target Tcl/Tk: $target_tcl / $target_wish (runtime validation deferred)" >&2
+    echo "Target Tcl/Tk: $origin ($target_tcl / $target_wish; runtime validation deferred)" >&2
 else
     target_tcl=$(basename -- "$selected_tcl")
     target_wish=$(basename -- "${selected_wish:-wish}")
@@ -290,7 +311,7 @@ shellvar() {
     shellvar PCRE_MODE "$pcre2"
     shellvar LZ4_MODE "$lz4"
     shellvar ZLIB_MODE "$zlib"
-    for var in CC LD CFLAGS CPPFLAGS LDFLAGS AR RANLIB PKG_CONFIG PKG_CONFIG_LIBDIR PKG_CONFIG_SYSROOT_DIR PKG_CONFIG_PATH BK_DEP_BUILD BK_DEP_HOST; do
+    for var in CC LD CFLAGS CPPFLAGS LDFLAGS AR RANLIB PKG_CONFIG PKG_CONFIG_LIBDIR PKG_CONFIG_SYSROOT_DIR PKG_CONFIG_PATH BK_DEP_BUILD BK_DEP_HOST BUILD_TCLSH; do
         eval "present=\${$var+x}"
         if [ "$present" = x ]; then
             eval "value=\${$var}"

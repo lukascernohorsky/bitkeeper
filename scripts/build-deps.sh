@@ -21,10 +21,6 @@ if [ "$#" -eq 0 ]; then
     if [ -z "${BK_DEP_HOST:-}" ]; then set -- "$@" tcl tk; fi
 fi
 for name do
-    case "$name" in
-        tcl|tk)
-            [ -z "${BK_DEP_HOST:-}" ] || { echo "Target Tcl/Tk must be supplied by the target system." >&2; exit 1; };;
-    esac
     case "$name" in libtommath|libtomcrypt|pcre2|lz4|zlib|tcl|tk) ;; *) echo "Unsupported dependency: $name" >&2; exit 2;; esac
     version=$(awk -F '|' -v n="$name" '$1==n {print $2}' "$root/vendor/sources.lock")
     [ -n "$version" ] || exit 1
@@ -33,8 +29,8 @@ for name do
     prefix="$depsroot/$name-$version"
     mkdir -p "$work" "$prefix/include" "$prefix/lib" "$runtime/bin"
     case "$name" in
-        tcl) rm -f "$runtime/.tcl-version" "$runtime/.tk-version";;
-        tk) rm -f "$runtime/.tk-version";;
+        tcl) rm -rf "$runtime"; mkdir -p "$runtime/bin";;
+        tk) rm -f "$runtime/.tk-version" "$runtime/.tk-toolchain";;
         *) rm -f "$prefix/.complete" "$prefix/.toolchain";;
     esac
     # Tk consumes Tcl's build-tree configuration and private headers.
@@ -83,9 +79,15 @@ for name do
             tcl)
                 series=${version%.*}
                 cd unix
-                ./configure --prefix="$runtime" --libdir="$runtime/lib" --disable-shared --disable-zipfs
-                "$make_cmd"
-                "$make_cmd" install
+                ./configure "$@" --prefix="$runtime" --libdir="$runtime/lib" --disable-shared --disable-zipfs
+                if [ -n "${BK_DEP_HOST:-}" ]; then
+                    : "${BUILD_TCLSH:?native Tcl required for cross compilation}"
+                    "$make_cmd" NATIVE_TCLSH="$BUILD_TCLSH" binaries libraries
+                    "$make_cmd" NATIVE_TCLSH="$BUILD_TCLSH" install-binaries install-libraries install-headers
+                else
+                    "$make_cmd"
+                    "$make_cmd" install
+                fi
                 [ -x "$runtime/bin/tclsh$series" ]
                 cat > "$runtime/bin/bk-tclsh" <<EOF
 #!/bin/sh
@@ -101,19 +103,28 @@ if {[package vcompare [info patchlevel] 8.6] < 0} {exit 1}
 if {![llength [info commands auto_load]]} {error "Tcl initialization failed"}
 puts [info patchlevel]
 EOF
-                "$runtime/bin/bk-tclsh" "$tmp/check-tcl.tcl"
+                if [ -z "${BK_DEP_HOST:-}" ]; then
+                    "$runtime/bin/bk-tclsh" "$tmp/check-tcl.tcl"
+                fi
                 ;;
             tk)
                 series=${version%.*}
                 [ -x "$runtime/bin/bk-tclsh" ] && [ -f "$runtime/.tcl-version" ] || { echo "Build bundled Tcl first." >&2; exit 1; }
+                sh "$root/scripts/dependency-key.sh" > "$tmp/runtime-key"
+                cmp -s "$tmp/runtime-key" "$runtime/.tcl-toolchain" || { echo "Tcl toolchain mismatch; rebuild Tcl." >&2; exit 1; }
                 tclver=$(cat "$runtime/.tcl-version")
                 [ "${tclver%.*}" = "$series" ] || { echo "Tcl/Tk series mismatch." >&2; exit 1; }
                 tclbuild="$work/tcl-$tclver/unix"
                 [ -f "$tclbuild/tclConfig.sh" ] || { echo "Missing Tcl build configuration; rebuild Tcl." >&2; exit 1; }
                 cd unix
-                ./configure --prefix="$runtime" --libdir="$runtime/lib" --with-tcl="$tclbuild" --disable-shared --disable-zipfs
-                "$make_cmd"
-                "$make_cmd" install
+                ./configure "$@" --prefix="$runtime" --libdir="$runtime/lib" --with-tcl="$tclbuild" --disable-shared --disable-zipfs
+                if [ -n "${BK_DEP_HOST:-}" ]; then
+                    "$make_cmd" BUILD_TCLSH="$BUILD_TCLSH" binaries libraries
+                    "$make_cmd" BUILD_TCLSH="$BUILD_TCLSH" install-binaries install-libraries
+                else
+                    "$make_cmd"
+                    "$make_cmd" install
+                fi
                 [ -x "$runtime/bin/wish$series" ]
                 cat > "$runtime/bin/bk-wish" <<EOF
 #!/bin/sh
@@ -141,7 +152,8 @@ EOF
         fi
     done
     case "$name" in
-        tcl|tk) printf '%s\n' "$version" > "$runtime/.$name-version";;
+        tcl|tk) sh "$root/scripts/dependency-key.sh" > "$runtime/.$name-toolchain"
+                printf '%s\n' "$version" > "$runtime/.$name-version";;
         *) sh "$root/scripts/dependency-key.sh" > "$prefix/.toolchain"
            printf '%s\n' "$version" > "$prefix/.complete";;
     esac

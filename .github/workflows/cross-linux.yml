@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [system, bundled]
+        mode: [system, bundled, private-runtime]
     steps:
       - name: Install native generators and target libraries
         run: |
@@ -25,6 +25,9 @@ jobs:
           apt-get install -y build-essential gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu \
             pkgconf gperf groff ghostscript bison flex tcl git file qemu-user \
             curl xz-utils ca-certificates libc6:arm64 libc6-dev-arm64-cross
+          if [ "${{ matrix.mode }}" = private-runtime ]; then
+            apt-get install -y xvfb xauth libx11-dev:arm64 libxext-dev:arm64 libxrender-dev:arm64 libxft-dev:arm64 libxss-dev:arm64 libfontconfig1-dev:arm64 libharfbuzz-dev:arm64
+          fi
           if [ "${{ matrix.mode }}" = system ]; then
             apt-get install -y libtommath-dev:arm64 libtomcrypt-dev:arm64 libpcre2-dev:arm64 liblz4-dev:arm64 zlib1g-dev:arm64
           fi
@@ -36,17 +39,19 @@ jobs:
           export BUILD_TCLSH=/usr/bin/tclsh
           export TARGET_TCLSH=tclsh8.6 TARGET_WISH=wish8.6
           MODE="${{ matrix.mode }}"
-          if [ "$MODE" = bundled ]; then
-            make fetch-deps COMPONENTS="libtommath libtomcrypt pcre2 lz4 zlib"
-          fi
-          ./configure --build="$(cc -dumpmachine)" --host=aarch64-linux-gnu --with-deps="$MODE" --with-tcl=system --with-tk=system --prefix=/usr --libexecdir=/usr/lib/bitkeeper
+          case "$MODE" in
+            private-runtime) make fetch-deps; deps=bundled; runtime=bundled;;
+            bundled) make fetch-deps COMPONENTS="libtommath libtomcrypt pcre2 lz4 zlib"; deps=bundled; runtime=system;;
+            system) deps=system; runtime=system;;
+          esac
+          ./configure --build="$(cc -dumpmachine)" --host=aarch64-linux-gnu --with-deps="$deps" --with-tcl="$runtime" --with-tk="$runtime" --prefix=/usr --libexecdir=/usr/lib/bitkeeper
           make config-summary
           test ! -x src/bk
           make -j2 native-tools
           test ! -x src/bk
           make -j2
           make install DESTDIR="$PWD/build/stage"
-          if [ "$MODE" = bundled ]; then
+          if [ "$deps" = bundled ]; then
             test "$(grep -c '_ORIGIN=bundled' src/conf.mk)" -eq 5
             if aarch64-linux-gnu-readelf -d src/bk | grep -E 'NEEDED.*(libtommath|libtomcrypt|libpcre2|liblz4|libz\.so)'; then exit 1; fi
             for lib in build/deps/*/lib/*.a; do
@@ -57,7 +62,13 @@ jobs:
           else
             test ! -e vendor/archives
           fi
-          test ! -e build/stage/usr/lib/bitkeeper/runtime
+          if [ "$runtime" = bundled ]; then
+            for exe in tclsh9.1 wish9.1; do
+              aarch64-linux-gnu-readelf -h "build/stage/usr/lib/bitkeeper/runtime/bin/$exe" | grep 'Machine:.*AArch64'
+            done
+          else
+            test ! -e build/stage/usr/lib/bitkeeper/runtime
+          fi
           aarch64-linux-gnu-readelf -h build/stage/usr/lib/bitkeeper/bk | grep 'Machine:.*AArch64'
           aarch64-linux-gnu-readelf -h src/libc/mtst | grep 'Machine:.*AArch64'
           file build/stage/usr/lib/bitkeeper/bk
@@ -70,6 +81,15 @@ jobs:
           qemu-aarch64 -L / build/stage/usr/lib/bitkeeper/bk version > build/target-version.txt
           cat build/target-version.txt
           grep -q 'for aarch64-unknown-linux' build/target-version.txt
+          if [ "${{ matrix.mode }}" = private-runtime ]; then
+            # Run target interpreters explicitly, only after build/install.
+            runtime="$PWD/build/stage/usr/lib/bitkeeper/runtime"
+            export TCL_LIBRARY="$runtime/lib/tcl9.1" TK_LIBRARY="$runtime/lib/tk9.1"
+            printf '%s\n' 'if {[info patchlevel] ne "9.1.0" || ![llength [info commands auto_load]]} {error "Tcl initialization failed"}' 'puts [info patchlevel]' > build/target-tcl.tcl
+            qemu-aarch64 -L / "$runtime/bin/tclsh9.1" build/target-tcl.tcl
+            printf '%s\n' 'if {[package require Tk] ne "9.1.0"} {error "Tk initialization failed"}' 'ttk::button .b -text Test' 'update' 'destroy .' 'exit 0' > build/target-tk.tcl
+            timeout 60 xvfb-run -a qemu-aarch64 -L / "$runtime/bin/wish9.1" build/target-tk.tcl
+          fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: bitkeeper-cross-arm64-${{ matrix.mode }}

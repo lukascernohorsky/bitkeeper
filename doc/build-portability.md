@@ -123,3 +123,15 @@ COMPAT_LINKS=no) to omit individual data symlinks. This remains opt-in until
 legacy third-party scripts and older installer commands are audited. CI
 stages, relocates and exercises the no-links layout. Windows retains the
 legacy layout.
+
+## Experimental private cross runtime
+
+Linux GNU cross configuration can explicitly select bundled Tcl and Tk as a
+pair. The native BUILD_TCLSH remains independent. Tcl and Tk are configured
+with both triplets; only their core binaries, script libraries and necessary
+Tcl headers are built/installed, not optional upstream extension packages.
+Target Tcl/Tk are never executed during configure. Runtime toolchain stamps
+invalidate a native or different-target cache. The CI private-runtime job
+checks ARM64 ELF headers and initializes the staged interpreters explicitly
+with QEMU and Xvfb after compilation. System X11/HarfBuzz libraries are still
+required for the target Tk. This is not a fully static standalone runtime.
