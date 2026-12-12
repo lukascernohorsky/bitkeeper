@@ -60,3 +60,17 @@ revision and timestamp are preserved without a Git repository.
 This is source-copy isolation, not a VPATH build. Cross-compilation is still
 unsupported. Build directories containing arbitrary uncommitted changes or
 previous outputs are deliberately not overwritten.
+
+## Initial Linux cross-build interface
+
+Linux GNU AMD64 and ARM64 targets can be selected using `--host` (compiler
+triplet) and `--with-deps=system`. `--build` must match `BUILD_CC -dumpmachine`.
+The target compiler, archiver and ranlib are selected by triplet unless
+explicitly set. Target pkg-config metadata is required; ambient PKG_CONFIG_PATH
+is cleared. An optional `--with-sysroot` sets compiler/linker and pkg-config
+sysroot flags. `BUILD_TCLSH` is native; `TARGET_TCLSH` and `TARGET_WISH` name
+commands expected on the target and are never executed by configure.
+Target Tcl/Tk packages are the responsibility of the distributor.
+This does not yet support cross-building bundled libraries, arbitrary Unix
+platform pairs or legacy self-extracting installers. Cross CI checks target
+ELF architecture and executes simple commands via QEMU separately.

@@ -554,7 +554,7 @@ docs: html-docs
 bkver.c: utils/bk_version FORCE
 	$(if $(Q),@echo Building $@,)
 	$(Q)echo "#include \"sccs.h\"" > bk.v
-	$(Q)echo "char *bk_platform = \""`CC_FOR_BUILD="$(BUILD_CC)" ./utils/bk_version`"\";" >> bk.v
+	$(Q)echo "char *bk_platform = \""$(if $(BK_TARGET_PLATFORM),$(BK_TARGET_PLATFORM),`CC_FOR_BUILD="$(BUILD_CC)" ./utils/bk_version`)"\";" >> bk.v
 	$(Q)echo "int test_release = "$(TRIAL)";" >> bk.v
 	$(Q)echo "time_t bk_build_timet = "`date +%s`";" >> bk.v
 	$(Q)echo "char *bk_build_dir = \""`pwd`"\";" >> bk.v

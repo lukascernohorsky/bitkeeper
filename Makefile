@@ -47,6 +47,7 @@ REGRESSION_JOBS ?= 2
 TESTS ?=
 .PHONY: test-regression
 test-regression: all
+	@test "$(BK_CROSS)" != yes || { echo 'Run regression tests on the target system.' >&2; exit 1; }
 	+cd src/t && MAKE="$(MAKE)" ./doit -i -j$(REGRESSION_JOBS) -t "$(CURDIR)/build/regression-full" $(TESTS)
 
 .PHONY: native-tools

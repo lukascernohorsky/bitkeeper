@@ -8,12 +8,17 @@ prefix=/usr/local
 bindir= bkdir= datadir= mandir= docdir=
 gui=yes
 deps=auto
+build= host= sysroot=
+cross=no
 tommath= tomcrypt= pcre2= lz4= zlib= tcl= tk=
 die() { echo "configure: $*" >&2; exit 1; }
 usage() {
     cat <<'EOF'
 Usage: ./configure [options]
   --builddir=PATH       configure a separate committed source snapshot (Git checkout)
+  --build=TRIPLET       build-machine compiler triplet (optional)
+  --host=TRIPLET        target compiler triplet (Linux GNU cross builds)
+  --with-sysroot=PATH   optional target compiler and pkg-config sysroot
   --prefix=PATH         installation prefix (default /usr/local)
   --bindir=PATH         directory for the bk command (default PREFIX/bin)
   --libexecdir=PATH     BitKeeper's private runtime tree (default PREFIX/libexec/bitkeeper)
@@ -32,7 +37,10 @@ Usage: ./configure [options]
   --disable-gui        build CLI and Tcl tools, not Tk tools
   --help
 Environment: CC LD CFLAGS CPPFLAGS LDFLAGS AR RANLIB PKG_CONFIG TCLSH WISH BUILD_TCLSH BUILD_CC.
-Native builds only for now. --builddir creates an independent source snapshot,
+Cross builds currently support Linux GNU targets with system dependencies only.
+Set PKG_CONFIG_LIBDIR (or a target PKG_CONFIG wrapper), and optionally
+TARGET_TCLSH/TARGET_WISH (target command names, not build-machine paths).
+--builddir creates an independent source snapshot,
 not a VPATH build. Fetch/build bundled dependencies explicitly
 with make fetch-deps. Configure builds missing dependencies from verified local
 archives when needed; make build-deps can also prepare them explicitly.
@@ -64,6 +72,9 @@ fi
 for opt do
     case "$opt" in
         --help|-h) usage; exit 0;;
+        --build=*) build=${opt#*=};;
+        --host=*) host=${opt#*=};;
+        --with-sysroot=*) sysroot=${opt#*=};;
         --prefix=*) prefix=${opt#*=};;
         --bindir=*) bindir=${opt#*=};;
         --libexecdir=*) bkdir=${opt#*=};;
@@ -86,6 +97,59 @@ done
 for mode in "$deps" "${tommath:-$deps}" "${tomcrypt:-$deps}" "${pcre2:-$deps}" "${lz4:-$deps}" "${zlib:-$deps}" "${tcl:-$deps}" "${tk:-$deps}"; do
     case "$mode" in auto|system|bundled) ;; *) die "invalid dependency mode: $mode";; esac
 done
+# GNU-compatible compiler triplets; a cross build never runs target programs.
+# Restrict the initial cross implementation to Linux GNU on both sides.
+# Keep the established native paths on other operating systems.
+if [ -n "$build$host$sysroot" ]; then
+    BUILD_CC=${BUILD_CC:-cc}
+    native=$($BUILD_CC -dumpmachine) || die "BUILD_CC -dumpmachine failed"
+    if [ -n "$build" ] && [ "$build" != "$native" ]; then
+        die "--build must match BUILD_CC -dumpmachine ($native)"
+    fi
+    build=$native
+    host=${host:-$build}
+    for triplet in "$build" "$host"; do
+        case "$triplet" in ''|*[!A-Za-z0-9_.-]*) die "invalid compiler triplet: $triplet";; esac
+    done
+    if [ "$host" != "$build" ]; then
+        case "$build:$host" in *-linux-gnu*:*-linux-gnu*) ;; *) die "cross builds currently require Linux GNU build and target";; esac
+        [ "$(uname -s)" = Linux ] || die "cross build machine must run Linux"
+        case "$host" in aarch64-*-linux-gnu*|aarch64-linux-gnu*|x86_64-*-linux-gnu*|x86_64-linux-gnu*) ;; *) die "cross target currently limited to Linux GNU aarch64 or x86_64";; esac
+        cross=yes
+        [ "$deps" = system ] || die "cross builds require --with-deps=system"
+        for mode in "$tommath" "$tomcrypt" "$pcre2" "$lz4" "$zlib" "$tcl" "$tk"; do
+            [ -z "$mode" ] || [ "$mode" = system ] || die "cross builds cannot select private or auto dependencies"
+        done
+        CC=${CC:-$host-gcc}
+        LD=${LD:-$CC}
+        AR=${AR:-$host-ar}
+        RANLIB=${RANLIB:-$host-ranlib}
+        actual=$($CC -dumpmachine) || die "target compiler not found"
+        [ "$actual" = "$host" ] || die "CC target ($actual) differs from --host ($host)"
+        command -v "$AR" >/dev/null || die "target AR not found"
+        command -v "$RANLIB" >/dev/null || die "target RANLIB not found"
+        [ -n "${PKG_CONFIG_LIBDIR:-}" ] || [ -n "${PKG_CONFIG:-}" ] ||
+            die "set target PKG_CONFIG_LIBDIR or a target PKG_CONFIG wrapper"
+        # PKG_CONFIG_PATH must be explicitly target-only, never an ambient host path.
+        PKG_CONFIG_PATH=
+        export PKG_CONFIG_PATH
+        if [ -n "$sysroot" ]; then
+            case "$sysroot" in /*) ;; *) die "sysroot must be absolute";; esac
+            case "$sysroot" in *[!A-Za-z0-9_./+-]*) die "unsupported sysroot path";; esac
+            [ -d "$sysroot" ] || die "sysroot does not exist"
+            CPPFLAGS="${CPPFLAGS:-} --sysroot=$sysroot"
+            LDFLAGS="${LDFLAGS:-} --sysroot=$sysroot"
+            PKG_CONFIG_SYSROOT_DIR="$sysroot"
+            export CPPFLAGS LDFLAGS PKG_CONFIG_SYSROOT_DIR
+        fi
+        BK_TARGET_PLATFORM="${host%%-*}-unknown-linux"
+        export CC LD AR RANLIB BK_TARGET_PLATFORM
+        echo "Cross build: $build -> $host" >&2
+    elif [ -n "$sysroot" ]; then
+        die "--with-sysroot currently requires a cross build"
+    fi
+fi
+
 bindir=${bindir:-$prefix/bin}
 bkdir=${bkdir:-$prefix/libexec/bitkeeper}
 datadir=${datadir:-$prefix/share/bitkeeper}
@@ -138,7 +202,22 @@ find_wish() {
 }
 origin=
 selected_wish=
-if [ "$tclmode" != bundled ] && { [ "$gui" = no ] || [ "$tkmode" != bundled ]; }; then
+if [ "$cross" = yes ]; then
+    # Only build Tcl is executed. Target interpreter names are a package contract.
+    [ -z "${TCLSH:-}${WISH:-}" ] || die "use BUILD_TCLSH and TARGET_TCLSH/TARGET_WISH for cross builds"
+    if [ -n "${BUILD_TCLSH:-}" ]; then
+        usable_tcl "$BUILD_TCLSH" || die "invalid native BUILD_TCLSH"
+    else
+        find_tcl || die "native Tcl >= 8.6 required"
+    fi
+    target_tcl=${TARGET_TCLSH:-tclsh}
+    target_wish=${TARGET_WISH:-wish}
+    for interpreter in "$target_tcl" "$target_wish"; do
+        case "$interpreter" in ''|*[!A-Za-z0-9_.+-]*) die "target interpreter must be a command basename";; esac
+    done
+    origin=system
+    selected_wish=$target_wish
+elif [ "$tclmode" != bundled ] && { [ "$gui" = no ] || [ "$tkmode" != bundled ]; }; then
     if find_tcl; then
         if [ "$gui" = no ] || find_wish; then origin=system; fi
     fi
@@ -171,8 +250,14 @@ build_version=$(tcl_version "$build_tcl") || die "BUILD_TCLSH must be a working 
 case "$build_version" in [89].*|[1-9][0-9].*) ;; *) die "invalid build Tcl version: $build_version";; esac
 build_tcl=$(CDPATH= cd -- "$(dirname -- "$build_tcl")" && pwd)/$(basename -- "$build_tcl")
 echo "Build Tcl $build_version ($build_tcl)" >&2
-echo "Tcl $selected_version: $origin ($selected_tcl)" >&2
-[ "$gui" = no ] || echo "Tk: $origin ($selected_wish; display test deferred)" >&2
+if [ "$cross" = yes ]; then
+    echo "Target Tcl/Tk: $target_tcl / $target_wish (runtime validation deferred)" >&2
+else
+    target_tcl=$(basename -- "$selected_tcl")
+    target_wish=$(basename -- "${selected_wish:-wish}")
+    echo "Tcl $selected_version: $origin ($selected_tcl)" >&2
+    [ "$gui" = no ] || echo "Tk: $origin ($selected_wish; display test deferred)" >&2
+fi
 mkdir -p build
 tmp=$(mktemp -d "$root/build/.configure.XXXXXX")
 trap 'rm -rf "$tmp"' 0
@@ -191,7 +276,7 @@ shellvar() {
     shellvar PCRE_MODE "$pcre2"
     shellvar LZ4_MODE "$lz4"
     shellvar ZLIB_MODE "$zlib"
-    for var in CC LD CFLAGS CPPFLAGS LDFLAGS AR RANLIB PKG_CONFIG; do
+    for var in CC LD CFLAGS CPPFLAGS LDFLAGS AR RANLIB PKG_CONFIG PKG_CONFIG_LIBDIR PKG_CONFIG_SYSROOT_DIR PKG_CONFIG_PATH; do
         eval "present=\${$var+x}"
         if [ "$present" = x ]; then
             eval "value=\${$var}"
@@ -233,8 +318,12 @@ makevar() {
     makevar BUILD_TCLSH "$build_tcl"
     makevar BUILD_CC "${BUILD_CC:-cc}"
     makevar WISH "$selected_wish"
-    makevar BK_TCLSH_NAME "$(basename -- "$selected_tcl")"
-    makevar BK_WISH_NAME "$(basename -- "${selected_wish:-wish}")"
+    makevar BK_TCLSH_NAME "$target_tcl"
+    makevar BK_WISH_NAME "$target_wish"
+    makevar BK_CROSS "$cross"
+    makevar BK_TARGET_PLATFORM "${BK_TARGET_PLATFORM:-}"
+    makevar BUILD_TRIPLET "$build"
+    makevar HOST_TRIPLET "$host"
     for var in CFLAGS CPPFLAGS LDFLAGS AR RANLIB PKG_CONFIG; do
         eval "present=\${$var+x}"
         if [ "$present" = x ]; then
