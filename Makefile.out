@@ -35,8 +35,8 @@ ifeq ($(TCL_ORIGIN),bundled)
 endif
 	@set -e; for component in $(PRIVATE_C); do \
 	    mkdir -p "$(IMG)/licenses"; \
-	    version=$(awk -F '|' -v n="$component" '$1==n {print $2}' "$(BK_OBJECT_SOURCE)/vendor/sources.lock"); \
-	    cp -R -P "$(CURDIR)/build/deps/$component-$version/licenses/$component" "$(IMG)/licenses/"; \
+	    version=$$(awk -F '|' -v n="$$component" '$$1==n {print $$2}' "$(BK_OBJECT_SOURCE)/vendor/sources.lock"); \
+	    cp -R -P "$(CURDIR)/build/deps/$$component-$$version/licenses/$$component" "$(IMG)/licenses/"; \
 	done
 	+$(MAKE) -C doc/nested -f "$(DOC)/nested/Makefile" $(PASS) install HTML="$(IMG)/html"
 install: installdir
