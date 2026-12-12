@@ -38,7 +38,25 @@ STATIC_OBJ = $(filter-out $(GENERATED_C:.c=.o),$(OBJ)) bk.o
 STATIC_HDRS = $(wildcard $(BK_OBJECT_SRCDIR)/*.h $(BK_OBJECT_SRCDIR)/*.def)
 CONFIG_DEPS = $(BK_CONFIG_FILE) $(BK_OBJECT_CONFIG)
 .PHONY: all native-tools FORCE clean
-all: bk version bkhelp.txt
+all: bk version bkhelp.txt scripts
+
+.PHONY: scripts
+SHELL_WRAPPERS = git2bk uuwrap unuuwrap gzip_uuwrap ungzip_uuwrap b64wrap unb64wrap gzip_b64wrap ungzip_b64wrap
+scripts: bk.script import $(SHELL_WRAPPERS) bkmsg.txt
+bk.script: $(BK_OBJECT_SRCDIR)/port/unix_platform.sh $(BK_OBJECT_SRCDIR)/bk.sh
+	cat $^ > $@.tmp
+	chmod +x $@.tmp
+	mv $@.tmp $@
+import: $(BK_OBJECT_SRCDIR)/port/unix_platform.sh $(BK_OBJECT_SRCDIR)/import.sh
+	cat $^ > $@.tmp
+	chmod +x $@.tmp
+	mv $@.tmp $@
+$(SHELL_WRAPPERS): %: $(BK_OBJECT_SRCDIR)/%.sh
+	cp "$<" "$@.tmp"
+	chmod +x "$@.tmp"
+	mv "$@.tmp" "$@"
+bkmsg.txt: $(BK_OBJECT_SRCDIR)/bkmsg.doc
+	cp "$<" "$@"
 native-tools: cmd.h cmd.c kw2val_lookup.c bkver.c version bkhelp.txt
 FORCE:
 
@@ -94,7 +112,7 @@ bk: bk.o $(OBJ) libc/libc.a
 	    $(TOMCRYPT_LDFLAGS) $(TOMMATH_LDFLAGS) $(PCRE_LDFLAGS) \
 	    $(LZ4_LDFLAGS) $(ZLIB_LDFLAGS) $(XLIBS)
 clean:
-	$(RM) $(OBJ) bk.o bk cmd.c cmd.h kw2val_lookup.c bkver.c bk.v version bkhelp.txt
+	$(RM) $(OBJ) bk.o bk cmd.c cmd.h kw2val_lookup.c bkver.c bk.v version bkhelp.txt bk.script import $(SHELL_WRAPPERS) bkmsg.txt
 	rm -rf help
 	@if test -d libc; then $(MAKE) -C libc -f "$(BK_OBJECT_SRCDIR)/libc/Makefile" \
 	    BK_CONFIG_FILE="$(BK_CONFIG_FILE)" LIBC_CONFIG="$(BK_OBJECT_CONFIG)" clean; fi

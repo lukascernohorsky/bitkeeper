@@ -1588,6 +1588,11 @@ cd "$HERE/copy"
 bk pull >pull.out 2>&1 || fail -f pull.out
 cat pull.out | perl -ne '
     BEGIN{binmode(STDIN);binmode(STDOUT)}
+    # Progress updates may share a line with a remote trigger header.
+    # Preserve the header and all trigger output; discard only a transient
+    # takepatch percentage, not the final summary or trigger assertions.
+    next if /^\r? *\[takepatch\] +[0-9]+% *\r?\n?$/;
+    s/\r? *\[takepatch\] +[0-9]+% *\r?(?=>> Trigger)//g;
     s/.*\r//; s/\.regression /reg/;s/[^ ]*\/sandbox\///; print;
     ' > GOT
 cat <<EOF > WANT
