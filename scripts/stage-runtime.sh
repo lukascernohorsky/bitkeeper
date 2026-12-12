@@ -4,7 +4,7 @@ set -eu
 [ "$#" -eq 2 ] || exit 2
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 dest=$1 gui=$2
-runtime="$root/build/runtime"
+runtime="${BK_BUILD_ROOT:-$root}/build/runtime"
 tclver=$(awk -F '|' '$1=="tcl" {print $2}' "$root/vendor/sources.lock")
 tkver=$(awk -F '|' '$1=="tk" {print $2}' "$root/vendor/sources.lock")
 tclseries=${tclver%.*}

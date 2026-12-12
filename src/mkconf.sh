@@ -128,7 +128,11 @@ test -z "$BK_STATIC" || {
 PKG_CONFIG=${PKG_CONFIG:-pkg-config}
 DEPS_MODE=${DEPS_MODE:-auto}
 [ -z "$BK_SYSTEM_LIBS" ] || DEPS_MODE=system
-vendor_root="$(cd .. && pwd)/build/deps"
+source_root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd -P) || exit 1
+BK_BUILD_ROOT=$(cd .. && pwd -P) || exit 1
+BK_VENDOR_ARCHIVES=${BK_VENDOR_ARCHIVES:-$source_root/vendor/archives}
+export BK_BUILD_ROOT BK_VENDOR_ARCHIVES
+vendor_root="$BK_BUILD_ROOT/build/deps"
 case "$DEPS_MODE" in auto|system|bundled) ;; *) echo "Invalid DEPS_MODE: $DEPS_MODE" >&2; exit 1;; esac
 
 # Probe the API actually required by BitKeeper. Compile and link only:
@@ -206,20 +210,20 @@ set_libcfg() (
         fi
     fi
     if [ -z "$origin" ] && [ "$mode" != system ]; then
-        version=$(awk -F '|' -v n="$component" '$1==n {print $2}' ../vendor/sources.lock)
+        version=$(awk -F '|' -v n="$component" '$1==n {print $2}' "$source_root/vendor/sources.lock")
         [ -n "$version" ] || exit 1
         vendor_prefix="$vendor_root/$component-$version"
         # Do not reuse native archives for a target architecture, or vice versa.
-        CC="$CC" AR="${AR:-ar}" RANLIB="$RANLIB" sh ../scripts/dependency-key.sh > "$probe/toolchain" || exit 1
+        CC="$CC" AR="${AR:-ar}" RANLIB="$RANLIB" sh "$source_root/scripts/dependency-key.sh" > "$probe/toolchain" || exit 1
         if { [ ! -f "$vendor_prefix/.complete" ] ||
              [ "$(cat "$vendor_prefix/.complete")" != "$version" ] ||
              ! cmp -s "$probe/toolchain" "$vendor_prefix/.toolchain"; } &&
              [ "$BK_BUILD_MISSING" = 1 ]; then
             # Explicit configure may build from verified local archives, never fetch.
-            archive=$(awk -F '|' -v n="$component" '$1==n {print $3}' ../vendor/sources.lock)
-            if [ -f "../vendor/archives/$archive" ]; then
+            archive=$(awk -F '|' -v n="$component" '$1==n {print $3}' "$source_root/vendor/sources.lock")
+            if [ -f "$BK_VENDOR_ARCHIVES/$archive" ]; then
                 CC="$CC" AR="${AR:-ar}" RANLIB="$RANLIB" BK_CONFIGURE=1 \
-                    sh ../scripts/build-deps.sh "$component" >&2 || exit 1
+                    sh "$source_root/scripts/build-deps.sh" "$component" >&2 || exit 1
             fi
         fi
         cf="-I$vendor_prefix/include"

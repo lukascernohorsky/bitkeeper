@@ -21,7 +21,7 @@ usage() {
     cat <<'EOF'
 Usage: ./configure [options]
   --builddir=PATH       configure a separate committed source snapshot (Git checkout)
-  --objectdir=PATH      configure a separate object tree (system dependencies only)
+  --objectdir=PATH      configure a separate object tree (system or bundled dependencies)
   --build=TRIPLET       build-machine compiler triplet (optional)
   --host=TRIPLET        target compiler triplet (Linux GNU cross builds)
   --with-sysroot=PATH   optional target compiler and pkg-config sysroot
@@ -115,11 +115,6 @@ for mode in "$deps" "${tommath:-$deps}" "${tomcrypt:-$deps}" "${pcre2:-$deps}" "
     case "$mode" in auto|system|bundled) ;; *) die "invalid dependency mode: $mode";; esac
 done
 if [ -n "$objectdir" ]; then
-    # The initial direct object build is restricted to system dependencies.
-    # This avoids sharing or modifying a private dependency cache in the source.
-    for mode in "${tommath:-$deps}" "${tomcrypt:-$deps}" "${pcre2:-$deps}" "${lz4:-$deps}" "${zlib:-$deps}" "${tcl:-$deps}" "${tk:-$deps}"; do
-        [ "$mode" = system ] || die "--objectdir currently requires --with-deps=system"
-    done
     case "$(uname -s)" in Linux|FreeBSD|NetBSD|OpenBSD|DragonFly|Darwin) ;; *) die "unsupported object build platform";; esac
     [ ! -d "$source_root/.bk" ] && [ ! -d "$source_root/BitKeeper/etc" ] ||
         die "object builds require Git or plain release sources"
@@ -213,6 +208,18 @@ done
 [ "$bindir" != "$bkdir" ] || die "bindir and private runtime directory must differ"
 case "$datadir/" in "$bkdir/"*|"$bindir/"*) die "data directory must not be within the executable directories";; esac
 case "$bkdir/" in "$datadir/"*) die "private runtime must not be within the data directory";; esac
+# Archives are read-only inputs; extracted sources, libraries and runtime
+# belong exclusively to the selected build tree.
+BK_BUILD_ROOT=$root
+BK_VENDOR_ARCHIVES=${BK_VENDOR_ARCHIVES:-$source_root/vendor/archives}
+case "$BK_VENDOR_ARCHIVES" in /*) ;; *) BK_VENDOR_ARCHIVES="$caller/$BK_VENDOR_ARCHIVES";; esac
+export BK_BUILD_ROOT BK_VENDOR_ARCHIVES
+if [ "$root" != "$source_root" ]; then
+    BK_VENDOR_SOURCES="$root/build/sources"
+else
+    BK_VENDOR_SOURCES="$root/vendor/sources"
+fi
+export BK_VENDOR_SOURCES
 runtime="$root/build/runtime"
 tclmode=${tcl:-$deps}
 tkmode=${tk:-$deps}
@@ -289,17 +296,17 @@ if [ -z "$origin" ]; then
     [ "$tclmode" != system ] || die "compatible system Tcl/Tk not found (Tcl >= 8.6, Tk required only for GUI)"
     if [ "$gui" = yes ] && [ "$tkmode" = system ]; then die "cannot mix bundled Tcl with system Tk"; fi
     [ -z "${TCLSH:-}" ] && [ -z "${WISH:-}" ] || die "explicit TCLSH/WISH failed or conflicts with bundled mode"
-    locked_tcl=$(awk -F '|' '$1=="tcl" {print $2}' vendor/sources.lock)
-    locked_tk=$(awk -F '|' '$1=="tk" {print $2}' vendor/sources.lock)
+    locked_tcl=$(awk -F '|' '$1=="tcl" {print $2}' "$source_root/vendor/sources.lock")
+    locked_tk=$(awk -F '|' '$1=="tk" {print $2}' "$source_root/vendor/sources.lock")
     # Private runtime caches must also distinguish the build/target toolchain.
-    key=$(sh scripts/dependency-key.sh) || die "cannot identify runtime toolchain"
+    key=$(sh "$source_root/scripts/dependency-key.sh") || die "cannot identify runtime toolchain"
     runtime_matches() {
         [ -f "$runtime/.$1-toolchain" ] &&
             [ "$(cat "$runtime/.$1-toolchain")" = "$key" ]
     }
     if [ ! -f "$runtime/.tcl-version" ] || [ "$(cat "$runtime/.tcl-version")" != "$locked_tcl" ] || ! runtime_matches tcl ||
        { [ "$gui" = yes ] && [ ! -f "$root/build/vendor/tcl-$locked_tcl/unix/tclConfig.sh" ]; }; then
-        BK_CONFIGURE=1 sh scripts/build-deps.sh tcl || die "Tcl build failed; see preceding output (fetch-deps if archive is missing)"
+        BK_CONFIGURE=1 sh "$source_root/scripts/build-deps.sh" tcl || die "Tcl build failed; see preceding output (fetch-deps if archive is missing)"
     fi
     if [ "$cross" = no ]; then
         usable_tcl "$runtime/bin/bk-tclsh" || die "private Tcl is not usable"
@@ -310,7 +317,7 @@ if [ -z "$origin" ]; then
     fi
     if [ "$gui" = yes ]; then
         if [ ! -f "$runtime/.tk-version" ] || [ "$(cat "$runtime/.tk-version")" != "$locked_tk" ] || ! runtime_matches tk; then
-            BK_CONFIGURE=1 sh scripts/build-deps.sh tk || die "Tk build failed; see preceding output (fetch-deps if archive is missing)"
+            BK_CONFIGURE=1 sh "$source_root/scripts/build-deps.sh" tk || die "Tk build failed; see preceding output (fetch-deps if archive is missing)"
         fi
         selected_wish="$runtime/bin/bk-wish"
         [ -x "$selected_wish" ] || die "private Wish is not executable"
@@ -350,7 +357,7 @@ shellvar() {
     shellvar PCRE_MODE "$pcre2"
     shellvar LZ4_MODE "$lz4"
     shellvar ZLIB_MODE "$zlib"
-    for var in CC LD CFLAGS CPPFLAGS LDFLAGS AR RANLIB PKG_CONFIG PKG_CONFIG_LIBDIR PKG_CONFIG_SYSROOT_DIR PKG_CONFIG_PATH BK_DEP_BUILD BK_DEP_HOST BUILD_TCLSH; do
+    for var in CC LD CFLAGS CPPFLAGS LDFLAGS AR RANLIB PKG_CONFIG PKG_CONFIG_LIBDIR PKG_CONFIG_SYSROOT_DIR PKG_CONFIG_PATH BK_DEP_BUILD BK_DEP_HOST BUILD_TCLSH BK_BUILD_ROOT BK_VENDOR_ARCHIVES BK_VENDOR_SOURCES; do
         eval "present=\${$var+x}"
         if [ "$present" = x ]; then
             eval "value=\${$var}"
@@ -389,6 +396,7 @@ makevar() {
     makevar GUI_ENABLED "$gui"
     makevar COMPAT_LINKS "$compat"
     makevar TCL_ORIGIN "$origin"
+    makevar BK_VENDOR_ARCHIVES "$BK_VENDOR_ARCHIVES"
     makevar TCLSH "$selected_tcl"
     makevar BUILD_TCLSH "$build_tcl"
     makevar BUILD_CC "${BUILD_CC:-cc}"

@@ -1,17 +1,25 @@
 #!/bin/sh
 # Build explicitly requested dependencies in a private prefix, never /usr.
 set -eu
-root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd -P)
+buildroot=${BK_BUILD_ROOT:-$root}
+case "$buildroot" in /*) ;; *) echo "BK_BUILD_ROOT must be absolute" >&2; exit 2;; esac
 # Explicit configure supplies its pending toolchain. Standalone make
 # build-deps reuses the saved configuration, not the ambient host compiler.
-if [ "${BK_CONFIGURE:-}" != 1 ] && [ -f "$root/build/config.env" ]; then
+if [ "${BK_CONFIGURE:-}" != 1 ] && [ -f "$buildroot/build/config.env" ]; then
     set -a
-    . "$root/build/config.env"
+    . "$buildroot/build/config.env"
     set +a
 fi
-depsroot="$root/build/deps"
-runtime="$root/build/runtime"
-work="$root/build/vendor"
+depsroot="$buildroot/build/deps"
+runtime="$buildroot/build/runtime"
+work="$buildroot/build/vendor"
+if [ "$buildroot" != "$root" ]; then
+    BK_VENDOR_SOURCES="$buildroot/build/sources"
+else
+    BK_VENDOR_SOURCES="$root/vendor/sources"
+fi
+export BK_VENDOR_SOURCES BK_VENDOR_ARCHIVES
 make_cmd=${MAKE:-}
 if [ -z "$make_cmd" ]; then
     if command -v gmake >/dev/null 2>&1; then make_cmd=gmake; else make_cmd=make; fi
@@ -25,7 +33,7 @@ for name do
     version=$(awk -F '|' -v n="$name" '$1==n {print $2}' "$root/vendor/sources.lock")
     [ -n "$version" ] || exit 1
     sh "$root/scripts/vendor.sh" extract "$name"
-    src="$root/vendor/sources/$name-$version"
+    src="$BK_VENDOR_SOURCES/$name-$version"
     prefix="$depsroot/$name-$version"
     mkdir -p "$work" "$prefix/include" "$prefix/lib" "$runtime/bin"
     case "$name" in

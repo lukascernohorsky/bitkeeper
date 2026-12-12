@@ -234,3 +234,27 @@ symlinked into the object directory. The test binary uses the generated
 image for runtime data and the ordinary test harness. The CI matrix runs
 the same full legacy suite for both layouts. The object variant marks the
 original checkout read-only. This extension is under CI validation.
+
+## Private dependencies in direct object builds
+
+The --objectdir frontend now accepts auto/system/bundled and per-component
+overrides. Fetch the pinned archives explicitly in the source checkout
+before making it read-only (or supply BK_VENDOR_ARCHIVES pointing to an
+absolute directory containing the verified archives). No implicit network
+access occurs. The object tree stores extracted sources in build/sources,
+dependency work trees in build/vendor, C libraries in build/deps and the
+private Tcl/Tk pair in build/runtime. The install image includes only the
+selected private interpreters, libraries required at runtime, and notices.
+Separate object builds do not write into the original source or share
+mutable dependency build trees. System and bundled selections remain
+available independently, subject to the Tcl/Tk matching-series rule.
+
+```sh
+make fetch-deps
+./configure --objectdir=/tmp/bk-private --with-deps=bundled
+make -C /tmp/bk-private -j4
+make -C /tmp/bk-private install DESTDIR=/tmp/bk-stage
+```
+
+This interface is under CI validation; the existing --builddir snapshot
+interface remains supported.

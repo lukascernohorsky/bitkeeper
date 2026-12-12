@@ -5,8 +5,11 @@ root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 mode=${1:-check}
 case "$mode" in fetch|check|extract) ;; *) echo "usage: $0 fetch|check|extract [component ...]" >&2; exit 2;; esac
 shift
-cache="$root/vendor/archives"
-sources="$root/vendor/sources"
+cache=${BK_VENDOR_ARCHIVES:-$root/vendor/archives}
+sources=${BK_VENDOR_SOURCES:-$root/vendor/sources}
+for dir in "$cache" "$sources"; do
+    case "$dir" in /*) ;; *) echo "vendor paths must be absolute" >&2; exit 2;; esac
+done
 die() { echo "vendor: $*" >&2; exit 1; }
 hash_file() {
     if command -v sha256sum >/dev/null 2>&1; then

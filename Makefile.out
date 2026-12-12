@@ -11,6 +11,8 @@ SRC := $(BK_OBJECT_SOURCE)/src
 DOC := $(BK_OBJECT_SOURCE)/doc
 MAN := $(BK_OBJECT_SOURCE)/man
 IMG := $(CURDIR)/image
+include $(BK_OBJECT_CONFIG)
+PRIVATE_C = $(if $(filter bundled,$(TOMMATH_ORIGIN)),libtommath) $(if $(filter bundled,$(TOMCRYPT_ORIGIN)),libtomcrypt) $(if $(filter bundled,$(PCRE_ORIGIN)),pcre2) $(if $(filter bundled,$(LZ4_ORIGIN)),lz4) $(if $(filter bundled,$(ZLIB_ORIGIN)),zlib)
 .PHONY: all native-tools objects gui docs install installdir config-summary clean
 all: objects gui docs
 objects:
@@ -28,6 +30,14 @@ docs:
 	+$(MAKE) -C doc/nested -f "$(DOC)/nested/Makefile" $(PASS) all
 installdir: all
 	sh "$(BK_OBJECT_SOURCE)/scripts/stage-objects.sh" "$(BK_OBJECT_SOURCE)" "$(CURDIR)" "$(IMG)" "$(GUI_ENABLED)"
+ifeq ($(TCL_ORIGIN),bundled)
+	BK_BUILD_ROOT="$(CURDIR)" sh "$(BK_OBJECT_SOURCE)/scripts/stage-runtime.sh" "$(IMG)/runtime" "$(GUI_ENABLED)"
+endif
+	@set -e; for component in $(PRIVATE_C); do \
+	    mkdir -p "$(IMG)/licenses"; \
+	    version=$(awk -F '|' -v n="$component" '$1==n {print $2}' "$(BK_OBJECT_SOURCE)/vendor/sources.lock"); \
+	    cp -R -P "$(CURDIR)/build/deps/$component-$version/licenses/$component" "$(IMG)/licenses/"; \
+	done
 	+$(MAKE) -C doc/nested -f "$(DOC)/nested/Makefile" $(PASS) install HTML="$(IMG)/html"
 install: installdir
 	sh "$(BK_OBJECT_SOURCE)/scripts/install.sh" "$(IMG)" "$(DESTDIR)" "$(BINDIR)" "$(BKDIR)" "$(DATADIR)" "$(MANDIR)" "$(DOCDIR)" "$(COMPAT_LINKS)"
