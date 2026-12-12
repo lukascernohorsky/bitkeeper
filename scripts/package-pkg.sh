@@ -22,6 +22,16 @@ meta="$work/meta"
 mkdir -p "$stage" "$meta"
 (
     cd "$tree"
+    case "$tclpkg:$tkpkg" in
+        tcl86:tk86) series=8.6;;
+        tcl:tk) series=9.1;;
+        *) series=;;
+    esac
+    if [ -n "$series" ]; then
+        TCLSH="${TCLSH:-/usr/local/bin/tclsh$series}"
+        WISH="${WISH:-/usr/local/bin/wish$series}"
+        export TCLSH WISH
+    fi
     ./configure --prefix=/usr/local --with-deps=system
     gmake -j"${JOBS:-2}"
     gmake test-build

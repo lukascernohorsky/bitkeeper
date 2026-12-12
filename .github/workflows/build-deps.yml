@@ -7,20 +7,27 @@ permissions:
   contents: read
 jobs:
   debian:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ matrix.runner }}
     container: debian:trixie
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         include:
-          - mode: system
+          - runner: ubuntu-24.04
+            mode: system
             gui: gui
-          - mode: auto
+          - runner: ubuntu-24.04
+            mode: auto
             gui: gui
-          - mode: system
+          - runner: ubuntu-24.04
+            mode: system
             gui: cli
-          - mode: bundled
+          - runner: ubuntu-24.04
+            mode: bundled
+            gui: gui
+          - runner: ubuntu-24.04-arm
+            mode: system
             gui: gui
     steps:
       - name: Install build tools
@@ -40,7 +47,16 @@ jobs:
           chown -R bkci:bkci .
           runuser -u bkci -- env MODE="$MODE" GUI="$GUI" BK_NONET=YES sh -ec '
             make test-build
-            if [ "$MODE" = bundled ]; then make fetch-deps; fi
+            if [ "$MODE" = bundled ]; then
+              make fetch-deps
+              make dist-full
+              archive=$(find build/dist -name "*-full.tar.gz" -print)
+              mkdir -p build/archive
+              tar -xzf "$archive" -C build/archive
+              cd build/archive/bitkeeper-*
+              test ! -d .git
+              make check-deps
+            fi
             if [ "$GUI" = cli ]; then guiarg=--disable-gui; else guiarg=--enable-gui; fi
             ./configure --prefix=/usr --libexecdir=/usr/lib/bitkeeper --with-deps="$MODE" "$guiarg"
             make config-summary
@@ -65,8 +81,7 @@ jobs:
             if [ "$GUI" = gui ]; then
               (cd src/t && xvfb-run -a ./doit -g -t "$PWD/../../build/gui-regression" g.wish)
             fi
-            make dist-core
-            if [ "$MODE" = bundled ]; then make dist-full; fi
+            if [ "$MODE" != bundled ]; then make dist-core; fi
           '
   freebsd:
     runs-on: ubuntu-24.04
@@ -97,3 +112,91 @@ jobs:
               test ! -e build/stage/usr/local/libexec/bitkeeper/runtime
               sh scripts/smoke-installed.sh "$PWD/build/stage/usr/local/bin/bk" cli
             '
+
+  debian-package:
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    timeout-minutes: 30
+    steps:
+      - name: Install packaging dependencies
+        run: |
+          apt-get update
+          apt-get install -y build-essential dpkg-dev debhelper pkgconf gperf groff \
+            ghostscript bison flex tcl tk libtommath-dev libtomcrypt-dev \
+            libpcre2-dev liblz4-dev zlib1g-dev git file perl xvfb xauth
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Build from clean core archive
+        run: |
+          useradd -m -s /bin/sh bkci
+          chown -R bkci:bkci .
+          runuser -u bkci -- env BK_NONET=YES make package-deb
+      - name: Install and verify actual package
+        run: |
+          set -eu
+          set -- build/packages/bitkeeper_*.deb
+          test "$#" -eq 1
+          dpkg-deb -I "$1"
+          dpkg -i "$1"
+          runuser -u bkci -- xvfb-run -a sh scripts/smoke-installed.sh /usr/bin/bk gui
+          dpkg -r bitkeeper
+          test ! -e /usr/bin/bk
+          test ! -L /usr/bin/bk
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: bitkeeper-debian-amd64
+          path: build/packages/*.deb
+          if-no-files-found: error
+  freebsd-package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - series: "8.6"
+            tcl: tcl86
+            tk: tk86
+          - series: "9.1"
+            tcl: tcl
+            tk: tk
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b
+        with:
+          release: "15.0"
+          copyback: true
+          prepare: |
+            mkdir -p /usr/local/etc/pkg/repos
+            printf '%s\n' 'FreeBSD-ports: { url: "pkg+https://pkg.FreeBSD.org/${ABI}/latest" }' > /usr/local/etc/pkg/repos/FreeBSD-ports.conf
+            pkg update -f
+            pkg install -y gmake pkgconf gperf groff ghostscript10 bison flex \
+              libtommath libtomcrypt pcre2 liblz4 ${{ matrix.tcl }} ${{ matrix.tk }} git xorg-vfbserver xauth
+          run: |
+            set -eu
+            pw useradd bkci -m -s /bin/sh
+            chown -R bkci:bkci .
+            su -m bkci -c '
+              set -eu
+              export BK_NONET=YES
+              export TCLSH=/usr/local/bin/tclsh${{ matrix.series }}
+              export WISH=/usr/local/bin/wish${{ matrix.series }}
+              export TCL_PACKAGE=${{ matrix.tcl }} TK_PACKAGE=${{ matrix.tk }}
+              gmake package-pkg
+            '
+            set -- build/packages/bitkeeper-*.pkg
+            test "$#" -eq 1
+            pkg info -F "$1"
+            pkg add "$1"
+            Xvfb :99 -screen 0 1024x768x24 &
+            xpid=$!
+            trap 'kill "$xpid" 2>/dev/null || :' 0
+            sleep 2
+            su -m bkci -c 'DISPLAY=:99 sh scripts/smoke-installed.sh /usr/local/bin/bk gui'
+            pkg delete -y bitkeeper
+            test ! -e /usr/local/bin/bk
+            test ! -L /usr/local/bin/bk
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: bitkeeper-freebsd-tcl${{ matrix.series }}
+          path: build/packages/*.pkg
+          if-no-files-found: error
