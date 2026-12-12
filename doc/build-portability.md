@@ -109,3 +109,17 @@ reusing incompatible private archives. Clean BitKeeper objects when changing
 compilers or flags, or use independent build directories. Target Tcl/Tk
 cross compilation remains unsupported. CI verifies all five archives and
 checks that the final ELF does not dynamically depend on those libraries.
+
+## Native runtime data lookup
+
+The installer records a relative .bk-data-path beside bk. Unix startup
+resolves it relative to the real executable, rather than trusting inherited
+BK_DATA or a configured absolute path. Existing in-tree and legacy installs
+without a descriptor retain their historical layout. BK_BIN continues to
+name the executable directory; BK_DATA names the resolved data directory.
+Help, commit messages, dspecs, web content and GUI images/scripts use the
+data directory. Configure --disable-compat-links (or install with
+COMPAT_LINKS=no) to omit individual data symlinks. This remains opt-in until
+legacy third-party scripts and older installer commands are audited. CI
+stages, relocates and exercises the no-links layout. Windows retains the
+legacy layout.

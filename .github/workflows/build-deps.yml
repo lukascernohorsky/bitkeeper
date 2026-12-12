@@ -106,6 +106,21 @@ jobs:
             if [ "$GUI" = gui ]; then
               (cd src/t && xvfb-run -a ./doit -g -t "$PWD/../../build/gui-regression" g.wish)
             fi
+            if [ "$MODE" = system ]; then
+              make install DESTDIR="$PWD/build/direct-stage" COMPAT_LINKS=no
+              test ! -L build/direct-stage/usr/lib/bitkeeper/bkhelp.txt
+              test ! -e build/direct-stage/usr/lib/bitkeeper/bkhelp.txt
+              mv build/direct-stage build/relocated-stage
+              if [ "$GUI" = gui ]; then
+                timeout 60 xvfb-run -a sh scripts/smoke-installed.sh "$PWD/build/relocated-stage/usr/bin/bk" gui
+              else
+                sh scripts/smoke-installed.sh "$PWD/build/relocated-stage/usr/bin/bk" cli
+              fi
+              bk="$PWD/build/relocated-stage/usr/bin/bk"
+              tmp=$(mktemp -d)
+              (cd "$tmp" && BK_HOST=bkci.example.test "$bk" setup repo && cd repo && "$bk" changes && "$bk" prs ChangeSet)
+              rm -rf "$tmp"
+            fi
             if [ "$MODE" != bundled ] && [ "$GUI" != cli ]; then
               make dist-core
               archive=$(find build/dist -name "*-core.tar.gz" -print)

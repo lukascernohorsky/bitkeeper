@@ -40,6 +40,7 @@ test -f "$tmp/stage/usr/share/man/man1/bk.1"
 test ! -f "$tmp/stage/usr/share/man/man1/diff.1"
 test ! -e "$tmp/stage/usr/lib/bitkeeper/runtime"
 test -L "$tmp/stage/usr/lib/bitkeeper/gui"
+test "$(cat "$tmp/stage/usr/lib/bitkeeper/.bk-data-path")" = ../../share/bitkeeper
 test -f "$tmp/stage/usr/share/bitkeeper/gui/lib/citool"
 cmp "$tmp/stage/usr/lib/bitkeeper/bkhelp.txt" "$tmp/stage/usr/share/bitkeeper/bkhelp.txt"
 sh "$tmp/scripts/install.sh" "$tmp/image" "$tmp/stage" /usr/bin /usr/lib/bitkeeper /usr/share/bitkeeper /usr/share/man /usr/share/doc/bitkeeper
@@ -48,6 +49,11 @@ test -f "$tmp/relocated/usr/lib/bitkeeper/gui/lib/citool"
 "$tmp/relocated/usr/bin/bk"
 mv "$tmp/relocated" "$tmp/stage"
 "$tmp/stage/usr/bin/bk"
+sh "$tmp/scripts/install.sh" "$tmp/image" "$tmp/direct" /usr/bin /usr/lib/bitkeeper /usr/share/bitkeeper /usr/share/man /usr/share/doc/bitkeeper no
+test ! -e "$tmp/direct/usr/lib/bitkeeper/gui"
+test ! -L "$tmp/direct/usr/lib/bitkeeper/gui"
+test -f "$tmp/direct/usr/share/bitkeeper/gui/lib/citool"
+test "$(cat "$tmp/direct/usr/lib/bitkeeper/.bk-data-path")" = ../../share/bitkeeper
 # Native Tcl filters must preserve bytes and match the legacy formats.
 tcl=${BUILD_TCLSH:-${TCLSH:-}}
 if [ -z "$tcl" ]; then
