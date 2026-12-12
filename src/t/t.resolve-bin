@@ -61,6 +61,9 @@ grep -q "binary conflict" OUT || {
 	cat OUT
 	exit 1
 }
+test -d RESYNC || fail expected pending resolve
+bk abort -qf || fail abort failed
+test ! -d RESYNC || fail abort left RESYNC
 echo OK
 
 echo $N Add an ascii file but mark it no-merge ......................$NL

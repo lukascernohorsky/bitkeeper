@@ -47,6 +47,9 @@ test -w testfile.cpp || {
 	echo failed to preserve file
 	exit 1
 }
+test -d RESYNC || fail expected pending resolve
+bk abort -qf || fail abort failed
+test ! -d RESYNC || fail abort left RESYNC
 echo OK
 
 echo $N checkout:EDIT w resolved simple content conflict on pull ....$NL

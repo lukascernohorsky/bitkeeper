@@ -415,6 +415,9 @@ bk _test -f RESYNC/SCCS/s.xyz || {
 	failed to move to xyz
 	exit 1
 }
+test -d RESYNC || fail expected pending resolve
+bk abort -qf || fail abort failed
+test ! -d RESYNC || fail abort left RESYNC
 echo OK
 
 echon Test selective resolve with uncomitted new-file conflict ....
@@ -648,6 +651,9 @@ grep -q 'added locally and remotely and must be merged.' OUT || {
 	cat OUT
 	exit 1
 }
+test -d RESYNC || fail expected pending resolve
+bk abort -qf || fail abort failed
+test ! -d RESYNC || fail abort left RESYNC
 echo OK
 
 echo $N Make sure xflags always automerge ...........................$NL
@@ -841,6 +847,9 @@ grep -q "VERSION 2" VL || {
 	cat VL
 	exit 1
 }
+test -d RESYNC || fail expected pending resolve
+bk abort -qf || fail abort failed
+test ! -d RESYNC || fail abort left RESYNC
 echo OK
 
 echo $N Show you can\'t commit a partial merge in RESYNC .............$NL
@@ -1343,6 +1352,9 @@ grep -q "<<<< gca foo 1.1" OUT || {
 	cat OUT
 	exit 1
 }
+test -d RESYNC || fail expected pending resolve
+bk abort -qf || fail abort failed
+test ! -d RESYNC || fail abort left RESYNC
 echo OK
 
 echo $N Show that failed resolve will not mangle repo ...............$NL
@@ -1418,6 +1430,9 @@ echo new > foo
 echo q | bk resolve 2> ERR4
 grep -q 'resolve: RESYNC directory left intact' ERR4 || fail -f ERR4
 test -d RESYNC || fail no RESYNC
+test -d RESYNC || fail expected pending resolve
+bk abort -qf || fail abort failed
+test ! -d RESYNC || fail abort left RESYNC
 echo OK
 
 echo $N Show that remote rename does not conflict with local edit ...$NL
@@ -1490,4 +1505,7 @@ stuff
 q
 EOF
 grep -q "^+stuff" OUT || fail -f OUT diffs not shown
+test -d RESYNC || fail expected pending resolve
+bk abort -qf || fail abort failed
+test ! -d RESYNC || fail abort left RESYNC
 echo OK

@@ -407,4 +407,7 @@ grep -q "Conflicts during automerge of afile" ERR || {
 	cat ERR    
 	exit 1
 }
+test -d RESYNC || fail expected pending resolve
+bk abort -qf || fail abort failed
+test ! -d RESYNC || fail abort left RESYNC
 echo OK

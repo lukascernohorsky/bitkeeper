@@ -388,5 +388,8 @@ grep -q "Commit aborted, no changes applied" ERR || {
 	echo failed: resolve msg
 	exit 1
 }
+test -d RESYNC || fail expected pending resolve
+bk abort -qf || fail abort failed
+test ! -d RESYNC || fail abort left RESYNC
 cd ..
 echo "failed (bug )"
