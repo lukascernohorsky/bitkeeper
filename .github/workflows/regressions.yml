@@ -19,7 +19,7 @@ jobs:
           apt-get update
           apt-get install -y build-essential pkgconf gperf groff ghostscript bison flex \
             tcl tk libtommath-dev libtomcrypt-dev libpcre2-dev liblz4-dev zlib1g-dev \
-            git file perl rcs openssh-client netcat-openbsd net-tools openssh-server gdb diffutils patch gzip
+            git file perl rcs openssh-client netcat-openbsd net-tools openssh-server tini gdb diffutils patch gzip
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Run full CLI suite
         run: |
@@ -39,7 +39,7 @@ jobs:
           ssh-keyscan -4 localhost 127.0.0.1 "$fqdn" > /home/bkci/.ssh/known_hosts
           chown bkci:bkci /home/bkci/.ssh/known_hosts
           runuser -u bkci -- ssh -o BatchMode=yes localhost true
-          runuser -u bkci -- env BK_NONET=YES sh -ec '
+          tini -s -- runuser -u bkci -- env BK_NONET=YES sh -ec '
             ./configure --with-deps=system
             make -j2
             make test-regression REGRESSION_JOBS=2

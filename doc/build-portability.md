@@ -74,3 +74,16 @@ Target Tcl/Tk packages are the responsibility of the distributor.
 This does not yet support cross-building bundled libraries, arbitrary Unix
 platform pairs or legacy self-extracting installers. Cross CI checks target
 ELF architecture and executes simple commands via QEMU separately.
+
+## Regression comparison
+
+The first complete branch run (0f6dff7) executed 381 test entries and reported
+19 failures. Some were attributable to missing netstat, localhost SSH and
+container hostname resolution; several reported leftover RESYNC temporary
+files. The baseline workflow builds and runs the original master snapshot
+f7d7f15623ee913366df9342fd5aeea5c529ae0a with the same CI prerequisites.
+It is triggered when its definition changes. Both regression jobs run under
+an explicit child subreaper (tini) to avoid container PID 1 retaining orphan
+zombies from the lock tests. These measures do not change assertions or ignore
+failures. Compare BAD.t.* artifacts before attributing remaining failures to
+the dependency migration.

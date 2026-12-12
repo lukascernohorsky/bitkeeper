@@ -120,7 +120,7 @@ The new frontend supports native Unix builds. From a Git checkout,
 `./configure --builddir=/path/to/empty/build --with-deps=system` creates and
 configures a separate committed source snapshot; run GNU make there.
 Uncommitted edits are excluded. This does not modify the source checkout. Full VPATH
-builds, cross-compilation, native runtime lookup without compatibility links and Windows
+builds, broad cross-platform cross-compilation, native runtime lookup without compatibility links and Windows
 packaging still require follow-up work. Reconfigure after changing toolchain
 flags or dependency modes, and use `make clean` before rebuilding if changing
 the toolchain. The legacy `make -C src` build remains available.
@@ -150,3 +150,8 @@ for help with getting regressions to pass cleanly.
 See our [community](https://www.bitkeeper.org/community.html) page for
 information on how to contact us with questions or contribute
 improvements.
+
+For experimental Linux GNU cross builds using system target libraries, see
+[the portability notes](doc/build-portability.md). The cross toolchain is
+independent of native Tcl code generators. Bundled cross builds are not
+supported yet.
