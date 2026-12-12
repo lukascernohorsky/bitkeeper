@@ -1,6 +1,8 @@
 #!/bin/sh
 # Build an unsigned local Debian binary package from a clean committed archive.
 set -eu
+umask 022
+export LC_ALL=C TZ=UTC
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$root"
 command -v dpkg-buildpackage >/dev/null 2>&1 || { echo "Install dpkg-dev and the debian/control build dependencies." >&2; exit 1; }
@@ -17,10 +19,13 @@ trap 'exit 1' HUP INT TERM
 archive=$(sh scripts/dist.sh core)
 tar -xzf "$archive" -C "$work"
 tree="$work/bitkeeper-$rev"
+SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(cat "$tree/.bk-source-epoch")}
+case "$SOURCE_DATE_EPOCH" in ''|*[!0-9]*) echo "Invalid SOURCE_DATE_EPOCH" >&2; exit 2;; esac
+export SOURCE_DATE_EPOCH
 cp -R "$tree/packaging/debian" "$tree/debian"
 # Binary-only local build; release maintainers provide the real source
 # package changelog and fully reviewed machine-readable copyright metadata.
-date=$(LC_ALL=C date -Ru)
+date=$(date -Ru -d "@$SOURCE_DATE_EPOCH")
 printf 'bitkeeper (%s) UNRELEASED; urgency=medium\n\n  * Local snapshot %s.\n\n -- %s  %s\n' "$version" "$rev" "$maintainer" "$date" > "$tree/debian/changelog"
 awk -v m="$maintainer" '/^Maintainer:/ {$0="Maintainer: " m} {print}' "$tree/debian/control" > "$tree/debian/control.new"
 mv "$tree/debian/control.new" "$tree/debian/control"

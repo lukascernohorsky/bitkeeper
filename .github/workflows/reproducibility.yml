@@ -39,3 +39,75 @@ jobs:
             cmp "$work/one/$path" "$work/two/$path"
           done
           '
+
+  debian-package:
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    timeout-minutes: 45
+    steps:
+      - name: Install packaging dependencies
+        run: |
+          apt-get update
+          apt-get install -y build-essential dpkg-dev debhelper pkgconf gperf groff ghostscript bison flex \
+            tcl tk libtommath-dev libtomcrypt-dev libpcre2-dev liblz4-dev zlib1g-dev git file perl
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Compare Debian binary packages
+        run: |
+          set -eu
+          useradd -m -s /bin/sh bkci
+          chown -R bkci:bkci .
+          runuser -u bkci -- env BK_NONET=YES sh -ec '
+            work=$(mktemp -d)
+            trap "rm -rf \"$work\"" 0
+            mkdir "$work/one" "$work/two" "$work/first"
+            TMPDIR="$work/one" make package-deb
+            for f in build/packages/*.deb; do
+              mv "$f" "$work/first/"
+            done
+            TMPDIR="$work/two" make package-deb
+            for f in "$work"/first/*.deb; do
+              second="build/packages/$(basename "$f")"
+              sha256sum "$f" "$second"
+              cmp "$f" "$second"
+            done
+            for f in build/packages/*.deb; do
+              test -f "$work/first/$(basename "$f")"
+            done
+          '
+  freebsd-package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b
+        with:
+          release: "15.1"
+          copyback: false
+          prepare: |
+            mkdir -p /usr/local/etc/pkg/repos
+            printf '%s\n' 'FreeBSD-ports: { url: "pkg+https://pkg.FreeBSD.org/${ABI}/latest" }' > /usr/local/etc/pkg/repos/FreeBSD-ports.conf
+            pkg update -f
+            pkg install -y gmake pkgconf gperf groff ghostscript10 bison flex libtommath libtomcrypt pcre2 liblz4 tcl tk git
+          run: |
+            set -eu
+            pw useradd bkci -m -s /bin/sh
+            chown -R bkci:bkci .
+            su -m bkci -c '
+              set -eu
+              export BK_NONET=YES TCL_PACKAGE=tcl TK_PACKAGE=tk
+              export TCLSH=/usr/local/bin/tclsh9.1 WISH=/usr/local/bin/wish9.1
+              work=$(mktemp -d)
+              trap "rm -rf \"$work\"" 0
+              mkdir "$work/one" "$work/two" "$work/first"
+              TMPDIR="$work/one" gmake package-pkg
+              mv build/packages/*.pkg "$work/first/"
+              TMPDIR="$work/two" gmake package-pkg
+              for f in "$work"/first/*.pkg; do
+                second="build/packages/$(basename "$f")"
+                sha256 "$f" "$second"
+                cmp "$f" "$second"
+              done
+              for f in build/packages/*.pkg; do
+                test -f "$work/first/$(basename "$f")"
+              done
+            '

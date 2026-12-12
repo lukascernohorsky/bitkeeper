@@ -1,6 +1,8 @@
 #!/bin/sh
 # Create a local unsigned FreeBSD binary package from a clean source archive.
 set -eu
+umask 022
+export LC_ALL=C TZ=UTC
 [ "$(uname -s)" = FreeBSD ] || { echo "Run on FreeBSD." >&2; exit 2; }
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$root"
@@ -17,6 +19,9 @@ trap 'exit 1' HUP INT TERM
 archive=$(sh scripts/dist.sh core)
 tar -xzf "$archive" -C "$work"
 tree="$work/bitkeeper-$rev"
+SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(cat "$tree/.bk-source-epoch")}
+case "$SOURCE_DATE_EPOCH" in ''|*[!0-9]*) echo "Invalid SOURCE_DATE_EPOCH" >&2; exit 2;; esac
+export SOURCE_DATE_EPOCH
 stage="$work/stage"
 meta="$work/meta"
 mkdir -p "$stage" "$meta"
@@ -34,6 +39,8 @@ mkdir -p "$stage" "$meta"
         WISH="${WISH:-/usr/local/bin/wish$series}"
         export TCLSH WISH
     fi
+    CFLAGS="${CFLAGS:--O2 -g} -ffile-prefix-map=$tree=/usr/src/bitkeeper"
+    export CFLAGS
     ./configure --prefix=/usr/local --with-deps=system
     gmake -j"${JOBS:-2}"
     gmake test-build

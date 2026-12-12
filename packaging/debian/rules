@@ -1,4 +1,6 @@
 #!/usr/bin/make -f
+# dpkg-buildflags supplies file-prefix-map flags for debug and __FILE__.
+export DEB_BUILD_MAINT_OPTIONS += reproducible=+fixfilepath
 %:
 	dh $@
 
