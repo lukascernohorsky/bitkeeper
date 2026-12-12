@@ -20,11 +20,15 @@ jobs:
       - name: Compare two independent builds
         run: |
           set -eu
+          useradd -m -s /bin/sh bkci
+          chown -R bkci:bkci .
+          runuser -u bkci -- sh -ec '
           export BK_NONET=YES
-          export SOURCE_DATE_EPOCH="$(git show -s --format=%ct HEAD)"
+          SOURCE_DATE_EPOCH="$(git show -s --format=%ct HEAD)"
+          export SOURCE_DATE_EPOCH
           export LC_ALL=C TZ=UTC
           work=$(mktemp -d)
-          trap 'rm -rf "$work"' 0
+          trap "rm -rf \"$work\"" 0
           for n in one two; do
             CFLAGS="-O2 -g -ffile-prefix-map=$work/$n=/usr/src/bitkeeper" \
               ./configure --builddir="$work/$n" --with-deps=system
@@ -34,3 +38,4 @@ jobs:
             sha256sum "$work/one/$path" "$work/two/$path"
             cmp "$work/one/$path" "$work/two/$path"
           done
+          '
