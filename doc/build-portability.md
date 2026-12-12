@@ -46,3 +46,17 @@ filters replace bk base64 and bk undos during generation. The original
 BitKeeper-checkout path is retained. The complete build is still native-only;
 target platform configuration, compiler/sysroot selection and remaining
 legacy installer tools require further work.
+
+## Independent native builds
+
+From a Git checkout, `./configure --builddir=/absolute/path --with-deps=system`
+creates a clean snapshot of the committed HEAD, copies available pinned source
+archives, and configures the new directory. Run GNU make there. The checkout
+can remain read-only; each destination must be empty, and generated files
+are not shared. Uncommitted edits are intentionally excluded. Release archives
+can instead be extracted independently into multiple directories. Snapshot
+revision and timestamp are preserved without a Git repository.
+
+This is source-copy isolation, not a VPATH build. Cross-compilation is still
+unsupported. Build directories containing arbitrary uncommitted changes or
+previous outputs are deliberately not overwritten.

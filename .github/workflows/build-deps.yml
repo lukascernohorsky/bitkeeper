@@ -64,7 +64,19 @@ jobs:
               make check-deps
             fi
             if [ "$GUI" = cli ]; then guiarg=--disable-gui; else guiarg=--enable-gui; fi
-            ./configure --prefix=/usr --libexecdir=/usr/lib/bitkeeper --with-deps="$MODE" "$guiarg"
+            if [ "$GUI" = cli ]; then
+              source=$PWD
+              snapshot=$(mktemp -d)
+              trap "rm -rf \"$snapshot\"" 0
+              ./configure --builddir="$snapshot" --prefix=/usr --libexecdir=/usr/lib/bitkeeper --with-deps="$MODE" "$guiarg"
+              test ! -f "$source/src/conf.mk"
+              test ! -f "$source/build/config.mk"
+              cd "$snapshot"
+              test -f .bk-source-revision
+              test -f .bk-source-epoch
+            else
+              ./configure --prefix=/usr --libexecdir=/usr/lib/bitkeeper --with-deps="$MODE" "$guiarg"
+            fi
             make config-summary
             test ! -x src/bk
             make -j2 native-tools
@@ -90,7 +102,7 @@ jobs:
             if [ "$GUI" = gui ]; then
               (cd src/t && xvfb-run -a ./doit -g -t "$PWD/../../build/gui-regression" g.wish)
             fi
-            if [ "$MODE" != bundled ]; then make dist-core; fi
+            if [ "$MODE" != bundled ] && [ "$GUI" != cli ]; then make dist-core; fi
           '
   freebsd:
     runs-on: ubuntu-24.04

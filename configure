@@ -1,7 +1,8 @@
 #!/bin/sh
 # Native POSIX-shell configuration frontend. No implicit downloads.
 set -eu
-root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+caller=$(pwd -P)
+root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
 cd "$root"
 prefix=/usr/local
 bindir= bkdir= datadir= mandir= docdir=
@@ -12,6 +13,7 @@ die() { echo "configure: $*" >&2; exit 1; }
 usage() {
     cat <<'EOF'
 Usage: ./configure [options]
+  --builddir=PATH       configure a separate committed source snapshot (Git checkout)
   --prefix=PATH         installation prefix (default /usr/local)
   --bindir=PATH         directory for the bk command (default PREFIX/bin)
   --libexecdir=PATH     BitKeeper's private runtime tree (default PREFIX/libexec/bitkeeper)
@@ -30,12 +32,35 @@ Usage: ./configure [options]
   --disable-gui        build CLI and Tcl tools, not Tk tools
   --help
 Environment: CC LD CFLAGS CPPFLAGS LDFLAGS AR RANLIB PKG_CONFIG TCLSH WISH BUILD_TCLSH BUILD_CC.
-Native, in-tree builds only for now. Fetch/build bundled dependencies explicitly
+Native builds only for now. --builddir creates an independent source snapshot,
+not a VPATH build. Fetch/build bundled dependencies explicitly
 with make fetch-deps. Configure builds missing dependencies from verified local
 archives when needed; make build-deps can also prepare them explicitly.
 Configure never accesses the network.
 EOF
 }
+# Handle --builddir before configuring anything in the source checkout.
+builddir=
+count=$#
+for opt do
+    case "$opt" in
+        --builddir=*)
+            [ -z "$builddir" ] || die "duplicate --builddir"
+            builddir=${opt#*=}
+            [ -n "$builddir" ] || die "empty --builddir"
+            ;;
+    esac
+done
+if [ -n "$builddir" ]; then
+    case "$builddir" in /*) ;; *) builddir="$caller/$builddir";; esac
+    # POSIX positional-argument rotation preserves exact option values.
+    while [ "$count" -gt 0 ]; do
+        opt=$1; shift
+        case "$opt" in --builddir=*) ;; *) set -- "$@" "$opt";; esac
+        count=$((count-1))
+    done
+    exec sh "$root/scripts/prepare-build.sh" "$root" "$builddir" "$@"
+fi
 for opt do
     case "$opt" in
         --help|-h) usage; exit 0;;

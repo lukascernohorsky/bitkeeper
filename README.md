@@ -116,7 +116,10 @@ which providers were selected. `make test-build` tests archive verification
 and staging without requiring external downloads. `make dist-core` exports
 the committed source; `make dist-full` adds verified upstream archives.
 
-The new frontend currently supports native in-tree Unix builds. Full VPATH
+The new frontend supports native Unix builds. From a Git checkout,
+`./configure --builddir=/path/to/empty/build --with-deps=system` creates and
+configures a separate committed source snapshot; run GNU make there.
+Uncommitted edits are excluded. This does not modify the source checkout. Full VPATH
 builds, cross-compilation, native runtime lookup without compatibility links and Windows
 packaging still require follow-up work. Reconfigure after changing toolchain
 flags or dependency modes, and use `make clean` before rebuilding if changing

@@ -11,11 +11,16 @@ mkdir -p build/dist
 tmp=$(mktemp -d "$root/build/dist/.dist.XXXXXX")
 trap 'rm -rf "$tmp"' 0
 trap 'exit 1' HUP INT TERM
-git archive --format=tar --prefix="$name/" HEAD > "$tmp/core.tar"
+commit=$(git rev-parse HEAD)
+git archive --format=tar --prefix="$name/" "$commit" > "$tmp/core.tar"
+mkdir -p "$tmp/tree/$name"
+printf '%s\n' "$commit" > "$tmp/tree/$name/.bk-source-revision"
+git show -s --format=%ct "$commit" > "$tmp/tree/$name/.bk-source-epoch"
+tar -rf "$tmp/core.tar" -C "$tmp/tree" "$name/.bk-source-revision" "$name/.bk-source-epoch"
 if [ "$mode" = full ]; then
     # The full source release contains the original, verified upstream archives.
     # No compiled objects or prebuilt libraries are included.
-    git show HEAD:vendor/sources.lock > "$tmp/committed.lock"
+    git show "$commit:vendor/sources.lock" > "$tmp/committed.lock"
     cmp -s "$tmp/committed.lock" vendor/sources.lock || { echo "Commit the manifest before creating a full release." >&2; exit 1; }
     sh scripts/vendor.sh check
     mkdir -p "$tmp/tree/$name/vendor/archives"
