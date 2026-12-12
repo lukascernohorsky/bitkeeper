@@ -40,7 +40,7 @@ test "X$CC" = X && CC=cc
 test "X$LD" = X && LD=$CC
 test "X$RANLIB" = X && RANLIB=ranlib
 
-case "X`uname -s`" in
+case "X${BK_TARGET_OS:-$(uname -s)}" in
 	XAIX)	CCXTRA="-DHAVE_LOCALZONE -DNOPROC -mminimal-toc"
 		;;
 	XCYGWIN*|XMINGW*|XMSYS*)

@@ -258,3 +258,25 @@ make -C /tmp/bk-private install DESTDIR=/tmp/bk-stage
 
 This interface is under CI validation; the existing --builddir snapshot
 interface remains supported.
+
+## Experimental Linux-to-FreeBSD cross toolchain
+
+Linux GNU can target x86_64-unknown-freebsd15.0 with Clang and LLD, an
+explicit FreeBSD 15.0-RELEASE sysroot, private C dependencies, and system
+target Tcl/Tk. Platform feature flags come from the target OS rather than
+the build machine. The target compiler must first link a FreeBSD C probe;
+no target program is executed during configuration. The Linux-to-FreeBSD
+workflow downloads base.txz with the SHA-256 pinned from the official
+FreeBSD ports release manifest, stages an independent object build,
+verifies the ELF ABI and transfers it to a FreeBSD VM for execution.
+This initial cross implementation is experimental until both CI jobs pass.
+Private FreeBSD Tcl/Tk, other FreeBSD releases and architectures, and
+additional cross-OS pairs are not covered by this workflow.
+
+```sh
+make fetch-deps COMPONENTS="libtommath libtomcrypt pcre2 lz4 zlib"
+./configure --objectdir=/tmp/bk-freebsd \
+    --host=x86_64-unknown-freebsd15.0 --with-sysroot=/opt/freebsd15-sysroot \
+    --with-deps=bundled --with-tcl=system --with-tk=system
+make -C /tmp/bk-freebsd -j4
+```

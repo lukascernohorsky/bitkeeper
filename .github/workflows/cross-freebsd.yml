@@ -1,0 +1,114 @@
+name: Linux to FreeBSD cross compilation
+on:
+  push:
+    branches: [build/deps]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  cross:
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    timeout-minutes: 45
+    steps:
+      - name: Install native LLVM tools
+        run: |
+          apt-get update
+          apt-get install -y build-essential clang lld llvm pkgconf gperf groff ghostscript bison flex \
+            tcl git curl xz-utils ca-certificates file perl python3
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Fetch and verify FreeBSD 15.0 sysroot
+        run: |
+          set -eu
+          mkdir -p build/freebsd-sysroot
+          curl --fail --location --proto '=https' --proto-redir '=https' \
+            -o build/base.txz https://download.freebsd.org/releases/amd64/amd64/15.0-RELEASE/base.txz
+          # Pinned from freebsd-ports misc/freebsd-release-manifests.
+          printf '%s  %s\n' ac0c933cc02ee8af4da793f551e4a9a15cdcf0e67851290b1e8c19dd6d30bba8 build/base.txz | sha256sum -c -
+          tar -xJf build/base.txz --no-same-owner --no-same-permissions \
+            -C build/freebsd-sysroot ./usr/include ./usr/lib ./lib ./libexec ./usr/libdata
+          rm build/base.txz
+          # Absolute target symlinks must never lead back into the Linux host.
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          root = Path("build/freebsd-sysroot").resolve()
+          for p in root.rglob("*"):
+              if p.is_symlink():
+                  dest = os.readlink(p)
+                  if dest.startswith("/"):
+                      p.unlink()
+                      p.symlink_to(os.path.relpath(root / dest.lstrip("/"), p.parent))
+          PY
+      - name: Configure, compile and stage without executing FreeBSD binaries
+        run: |
+          set -eu
+          useradd -m -s /bin/sh bkci
+          chown -R bkci:bkci .
+          runuser -u bkci -- env BK_NONET=YES sh -ec '
+            export BUILD_TCLSH=/usr/bin/tclsh TARGET_TCLSH=tclsh8.6 TARGET_WISH=wish8.6
+            make fetch-deps COMPONENTS="libtommath libtomcrypt pcre2 lz4 zlib"
+            sysroot="$PWD/build/freebsd-sysroot"
+            obj=$(mktemp -d)
+            ./configure --objectdir="$obj" --host=x86_64-unknown-freebsd15.0 \
+              --with-sysroot="$sysroot" --with-deps=bundled --with-tcl=system --with-tk=system \
+              --prefix=/usr/local --disable-compat-links
+            make -C "$obj" config-summary
+            make -C "$obj" -j2 native-tools
+            test ! -x "$obj/src/bk"
+            make -C "$obj" -j2
+            make -C "$obj" install DESTDIR="$obj/stage"
+            exe="$obj/stage/usr/local/libexec/bitkeeper/bk"
+            readelf -h "$exe" | grep "OS/ABI:.*FreeBSD"
+            readelf -l "$exe" | grep "/libexec/ld-elf.so.1"
+            test "$(grep -c "_ORIGIN=bundled" "$obj/src/conf.mk")" -eq 5
+            if readelf -d "$exe" | grep -E "NEEDED.*(libtommath|libtomcrypt|libpcre2|liblz4|libz\\.so)"; then exit 1; fi
+            tar -czf build/freebsd-cross-stage.tar.gz -C "$obj/stage" .
+          '
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: bitkeeper-cross-freebsd-amd64
+          path: build/freebsd-cross-stage.tar.gz
+          if-no-files-found: error
+  execute-freebsd:
+    needs: cross
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdfc3093ef
+        with:
+          name: bitkeeper-cross-freebsd-amd64
+          path: cross-artifacts
+      - uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b
+        with:
+          release: "15.0"
+          copyback: false
+          prepare: |
+            pkg install -y tcl86 tk86 xorg-vfbserver xauth
+          run: |
+            set -eu
+            pw useradd bkci -m -s /bin/sh
+            mkdir -p cross-stage
+            tar -xzf cross-artifacts/freebsd-cross-stage.tar.gz -C cross-stage
+            chown -R bkci:bkci cross-stage
+            Xvfb :99 -screen 0 1024x768x24 &
+            xpid=$!
+            trap 'kill "$xpid" 2>/dev/null || :' 0
+            sleep 2
+            su -m bkci -c '
+              set -eu
+              export DISPLAY=:99 BK_NONET=YES
+              bk="$PWD/cross-stage/usr/local/bin/bk"
+              sh scripts/smoke-installed.sh "$bk" gui
+              "$bk" version | grep "for x86_64-freebsd15_0"
+              work=$(mktemp -d)
+              cd "$work"
+              BK_HOST=bkci.example.test "$bk" setup repo
+              cd repo
+              echo cross-test > file
+              "$bk" new -q file
+              "$bk" commit -qytest
+              "$bk" changes
+              "$bk" get -p file | grep cross-test
+            '

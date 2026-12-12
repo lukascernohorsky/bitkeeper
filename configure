@@ -14,7 +14,7 @@ deps=auto
 build= host= sysroot=
 cross=no
 # Avoid inheriting stale cross markers when reconfiguring natively.
-unset BK_DEP_BUILD BK_DEP_HOST BK_TARGET_PLATFORM
+unset BK_DEP_BUILD BK_DEP_HOST BK_TARGET_PLATFORM BK_TARGET_OS
 tommath= tomcrypt= pcre2= lz4= zlib= tcl= tk=
 die() { echo "configure: $*" >&2; exit 1; }
 usage() {
@@ -23,7 +23,7 @@ Usage: ./configure [options]
   --builddir=PATH       configure a separate committed source snapshot (Git checkout)
   --objectdir=PATH      configure a separate object tree (system or bundled dependencies)
   --build=TRIPLET       build-machine compiler triplet (optional)
-  --host=TRIPLET        target compiler triplet (Linux GNU cross builds)
+  --host=TRIPLET        target compiler triplet (Linux GNU or FreeBSD AMD64)
   --with-sysroot=PATH   optional target compiler and pkg-config sysroot
   --prefix=PATH         installation prefix (default /usr/local)
   --bindir=PATH         directory for the bk command (default PREFIX/bin)
@@ -45,7 +45,9 @@ Usage: ./configure [options]
   --help
 Environment: CC LD CFLAGS CPPFLAGS LDFLAGS AR RANLIB PKG_CONFIG TCLSH WISH BUILD_TCLSH BUILD_CC.
 Cross builds support Linux GNU targets with system or private C libraries
-and an optional private target Tcl/Tk runtime.
+and an optional private target Tcl/Tk runtime. Linux to FreeBSD 15.0 AMD64
+is experimental and requires an explicit FreeBSD sysroot, Clang/LLD,
+bundled C libraries and system target Tcl/Tk.
 Set PKG_CONFIG_LIBDIR (or a target PKG_CONFIG wrapper), and optionally
 TARGET_TCLSH/TARGET_WISH (target command names, not build-machine paths).
 --builddir creates an independent source snapshot,
@@ -142,8 +144,7 @@ if [ -n "$objectdir" ]; then
     mkdir src
 fi
 # GNU-compatible compiler triplets; a cross build never runs target programs.
-# Restrict the initial cross implementation to Linux GNU on both sides.
-# Keep the established native paths on other operating systems.
+# Cross builds start from Linux; the target OS selects compile-time features.
 if [ -n "$build$host$sysroot" ]; then
     BUILD_CC=${BUILD_CC:-cc}
     native=$($BUILD_CC -dumpmachine) || die "BUILD_CC -dumpmachine failed"
@@ -156,17 +157,40 @@ if [ -n "$build$host$sysroot" ]; then
         case "$triplet" in ''|*[!A-Za-z0-9_.-]*) die "invalid compiler triplet: $triplet";; esac
     done
     if [ "$host" != "$build" ]; then
-        case "$build:$host" in *-linux-gnu*:*-linux-gnu*) ;; *) die "cross builds currently require Linux GNU build and target";; esac
+        case "$build" in *-linux-gnu*) ;; *) die "cross builds currently require a Linux GNU build machine";; esac
         [ "$(uname -s)" = Linux ] || die "cross build machine must run Linux"
-        case "$host" in aarch64-*-linux-gnu*|aarch64-linux-gnu*|x86_64-*-linux-gnu*|x86_64-linux-gnu*) ;; *) die "cross target currently limited to Linux GNU aarch64 or x86_64";; esac
         cross=yes
         BK_DEP_BUILD=$build
         BK_DEP_HOST=$host
-        export BK_DEP_BUILD BK_DEP_HOST
-        CC=${CC:-$host-gcc}
-        LD=${LD:-$CC}
-        AR=${AR:-$host-ar}
-        RANLIB=${RANLIB:-$host-ranlib}
+        case "$host" in
+            aarch64-*-linux-gnu*|aarch64-linux-gnu*|x86_64-*-linux-gnu*|x86_64-linux-gnu*)
+                BK_TARGET_OS=Linux
+                BK_TARGET_PLATFORM="${host%%-*}-unknown-linux"
+                CC=${CC:-$host-gcc}
+                LD=${LD:-$CC}
+                AR=${AR:-$host-ar}
+                RANLIB=${RANLIB:-$host-ranlib}
+                ;;
+            x86_64-unknown-freebsd15.0)
+                BK_TARGET_OS=FreeBSD
+                BK_TARGET_PLATFORM=x86_64-freebsd15_0
+                [ -n "$sysroot" ] || die "FreeBSD cross builds require --with-sysroot"
+                for mode in "${tommath:-$deps}" "${tomcrypt:-$deps}" "${pcre2:-$deps}" "${lz4:-$deps}" "${zlib:-$deps}"; do
+                    [ "$mode" = bundled ] || die "initial FreeBSD cross builds require bundled C libraries"
+                done
+                [ "${tcl:-$deps}" = system ] || die "FreeBSD cross builds require system target Tcl"
+                [ "$gui" = no ] || [ "${tk:-$deps}" = system ] || die "FreeBSD cross builds require system target Tk"
+                CC=${CC:-clang --target=$host -fuse-ld=lld}
+                LD=${LD:-$CC}
+                AR=${AR:-llvm-ar}
+                RANLIB=${RANLIB:-llvm-ranlib}
+                # Never consult Linux pkg-config metadata for target libraries.
+                PKG_CONFIG_LIBDIR="$sysroot/usr/libdata/pkgconfig:$sysroot/usr/local/libdata/pkgconfig"
+                export PKG_CONFIG_LIBDIR
+                ;;
+            *) die "unsupported cross target: $host";;
+        esac
+        export BK_DEP_BUILD BK_DEP_HOST BK_TARGET_OS
         actual=$($CC -dumpmachine) || die "target compiler not found"
         [ "$actual" = "$host" ] || die "CC target ($actual) differs from --host ($host)"
         command -v "$AR" >/dev/null || die "target AR not found"
@@ -191,7 +215,16 @@ if [ -n "$build$host$sysroot" ]; then
             PKG_CONFIG_SYSROOT_DIR="$sysroot"
             export CPPFLAGS LDFLAGS PKG_CONFIG_SYSROOT_DIR
         fi
-        BK_TARGET_PLATFORM="${host%%-*}-unknown-linux"
+        if [ "$BK_TARGET_OS" = FreeBSD ]; then
+            # Compile and link a target probe, but never execute it here.
+            probe=$(mktemp -d)
+            if ! printf '%s\n' '#include <sys/param.h>' '#if !defined(__FreeBSD__) || __FreeBSD__ != 15' '#error wrong sysroot or compiler target' '#endif' 'int main(void) { return 0; }' |
+                $CC $CPPFLAGS $LDFLAGS -x c - -o "$probe/test"; then
+                rm -rf "$probe"
+                die "FreeBSD target compiler or sysroot cannot link a C program"
+            fi
+            rm -rf "$probe"
+        fi
         export CC LD AR RANLIB BK_TARGET_PLATFORM
         echo "Cross build: $build -> $host" >&2
     elif [ -n "$sysroot" ]; then
@@ -360,7 +393,7 @@ shellvar() {
     shellvar PCRE_MODE "$pcre2"
     shellvar LZ4_MODE "$lz4"
     shellvar ZLIB_MODE "$zlib"
-    for var in CC LD CFLAGS CPPFLAGS LDFLAGS AR RANLIB PKG_CONFIG PKG_CONFIG_LIBDIR PKG_CONFIG_SYSROOT_DIR PKG_CONFIG_PATH BK_DEP_BUILD BK_DEP_HOST BUILD_TCLSH BK_BUILD_ROOT BK_VENDOR_ARCHIVES BK_VENDOR_SOURCES; do
+    for var in CC LD CFLAGS CPPFLAGS LDFLAGS AR RANLIB PKG_CONFIG PKG_CONFIG_LIBDIR PKG_CONFIG_SYSROOT_DIR PKG_CONFIG_PATH BK_DEP_BUILD BK_DEP_HOST BK_TARGET_OS BUILD_TCLSH BK_BUILD_ROOT BK_VENDOR_ARCHIVES BK_VENDOR_SOURCES; do
         eval "present=\${$var+x}"
         if [ "$present" = x ]; then
             eval "value=\${$var}"
@@ -408,6 +441,7 @@ makevar() {
     makevar BK_WISH_NAME "$target_wish"
     makevar BK_CROSS "$cross"
     makevar BK_TARGET_PLATFORM "${BK_TARGET_PLATFORM:-}"
+    makevar BK_TARGET_OS "${BK_TARGET_OS:-$(uname -s)}"
     makevar BUILD_TRIPLET "$build"
     makevar HOST_TRIPLET "$host"
     for var in CFLAGS CPPFLAGS LDFLAGS AR RANLIB PKG_CONFIG; do

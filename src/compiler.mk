@@ -83,7 +83,8 @@ endif
 
 TRACE = -DUSE_TRACE
 
-ifeq ($(shell uname -s), Darwin)
+BK_TARGET_OS ?= $(shell uname -s)
+ifeq ($(BK_TARGET_OS), Darwin)
 	XLIBS += -lresolv
 	G	+= -DNOPROC
 endif
