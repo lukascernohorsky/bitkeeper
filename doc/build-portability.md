@@ -153,3 +153,16 @@ output directories with a read-only source tree and compares their output
 with the native full build. Legacy developer-only tags and test targets
 still assume an in-tree build. This is component-level out-of-tree support,
 not full VPATH support for BitKeeper's C and documentation build.
+
+## Independent documentation generation
+
+The reference card (doc/Makefile), nested HTML documentation
+(doc/nested/Makefile), and compiled help (man/man2help/Makefile) can be
+generated in distinct working directories using their source Makefiles
+with GNU make -f. The help builder accepts an absolute BK_VERSION_FILE
+from the configured build and creates its own bkver-macro; no target bk
+or source-tree write is needed. Native in-tree builds retain the original
+output locations. CI compares the reference PostScript, compiled help and
+nested HTML against the in-tree build. PDF generation is exercised, but
+individual PDF bytes are not asserted separately in this component test.
+The legacy manball/man2html targets still need a separate migration.

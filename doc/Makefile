@@ -13,18 +13,22 @@ ps: bk_refcard.ps
 
 pdf: bk_refcard.pdf
 
-include ../src/host.mk
+ifndef DOC_SRCDIR
+DOC_SRCDIR := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
+endif
+include $(DOC_SRCDIR)/../src/host.mk
+.DELETE_ON_ERROR:
 
-bk_refcard.ps: bk_refcard.tr flip.tcl
-	groff -P-g -P-l $< > $@.tmp
-	"$(BUILD_TCLSH)" flip.tcl < $@.tmp > $@
+bk_refcard.ps: $(DOC_SRCDIR)/bk_refcard.tr $(DOC_SRCDIR)/flip.tcl
+	(cd "$(DOC_SRCDIR)" && groff -P-g -P-l bk_refcard.tr) > $@.tmp
+	"$(BUILD_TCLSH)" "$(DOC_SRCDIR)/flip.tcl" < $@.tmp > $@
 	$(RM) $@.tmp
 
-bk_refcard.pdf: bk_refcard.ps bk_refcard.pdf.preformatted
+bk_refcard.pdf: bk_refcard.ps $(DOC_SRCDIR)/bk_refcard.pdf.preformatted
 	if command -v ps2pdf >/dev/null 2>&1; then \
 		ps2pdf $< $@; \
 	else \
-		cp bk_refcard.pdf.preformatted $@; \
+		cp "$(DOC_SRCDIR)/bk_refcard.pdf.preformatted" $@; \
 	fi
 
 gv: bk_refcard.tr

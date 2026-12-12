@@ -21,7 +21,11 @@ proc writeBkverMacro {bkver} {
         puts stderr "Spaces not allowed in BKVER='$bkver'"
         exit 1
     }
-    set fd [open "../bkver-macro" w]
+    set path "../bkver-macro"
+    if {[info exists ::env(HELP_MACRO_FILE)]} {
+        set path $::env(HELP_MACRO_FILE)
+    }
+    set fd [open $path w]
     puts $fd ".ds BKVER \\\\s-2$bkver\\\\s0"
     close $fd
 }
@@ -88,7 +92,11 @@ proc man2help {page macros prefix bkver debug} {
     } finally {
         close $din
     }
-    set formatted [exec groff -I.. -dBKVER=$bkver -rhelpdoc=1 -rNESTED=1 \
+    set includedir ..
+    if {[info exists ::env(HELP_INCLUDE)]} {
+        set includedir $::env(HELP_INCLUDE)
+    }
+    set formatted [exec groff -I$includedir -dBKVER=$bkver -rhelpdoc=1 -rNESTED=1 \
         -P-u -P-b -Tascii << $input 2>@ stderr]
     if {[string trim $formatted "\n"] eq ""} {
         file delete -- $output
@@ -142,6 +150,9 @@ if {[llength $remaining] == 0} {
     usage
 }
 set macros [readFile $macroFile]
+if {[info exists ::env(HELP_MACRO_FILE)] && $::env(HELP_MACRO_FILE) eq "bkver-macro"} {
+    set macros [string map {".so ../bkver-macro" ".so bkver-macro"} $macros]
+}
 set bkver [normalizeBkver [detectBkver]]
 writeBkverMacro $bkver
 

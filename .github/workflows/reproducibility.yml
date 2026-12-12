@@ -52,6 +52,20 @@ jobs:
           done
           test ! -d "$work/source/src/gui/lib"
           test ! -d "$work/source/src/gui/images"
+          # The documentation inputs are the same read-only source tree.
+          make -C "$work/one/doc/nested" install HTML="$work/reference-html"
+          for name in doc-one doc-two; do
+            mkdir -p "$work/$name/refcard" "$work/$name/nested" "$work/$name/help"
+            make -C "$work/$name/refcard" -f "$work/source/doc/Makefile" BUILD_TCLSH=/usr/bin/tclsh all
+            make -C "$work/$name/nested" -f "$work/source/doc/nested/Makefile" BUILD_TCLSH=/usr/bin/tclsh install HTML="$work/$name/html"
+            make -C "$work/$name/help" -f "$work/source/man/man2help/Makefile" BUILD_TCLSH=/usr/bin/tclsh BK_VERSION_FILE="$work/one/src/version" helptxt
+            cmp "$work/one/doc/bk_refcard.ps" "$work/$name/refcard/bk_refcard.ps"
+            cmp "$work/one/src/bkhelp.txt" "$work/$name/help/helptxt"
+            diff -r "$work/reference-html" "$work/$name/html"
+          done
+          test ! -f "$work/source/man/bkver-macro"
+          test ! -f "$work/source/doc/www/nested.html"
+          test ! -f "$work/source/doc/bk_refcard.ps"
           for path in src/bk src/bkver.c src/version src/bkhelp.txt src/gui/lib/installtool; do
             sha256sum "$work/one/$path" "$work/two/$path"
             cmp "$work/one/$path" "$work/two/$path"
