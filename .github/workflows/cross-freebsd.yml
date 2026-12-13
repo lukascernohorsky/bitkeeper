@@ -104,6 +104,9 @@ jobs:
           run: |
             set -eu
             pw useradd bkci -m -s /bin/sh
+            # Repository creation requires a resolvable fully qualified hostname.
+            hostname bkci.example.test
+            printf '%s\n' '127.0.0.1 bkci.example.test bkci' >> /etc/hosts
             mkdir -p cross-stage
             tar -xzf cross-artifacts/freebsd-cross-stage.tar.gz -C cross-stage
             chown -R bkci:bkci cross-stage
@@ -122,7 +125,9 @@ jobs:
               "$bk" version | grep "for x86_64-freebsd15_0"
               work=$(mktemp -d)
               cd "$work"
-              BK_HOST=bkci.example.test "$bk" setup repo
+              test "$("$bk" gethost -r)" = bkci.example.test
+              "$bk" gethost -rn | grep -Fx 127.0.0.1
+              "$bk" setup repo
               cd repo
               echo cross-test > file
               "$bk" new -q file
