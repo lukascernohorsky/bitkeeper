@@ -282,3 +282,39 @@ make fetch-deps COMPONENTS="libtommath libtomcrypt pcre2 lz4 zlib"
     --with-deps=bundled --with-tcl=system --with-tk=system
 make -C /tmp/bk-freebsd -j4
 ```
+
+## Closing audit: shell and license coverage
+
+At 92460dc1490b00650e7910629bfb1b6659ed55d3 the recursive tracked tree
+contained 49 Makefile/Makefile.* and *.mk files and 48 shell entry points
+(configure and files ending in .sh). A text scan of these files found no
+explicit Bash reference or bk L invocation. GNU diffutils and patch
+Makefile.in explicitly select /bin/sh; the legacy import script can open
+an interactive user-selected SHELL to resolve rejects, defaulting to /bin/sh.
+This is a bounded static check, not a proof of POSIX semantics for all
+recipes, scripts without .sh suffixes, upstream archive contents or Windows.
+The configured frontend also runs sh -n on configure and scripts/*.sh in
+its offline test target. The successful Unix CI and full regressions are
+separate execution evidence, not a cross-platform guarantee.
+
+License boundaries: the project LICENSE and NOTICE apply to the BitKeeper
+project; individual third-party files may carry other terms. Both native
+and object-tree installs use scripts/install.sh, which retains these project
+notices under the configured docdir. Private dependencies have separate
+notices in the installation image. Debian's local binary package generates
+a copyright text from the project notices and the FreeBSD package recipe
+retains them as well. This does not constitute a complete Debian DEP-5
+inventory or a distribution license review.
+
+The committed source archive still contains historical GNU diffutils and
+patch (their COPYING files contain GPL version 2; individual file headers
+must determine the precise grant), Windows MSYS (COPYING and COPYING.LIB),
+and WinCtl (GPL version 2 or later in its LICENSE). The MSYS subtree contains
+61 tracked .exe/.dll files. The archive script exports the committed tree;
+these legacy files must be considered in a source distribution review even
+when they are not built or installed by the current Unix package targets.
+Do not infer Apache-2.0 for every tracked file or represent the existing
+reference packages as distribution-approved. A complete file-level
+copyright/provenance inventory, legacy binary corresponding-source review,
+and release maintainer metadata remain open. No legacy Windows files were
+removed by this audit.

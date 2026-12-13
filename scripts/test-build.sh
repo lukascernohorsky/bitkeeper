@@ -10,6 +10,7 @@ trap 'rm -rf "$tmp"' 0
 trap 'exit 1' HUP INT TERM
 mkdir -p "$tmp/scripts" "$tmp/vendor/archives" "$tmp/fixture-1"
 cp "$root/scripts/vendor.sh" "$root/scripts/install.sh" "$tmp/scripts/"
+cp "$root/LICENSE" "$root/NOTICE" "$tmp/"
 echo fixture > "$tmp/fixture-1/data"
 tar -czf "$tmp/vendor/archives/fixture.tar.gz" -C "$tmp" fixture-1
 file="$tmp/vendor/archives/fixture.tar.gz"
@@ -38,6 +39,8 @@ test "$(readlink "$tmp/stage/usr/bin/bk")" = ../lib/bitkeeper/bk
 test -x "$tmp/stage/usr/bin/bk"
 test -f "$tmp/stage/usr/share/man/man1/bk.1"
 test ! -f "$tmp/stage/usr/share/man/man1/diff.1"
+cmp "$root/LICENSE" "$tmp/stage/usr/share/doc/bitkeeper/LICENSE"
+cmp "$root/NOTICE" "$tmp/stage/usr/share/doc/bitkeeper/NOTICE"
 test ! -e "$tmp/stage/usr/lib/bitkeeper/runtime"
 test -L "$tmp/stage/usr/lib/bitkeeper/gui"
 test "$(cat "$tmp/stage/usr/lib/bitkeeper/.bk-data-path")" = ../../share/bitkeeper
@@ -54,6 +57,12 @@ test ! -e "$tmp/direct/usr/lib/bitkeeper/gui"
 test ! -L "$tmp/direct/usr/lib/bitkeeper/gui"
 test -f "$tmp/direct/usr/share/bitkeeper/gui/lib/citool"
 test "$(cat "$tmp/direct/usr/lib/bitkeeper/.bk-data-path")" = ../../share/bitkeeper
+cmp "$root/LICENSE" "$tmp/direct/usr/share/doc/bitkeeper/LICENSE"
+cmp "$root/NOTICE" "$tmp/direct/usr/share/doc/bitkeeper/NOTICE"
+# Required notices must be present before creating an installation tree.
+rm "$tmp/NOTICE"
+if sh "$tmp/scripts/install.sh" "$tmp/image" "$tmp/no-notice" /usr/bin /usr/lib/bitkeeper /usr/share/bitkeeper /usr/share/man /usr/share/doc/bitkeeper; then exit 1; fi
+test ! -e "$tmp/no-notice"
 # Native Tcl filters must preserve bytes and match the legacy formats.
 tcl=${BUILD_TCLSH:-${TCLSH:-}}
 if [ -z "$tcl" ]; then

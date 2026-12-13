@@ -5,6 +5,11 @@ set -eu
 img=$1 dest=$2 bindir=$3 bkdir=$4 datadir=$5 mandir=$6 docdir=$7
 compat=${8:-yes}
 die() { echo "install: $*" >&2; exit 1; }
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+# Preserve the project license and attribution for non-package installs too.
+for notice in LICENSE NOTICE; do
+    [ -f "$root/$notice" ] || die "missing project notice: $notice"
+done
 case "$compat" in yes|no) ;; *) die "compatibility links must be yes or no";; esac
 case "$dest" in ''|/*) ;; *) die "DESTDIR must be absolute";; esac
 for path in "$bindir" "$bkdir" "$datadir" "$mandir" "$docdir"; do
@@ -80,6 +85,9 @@ mv -f "$tmp" "$descriptor"
 # BitKeeper-namespaced pages to avoid clashes with system commands.
 for page in "$img"/man/man1/bk*.1; do
     [ ! -f "$page" ] || install -m 0644 "$page" "$dest$mandir/man1/"
+done
+for notice in LICENSE NOTICE; do
+    install -m 0644 "$root/$notice" "$dest$docdir/"
 done
 for file in RELEASE-NOTES.md bk_refcard.pdf bk_refcard.ps; do
     [ ! -f "$img/$file" ] || install -m 0644 "$img/$file" "$dest$docdir/"
