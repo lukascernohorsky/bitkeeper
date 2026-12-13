@@ -39,16 +39,11 @@ built in [manpages](https://www.bitkeeper.org/man/). Try running
 
 ### System Requirements
 
-The BitKeeper source tree is highly portable and compiles on most platforms.
-This includes:
-
-* Linux (x86, PPC, Arm & MIPS)
-* FreeBSD
-* Windows
-* Solaris
-
-and used to include IRIX, AIX, HP-UX, etc.  Any Posix-like system is a
-pretty easy port.
+The source tree has historically supported Linux, FreeBSD, Windows, Solaris
+and other Unix systems. Current build CI covers Linux AMD64 and ARM64,
+FreeBSD 15.0 and 15.1, and Tcl/Tk 8.6 and 9.1 configurations. Other platforms
+and older legacy build targets are not validated by this CI matrix. See
+[the portability notes](doc/build-portability.md) for precise coverage.
 
 ### Getting Sources for Bitkeeper
 
@@ -59,14 +54,14 @@ or later. The build uses GNU groff 1.23 or later for the manual pages and GNU gp
 the command tables. On Debian, install these packages:
 
 ```sh
-sudo apt-get install build-essential pkg-config gperf groff bison flex tcl tk \
+sudo apt-get install build-essential pkg-config gperf groff ghostscript bison flex tcl tk \
     libpcre2-dev libtomcrypt-dev libtommath-dev liblz4-dev zlib1g-dev
 ```
 
-On Fedora, use `gcc make pkgconf-pkg-config gperf groff bison flex tcl tk
+On Fedora, use `gcc make pkgconf-pkg-config gperf groff ghostscript bison flex tcl tk
 pcre2-devel libtomcrypt-devel libtommath-devel lz4-devel zlib-devel`.
 
-On FreeBSD, use `gmake gperf groff bison flex pkgconf tcl86 tk86 pcre2
+On FreeBSD, use `gmake gperf groff ghostscript10 bison flex pkgconf tcl86 tk86 pcre2
 libtomcrypt libtommath liblz4`. Run `gmake` on BSD systems. The build,
 installer and tests use POSIX `sh`. On Unix, `BK_SHELL` can select an
 alternate POSIX-compatible runtime shell.
@@ -100,7 +95,8 @@ BK_BIN lookups, including when a staging tree is relocated. Public manual
 pages and reference documentation have independently configurable paths. The top-level install target does not
 invoke the historical `bk _install` or require an installed BitKeeper.
 
-Standalone or offline builds use explicit upstream archives:
+Standalone builds use explicit upstream archives. Fetch them while online,
+then configure, build and install offline:
 
 ```sh
 make fetch-deps
@@ -116,14 +112,43 @@ which providers were selected. `make test-build` tests archive verification
 and staging without requiring external downloads. `make dist-core` exports
 the committed source; `make dist-full` adds verified upstream archives.
 
-The new frontend supports native Unix builds. From a Git checkout,
-`./configure --builddir=/path/to/empty/build --with-deps=system` creates and
-configures a separate committed source snapshot; run GNU make there.
-Uncommitted edits are excluded. This does not modify the source checkout. Full VPATH
-builds, broad cross-platform cross-compilation, native runtime lookup without compatibility links and Windows
-packaging still require follow-up work. Reconfigure after changing toolchain
-flags or dependency modes, and use `make clean` before rebuilding if changing
-the toolchain. The legacy `make -C src` build remains available.
+### Independent object builds
+
+Use the object-directory frontend to build directly from original Git or
+release sources without writing generated files into the source directory:
+
+```sh
+./configure --objectdir=/tmp/bk-objects --with-deps=system
+make -C /tmp/bk-objects -j4
+make -C /tmp/bk-objects install DESTDIR=/tmp/bk-stage
+```
+
+The object directory must be empty and outside the source tree, with an
+existing parent directory. System and bundled dependencies are supported;
+fetch private archives before making the source tree read-only. Independent
+builds have separate dependency work trees. Use `gmake` on BSD.
+
+Alternatively, `--builddir=/path/to/empty/build` creates and configures a
+separate committed source snapshot from Git; uncommitted edits are excluded.
+Unlike `--objectdir`, this copies the source files. Use fresh build directories
+when changing toolchains or dependency modes. The legacy `make -C src` build
+remains available. `--disable-compat-links` is an opt-in relocatable runtime
+layout; legacy third-party scripts and installer targets are not fully audited.
+
+### Cross compilation and packaging
+
+The validated cross-build workflows use native Tcl generators and compile
+target binaries without executing them during the build. Linux AMD64 to ARM64
+supports system and private C libraries and private Tcl/Tk. Linux to FreeBSD
+15.0 AMD64 uses Clang/LLD, an explicit FreeBSD sysroot, private C libraries and
+system target Tcl/Tk. The FreeBSD artifact is smoke-tested on 15.0 (CLI) and
+15.1 (GUI); other target combinations are not implied. See
+[the portability notes](doc/build-portability.md) for configuration examples.
+
+Run `make package-deb` on Debian or `gmake package-pkg` on FreeBSD to produce
+unsigned local binary packages from a clean committed source archive. See
+[packaging/README.md](packaging/README.md) for prerequisites and release
+metadata limitations. These are not official distribution packages.
 
 Building on Windows requires msys and is more involved. See the thread
 on the
@@ -132,10 +157,18 @@ about Windows builds.
 
 ## Testing BitKeeper
 
-An extensive regression suite is found in `src/t` and can be run using
-the doit script in that directory. Run it from a non-root account and
-give the test machine a resolvable, fully qualified hostname. The test
-harness can run in parallel using multiple cores:
+An extensive regression suite is found in `src/t`. Run it from a non-root
+account on a machine with a resolvable, fully qualified hostname and the
+necessary local SSH and networking test prerequisites. The configured
+frontend supports both in-tree and object-tree regression runs:
+
+```sh
+make test-regression REGRESSION_JOBS=2
+# Or, after configuring an independent object directory:
+make -C /tmp/bk-objects test-regression REGRESSION_JOBS=2
+```
+
+The historical harness can also be run directly:
 
 	cd src
 	make p
@@ -151,7 +184,3 @@ See our [community](https://www.bitkeeper.org/community.html) page for
 information on how to contact us with questions or contribute
 improvements.
 
-For experimental Linux GNU cross builds using system target libraries, see
-[the portability notes](doc/build-portability.md). The cross toolchain is
-independent of native Tcl code generators. Bundled cross builds are not
-supported yet.
