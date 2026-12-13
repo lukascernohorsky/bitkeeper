@@ -1,6 +1,6 @@
 # External source archives
 
-The lock file is pipe-separated: component, upstream release, archive basename,
+The `vendor/sources.lock` file is pipe-separated: component, upstream release, archive basename,
 SHA-256, HTTPS download URL. No archive or extracted source is tracked by Git.
 The source archive itself carries its upstream license and notices, which must
 be retained when redistributing it. LibTomMath: MIT; LibTomCrypt: public-domain
@@ -22,9 +22,12 @@ distfile hashes (LibTomMath and LibTomCrypt); Fossies and FreeBSD Ports
 (Tcl/Tk). These pinned upstream releases do not imply absence of security
 issues. System libraries with distribution security patches remain preferred.
 
-The source cache is separate from build output. In system mode no archive
-should be needed. The archive manager alone does not integrate a dependency
-into the BitKeeper compiler or runtime.
+The source cache is separate from build output. System mode requires no
+vendor archives. Configure integrates the selected providers into the
+compiler and runtime; use `make config-summary` to inspect the selection.
+For direct object builds, fetch archives before making the source read-only,
+or set `BK_VENDOR_ARCHIVES` to an absolute cache directory. Each object tree
+has its own extracted sources and dependency build output.
 
 Private C dependencies are built into versioned, mutually isolated directories
 under build/deps. This prevents a bundled header from shadowing a system
@@ -47,6 +50,10 @@ not just the installed public headers. This tree is never packaged.
 For Linux cross builds, configure with the target triplet before running
 `make build-deps`. With no COMPONENTS it builds only the five C libraries
 in cross mode. Native Tcl/Tk is not mixed into a target private runtime.
+Explicitly select `--with-tcl=bundled --with-tk=bundled` for the private
+Linux target runtime, or use system target interpreters. Linux-to-FreeBSD
+cross builds use private C libraries and system target Tcl/Tk; private
+FreeBSD interpreters are not validated. See [the portability notes](../doc/build-portability.md).
 The `.toolchain` stamp records compiler identity, flags and triplets, so
 reconfiguration rebuilds private libraries rather than silently reusing
 archives for a different target.
