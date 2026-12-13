@@ -1592,7 +1592,10 @@ cat pull.out | perl -ne '
     # Preserve the header and all trigger output; discard only a transient
     # takepatch percentage, not the final summary or trigger assertions.
     next if /^\r? *\[takepatch\] +[0-9]+% *\r?\n?$/;
-    s/\r? *\[takepatch\] +[0-9]+% *\r?(?=>> Trigger)//g;
+    if (s/\r? *\[takepatch\] +[0-9]+% *(?:\| *)?\r?(?=>> Trigger)//g) {
+        # The progress bar pads the shared terminal line to its width.
+        s/ +(?=\r?\n?$)//;
+    }
     s/.*\r//; s/\.regression /reg/;s/[^ ]*\/sandbox\///; print;
     ' > GOT
 cat <<EOF > WANT
