@@ -6,35 +6,36 @@ is not modified by compilation, but the copy is still built in place.
 The package builder sets GIT_CEILING_DIRECTORIES so version and repository
 detection cannot accidentally discover the parent checkout.
 
-## Remaining work for true out-of-tree builds
+## Current validation and support boundaries
 
-- Introduce distinct source, object and generated-data roots. GNU make
-  VPATH alone is insufficient: src/Makefile and sub-makes generate files
-  directly beside source files, including Tcl-generated headers, command
-  tables, documentation and GUI scripts.
-- Make source paths explicit in src/, src/libc/, src/gui/, doc/ and man/.
-  Make the regression harness consume the built binary and source tests
-  from separate paths. Preserve read-only source operation.
-- Keep generated conf.mk and object dependencies in the object tree.
-  Test two independent configurations simultaneously from a read-only
-  source tree.
+The following five workflows passed on c31c009ebfef5b488dd232c6d4f4152d5ef24d0c (22 jobs):
 
-## Remaining work for cross-compilation
+- [Build and package](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49086167710):
+  Debian AMD64/ARM64 native builds, auto/system/bundled dependency modes,
+  CLI and GUI, direct object builds with private dependencies, native
+  FreeBSD 15.0 CLI builds, and FreeBSD packages with Tcl/Tk 8.6 and 9.1.
+- [Reproducible native build](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49086167836):
+  independent native builds, read-only source object builds, relocation
+  without compatibility links, and byte-identical local Debian and FreeBSD
+  packages with matching toolchains.
+- [Linux cross compilation](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49086167719):
+  AMD64 build host to ARM64 Linux with system libraries, private C
+  libraries and private Tcl/Tk, followed by separate QEMU execution.
+- [Linux to FreeBSD cross compilation](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49086167702):
+  AMD64 FreeBSD 15.0 sysroot, private C libraries and system Tcl/Tk;
+  CLI smoke test on 15.0, GUI smoke test on 15.1, and repository operations
+  (setup, new, commit, changes, get) on both releases.
+- [Full legacy regressions](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49086167765):
+  both Debian in-tree and read-only-source object-tree CLI suites.
 
-- Distinguish build machine tools (BUILD_CC, BUILD_CFLAGS, native Tcl)
-  from target CC, AR, RANLIB, target libraries and target Tcl/Tk.
-- src/Makefile runs utils/bk_version, substvars, and the newly linked bk
-  during generation; src/version.sh invokes bk repotype, changes and
-  gethost; GUI and help generation also depend on a working bk. Replace
-  executable target probes with metadata or native helper executables.
-- Replace host uname checks in mkconf.sh and host.mk with explicit target
-  platform feature probes; use target pkg-config sysroot and preserve
-  build-host tool selection. Do not execute target binaries during build.
-- Define --build/--host only once both toolchains are supported. Verify
-  x86_64 -> aarch64 Linux cross builds and run target smoke tests separately.
-
-Do not advertise cross compilation or VPATH support before these tests pass.
-Native ARM64 CI does not constitute cross-compilation testing.
+These are results for the tested snapshot, not a guarantee for future
+commits or every platform. The configure --objectdir interface separates
+source and generated objects; --builddir instead copies committed sources.
+Legacy developer and self-extracting installer targets, Windows object builds,
+other Unix targets, and cross-OS/toolchain combinations outside the CI matrix
+are not covered by this validation. FreeBSD 15.0 GUI execution is not covered:
+its Xvfb package dependencies were incompatible with the VM's base system.
+The same cross-built executable passes the GUI smoke test on FreeBSD 15.1.
 
 ## Implemented native generator separation
 
@@ -43,9 +44,8 @@ is used by the native platform identifier helper. `make native-tools` builds
 the command table, keyword table, version, help and GUI scripts on Git or
 plain source trees without linking or executing the target bk. Native Tcl
 filters replace bk base64 and bk undos during generation. The original
-BitKeeper-checkout path is retained. The complete build is still native-only;
-target platform configuration, compiler/sysroot selection and remaining
-legacy installer tools require further work.
+BitKeeper-checkout path is retained. The configured Linux and FreeBSD cross
+builds use the separated generators; legacy installer tools are not covered.
 
 ## Independent native builds
 
@@ -57,9 +57,9 @@ are not shared. Uncommitted edits are intentionally excluded. Release archives
 can instead be extracted independently into multiple directories. Snapshot
 revision and timestamp are preserved without a Git repository.
 
-This is source-copy isolation, not a VPATH build. Cross-compilation is still
-unsupported. Build directories containing arbitrary uncommitted changes or
-previous outputs are deliberately not overwritten.
+This is source-copy isolation, not an object-directory build. Use --objectdir
+for direct builds from the original source paths. Build directories containing
+arbitrary uncommitted changes or previous outputs are deliberately not overwritten.
 
 ## Initial Linux cross-build interface
 
@@ -71,8 +71,9 @@ is cleared. An optional `--with-sysroot` sets compiler/linker and pkg-config
 sysroot flags. `BUILD_TCLSH` is native; `TARGET_TCLSH` and `TARGET_WISH` name
 commands expected on the target and are never executed by configure.
 Target Tcl/Tk packages are the responsibility of the distributor.
-This does not yet support cross-building bundled libraries, arbitrary Unix
-platform pairs or legacy self-extracting installers. Cross CI checks target
+Private C libraries and private Linux Tcl/Tk are also supported as described
+below. Arbitrary Unix platform pairs and legacy self-extracting installers
+are not covered. Cross CI checks target
 ELF architecture and executes simple commands via QEMU separately.
 
 ## Regression comparison
@@ -96,8 +97,9 @@ CI compares two archives byte for byte. With SOURCE_DATE_EPOCH, generated
 bkver.c uses the supplied epoch and a stable build directory; the version
 file uses a fixed build identity. The reproducibility workflow additionally
 passes compiler file-prefix-map flags and compares two native binary builds
-from different directories. This is not a guarantee of byte-identical
-packages, generated PDF documentation or builds with different toolchains.
+from different directories. Separate package jobs also compare complete Debian and FreeBSD packages
+byte for byte. This does not guarantee reproducibility with different
+toolchains or dependency sets.
 
 ## Private C libraries in Linux cross builds
 
@@ -106,8 +108,8 @@ verified upstream archives. Use --with-deps=bundled --with-tcl=system
 --with-tk=system. PCRE2 receives explicit build/host triplets; the other
 libraries receive target CC, AR and RANLIB. A toolchain stamp prevents
 reusing incompatible private archives. Clean BitKeeper objects when changing
-compilers or flags, or use independent build directories. Target Tcl/Tk
-cross compilation remains unsupported. CI verifies all five archives and
+compilers or flags, or use independent build directories. For private target Tcl/Tk on Linux, see the cross runtime section below.
+CI verifies all five archives and
 checks that the final ELF does not dynamically depend on those libraries.
 
 ## Native runtime data lookup
@@ -151,8 +153,8 @@ The GUI Makefile resolves source prerequisites against GUI_SRCDIR and
 creates lib/ and images/ only in the working directory. CI uses two separate
 output directories with a read-only source tree and compares their output
 with the native full build. Legacy developer-only tags and test targets
-still assume an in-tree build. This is component-level out-of-tree support,
-not full VPATH support for BitKeeper's C and documentation build.
+still assume an in-tree build. This component interface remains available independently of the complete
+--objectdir frontend described below.
 
 ## Independent documentation generation
 
@@ -163,8 +165,8 @@ with GNU make -f. The help builder accepts an absolute BK_VERSION_FILE
 from the configured build and creates its own bkver-macro; no target bk
 or source-tree write is needed. Native in-tree builds retain the original
 output locations. CI compares the reference PostScript, compiled help and
-nested HTML against the in-tree build. PDF generation is exercised, but
-individual PDF bytes are not asserted separately in this component test.
+nested HTML against the in-tree build. The current reproducibility workflow also compares the reference PDF
+byte for byte.
 The legacy manball/man2html targets still need a separate migration.
 
 ## Separate internal C library objects
@@ -185,8 +187,7 @@ make -C /tmp/bk-libc -f /path/to/bitkeeper/src/libc/Makefile \
 
 CI builds two independent libc.a and mtst outputs using a read-only source
 tree, compares archive members and exported symbols with the in-tree build,
-compares generated headers, and exercises mtst. This does not yet separate
-the main bk executable's object files from its source directory.
+compares generated headers, and exercises mtst. The main executable object build described below uses the same separation.
 
 ## Separate main executable objects (experimental)
 
@@ -203,9 +204,9 @@ make -C /tmp/bk-objects -f /path/to/bitkeeper/src/Makefile.objects \
     BK_OBJECT_CONFIG=/path/to/configured/src/conf.mk all
 ```
 
-This target does not create an install image, build GUI assets or run the
-source-tree regression harness. Those operations and direct out-of-tree
-configuration are the next integration steps. Use a fresh Git or release
+This low-level target does not itself create an install image, build GUI
+assets or run the regression harness. The integrated --objectdir frontend
+below provides these operations. Use a fresh Git or release
 source tree, not a legacy BitKeeper repository. CI checks the executable,
 command tables and help against the ordinary configured build and checks
 that no source objects are created.
@@ -233,7 +234,7 @@ original source via BK_TEST_SOURCE. No source C files are copied or
 symlinked into the object directory. The test binary uses the generated
 image for runtime data and the ordinary test harness. The CI matrix runs
 the same full legacy suite for both layouts. The object variant marks the
-original checkout read-only. This extension is under CI validation.
+original checkout read-only. Both CLI regression layouts passed in the validation snapshot above.
 
 ## Private dependencies in direct object builds
 
@@ -256,8 +257,8 @@ make -C /tmp/bk-private -j4
 make -C /tmp/bk-private install DESTDIR=/tmp/bk-stage
 ```
 
-This interface is under CI validation; the existing --builddir snapshot
-interface remains supported.
+The private object-build job passed in the validation snapshot above.
+The existing --builddir snapshot interface remains supported.
 
 ## Experimental Linux-to-FreeBSD cross toolchain
 
@@ -269,9 +270,10 @@ no target program is executed during configuration. The Linux-to-FreeBSD
 workflow downloads base.txz with the SHA-256 pinned from the official
 FreeBSD ports release manifest, stages an independent object build,
 verifies the ELF ABI and transfers it to a FreeBSD VM for execution.
-This initial cross implementation is experimental until both CI jobs pass.
-Private FreeBSD Tcl/Tk, other FreeBSD releases and architectures, and
-additional cross-OS pairs are not covered by this workflow.
+The build and both execution jobs passed in the validation snapshot above.
+The artifact targets FreeBSD 15.0 and was executed on 15.0 (CLI) and 15.1
+(GUI). Private FreeBSD Tcl/Tk, other target sysroots and architectures, and
+additional cross-OS pairs remain outside this workflow.
 
 ```sh
 make fetch-deps COMPONENTS="libtommath libtomcrypt pcre2 lz4 zlib"
