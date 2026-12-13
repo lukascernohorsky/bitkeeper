@@ -74,6 +74,14 @@ jobs:
     needs: cross
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - release: "15.0"
+            smoke: cli
+          - release: "15.1"
+            smoke: gui
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
@@ -82,25 +90,35 @@ jobs:
           path: cross-artifacts
       - uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b
         with:
-          release: "15.0"
+          release: "${{ matrix.release }}"
           copyback: false
           prepare: |
-            pkg install -y tcl86 tk86 xorg-vfbserver xauth
+            if [ "${{ matrix.smoke }}" = gui ]; then
+              mkdir -p /usr/local/etc/pkg/repos
+              printf '%s\n' 'FreeBSD-ports: { url: "pkg+https://pkg.FreeBSD.org/${ABI}/latest" }' > /usr/local/etc/pkg/repos/FreeBSD-ports.conf
+              pkg update -f
+              pkg install -y tcl86 tk86 xorg-vfbserver xauth
+            else
+              pkg install -y tcl86
+            fi
           run: |
             set -eu
             pw useradd bkci -m -s /bin/sh
             mkdir -p cross-stage
             tar -xzf cross-artifacts/freebsd-cross-stage.tar.gz -C cross-stage
             chown -R bkci:bkci cross-stage
-            Xvfb :99 -screen 0 1024x768x24 &
-            xpid=$!
-            trap 'kill "$xpid" 2>/dev/null || :' 0
-            sleep 2
+            if [ "${{ matrix.smoke }}" = gui ]; then
+              Xvfb :99 -screen 0 1024x768x24 &
+              xpid=$!
+              trap 'kill "$xpid" 2>/dev/null || :' 0
+              sleep 2
+              kill -0 "$xpid"
+            fi
             su -m bkci -c '
               set -eu
               export DISPLAY=:99 BK_NONET=YES
               bk="$PWD/cross-stage/usr/local/bin/bk"
-              sh scripts/smoke-installed.sh "$bk" gui
+              sh scripts/smoke-installed.sh "$bk" "${{ matrix.smoke }}"
               "$bk" version | grep "for x86_64-freebsd15_0"
               work=$(mktemp -d)
               cd "$work"
