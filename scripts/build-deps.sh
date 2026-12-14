@@ -157,7 +157,7 @@ EOF
     # README and headers alone are not substitutes for the license.
     case "$name" in
         libtommath|libtomcrypt|zlib) required=LICENSE;;
-        pcre2) required=LICENCE;;
+        pcre2) required=LICENCE.md;;
         lz4) required="LICENSE lib/LICENSE";;
         tcl|tk) required=license.terms;;
     esac
@@ -169,7 +169,7 @@ EOF
     done
     rm -rf "$output/licenses/$name"
     mkdir -p "$output/licenses/$name"
-    for notice in LICENSE LICENSE.md LICENSE.txt LICENCE COPYING README license.terms lib/LICENSE zlib.h; do
+    for notice in LICENSE LICENSE.md LICENSE.txt LICENCE LICENCE.md COPYING README license.terms lib/LICENSE zlib.h; do
         if [ -f "$src/$notice" ]; then
             cp "$src/$notice" "$output/licenses/$name/$(printf '%s' "$notice" | tr / _)"
         fi
