@@ -28,4 +28,13 @@ LZ4 binary redistribution requires the library copyright and license notice. Tcl
 
 Baseline CI at f3e8c6bb9060a6ad09b8dbb429348c07bfab3943: [build/package](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49112815833), [reproducibility](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49112815863), [Linux cross](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49112815812), [FreeBSD cross](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49112815773), [legacy regressions](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49112815786): all successful. These results do not certify licensing compliance.
 
-Next: inspect archive extraction and installation notice handling, then verify PCRE2 from its release archive. This inventory is not a complete DEP-5 or a release approval.
+## Private dependency notice collection review
+
+Reviewed scripts/build-deps.sh at 1bf6a74561d7e1d3084842143895001eaffac1b9, lines 155–169. It copies existing LICENSE, LICENSE.md, LICENSE.txt, LICENCE, COPYING, README, license.terms, lib/LICENSE and zlib.h into the component-specific licenses directory (slash replaced with underscore). This covers the six identified primary upstream notice paths, including LZ4's distinct library notice. However, the loop silently skips missing files and writes the completion/toolchain stamps without requiring any license file. A successful build therefore does not prove that the required notices exist. The list also does not establish coverage of nested third-party notices. scripts/install.sh lines 9–12 and 89–91 separately require and install project LICENSE and NOTICE; this is not evidence of private notice completeness. scripts/package-deb.sh lines 34–40 now preserves existing Debian copyright metadata and rejects empty metadata, but still generates provisional text if none exists.
+
+- [x] Audit private dependency notice collection and identify missing mandatory-notice validation.
+- [ ] Require nonempty version-appropriate primary notices before dependency completion; test missing notices and verify propagation through both image layouts. Do not treat README alone as proof of license coverage.
+
+CI at 1bf6a74561d7e1d3084842143895001eaffac1b9: [build/package](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49194549940), [reproducibility](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49194549853), [Linux cross](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49194549909), [FreeBSD cross](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49194549912), [legacy regressions](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49194549885): all successful.
+
+Next: implement mandatory primary notice validation for the six verified components, and establish PCRE2's actual release notice path before extending that check to PCRE2. This inventory is not a complete DEP-5 or a release approval.
