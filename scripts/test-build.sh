@@ -59,6 +59,15 @@ test -f "$tmp/direct/usr/share/bitkeeper/gui/lib/citool"
 test "$(cat "$tmp/direct/usr/lib/bitkeeper/.bk-data-path")" = ../../share/bitkeeper
 cmp "$root/LICENSE" "$tmp/direct/usr/share/doc/bitkeeper/LICENSE"
 cmp "$root/NOTICE" "$tmp/direct/usr/share/doc/bitkeeper/NOTICE"
+# Private dependency notices must survive both installation layouts.
+mkdir -p "$tmp/image/runtime/licenses/tcl" "$tmp/image/licenses/libtommath"
+printf '%s\n' 'fixture Tcl notice' > "$tmp/image/runtime/licenses/tcl/license.terms"
+printf '%s\n' 'fixture library notice' > "$tmp/image/licenses/libtommath/LICENSE"
+for layout in yes no; do
+    sh "$tmp/scripts/install.sh" "$tmp/image" "$tmp/private-$layout" /usr/bin /usr/lib/bitkeeper /usr/share/bitkeeper /usr/share/man /usr/share/doc/bitkeeper "$layout"
+    cmp "$tmp/image/runtime/licenses/tcl/license.terms" "$tmp/private-$layout/usr/lib/bitkeeper/runtime/licenses/tcl/license.terms"
+    cmp "$tmp/image/licenses/libtommath/LICENSE" "$tmp/private-$layout/usr/lib/bitkeeper/licenses/libtommath/LICENSE"
+done
 # Required notices must be present before creating an installation tree.
 rm "$tmp/NOTICE"
 if sh "$tmp/scripts/install.sh" "$tmp/image" "$tmp/no-notice" /usr/bin /usr/lib/bitkeeper /usr/share/bitkeeper /usr/share/man /usr/share/doc/bitkeeper; then exit 1; fi
