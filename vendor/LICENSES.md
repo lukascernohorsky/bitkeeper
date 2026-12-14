@@ -69,3 +69,23 @@ Recursive upstream trees at the seven pinned refs were inspected for named licen
 - Tk: unix/bidi/LICENSE_SHEENBIDI (Apache-2.0).
 
 The build now requires these named notices in the extracted archives and compares each copied notice byte-for-byte before writing completion stamps. Archive differences must be investigated, not silently ignored. This is not a file-header audit or proof of corresponding source for MSYS. DEP-5 and MSYS remain open. Previous SLJIT validation: [build/package](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49303696150) at 7d4721303bc32a4c419611ac169f88da0dfcaf14, successful.
+
+## Verified archive checks and revised Windows scope
+
+At 1b2ccb3c94299029b01aec6c6f5fd016cd2b71c4, all five workflows passed: [build/package](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49309646778), [reproducibility](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49309646696), [Linux cross](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49309646899), [FreeBSD cross](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49309646641), [legacy regressions](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49309646703). The mandatory 24 named notice paths are validated in bundled builds; this is not a full file-level copyright audit.
+
+Tracked source evidence: src/gnu/diffutils/diff.c grants GPL-2.0-or-later (FSF); src/gnu/patch/patch.c grants GPL-2.0-or-later (Larry Wall and FSF); src/win32/pub/winctl/LICENSE grants GPL-2.0-or-later (David J. Biesack, 1999). Both GNU directories retain COPYING. These findings do not establish every file's terms. Complete remaining non-MSYS source inventory and DEP-5 before release approval.
+
+Historical MSYS is now a removal target, not a cleared license inventory. src/win32/Makefile explicitly copies MSYS into ../gnu and the installed BINDIR/gnu, and invokes legacy bk here/get population for MSYS and WIN32_DLL. The tree also contains bkscc.dll, BkShellX.dll and BkShellX64.dll outside MSYS; audit these separately. No binary removal until replacements are verified.
+
+- [ ] W01: trace MSYS build, test and runtime consumers, including scripts and Windows installer.
+- [ ] W02: measure direct/transitive dependency inventory; eliminate unused components and duplication without changing repository compatibility.
+- [ ] W03: replace required internal shell operations with portable Tcl/C; preserve GNU make and Unix POSIX shell support.
+- [ ] W04: modernize Win32 platform layer and remove legacy remote population dependencies.
+- [ ] W05: native AMD64 build using standalone LLVM-MinGW or GCC/MinGW-w64, without mandatory MSYS2; Tcl >=8.6 including 9.x, Tk GUI only.
+- [ ] W06: Linux-to-Windows cross build.
+- [ ] W07: clean Windows CMD/PowerShell CLI and GUI regression tests, inspect imported DLLs; no mandatory MSYS/Cygwin/WSL runtime.
+- [ ] W08: remove historical binaries after verified replacements; audit other tracked Windows DLLs.
+- [ ] W09: native installer, then ARM64 support and final cross-platform validation.
+
+Next: finish non-MSYS file-level license inventory and DEP-5; do not spend time reconstructing MSYS source if removal is feasible. Preserve all existing acceptance requirements. No new mandatory Python, Perl, Bash, CMake or Ninja for BitKeeper's own build; document upstream exceptions.
