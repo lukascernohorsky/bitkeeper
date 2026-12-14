@@ -57,3 +57,15 @@ At f26dbc160eca17abd63727e45bf33e59166413c1, scripts/test-dependency-licenses.sh
 CI: [build/package](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49293706637), [reproducibility](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49293706567), [Linux cross](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49293706541), [FreeBSD cross](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49293706573), [legacy](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49293706601): all successful.
 
 Next: inspect actual archive nested notices (PCRE2 SLJIT first), then verify packaged notice contents and complete DEP-5. The direct upstream PCRE2 tag lookup of deps/sljit/LICENSE previously returned 404; use the pinned release archive or resolve its submodule revision instead.
+
+## Combined nested notice audit
+
+Recursive upstream trees at the seven pinned refs were inspected for named license/copying/notice files. Additional notices read at those refs:
+
+- PCRE2: [SLJIT BSD-2-Clause](https://github.com/zherczeg/sljit/blob/de0259c7aaf36aa40cba8014f3fad3edde9307f9/LICENSE), pinned by the PCRE2 gitlink; cmake/COPYING-CMAKE-SCRIPTS (BSD-3-Clause terms).
+- LZ4: contrib/djgpp/LICENSE (BSD-2-Clause); examples/COPYING, programs/COPYING, tests/data/COPYING (GPL-2.0-or-later).
+- zlib: contrib/dotzlib/LICENSE_1_0.txt (BSL-1.0), contrib/minizip/LICENSE.Info-Zip (Info-ZIP).
+- Tcl: compat/zlib/LICENSE (Zlib), compat/zlib/contrib/dotzlib/LICENSE_1_0.txt (BSL-1.0), compat/zlib/contrib/minizip/LICENSE.Info-Zip (Info-ZIP), libtommath/LICENSE (Unlicense), tests/unicodeTestVectors/license.txt (Unicode-3.0), tests/zipfiles/LICENSE-libzip (BSD-3-Clause), utf8proc/LICENSE.md (MIT and Unicode data terms).
+- Tk: unix/bidi/LICENSE_SHEENBIDI (Apache-2.0).
+
+The build now requires these named notices in the extracted archives and compares each copied notice byte-for-byte before writing completion stamps. Archive differences must be investigated, not silently ignored. This is not a file-header audit or proof of corresponding source for MSYS. DEP-5 and MSYS remain open. Previous SLJIT validation: [build/package](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49303696150) at 7d4721303bc32a4c419611ac169f88da0dfcaf14, successful.

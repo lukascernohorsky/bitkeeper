@@ -156,10 +156,12 @@ EOF
     # Require the primary upstream notices before publishing completion markers.
     # README and headers alone are not substitutes for the license.
     case "$name" in
-        libtommath|libtomcrypt|zlib) required=LICENSE;;
-        pcre2) required="LICENCE.md deps/sljit/LICENSE";;
-        lz4) required="LICENSE lib/LICENSE";;
-        tcl|tk) required=license.terms;;
+        libtommath|libtomcrypt) required=LICENSE;;
+        zlib) required="LICENSE contrib/dotzlib/LICENSE_1_0.txt contrib/minizip/LICENSE.Info-Zip";;
+        pcre2) required="LICENCE.md deps/sljit/LICENSE cmake/COPYING-CMAKE-SCRIPTS";;
+        lz4) required="LICENSE lib/LICENSE contrib/djgpp/LICENSE examples/COPYING programs/COPYING tests/data/COPYING";;
+        tcl) required="license.terms compat/zlib/LICENSE compat/zlib/contrib/dotzlib/LICENSE_1_0.txt compat/zlib/contrib/minizip/LICENSE.Info-Zip libtommath/LICENSE tests/unicodeTestVectors/license.txt tests/zipfiles/LICENSE-libzip utf8proc/LICENSE.md";;
+        tk) required="license.terms unix/bidi/LICENSE_SHEENBIDI";;
     esac
     for notice in $required; do
         if [ ! -f "$src/$notice" ] || [ ! -s "$src/$notice" ]; then
@@ -169,9 +171,11 @@ EOF
     done
     rm -rf "$output/licenses/$name"
     mkdir -p "$output/licenses/$name"
-    for notice in LICENSE LICENSE.md LICENSE.txt LICENCE LICENCE.md COPYING README license.terms lib/LICENSE deps/sljit/LICENSE zlib.h; do
+    for notice in $required LICENSE LICENSE.md LICENSE.txt LICENCE LICENCE.md COPYING README license.terms zlib.h; do
         if [ -f "$src/$notice" ]; then
-            cp "$src/$notice" "$output/licenses/$name/$(printf '%s' "$notice" | tr / _)"
+            target="$output/licenses/$name/$(printf '%s' "$notice" | tr / _)"
+            cp "$src/$notice" "$target"
+            cmp "$src/$notice" "$target"
         fi
     done
     case "$name" in
