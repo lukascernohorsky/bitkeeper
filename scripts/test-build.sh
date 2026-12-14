@@ -11,6 +11,10 @@ trap 'exit 1' HUP INT TERM
 mkdir -p "$tmp/scripts" "$tmp/vendor/archives" "$tmp/fixture-1"
 cp "$root/scripts/vendor.sh" "$root/scripts/install.sh" "$tmp/scripts/"
 cp "$root/LICENSE" "$root/NOTICE" "$tmp/"
+for component in diffutils patch; do
+    mkdir -p "$tmp/src/gnu/$component"
+    cp "$root/src/gnu/$component/COPYING" "$tmp/src/gnu/$component/"
+done
 echo fixture > "$tmp/fixture-1/data"
 tar -czf "$tmp/vendor/archives/fixture.tar.gz" -C "$tmp" fixture-1
 file="$tmp/vendor/archives/fixture.tar.gz"
@@ -67,6 +71,23 @@ for layout in yes no; do
     sh "$tmp/scripts/install.sh" "$tmp/image" "$tmp/private-$layout" /usr/bin /usr/lib/bitkeeper /usr/share/bitkeeper /usr/share/man /usr/share/doc/bitkeeper "$layout"
     cmp "$tmp/image/runtime/licenses/tcl/license.terms" "$tmp/private-$layout/usr/lib/bitkeeper/runtime/licenses/tcl/license.terms"
     cmp "$tmp/image/licenses/libtommath/LICENSE" "$tmp/private-$layout/usr/lib/bitkeeper/licenses/libtommath/LICENSE"
+done
+# Verify tracked GNU notices in both installation layouts.
+for layout in stage direct; do
+    for component in diffutils patch; do
+        cmp "$root/src/gnu/$component/COPYING" "$tmp/$layout/usr/share/doc/bitkeeper/licenses/$component/COPYING"
+    done
+done
+# Missing or empty GNU notices must fail before installation.
+for component in diffutils patch; do
+    notice="$tmp/src/gnu/$component/COPYING"
+    rm "$notice"
+    if sh "$tmp/scripts/install.sh" "$tmp/image" "$tmp/no-gnu" /usr/bin /usr/lib/bitkeeper /usr/share/bitkeeper /usr/share/man /usr/share/doc/bitkeeper; then exit 1; fi
+    test ! -e "$tmp/no-gnu"
+    touch "$notice"
+    if sh "$tmp/scripts/install.sh" "$tmp/image" "$tmp/no-gnu" /usr/bin /usr/lib/bitkeeper /usr/share/bitkeeper /usr/share/man /usr/share/doc/bitkeeper; then exit 1; fi
+    test ! -e "$tmp/no-gnu"
+    cp "$root/src/gnu/$component/COPYING" "$notice"
 done
 # Required notices must be present before creating an installation tree.
 rm "$tmp/NOTICE"

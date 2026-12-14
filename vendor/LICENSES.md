@@ -89,3 +89,7 @@ Historical MSYS is now a removal target, not a cleared license inventory. src/wi
 - [ ] W09: native installer, then ARM64 support and final cross-platform validation.
 
 Next: finish non-MSYS file-level license inventory and DEP-5; do not spend time reconstructing MSYS source if removal is feasible. Preserve all existing acceptance requirements. No new mandatory Python, Perl, Bash, CMake or Ninja for BitKeeper's own build; document upstream exceptions.
+
+## Tracked GNU notice installation
+
+Install scripts now require nonempty tracked GNU diffutils and patch COPYING files before staging, and preserve them separately under the documentation directory. Offline tests compare both installation layouts byte-for-byte and reject missing/empty GNU notices before staging. CI pending; this is notice preservation, not complete DEP-5 or file-level clearance.

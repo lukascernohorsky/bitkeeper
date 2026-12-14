@@ -7,8 +7,8 @@ compat=${8:-yes}
 die() { echo "install: $*" >&2; exit 1; }
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 # Preserve the project license and attribution for non-package installs too.
-for notice in LICENSE NOTICE; do
-    [ -f "$root/$notice" ] || die "missing project notice: $notice"
+for notice in LICENSE NOTICE src/gnu/diffutils/COPYING src/gnu/patch/COPYING; do
+    [ -f "$root/$notice" ] && [ -s "$root/$notice" ] || die "missing or empty project notice: $notice"
 done
 case "$compat" in yes|no) ;; *) die "compatibility links must be yes or no";; esac
 case "$dest" in ''|/*) ;; *) die "DESTDIR must be absolute";; esac
@@ -88,6 +88,10 @@ for page in "$img"/man/man1/bk*.1; do
 done
 for notice in LICENSE NOTICE; do
     install -m 0644 "$root/$notice" "$dest$docdir/"
+done
+mkdir -p "$dest$docdir/licenses/diffutils" "$dest$docdir/licenses/patch"
+for component in diffutils patch; do
+    install -m 0644 "$root/src/gnu/$component/COPYING" "$dest$docdir/licenses/$component/COPYING"
 done
 for file in RELEASE-NOTES.md bk_refcard.pdf bk_refcard.ps; do
     [ ! -f "$img/$file" ] || install -m 0644 "$img/$file" "$dest$docdir/"
