@@ -29,10 +29,15 @@ date=$(date -Ru -d "@$SOURCE_DATE_EPOCH")
 printf 'bitkeeper (%s) UNRELEASED; urgency=medium\n\n  * Local snapshot %s.\n\n -- %s  %s\n' "$version" "$rev" "$maintainer" "$date" > "$tree/debian/changelog"
 awk -v m="$maintainer" '/^Maintainer:/ {$0="Maintainer: " m} {print}' "$tree/debian/control" > "$tree/debian/control.new"
 mv "$tree/debian/control.new" "$tree/debian/control"
-{
-    printf '%s\n\n' 'Local development package. Upstream license and attribution follow; this is not a reviewed Debian copyright inventory.'
-    cat "$tree/LICENSE" "$tree/NOTICE"
-} > "$tree/debian/copyright"
+# Preserve reviewed packaging metadata when present. Until the inventory
+# is complete, retain the explicitly labelled local-build fallback.
+if [ ! -e "$tree/debian/copyright" ]; then
+    {
+        printf '%s\n\n' 'Local development package. Upstream license and attribution follow; this is not a reviewed Debian copyright inventory.'
+        cat "$tree/LICENSE" "$tree/NOTICE"
+    } > "$tree/debian/copyright"
+fi
+[ -s "$tree/debian/copyright" ] || { echo "Missing or empty Debian copyright metadata" >&2; exit 1; }
 (
     cd "$tree"
     export GIT_CEILING_DIRECTORIES="$work"
