@@ -13,7 +13,7 @@
 # limitations under the License.
 
 all: svcmgr msys populate
-	cd pub/winctl && unset MAKEFLAGS && make
+	$(MAKE) -C pub/winctl
 
 .PHONY: clean
 include ../host.mk
@@ -32,10 +32,10 @@ clobber: clean
 FORCE:
 
 svcmgr: FORCE
-	cd svcmgr && make
+	$(MAKE) -C svcmgr
 
 blat: FORCE
-	cd pub/blat && make
+	$(MAKE) -C pub/blat
 
 MSYSBIN = ../gnu
 msys: ./msysver.sh FORCE
@@ -74,6 +74,6 @@ install: all blat data/bk.ico
 	cp -f `bk gfiles dll/shellx/lib/Icons '*.ico'` $(BINDIR)/Icons
 	cp -f dll/shellx/lib/BkShellX.dll $(BINDIR)
 	cp -f dll/shellx/lib/BkShellX64.dll $(BINDIR)
-	cd pub/blat && make BINDIR=$(BINDIR) install
-	cd pub/winctl && make BINDIR=$(BINDIR) install
-	make MSYSBIN=$(BINDIR)/gnu msys	
+	$(MAKE) -C pub/blat BINDIR="$(BINDIR)" install
+	$(MAKE) -C pub/winctl BINDIR="$(BINDIR)" install
+	$(MAKE) MSYSBIN="$(BINDIR)/gnu" msys	

@@ -93,3 +93,9 @@ Next: finish non-MSYS file-level license inventory and DEP-5; do not spend time 
 ## Tracked GNU notice installation
 
 Install scripts now require nonempty tracked GNU diffutils and patch COPYING files before staging, and preserve them separately under the documentation directory. Offline tests compare both installation layouts byte-for-byte and reject missing/empty GNU notices before staging. CI pending; this is notice preservation, not complete DEP-5 or file-level clearance.
+
+## W01/W02 initial Windows build findings
+
+At a709691872f6ce81593ef8bc875b5f74a228d1b2, all five workflows passed, including [build/package](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49357987387) and [legacy regressions](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49357987518). These validate the GNU notice change, not Windows.
+
+Windows build entry src/win32/Makefile invokes svcmgr, MSYS staging, WIN32_DLL population, WinCtl and Blat. msysver.sh relies on a preinstalled bk, historical ChangeSet metadata, POSIX utilities and /r/build or /c/build cache; the install target stages MSYS again. Blat Makefile overrides CC with g++, links ws2_32 and uses cp/rm. WinCtl Makefile has inconsistent WinCtl/Winctl.exe targets. These are build blockers for a standalone native toolchain. The current change replaces six literal recursive make invocations with GNU MAKE, preserving flags and jobserver and quoting recursive installation arguments. No historical binaries removed. Windows execution remains unverified. Next: trace runtime shell callers and replace legacy population with a verified local staging path; review Blat/WinCtl necessity before porting them. Non-MSYS file-level license inventory and DEP-5 remain open.
