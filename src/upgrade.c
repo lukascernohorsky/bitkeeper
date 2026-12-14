@@ -442,12 +442,12 @@ upgrade_latestVersion(char *new_vers, char *new_utc)
 
 	*new_vers = *new_utc = 0;
 	concat_path(buf, getDotBk(), "latest-bkver");
-	if (time(0) - mtime(buf) > DAY) {
+	/* Do not launch an untracked network process in regression tests.
+	 * Explicit upgrade commands and reads of the cached version still work.
+	 */
+	if (!getenv("BK_REGRESSION") && (time(0) - mtime(buf) > DAY)) {
 		/* latest-bkver file is old, start update in background */
 		av = addLine(av, "bk");
-
-		/* avoid atexit() tests that can hang in regressions */
-		av = addLine(av, "-?BK_REGRESSION=");
 		av = addLine(av, "upgrade");
 		av = addLine(av, "--update-latest");
 		av = addLine(av, 0);
