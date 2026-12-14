@@ -153,6 +153,21 @@ EOF
         esac
     )
     case "$name" in tcl|tk) output="$runtime";; *) output="$prefix";; esac
+    # Require the primary upstream notices before publishing completion markers.
+    # README and headers alone are not substitutes for the license.
+    case "$name" in
+        libtommath|libtomcrypt|zlib) required=LICENSE;;
+        pcre2) required=LICENCE;;
+        lz4) required="LICENSE lib/LICENSE";;
+        tcl|tk) required=license.terms;;
+    esac
+    for notice in $required; do
+        if [ ! -f "$src/$notice" ] || [ ! -s "$src/$notice" ]; then
+            echo "$name $version: missing or empty required license: $notice" >&2
+            exit 1
+        fi
+    done
+    rm -rf "$output/licenses/$name"
     mkdir -p "$output/licenses/$name"
     for notice in LICENSE LICENSE.md LICENSE.txt LICENCE COPYING README license.terms lib/LICENSE zlib.h; do
         if [ -f "$src/$notice" ]; then
