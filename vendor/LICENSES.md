@@ -11,14 +11,15 @@ The following records primary license files read from version-specific upstream 
 | zlib | 1.4 | Zlib | [LICENSE](https://github.com/madler/zlib/blob/v1.4/LICENSE) |
 | tcl | 9.1.0 | TCL | [license.terms](https://github.com/tcltk/tcl/blob/core-9-1-0/license.terms) |
 | tk | 9.1.0 | TCL | [license.terms](https://github.com/tcltk/tk/blob/core-9-1-0/license.terms) |
-| pcre2 | 10.49 | Pending primary evidence | LICENCE and LICENSE at pcre2-10.49 returned HTTP 404; inspect pinned release archive |
+| pcre2 | 10.49 | BSD-3-Clause WITH PCRE2-exception; JIT BSD-2-Clause; testdata public domain | [LICENCE.md](https://github.com/PCRE2Project/pcre2/blob/pcre2-10.49/LICENCE.md) |
 
 LZ4 binary redistribution requires the library copyright and license notice. Tcl and Tk require retention of existing copyright notices and verbatim license terms; individual files may differ. zlib requires retention of its notice in source distributions and marking altered source versions. Preserve upstream notices rather than replacing them with this summary. The full source archives can contain components under different terms from the linked libraries.
 
 ## Closing audit checklist
 
-- [x] Identify six main upstream licenses at pinned version refs.
-- [ ] Verify PCRE2 10.49 license and JIT terms from the pinned archive.
+- [x] Identify all seven main upstream licenses at pinned version refs.
+- [x] Verify PCRE2 10.49 primary license and JIT terms at the pinned upstream tag.
+- [ ] Compare PCRE2 release archive notices, including deps/sljit/LICENSE, with upstream evidence.
 - [ ] Compare all seven SHA-256-verified release archives with upstream license evidence; inventory file-level exceptions and installed notices.
 - [ ] Audit tracked third-party source, GNU diffutils/patch, WinCtl and 61 historical MSYS binaries; establish corresponding-source availability.
 - [ ] Complete Debian DEP-5 and packaging metadata; see packaging/README.md and doc/build-portability.md.
@@ -37,4 +38,13 @@ Reviewed scripts/build-deps.sh at 1bf6a74561d7e1d3084842143895001eaffac1b9, line
 
 CI at 1bf6a74561d7e1d3084842143895001eaffac1b9: [build/package](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49194549940), [reproducibility](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49194549853), [Linux cross](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49194549909), [FreeBSD cross](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49194549912), [legacy regressions](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49194549885): all successful.
 
-Next: implement mandatory primary notice validation for the six verified components, and establish PCRE2's actual release notice path before extending that check to PCRE2. This inventory is not a complete DEP-5 or a release approval.
+Next: add a negative test for missing/empty mandatory notices and verify installed notice propagation; inspect nested SLJIT and Tcl/Tk notices. This inventory is not a complete DEP-5 or a release approval.
+
+## Mandatory notice validation and PCRE2 evidence
+
+At a60c165d5bc6f9cddc976d06fa0a47ca0d551910, scripts/build-deps.sh requires nonempty primary notices for all seven components before writing completion stamps and removes stale component notice copies before collecting current notices. PCRE2 10.49 uses LICENCE.md, not LICENCE; its pinned upstream file explicitly identifies BSD-3-Clause WITH PCRE2-exception, JIT BSD-2-Clause and public-domain testdata, and refers to a separate deps/sljit/LICENSE. The earlier e250122 build failed on the wrong filename; a60c165 corrected it. Successful bundled build jobs demonstrate the required primary paths exist in the extracted archives, not that every nested notice is collected.
+
+- [x] Implement mandatory nonempty primary notice checks for all seven components.
+- [ ] Add negative tests and inspect installed notice propagation and nested licenses.
+
+CI at a60c165d5bc6f9cddc976d06fa0a47ca0d551910: [build/package](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49254861562), [reproducibility](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49254861585), [Linux cross](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49254861581), [FreeBSD cross](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49254861542), [legacy regressions](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49254861573): all successful.
