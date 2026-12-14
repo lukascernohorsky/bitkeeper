@@ -74,4 +74,6 @@ cmp "$tmp/actual" "$tmp/expected"
 printf '\000\377\001' | "$tcl" "$root/scripts/native-tool.tcl" base64 > "$tmp/actual"
 printf 'AP8B\n' > "$tmp/expected"
 cmp "$tmp/actual" "$tmp/expected"
+# Exercise mandatory dependency notices using the real build script.
+sh "$root/scripts/test-dependency-licenses.sh"
 echo "Offline build infrastructure tests passed."
