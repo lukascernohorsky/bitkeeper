@@ -208,6 +208,25 @@ progress_isMulti(void)
  * The code aims for a fixed rate of updates.
  * I benchmarked and gettimeofday() is in 1-3 usec range.
  */
+/* Emit a complete bar frame in one write when stderr is a pipe. */
+private void
+progress_frame(char *frame)
+{
+	size_t	left = strlen(frame);
+	char	*p = frame;
+	int	n;
+
+	fflush(stderr);
+	while (left) {
+		n = write(fileno(stderr), p, left);
+		if ((n < 0) && (errno == EINTR)) continue;
+		if (n <= 0) break;
+		p += n;
+		left -= n;
+	}
+	free(frame);
+}
+
 void
 progress(ticker *t, u64 n)
 {
@@ -216,6 +235,7 @@ progress(ticker *t, u64 n)
 	int	percent;
 	int	i, want;
 	int	barlen = BARLEN;
+	char	bar[BARLEN + 1], *debug;
 	struct	timeval tv;
 
 	unless (t) return;
@@ -242,18 +262,15 @@ progress(ticker *t, u64 n)
 		break;
 	    case PROGRESS_BAR:
 		if ((n > 1) && (percent <= t->percent) && !t->always) goto out;
-		fprintf(stderr, "\r%-*.*s %3u%% ", TLEN, TLEN, t->name, percent);
-		fputc('|', stderr);
 		want = (percent * barlen) / 100;
-		for (i = 1; i <= want; ++i) fputc('=', stderr);
-		if (i <= barlen) fprintf(stderr, "%*s", barlen - i + 1, "");
-		/* This can be incredibly useful for debugging. */
-		if (t->debug) {
-			fprintf(stderr, "<%d><%qu*%.3f=%qu+%qu=%qu/%qu>",
-				getpid(), n, t->scale, (u64)(n*t->scale),
-				t->base, t->cur, t->max);
-		}
-		fprintf(stderr, "|\r");
+		for (i = 0; i < barlen; ++i) bar[i] = i < want ? '=' : ' ';
+		bar[barlen] = 0;
+		debug = t->debug ? aprintf("<%d><%qu*%.3f=%qu+%qu=%qu/%qu>",
+		    getpid(), n, t->scale, (u64)(n*t->scale),
+		    t->base, t->cur, t->max) : 0;
+		progress_frame(aprintf("\r%-*.*s %3u%% |%s%s|\r",
+		    TLEN, TLEN, t->name, percent, bar, debug ? debug : ""));
+		if (debug) free(debug);
 		break;
 	    case PROGRESS_BAR_I:
 		fprintf(stderr, "\r%-*.*s      ", TLEN, TLEN, t->name);
@@ -321,7 +338,7 @@ progress_inheritEnd(ticker *t, u64 n)
 void
 progress_done(ticker *t, char *msg)
 {
-	int	i;
+	char	bar[BARLEN + 1];
 
 	unless (t) return;
 	if (t->inherited) {
@@ -340,9 +357,10 @@ progress_done(ticker *t, char *msg)
 		break;
 	    case PROGRESS_BAR:
 	    case PROGRESS_BAR_I:
-		fprintf(stderr, "\r%-*.*s 100%% |", TLEN, TLEN, t->name);
-		for (i = 1; i <= BARLEN; ++i) fputc('=', stderr);
-		fprintf(stderr, "|\r");
+		memset(bar, '=', BARLEN);
+		bar[BARLEN] = 0;
+		progress_frame(aprintf("\r%-*.*s 100%% |%s|\r",
+		    TLEN, TLEN, t->name, bar));
 		break;
 	}
 	progress_resumeDelayed();
