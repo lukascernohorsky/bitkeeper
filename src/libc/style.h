@@ -17,6 +17,8 @@
 #ifndef	_STYLE_H_
 #define	_STYLE_H_
 
+#include <stdint.h>
+
 #define	private		static
 #define	max(a,b)	((a)>(b)?(a):(b))
 #define	min(a,b)	((a)<(b)?(a):(b))
@@ -58,10 +60,10 @@ typedef signed int		i32;
 typedef	signed long long	i64;
 
 /* cast int's to and from pointers */
-#define	int2p(i)			((void *)(long)(i))
-#define	uint2p(i)			((void *)(unsigned long)(i))
-#define	p2int(p)			((int)(long)(p))
-#define	p2uint(p)			((unsigned int)(unsigned long)(p))
+#define	int2p(i)			((void *)(intptr_t)(i))
+#define	uint2p(i)			((void *)(uintptr_t)(i))
+#define	p2int(p)			((int)(intptr_t)(p))
+#define	p2uint(p)			((unsigned int)(uintptr_t)(p))
 
 #ifdef	DEBUG
 #	define	debug(x)	fprintf x

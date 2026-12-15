@@ -107,7 +107,11 @@ extern void	__atexit_cleanup(void);
 extern void	__smakebuf(FILE *);
 extern int	__swhatbuf(FILE *, size_t *, int *);
 extern int	_fwalk(int (*)(FILE *));
+#ifdef __MINGW32__
+#include <io.h>
+#else
 extern char	*_mktemp(char *);
+#endif
 extern int	__swsetup(FILE *);
 extern int	__sflags(const char *, int *);
 extern int	__svfscanf(FILE * __restrict, const char * __restrict,

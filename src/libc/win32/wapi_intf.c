@@ -549,6 +549,7 @@ msync(caddr_t addr, size_t size, int mode)
 }
 
 #define	BAD_HANDLE	((HANDLE)-1)
+#ifndef __MINGW32__
 int
 ftruncate(int fd, size_t len)
 {
@@ -578,6 +579,7 @@ ftruncate(int fd, size_t len)
 	_lseek(fd, old_loc, 0);
 	return (0);
 }
+#endif
 
 
 void
@@ -587,11 +589,13 @@ nt_sleep(int i)
 }
 
 
+#ifndef __MINGW32__
 void
 usleep(unsigned long i)
 {
 	Sleep(i/1000);
 }
+#endif
 
 
 /*

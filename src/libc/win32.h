@@ -95,8 +95,8 @@ typedef int uid_t;
 
 #define safeCloseHandle(h) \
 	unless(CloseHandle(h)) \
-		fprintf(stderr, "CloseHandle(%x) failed, error = %ld\n", \
-		    (int)h, GetLastError())
+		fprintf(stderr, "CloseHandle(%p) failed, error = %lu\n", \
+		    (void *)(h), (unsigned long)GetLastError())
 
 
 /* utils/fileinfo.c */
