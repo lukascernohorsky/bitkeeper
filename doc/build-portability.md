@@ -344,3 +344,36 @@ POSIX shell on Windows. Do not remove historical binaries before their
 replacements and clean Windows CLI/GUI tests pass. MSYS 1.0 is a removal
 target, not a license-approved dependency. No new runtime dependency was
 introduced. GNU make and Tcl >=8.6 remain the selected build tools.
+
+## Windows AMD64/UCRT toolchain smoke (W03/W04 prerequisite)
+
+Verified predecessor: 60a07fba277f603d59b0669d5488779abc30c8a8,
+six successful workflows, including
+[local MSYS staging CI](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49523799587).
+
+Added a standalone C17 compiler/linker probe, independent of legacy BK
+make recipes, and a separate Windows AMD64 toolchain smoke workflow.
+LLVM-MinGW release 20261202 UCRT Windows AMD64 ZIP and Ubuntu 22.04
+AMD64 cross tarball are pinned to SHA-256 digests published in the
+[upstream release metadata](https://api.github.com/repos/mstorsjo/llvm-mingw/releases/tags/20261202).
+CI checks archive hashes before extraction; no toolchain is committed or
+added to the BitKeeper installation image. PowerShell is used only for
+Windows CI orchestration, not as a new project build dependency.
+The Windows job restricts PATH during compilation and to Windows system
+directories during execution from both PowerShell and CMD. The Linux job
+cross-compiles the same probe and checks both actual PE files with
+llvm-readobj and the Tcl import checker (AMD64, UCRT, no non-allowlisted
+direct or delay imports).
+
+Local evidence: Tcl 8.6 checker fixtures passed (including wrong
+architecture, missing UCRT, MSYS/Cygwin/legacy CRT and unexpected
+compiler runtime DLL imports, and malformed import blocks).
+Actual Windows and cross compiler execution is pending CI.
+This is not yet a BitKeeper build, complete DLL dependency audit, clean
+Windows VM test or proof of POSIX-shell-free GNU make recipes.
+Historical MSYS counts are unchanged (61 tracked EXE/DLL, 60 staged).
+CLI remains targeted for Tcl without Tk; Tk is for GUI only.
+Next: once the toolchain smoke and existing CI are green, migrate the
+Windows host/target configuration and native generator recipes in
+src/host.mk, configure and src/Makefile; audit shell() runtime callers
+before removing any of the legacy payload.

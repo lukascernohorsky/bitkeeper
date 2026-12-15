@@ -1,0 +1,112 @@
+name: Windows AMD64 toolchain smoke
+on:
+  push:
+    branches:
+      - build/deps
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    if: github.ref == 'refs/heads/build/deps'
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Fetch and verify standalone LLVM-MinGW UCRT
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $name = 'llvm-mingw-20261202-ucrt-x86_64'
+          $zip = Join-Path $env:RUNNER_TEMP "$name.zip"
+          Invoke-WebRequest "https://github.com/mstorsjo/llvm-mingw/releases/download/20261202/$name.zip" -OutFile $zip
+          $expected = '89853ceeae5863c9e69b13576d0da910b586aff5b250a3a4c2951cd71b497158'
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant() -ne $expected) {
+            throw 'LLVM-MinGW archive SHA-256 mismatch'
+          }
+          Expand-Archive -LiteralPath $zip -DestinationPath $env:RUNNER_TEMP
+      - name: Compile natively and run without POSIX tools
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $bin = Join-Path $env:RUNNER_TEMP 'llvm-mingw-20261202-ucrt-x86_64\bin'
+          $compiler = Join-Path $bin 'x86_64-w64-mingw32-clang.exe'
+          $runtime = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'bk-native-probe')
+          $exe = Join-Path $runtime.FullName 'probe.exe'
+          $system = Join-Path $env:SystemRoot 'System32'
+          $env:PATH = "$bin;$system;$env:SystemRoot"
+          foreach ($var in @('MSYSTEM','MSYS','CYGWIN','SHELL','BASH_ENV')) {
+            Remove-Item "Env:$var" -ErrorAction SilentlyContinue
+          }
+          & $compiler --version
+          if ($LASTEXITCODE -ne 0) { throw 'Compiler version failed' }
+          & $compiler -std=c17 -Wall -Wextra -Werror -O2 -static scripts/windows-toolchain-probe.c -o $exe
+          if ($LASTEXITCODE -ne 0) { throw 'Native compiler/linker failed' }
+          $env:PATH = "$system;$env:SystemRoot"
+          Push-Location $runtime.FullName
+          try {
+            $out = & $exe
+            if ($LASTEXITCODE -ne 0 -or ($out -join [Environment]::NewLine) -ne 'BK_WINDOWS_PROBE_OK') {
+              throw 'PowerShell runtime probe failed'
+            }
+            $out = & (Join-Path $system 'cmd.exe') /d /c probe.exe
+            if ($LASTEXITCODE -ne 0 -or ($out -join [Environment]::NewLine) -ne 'BK_WINDOWS_PROBE_OK') {
+              throw 'CMD runtime probe failed'
+            }
+            Write-Host 'Native UCRT probe passed in PowerShell and CMD with system-only PATH'
+          } finally {
+            Pop-Location
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-native-amd64-probe
+          path: ${{ runner.temp }}/bk-native-probe/probe.exe
+          if-no-files-found: error
+  cross:
+    if: github.ref == 'refs/heads/build/deps'
+    needs: native
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-native-amd64-probe
+          path: ${{ runner.temp }}/bk-native-probe
+      - name: Fetch and verify standalone Linux cross-toolchain
+        shell: sh
+        run: |
+          set -eu
+          name=llvm-mingw-20261202-ucrt-ubuntu-22.04-x86_64
+          cd "$RUNNER_TEMP"
+          curl -fL --retry 3 -o "$name.tar.xz" "https://github.com/mstorsjo/llvm-mingw/releases/download/20261202/$name.tar.xz"
+          printf '%s  %s\n' a6e2251b0e80035795726afe6b8f5be7c095826ff28434188ce18c4b82f0802b "$name.tar.xz" | sha256sum -c -
+          tar -xJf "$name.tar.xz"
+      - name: Compile cross probe and inspect both PE import tables
+        shell: sh
+        run: |
+          set -eu
+          sudo apt-get update
+          sudo apt-get install -y tcl
+          tclsh scripts/test-windows-probe.tcl scripts/check-windows-probe.tcl
+          bin="$RUNNER_TEMP/llvm-mingw-20261202-ucrt-ubuntu-22.04-x86_64/bin"
+          "$bin/x86_64-w64-mingw32-clang" --version
+          mkdir -p "$RUNNER_TEMP/bk-cross-probe"
+          "$bin/x86_64-w64-mingw32-clang" -std=c17 -Wall -Wextra -Werror -O2 -static scripts/windows-toolchain-probe.c -o "$RUNNER_TEMP/bk-cross-probe/probe.exe"
+          for variant in native cross; do
+            dir="$RUNNER_TEMP/bk-$variant-probe"
+            "$bin/llvm-readobj" --file-headers --coff-imports "$dir/probe.exe" > "$dir/imports.txt"
+            tclsh scripts/check-windows-probe.tcl "$dir/imports.txt"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-amd64-probe-imports
+          path: |
+            ${{ runner.temp }}/bk-native-probe/imports.txt
+            ${{ runner.temp }}/bk-cross-probe/imports.txt
+            ${{ runner.temp }}/bk-cross-probe/probe.exe
+          if-no-files-found: error
