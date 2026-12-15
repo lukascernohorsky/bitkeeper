@@ -16,8 +16,7 @@ fslayer.fake:
 	$(MAKE) -C.. fslayer
 
 fslayer/fslayer.makefile: $(LIBC_SRCDIR)/fslayer/gen_fslayer.tcl $(LIBC_SRCDIR)/fslayer/win_remap.h
-	mkdir -p fslayer
-	cd fslayer && "$(BUILD_TCLSH)" "$(LIBC_SRCDIR)/fslayer/gen_fslayer.tcl" .
+	"$(BUILD_TCLSH)" "$(LIBC_SRCDIR)/fslayer/gen_fslayer.tcl" fslayer
 
 .PHONY: fslayer.fake
 
