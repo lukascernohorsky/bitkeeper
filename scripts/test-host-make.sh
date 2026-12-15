@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 set -eu
 cd "$(dirname "$0")/.."
-unset TCLSH BUILD_TCLSH BUILD_CC BK_HOST_OS MSYSTEM OS BK_CONFIG_FILE BK_BUILD_ARCH PROCESSOR_ARCHITECTURE
+unset TCLSH BUILD_TCLSH BUILD_CC BK_HOST_OS MSYSTEM OS BK_CONFIG_FILE BK_BUILD_ARCH PROCESSOR_ARCHITECTURE PROCESSOR_ARCHITEW6432
 m=${MAKE:-make}
 f=scripts/test-host-make.mk
 # Native classification must not spawn a POSIX shell, even to find Tcl.
@@ -14,6 +14,9 @@ for arch in i686 aarch64 armv7; do
     "$m" -f "$f" SHELL=/nonexistent OS=Windows_NT MAKE_HOST="$arch-w64-mingw32" BK_CONFIG_FILE=nonexistent.mk EXPECT_HOST=Windows_NT EXPECT_WINDOWS=Windows_NT EXPECT_NATIVE=Windows_NT EXPECT_TCLSH=tclsh.exe EXPECT_BUILD_TCLSH=tclsh.exe EXPECT_CC="$arch-w64-mingw32-clang"
 done
 "$m" -f "$f" SHELL=/nonexistent OS=Windows_NT MAKE_HOST=Windows32 PROCESSOR_ARCHITECTURE=ARM64 BK_CONFIG_FILE=nonexistent.mk EXPECT_HOST=Windows_NT EXPECT_WINDOWS=Windows_NT EXPECT_NATIVE=Windows_NT EXPECT_TCLSH=tclsh.exe EXPECT_BUILD_TCLSH=tclsh.exe EXPECT_CC=aarch64-w64-mingw32-clang
+"$m" -f "$f" SHELL=/nonexistent OS=Windows_NT MAKE_HOST=i686-w64-mingw32 PROCESSOR_ARCHITECTURE=x86 PROCESSOR_ARCHITEW6432=AMD64 BK_CONFIG_FILE=nonexistent.mk EXPECT_HOST=Windows_NT EXPECT_WINDOWS=Windows_NT EXPECT_NATIVE=Windows_NT EXPECT_TCLSH=tclsh.exe EXPECT_BUILD_TCLSH=tclsh.exe EXPECT_CC=x86_64-w64-mingw32-clang
+"$m" -f "$f" SHELL=/nonexistent OS=Windows_NT MAKE_HOST=i686-w64-mingw32 PROCESSOR_ARCHITECTURE=x86 PROCESSOR_ARCHITEW6432=ARM64 BK_CONFIG_FILE=nonexistent.mk EXPECT_HOST=Windows_NT EXPECT_WINDOWS=Windows_NT EXPECT_NATIVE=Windows_NT EXPECT_TCLSH=tclsh.exe EXPECT_BUILD_TCLSH=tclsh.exe EXPECT_CC=aarch64-w64-mingw32-clang
+"$m" -f "$f" SHELL=/nonexistent OS=Windows_NT MAKE_HOST=i686-w64-mingw32 PROCESSOR_ARCHITECTURE=AMD64 BK_BUILD_ARCH=i686 BK_CONFIG_FILE=nonexistent.mk EXPECT_HOST=Windows_NT EXPECT_WINDOWS=Windows_NT EXPECT_NATIVE=Windows_NT EXPECT_TCLSH=tclsh.exe EXPECT_BUILD_TCLSH=tclsh.exe EXPECT_CC=i686-w64-mingw32-clang
 # Explicit selection and user tool overrides take precedence.
 "$m" -f "$f" SHELL=/nonexistent BK_HOST_OS=Windows_NT BK_CONFIG_FILE=nonexistent.mk TCLSH=tclsh90.exe BUILD_TCLSH=hosttcl.exe BUILD_CC=gcc EXPECT_HOST=Windows_NT EXPECT_WINDOWS=Windows_NT EXPECT_NATIVE=Windows_NT EXPECT_TCLSH=tclsh90.exe EXPECT_BUILD_TCLSH=hosttcl.exe EXPECT_CC=gcc
 # A Windows environment variable alone does not turn a Unix make native.

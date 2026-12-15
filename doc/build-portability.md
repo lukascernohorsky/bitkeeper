@@ -542,3 +542,7 @@ is available. Root-cause confirmation and real regressions are pending
 the new CI. If the test still fails, inspect the newly reported step
 and its output before further changes. Resume native libc migration
 only after successful regression CI.
+
+## Native build compiler architecture follow-up
+
+HEAD 10f9565dd63d0ce21c2e5f6f75f1f55d6fa5a35c: six successful workflows including full legacy regressions; [Windows smoke](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49605737244) failed before compilation because GNU make selected i686 instead of x86_64. Prefer Windows native OS architecture (PROCESSOR_ARCHITEW6432 under WOW64, otherwise PROCESSOR_ARCHITECTURE), then make triplet; preserve explicit BK_BUILD_ARCH and BUILD_CC overrides. Add fixtures for WOW64 AMD64/ARM64 and explicit override. No new dependency. Local execution not verified; CI must confirm. Next: native libc build after green CI.

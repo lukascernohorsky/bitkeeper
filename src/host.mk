@@ -30,20 +30,10 @@ endif
 BUILD_TCLSH ?= $(TCLSH)
 ifneq ($(BK_NATIVE_WINDOWS),)
 # BUILD_CC runs generators on the build host, not the cross target.
-# PROCESSOR_ARCHITECTURE describes the running process; MAKE_HOST is
-# preferred when it identifies a supported compiler architecture.
-BK_BUILD_ARCH ?= $(firstword $(subst -, ,$(MAKE_HOST)))
-ifeq ($(filter x86_64 i686 aarch64 armv7,$(BK_BUILD_ARCH)),)
-ifneq ($(filter ARM64,$(PROCESSOR_ARCHITECTURE)),)
-BK_BUILD_ARCH := aarch64
-else ifneq ($(filter x86,$(PROCESSOR_ARCHITECTURE)),)
-BK_BUILD_ARCH := i686
-else ifneq ($(filter ARM,$(PROCESSOR_ARCHITECTURE)),)
-BK_BUILD_ARCH := armv7
-else
-BK_BUILD_ARCH := x86_64
-endif
-endif
+# A 32-bit make can run on a 64-bit Windows host. Prefer the native
+# OS architecture (WOW64 reports it separately), not make's own ABI.
+BK_WINDOWS_ARCH := $(or $(PROCESSOR_ARCHITEW6432),$(PROCESSOR_ARCHITECTURE))
+BK_BUILD_ARCH ?= $(or $(if $(filter AMD64,$(BK_WINDOWS_ARCH)),x86_64),$(if $(filter ARM64,$(BK_WINDOWS_ARCH)),aarch64),$(if $(filter x86,$(BK_WINDOWS_ARCH)),i686),$(if $(filter ARM,$(BK_WINDOWS_ARCH)),armv7),$(filter x86_64 i686 aarch64 armv7,$(firstword $(subst -, ,$(MAKE_HOST)))),x86_64)
 BUILD_CC ?= $(BK_BUILD_ARCH)-w64-mingw32-clang
 else
 BUILD_CC ?= cc
