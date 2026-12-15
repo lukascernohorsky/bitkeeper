@@ -99,7 +99,7 @@ cmd_pull_part2(int ac, char **av)
 {
 	int	c, n, rc = 0, fd, fd0, rfd, status, local, rem;
 	int	gzip = 0, verbose = 1, triggers_failed = 0;
-	int	rtags, update_only = 0, delay = -1;
+	int	rtags, update_only = 0, delay = -1, ack = 0;
 	char	*port = 0;
 	char	*keys;
 	char	*makepatch[10] = { "bk", "makepatch", 0 };
@@ -114,12 +114,13 @@ cmd_pull_part2(int ac, char **av)
 	pid_t	pid;
 	char	buf[MAXKEY];
 
-	while ((c = getopt(ac, av, "dlnNqr|uw|z|", 0)) != -1) {
+	while ((c = getopt(ac, av, "AdlnNqr|uw|z|", 0)) != -1) {
 		switch (c) {
 		    case 'z':
 			gzip = optarg ? atoi(optarg) : Z_BEST_SPEED;
 			if (gzip < 0 || gzip > 9) gzip = Z_BEST_SPEED;
 			break;
+		    case 'A': ack = 1; break;
 		    case 'd': break;  // debug, unused
 		    case 'q': verbose = 0; break;
 		    case 'r': rev = optarg; break;
@@ -228,6 +229,15 @@ cmd_pull_part2(int ac, char **av)
 	if (trigger(av[0],  "pre")) {
 		triggers_failed = rc = 1;
 		goto done;
+	}
+
+	/* The local client has to display pre-trigger output before we proceed. */
+	if (ack) {
+		if (fputs("@PULL ACK@\n", stdout) < 0 || fflush(stdout) ||
+		    !fgets(buf, sizeof(buf), stdin) || !streq(buf, "@OK@\n")) {
+			triggers_failed = rc = 1;
+			goto done;
+		}
 	}
 
 	unless (local) {

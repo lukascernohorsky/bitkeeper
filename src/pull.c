@@ -587,6 +587,8 @@ send_keys_msg(remote *r, char probe_list[], char **envVar)
 	 */
 	if (r->type == ADDR_HTTP) add_cd_command(f, r);
 	fprintf(f, "pull_part2");
+	/* Only the directly spawned bkd shares our stderr. */
+	if (r->type == ADDR_FILE && !r->host) fprintf(f, " -A");
 	fprintf(f, " -z%d", r->gzip);
 	if (opts.quiet) fprintf(f, " -q");
 	if (opts.rev) fprintf(f, " '-r%s'", opts.rev);
@@ -707,6 +709,12 @@ pull_part2(char **av, remote *r, char probe_list[], char **envVar,
 			goto done;
 		}
 		getline2(r, buf, sizeof (buf));
+	}
+
+	/* Local bkd must not print post-trigger output before this point. */
+	if (r->type == ADDR_FILE && !r->host && streq(buf, "@PULL ACK@")) {
+		if (writen(r->wfd, "@OK@\n", 5) != 5) goto err;
+		if (getline2(r, buf, sizeof(buf)) <= 0) goto err;
 	}
 
 	if (streq(buf, "@HERE@")) {
