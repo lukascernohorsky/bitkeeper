@@ -119,6 +119,16 @@ nt_getsockname(int s, struct sockaddr *addr, int *addrlen)
 }
 
 int
+nt_getsockopt(int s, int level, int optname, char *optval, int *optlen)
+{
+	int r;
+
+	SOCK_TEST_ERROR(r = getsockopt(TO_SOCK(s), level, optname,
+	    optval, optlen));
+	return (r);
+}
+
+int
 nt_setsockopt(int s, int level, int optname, const char *optval, int optlen)
 {
 	int	r;

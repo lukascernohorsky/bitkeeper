@@ -20,6 +20,13 @@
 
 #include "system.h"
 
+/* Winsock and the Windows descriptor wrappers use int lengths. */
+#ifdef _WIN32
+typedef int bk_socklen_t;
+#else
+typedef socklen_t bk_socklen_t;
+#endif
+
 /*
  * Get a TCP socket, bind it, figure out the port,
  * and advertise the port as program "prog".
@@ -68,7 +75,7 @@ tcp_accept(int sock)
 {
 	struct	sockaddr_in s;
 	int	newsock;
-	socklen_t	namelen;
+	bk_socklen_t	namelen;
 
 	namelen = sizeof(s);
 	memset((void*)&s, 0, namelen);
@@ -133,7 +140,7 @@ tcp_connect(char *host, int port)
 int
 sockport(int s)
 {
-	socklen_t	namelen;
+	bk_socklen_t	namelen;
 	struct sockaddr_in sin;
 
 	namelen = sizeof(sin);
@@ -147,7 +154,7 @@ sockport(int s)
 char *
 peeraddr(int s)
 {
-	socklen_t	namelen;
+	bk_socklen_t	namelen;
 	struct sockaddr_in sin;
 
 	namelen = sizeof(sin);
@@ -161,7 +168,7 @@ peeraddr(int s)
 char *
 sockaddr(int s)
 {
-	socklen_t	namelen;
+	bk_socklen_t	namelen;
 	struct sockaddr_in sin;
 
 	namelen = sizeof(sin);
@@ -176,9 +183,10 @@ int
 issock(int s)
 {
         int rc;
-        socklen_t t = 1;
+        int type;
+        bk_socklen_t t = sizeof(type);
 
-        rc = getsockopt(s, SOL_SOCKET, SO_TYPE, SOCK_OPT_CAST &t, &t);
+        rc = getsockopt(s, SOL_SOCKET, SO_TYPE, SOCK_OPT_CAST &type, &t);
         if (rc) return (0);
         return (1);
 }

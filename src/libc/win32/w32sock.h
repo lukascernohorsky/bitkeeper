@@ -42,6 +42,7 @@
 #define	getpeername		nt_getpeername
 #define	getsockname		nt_getsockname
 #define	setsockopt		nt_setsockopt
+#define	getsockopt		nt_getsockopt
 #define	closesocket		nt_closesocket
 #define	select			nt_select
 #define	shutdown		nt_shutdown
@@ -61,6 +62,7 @@ int	nt_recvfrom(int s, char *buf, int len, int flags,
 int	nt_listen(int s, int backlog);
 int	nt_getpeername(int s, struct sockaddr *addr, int *addlen);
 int	nt_getsockname(int s, struct sockaddr *addr, int *addrlen);
+int	nt_getsockopt(int s, int l, int oname, char *oval, int *olen);
 int	nt_setsockopt(int s, int l, int oname, const char *oval, int olen);
 int	nt_closesocket(int s);
 int	nt_select(int n, fd_set *rfds, fd_set *wfds, fd_set *efds,
