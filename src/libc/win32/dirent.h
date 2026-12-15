@@ -19,13 +19,14 @@
 #define	_DIRENT_H_
 /* unix dirent.h simulation, Andrew Chang 1998 */
 #include "misc.h"
+#include <stdint.h>
 struct dirent
 {
 	char d_name[NBUF_SIZE];
 };
 
 struct dir_info {
-	long	dh;
+	intptr_t	dh;
 	char	first[1024];
 };
 

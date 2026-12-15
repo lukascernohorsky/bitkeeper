@@ -353,13 +353,17 @@ opendir(const char *dirname)
 	char	tmp_buf[NBUF_SIZE];
 	struct	_finddata_t found_file;
 
-	for (i = 0; dtbl[i].dh != -1L; i++);
+	for (i = 0; i < MAX_NUM_DIR && dtbl[i].dh != -1; i++);
 	if (i >= MAX_NUM_DIR) {
 		fprintf(stderr, "opendir: no space in dir info table\n");
 		errno = ENOSPC; /* no more space in dir table */
 		return (NULL);
 	}
 
+	if (strlen(dirname) > sizeof(tmp_buf) - sizeof("/*.*")) {
+		errno = ENAMETOOLONG;
+		return (NULL);
+	}
 	d = &dtbl[i];
 	strcpy(tmp_buf, dirname);
 	strcat(tmp_buf, "/*.*");
@@ -489,6 +493,7 @@ mmap(caddr_t addr, size_t len, int prot, int flags, int fd, off_t off)
 		err = GetLastError(); /* set errno */
 		fprintf(stderr,
 		    "mmap: can not MapViewOfFile , error code =%lu\n", err);
+		safeCloseHandle(mh);
 		return (BAD_ADDR);
 	}
 	safeCloseHandle(mh);
