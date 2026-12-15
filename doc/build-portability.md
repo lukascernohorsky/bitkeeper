@@ -554,3 +554,7 @@ Verified predecessor 4f188e164a4b9593d7d7ba75fc63739572746a12: all seven push wo
 ## Native libc recipe migration (W05)
 
 Verified d5d22a22d3a250974581c48f1391eac6ca495f63: seven successful workflows including [FreeBSD cross rerun](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49609781064). Move string configuration working directory and compiler selection into Tcl; replace archive removal, clean and object-directory creation with a shared Tcl file helper. Native Windows ranlib failures are fatal; Unix retains legacy behavior. No new dependency. Full native libc build and CI remain pending; target OS selection and compiler diagnostics require further work.
+
+## libc target selection (W05)
+
+Verified 705ad0726384724c53d131f2c7c88de0c51f3d7a: seven successful workflows including [Windows smoke](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49624881602). Separate libc target OS from host OS in target.mk; Windows target selects Win32 objects, Winsock and executable suffix even on Unix cross hosts. Native Windows defaults to llvm-ar and llvm-ranlib, preserving explicit overrides. Five make fixtures cover cross directions, native defaults, overrides and legacy MINGW. CI pending; full native libc compilation not yet verified.

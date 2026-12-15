@@ -28,10 +28,7 @@ include $(LIBC_CONFIG)
 vpath %.c $(LIBC_SRCDIR)
 endif
 
-ifneq ($(BK_WINDOWS),)
-	XLIBS=-lws2_32
-	EXE=.exe
-endif
+include $(LIBC_SRCDIR)/target.mk
 all: libc.a mtst$(EXE)
 
 include $(LIBC_SRCDIR)/fslayer/Makefile
@@ -42,7 +39,7 @@ include $(LIBC_SRCDIR)/stdio/Makefile
 include $(LIBC_SRCDIR)/tcp/Makefile
 include $(LIBC_SRCDIR)/udp/Makefile
 include $(LIBC_SRCDIR)/utils/Makefile
-ifneq ($(BK_WINDOWS),)
+ifneq ($(LIBC_WINDOWS),)
 include $(LIBC_SRCDIR)/win32/Makefile
 XCPPFLAGS=-Wno-redundant-decls
 endif
