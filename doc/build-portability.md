@@ -481,3 +481,33 @@ kw2val_lookup.c generation/error cleanup away from POSIX recipes,
 then version metadata generation and Win32 libc object recipes.
 Full Windows configure/build/install/runtime tests, dependency audit
 and deletion of historical payload remain open.
+
+## Portable command and keyword generator invocation (W03/W04)
+
+Verified predecessor 03b4b3db05b1fd7b7fa39f4f457cbe78815b7ac3:
+seven successful push workflows, including
+[Windows toolchain](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49559458363)
+and [full legacy regressions](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49559458710).
+
+The in-tree and object-tree rules for cmd.h, cmd.c and kw2val_lookup.c
+now use scripts/run-generator.tcl instead of shell test, rm, conditional
+pipelines and subshells. The wrapper invokes the selected Tcl interpreter
+directly, checks expected nonempty outputs, restores a missing command
+table through the existing serialized cmd.h dependency, and deletes
+incomplete generated files and .new staging files on failure.
+The generators and command/keyword table algorithms are unchanged;
+optional gperf selection remains an independent open item.
+
+Local evidence: Tcl 8.6.16 ran scripts/test-run-generator.tcl successfully
+against scripts/run-generator.tcl, covering eight subprocess cases:
+successful generation, no-op recovery, missing output recovery failure,
+partial command output failure, empty/missing output rejection, keyword
+generation, keyword cleanup and invalid operation. Paths with spaces and
+separate source/output directories are checked. The Windows toolchain
+workflow now runs these fixtures in its Linux job; actual full build and
+Windows Tcl execution on the new commit remain pending.
+No new dependency; historical MSYS counts remain 61 tracked EXE/DLL,
+60 staged. Next: port build/version metadata generation and filesystem
+generator recipes in libc; obtain the first actual native Windows
+libc.a build. Native configure, runtime shell removal, CLI/GUI
+regressions and removal of the historical payload remain open.

@@ -498,19 +498,19 @@ PCRE:
 $(OBJ) bk.o: $(HDRS) conf.mk $(wildcard ../build/config.mk)
 
 # One interpreter writes both files. Serialize generation in parallel builds.
-cmd.h: cmd.tcl bk.sh $(filter bkd_%,$(SRCS))
+cmd.h: cmd.tcl bk.sh $(filter bkd_%,$(SRCS)) ../scripts/run-generator.tcl
 	$(if $(Q),@echo Building $@,)
-	$(Q)"$(BUILD_TCLSH)" cmd.tcl || (rm -f cmd.c cmd.h; exit 1)
+	$(Q)"$(BUILD_TCLSH)" ../scripts/run-generator.tcl cmd "$(CURDIR)"
 
 cmd.c: cmd.h
-	$(Q)test -f $@ || { "$(BUILD_TCLSH)" cmd.tcl || { rm -f cmd.c cmd.h; exit 1; }; }
+	$(Q)"$(BUILD_TCLSH)" ../scripts/run-generator.tcl cmd-if-missing "$(CURDIR)"
 
 # This parses slib.c and extracts the meta-data keywords expanded
 # by kw2val() and generates the lookup table directly in Tcl.
 slib.o:	kw2val_lookup.c
-kw2val_lookup.c: slib.c kw2val.tcl
+kw2val_lookup.c: slib.c kw2val.tcl ../scripts/run-generator.tcl
 	$(if $(Q),@echo Building $@,)
-	$(Q)"$(BUILD_TCLSH)" kw2val.tcl slib.c || (rm -f kw2val_lookup.c; exit 1)
+	$(Q)"$(BUILD_TCLSH)" ../scripts/run-generator.tcl kw "$(CURDIR)"
 
 check-syntax:
 	$(CC) $(CFLAGS) $(CPPFLAGS) -c -S ${CHK_SOURCES} -o /dev/null

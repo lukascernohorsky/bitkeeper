@@ -60,12 +60,13 @@ bkmsg.txt: $(BK_OBJECT_SRCDIR)/bkmsg.doc
 native-tools: cmd.h cmd.c kw2val_lookup.c bkver.c version bkhelp.txt
 FORCE:
 
-cmd.h: $(BK_OBJECT_SRCDIR)/cmd.tcl $(BK_OBJECT_SRCDIR)/bk.sh $(wildcard $(BK_OBJECT_SRCDIR)/bkd_*.c)
-	"$(BUILD_TCLSH)" "$<" "$(CURDIR)" || { rm -f cmd.c cmd.h; exit 1; }
+GENERATOR_RUNNER := $(BK_OBJECT_SRCDIR)/../scripts/run-generator.tcl
+cmd.h: $(BK_OBJECT_SRCDIR)/cmd.tcl $(BK_OBJECT_SRCDIR)/bk.sh $(wildcard $(BK_OBJECT_SRCDIR)/bkd_*.c) $(GENERATOR_RUNNER)
+	"$(BUILD_TCLSH)" "$(GENERATOR_RUNNER)" cmd "$(BK_OBJECT_SRCDIR)"
 cmd.c: cmd.h
-	test -f $@ || { "$(BUILD_TCLSH)" "$(BK_OBJECT_SRCDIR)/cmd.tcl" "$(CURDIR)" || { rm -f cmd.c cmd.h; exit 1; }; }
-kw2val_lookup.c: $(BK_OBJECT_SRCDIR)/slib.c $(BK_OBJECT_SRCDIR)/kw2val.tcl
-	"$(BUILD_TCLSH)" "$(BK_OBJECT_SRCDIR)/kw2val.tcl" "$<" || { rm -f "$@"; exit 1; }
+	"$(BUILD_TCLSH)" "$(GENERATOR_RUNNER)" cmd-if-missing "$(BK_OBJECT_SRCDIR)"
+kw2val_lookup.c: $(BK_OBJECT_SRCDIR)/slib.c $(BK_OBJECT_SRCDIR)/kw2val.tcl $(GENERATOR_RUNNER)
+	"$(BUILD_TCLSH)" "$(GENERATOR_RUNNER)" kw "$(BK_OBJECT_SRCDIR)"
 
 bkver.c: $(BK_OBJECT_SRCDIR)/utils/bk_version FORCE
 	@set -e; \
