@@ -517,3 +517,28 @@ regressions and removal of the historical payload remain open.
 Predecessor a2c63e2fb40c00b3c1e2e4487839af200a912187: all seven push workflows passed, including [legacy regressions](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49566009585) and [Windows toolchain](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49566009423).
 
 Both object layouts now generate bkver.c through scripts/gen-bkver.tcl. Explicit target metadata needs no POSIX utilities; native Windows requires BK_TARGET_PLATFORM rather than guessing an ABI identifier. Unix retains the existing shell platform probe when no target is configured. The generator preserves reproducible epoch/path semantics, escapes C strings, and avoids rewriting identical output. CI fixtures cover epoch normalization, unchanged mtime, escaping and invalid inputs. Local execution not verified in this run; full CI pending. No new dependency or historical MSYS deletion. Next: libc filesystem generator recipes and native Windows target configuration. version.sh remains open.
+
+## Local pull trigger stress regression follow-up
+
+HEAD 12c9e72486016d63179d82e070ca5c2a5449ebd8: six successful push
+workflows; [full legacy regressions](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49586001130)
+failed in both Debian object-tree and in-tree CLI jobs at the newly
+added 100-changeset local pull trigger stress case in src/t/t.triggers.
+All preceding cases in t.triggers passed. The downloaded object-tree
+artifact 16900554856 (BAD.t.triggers) contains only a generic failure,
+so it does not establish the precise failing command. src/configvars.def
+defaults checkout to none; the test expected a materialized worktree
+file after pull without selecting a checkout policy. An earlier case in
+the same test already uses BK_CONFIG=checkout:get explicitly.
+The stress case now selects that policy and compares the retrieved file
+contents, while retaining all 100 iterations and the exact ordered,
+duplicate-sensitive trigger marker comparison. Setup, clone, new,
+commit, pull and content failures now provide diagnostic context.
+No runtime trigger or protocol code is changed, and no existing
+regression is disabled. Local validation: sh -n on the modified
+block and a mock bk fixture completed all 100 iterations; this does
+not verify real BitKeeper trigger behavior. No local bk executable
+is available. Root-cause confirmation and real regressions are pending
+the new CI. If the test still fails, inspect the newly reported step
+and its output before further changes. Resume native libc migration
+only after successful regression CI.

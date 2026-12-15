@@ -2238,37 +2238,46 @@ echo OK
 
 # Exercise the local pre/post output ordering repeatedly with real changesets.
 echo $N Local pull trigger synchronization stress ...................$NL
-cd "$HERE"
-commercial sync_parent
-cd "$HERE"
-bk clone $Q sync_parent sync_child || fail
-cd "$HERE/sync_parent"
-mkdir -p BitKeeper/triggers
-cat > BitKeeper/triggers/pre-outgoing <<'EOF'
+cd "$HERE" || fail "cannot enter test directory"
+(commercial sync_parent) > "$HERE/sync.setup" 2>&1 ||
+    fail -f "$HERE/sync.setup" "cannot initialize sync_parent"
+bk clone $Q sync_parent sync_child > "$HERE/sync.setup" 2>&1 ||
+    fail -f "$HERE/sync.setup" "cannot clone sync_parent"
+cd "$HERE/sync_parent" || fail "cannot enter sync_parent"
+mkdir -p BitKeeper/triggers || fail "cannot create trigger directory"
+cat > BitKeeper/triggers/pre-outgoing <<'TRIGGER'
 #!/bin/sh
 echo BK_SYNC_PRE
-EOF
-cat > BitKeeper/triggers/post-outgoing <<'EOF'
+TRIGGER
+cat > BitKeeper/triggers/post-outgoing <<'TRIGGER'
 #!/bin/sh
 echo BK_SYNC_POST
-EOF
-chmod +x BitKeeper/triggers/pre-outgoing BitKeeper/triggers/post-outgoing
+TRIGGER
+chmod +x BitKeeper/triggers/pre-outgoing BitKeeper/triggers/post-outgoing ||
+    fail "cannot make sync triggers executable"
 printf 'BK_SYNC_PRE\nBK_SYNC_POST\n' > "$HERE/sync.want"
 i=1
 while test "$i" -le 100; do
-    cd "$HERE/sync_parent"
-    echo "$i" > "sync-$i"
-    bk new $Q "sync-$i" || fail
-    bk commit $Q -ysync || fail
-    cd "$HERE/sync_child"
-    bk pull > "$HERE/sync.out" 2>&1 || fail -f "$HERE/sync.out"
+    cd "$HERE/sync_parent" || fail "iteration $i: cannot enter parent"
+    printf '%s\n' "$i" > "sync-$i" || fail "iteration $i: cannot write input"
+    bk new $Q "sync-$i" > "$HERE/sync.setup" 2>&1 ||
+        fail -f "$HERE/sync.setup" "iteration $i: bk new failed"
+    bk commit $Q -ysync > "$HERE/sync.setup" 2>&1 ||
+        fail -f "$HERE/sync.setup" "iteration $i: bk commit failed"
+    cd "$HERE/sync_child" || fail "iteration $i: cannot enter child"
+    # The default checkout mode is none. Request working files explicitly,
+    # as in the earlier pull trigger test, before checking their contents.
+    BK_CONFIG=checkout:get bk pull > "$HERE/sync.out" 2>&1 ||
+        fail -f "$HERE/sync.out" "iteration $i: bk pull failed"
     # Preserve order and duplicates; do not sort the trigger output.
     sed -n 's/.*\(BK_SYNC_PRE\|BK_SYNC_POST\).*/\1/p' "$HERE/sync.out" > "$HERE/sync.got"
     cmp "$HERE/sync.want" "$HERE/sync.got" || {
         echo "Trigger synchronization failed at iteration $i"
         fail -f "$HERE/sync.out"
     }
-    test -f "sync-$i" || fail
+    printf '%s\n' "$i" > "$HERE/sync.content"
+    cmp "$HERE/sync.content" "sync-$i" ||
+        fail -f "$HERE/sync.out" "iteration $i: pulled file missing or incorrect"
     i=$((i + 1))
 done
 echo OK
