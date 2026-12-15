@@ -558,7 +558,7 @@ cmd.c: cmd.h
 	$(Q)test -f $@ || { "$(BUILD_TCLSH)" cmd.tcl || { rm -f cmd.c cmd.h; exit 1; }; }
 
 # This parses slib.c and extracts the meta-data keywords expanded
-# by kw2val() and passes them to gperf to generate hash lookup code.
+# by kw2val() and generates the lookup table directly in Tcl.
 slib.o:	kw2val_lookup.c
 kw2val_lookup.c: slib.c kw2val.tcl
 	$(if $(Q),@echo Building $@,)

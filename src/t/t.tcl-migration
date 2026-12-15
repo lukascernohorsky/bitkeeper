@@ -74,7 +74,14 @@ echo OK
 echo $N Read keywords from more than one file ......................$NL
 printf 'kw2val\n\tcase KW_FIRST: /* "first" */\n}\n' > "$HERE/first.c"
 printf 'kw2val\n\tcase KW_SECOND: /* "second" */\n}\n' > "$HERE/second.c"
-( cd "$HERE" && bk tclsh "$BK_SRC/kw2val.tcl" first.c second.c ) || fail
+(
+    cd "$HERE" || exit 1
+    BK_KWGEN_SRC="$BK_SRC/kw2val.tcl" bk tclsh <<'EOF'
+set argv {first.c second.c}
+set env(PATH) ""
+source $env(BK_KWGEN_SRC)
+EOF
+) || fail
 grep -q KW_FIRST "$HERE/kw2val_lookup.c" || fail
 grep -q KW_SECOND "$HERE/kw2val_lookup.c" || fail
 echo OK
