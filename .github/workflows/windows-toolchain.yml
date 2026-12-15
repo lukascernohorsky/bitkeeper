@@ -62,6 +62,8 @@ jobs:
           $make = Join-Path $env:RUNNER_TEMP 'make-4.4.1\tools\install\bin\make.exe'
           & $make --version
           if ($LASTEXITCODE -ne 0) { throw 'GNU make version failed' }
+          & $make -f scripts/test-compiler-make.mk BK_CONFIG_FILE=nonexistent.mk CC=x86_64-w64-mingw32-clang EXPECT_TARGET=Windows_NT 'EXPECT_FLAGS=-Wno-empty-body -Wno-self-assign'
+          if ($LASTEXITCODE -ne 0) { throw 'Native compiler.mk checks failed' }
           $probePath = $exe.Replace('\','/')
           & $make -f scripts/test-host-make.mk probe BK_CONFIG_FILE=nonexistent.mk EXPECT_HOST=Windows_NT EXPECT_WINDOWS=Windows_NT EXPECT_NATIVE=Windows_NT EXPECT_TCLSH=tclsh.exe EXPECT_BUILD_TCLSH=tclsh.exe EXPECT_CC=x86_64-w64-mingw32-clang "PROBE_EXE=$probePath"
           if ($LASTEXITCODE -ne 0) { throw 'Native GNU make compiler/linker failed' }
@@ -114,6 +116,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y tcl
           sh scripts/test-host-make.sh
+          sh scripts/test-compiler-make.sh
           tclsh scripts/test-windows-probe.tcl scripts/check-windows-probe.tcl
           bin="$RUNNER_TEMP/llvm-mingw-20261202-ucrt-ubuntu-22.04-x86_64/bin"
           "$bin/x86_64-w64-mingw32-clang" --version

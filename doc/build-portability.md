@@ -412,3 +412,33 @@ Counts unchanged: 61 historical MSYS EXE/DLL tracked, 60 staged.
 Next: migrate compiler.mk version inspection and src/Makefile parse-time
 POSIX commands, then replace native generator recipes with Tcl and C.
 Full Windows configure, build, install and regression tests remain open.
+
+## Compiler flags without POSIX text utilities (W03/W04)
+
+Verified predecessor eee38eaf5aae3c3398810f6fc6cc2ab008dcf06f:
+all seven push workflows passed, including
+[native GNU make and LLVM-MinGW](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49544550714).
+
+src/compiler.mk now queries the selected compiler directly and parses
+the version using GNU make functions instead of sed and expr. The
+minor version is the second component (e.g. 8 in 4.8.5); the existing
+GCC 4.6-4.9 unused-result policy is retained. The target OS defaults to
+BK_HOST_OS supplied by host.mk, and an explicit cross-target OS still
+takes precedence. Clang-specific warning selection is unchanged.
+No new build or runtime dependency is introduced.
+
+Eight local GNU make 4.4.1 test cases passed: six simulated compiler
+versions, a Darwin cross-target override, and a real Unix compiler.
+The seven simulated cases ran with a nonexistent shell and preselected
+compiler probe results. scripts/test-compiler-make.mk and
+scripts/test-compiler-make.sh retain these checks; the Windows workflow
+also exercises the real LLVM-MinGW compiler.mk probes with its existing
+restricted PATH. The new Windows and full regression CI results remain
+pending. The full source checkout was unavailable locally (DNS failure),
+so this local test is limited to the relevant make fragments and fixtures.
+
+Historical MSYS counts remain 61 tracked EXE/DLL and 60 staged.
+Next: move the main Makefile Tcl version check and parse-time platform
+operations to portable GNU make/Tcl, then migrate native generators
+before building the internal Win32 libc. Full configure/build/runtime
+without POSIX shell and removal of the historical payload remain open.

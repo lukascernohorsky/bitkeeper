@@ -50,14 +50,24 @@ WARNINGS_GCC14= -Wno-dangling-pointer -Wno-misleading-indentation -Wno-unused-fu
 # -Wunused-parameter
 # -Wold-style-definition Would be nice, but zlib falls all over here
 
-GCC_MAJOR_REV=$(shell $(CC) -dumpversion | sed 's/\..*//')
-GCC_MINOR_REV=$(shell $(CC) -dumpversion | sed 's/.*\.//')
+# Query the compiler directly, then parse its version using GNU make.
+# No sed/expr or POSIX pipeline is needed on native Windows.
+ifndef BK_CC_DUMPVERSION
+BK_CC_DUMPVERSION := $(strip $(shell $(CC) -dumpversion))
+endif
+ifndef BK_CC_BANNER
+BK_CC_BANNER := $(shell $(CC) --version)
+endif
+BK_CC_VERSION_WORDS := $(subst ., ,$(firstword $(BK_CC_DUMPVERSION)))
+GCC_MAJOR_REV := $(word 1,$(BK_CC_VERSION_WORDS))
+GCC_MINOR_REV := $(word 2,$(BK_CC_VERSION_WORDS))
 ifeq ($(GCC_MAJOR_REV),3)
 	WARNINGS += $(WARNINGS_GCC3)
 endif
 ifeq ($(GCC_MAJOR_REV),4)
 	WARNINGS += $(WARNINGS_GCC3) $(WARNINGS_GCC4)
-	ifeq ($(shell expr $(GCC_MINOR_REV) \> 5), 1)
+	# GCC 4.6 through 4.9 are the released GCC 4 series after 4.5.
+	ifneq ($(filter 6 7 8 9,$(GCC_MINOR_REV)),)
 		WARNINGS += -Wno-unused-result
 	endif
 endif
@@ -83,13 +93,14 @@ endif
 
 TRACE = -DUSE_TRACE
 
-BK_TARGET_OS ?= $(shell uname -s)
+# host.mk is included first; configured cross targets override this default.
+BK_TARGET_OS ?= $(BK_HOST_OS)
 ifeq ($(BK_TARGET_OS), Darwin)
 	XLIBS += -lresolv
 	G	+= -DNOPROC
 endif
 
-ifeq (clang, $(findstring clang, $(shell $(CC) --version)))
+ifeq (clang, $(findstring clang, $(BK_CC_BANNER)))
 	WARNINGS += -Wno-unused-value -Wno-empty-body -Wno-self-assign
 endif
 
