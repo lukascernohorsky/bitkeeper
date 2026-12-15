@@ -13,13 +13,17 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-if {$argc > 1} {
-    puts stderr "usage: mk_str_cfg.tcl ?source-directory?"
+if {$argc > 3} {
+    puts stderr "usage: mk_str_cfg.tcl ?source-directory? ?output-directory? ?compiler?"
     exit 2
 }
 set srcdir [pwd]
-if {$argc == 1} {
+if {$argc >= 1} {
     set srcdir [file normalize [lindex $argv 0]]
+}
+if {$argc >= 2} {
+    file mkdir [lindex $argv 1]
+    cd [lindex $argv 1]
 }
 set tmp "cfgtest[pid].c"
 set defset {}
@@ -43,6 +47,7 @@ puts $out "#include \"local_string.h\""
 close $out
 
 set cc [expr {[info exists ::env(CC)] ? $::env(CC) : "gcc"}]
+if {$argc == 3} {set cc [lindex $argv 2]}
 set cmd [concat $cc [list -I.. -I[file dirname $srcdir] -I$srcdir -Wredundant-decls -fsyntax-only $tmp]]
 set gcc [open "|$cmd 2>@1" r]
 while {[gets $gcc line] >= 0} {

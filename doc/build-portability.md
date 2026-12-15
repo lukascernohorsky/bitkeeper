@@ -550,3 +550,7 @@ HEAD 10f9565dd63d0ce21c2e5f6f75f1f55d6fa5a35c: six successful workflows includin
 ## Native libc filesystem generator (W05)
 
 Verified predecessor 4f188e164a4b9593d7d7ba75fc63739572746a12: all seven push workflows successful, including [Windows toolchain](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49607285548) and [legacy regressions](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49607278680). Invoke gen_fslayer.tcl directly with its existing output-directory argument, removing mkdir and shell cd from the make recipe. Use Windows readonly attributes on Windows and POSIX permissions elsewhere, preserving regeneration of readonly outputs. No new dependency. CI pending; actual Windows libc compilation remains open. Next: string configuration generator and archive/object recipes.
+
+## Native libc recipe migration (W05)
+
+Verified d5d22a22d3a250974581c48f1391eac6ca495f63: seven successful workflows including [FreeBSD cross rerun](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49609781064). Move string configuration working directory and compiler selection into Tcl; replace archive removal, clean and object-directory creation with a shared Tcl file helper. Native Windows ranlib failures are fatal; Unix retains legacy behavior. No new dependency. Full native libc build and CI remain pending; target OS selection and compiler diagnostics require further work.

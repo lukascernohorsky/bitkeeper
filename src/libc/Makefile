@@ -72,15 +72,21 @@ AR ?= ar
 ARFLAGS = rc
 RANLIB ?= ranlib
 
+LIBC_FILE_TOOL = "$(BUILD_TCLSH)" "$(LIBC_SRCDIR)/../../scripts/build-files.tcl"
+
 # no make depends
 $(OBJS) mdbm/mtst.o: $(LIBC_HEADERS) $(LIBC_CONFIG_DEPS)
 string/str.cfg: $(LIBC_CONFIG_DEPS)
 
 libc.a: $(OBJS)
 	$(if $(Q),@echo AR libc.a,)
-	$(Q)rm -f $@
+	$(Q)$(LIBC_FILE_TOOL) delete "$@"
 	$(Q)$(AR) $(ARFLAGS) $@ $(OBJS)
+ifneq ($(BK_NATIVE_WINDOWS),)
+	$(Q)$(RANLIB) $@
+else
 	-$(Q) ($(RANLIB) $@ || true) >/dev/null 2>&1
+endif
 
 mtst$(EXE): mdbm/mtst.o libc.a
 	$(Q)$(CC) $(LDFLAGS) -o $@ $^ $(LZ4_LDFLAGS) $(ZLIB_LDFLAGS) $(XLIBS)
@@ -88,7 +94,7 @@ mtst$(EXE): mdbm/mtst.o libc.a
 .PHONY: clean
 clean:
 	$(if $(Q),@echo Cleaning libc,)
-	$(Q)rm -f $(OBJS) libc.a tags.local mtst$(EXE) mdbm/mtst.o $(JUNK)
+	$(Q)$(LIBC_FILE_TOOL) delete $(OBJS) libc.a tags.local mtst$(EXE) mdbm/mtst.o $(JUNK)
 
 .PHONY: clobber
 clobber: clean
@@ -115,5 +121,5 @@ tags.local: $(SRCS) $(HDRS)
 		$(patsubst %,libc/%,$^)
 %.o: %.c
 	$(if $(Q),@echo CC libc/$<,)
-	$(Q)mkdir -p "$(@D)"
+	$(Q)$(LIBC_FILE_TOOL) mkdir "$(@D)"
 	$(Q)$(CC) $(CFLAGS) $(XCPPFLAGS) $(CPPFLAGS) -c "$<" -o "$@"
