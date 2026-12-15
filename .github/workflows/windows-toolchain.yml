@@ -115,6 +115,7 @@ jobs:
           set -eu
           sudo apt-get update
           sudo apt-get install -y tcl
+          tclsh scripts/audit-windows-compat.tcl src > "$RUNNER_TEMP/windows-compat-audit.tsv"
           sh scripts/test-host-make.sh
           sh scripts/test-libc-target.sh
           sh scripts/test-compiler-make.sh
