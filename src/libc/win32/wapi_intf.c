@@ -172,6 +172,7 @@ nt_tmpdir()
 /*
  * Windows has a 100 ns resolution clocks.  Or so they say.
  */
+#ifndef __MINGW32__
 void
 gettimeofday(struct timeval *tv, struct timezone *tz)
 {
@@ -185,6 +186,7 @@ gettimeofday(struct timeval *tv, struct timezone *tz)
 	tv->tv_sec = ticks / 1000000;
 	tv->tv_usec = ticks % 1000000;
 }
+#endif /* !__MINGW32__ */
 
 char *
 getlogin(void)

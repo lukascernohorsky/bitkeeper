@@ -19,11 +19,15 @@
 #define	_TIMES_H_
 /* unix times.h simulation, Andrew Chang 1998 */
 
+#ifdef __MINGW32__
+#include <sys/time.h>
+#else
 struct timezone
 {
 	int not_used;
 };
 
 extern void gettimeofday(struct timeval *, struct timezone *);
+#endif /* __MINGW32__ */
 #endif /* _TIMES_H_ */
 
