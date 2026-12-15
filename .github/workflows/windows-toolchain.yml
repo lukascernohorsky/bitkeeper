@@ -173,3 +173,9 @@ jobs:
           name: windows-amd64-libc
           path: ${{ runner.temp }}/bk-windows-libc/libc.a
           if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-compat-audit
+          path: ${{ runner.temp }}/windows-compat-audit.tsv
+          if-no-files-found: warn

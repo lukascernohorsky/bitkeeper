@@ -138,7 +138,7 @@ out:	RegCloseKey(hk);
 int
 reg_broadcast(char *key, int timeout)
 {
-	DWORD	sendResult;
+	DWORD_PTR	sendResult;
 
 	unless (timeout) timeout = 3000;	/* default to 3s */
 	return (!SendMessageTimeout(HWND_BROADCAST, WM_SETTINGCHANGE,
