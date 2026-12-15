@@ -1,0 +1,36 @@
+name: Windows source inventory
+on:
+  push:
+    branches:
+      - build/deps
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inventory:
+    if: github.ref == 'refs/heads/build/deps'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Tcl
+        shell: sh
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y tcl
+      - name: Validate source inventory
+        shell: sh
+        run: sh scripts/test-windows-inventory.sh
+      - name: Inventory sources without VCS commands
+        shell: sh
+        run: |
+          mkdir -p "$RUNNER_TEMP/bk-inventory"
+          tclsh scripts/audit-windows.tcl "$GITHUB_WORKSPACE" "$(command -v sha256sum)" > "$RUNNER_TEMP/bk-inventory/windows-inventory.tsv"
+          printf '%s\n' "$GITHUB_SHA" > "$RUNNER_TEMP/bk-inventory/source-sha.txt"
+          awk -F '\t' '$1=="binary" {all++; if ($2 ~ /^src\/win32\/msys\//) msys++} END {printf "EXE/DLL total: %d; historical MSYS: %d\n", all, msys; if (!msys) exit 1}' "$RUNNER_TEMP/bk-inventory/windows-inventory.tsv"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-source-inventory
+          path: ${{ runner.temp }}/bk-inventory/
+          if-no-files-found: error
