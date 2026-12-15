@@ -14,7 +14,9 @@
  * limitations under the License.
  */
 
+#include <winsock2.h>
 #include <windows.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <io.h>
 #include <fcntl.h>
@@ -54,32 +56,40 @@ nt_loadWinSock(void)
 	winsock_loaded = 1;
 }
 
-#define	OPEN_SOCK(x)	_open_osfhandle((x),_O_RDWR|_O_BINARY)
-#define TO_SOCK(x)	_get_osfhandle(x)
+#define	OPEN_SOCK(x)	_open_osfhandle((intptr_t)(x),_O_RDWR|_O_BINARY)
+#define TO_SOCK(x)	((SOCKET)_get_osfhandle(x))
 #define SOCK_TEST(x, y)	if((x) == (y)) errno = WSAGetLastError()
 #define SOCK_TEST_ERROR(x) SOCK_TEST(x, SOCKET_ERROR)
+
+static int
+socket_fd(SOCKET s)
+{
+	int fd;
+
+	if (s == INVALID_SOCKET) {
+		errno = WSAGetLastError();
+		return (-1);
+	}
+	fd = OPEN_SOCK(s);
+	if (fd < 0) {
+		int saved = errno;
+		closesocket(s);
+		errno = saved;
+	}
+	return (fd);
+}
 
 int
 nt_socket(int af, int type, int protocol)
 {
-	SOCKET	s;
-
 	nt_loadWinSock();
-	if ((s = socket(af, type, protocol)) == INVALID_SOCKET) {
-		errno = WSAGetLastError();
-	} else {
-		s = OPEN_SOCK(s);
-	}
-	return (s);
+	return (socket_fd(socket(af, type, protocol)));
 }
 
 int
 nt_accept(int s, struct sockaddr *addr, int *addrlen)
 {
-    SOCKET	r;
-
-    SOCK_TEST((r = accept(TO_SOCK(s), addr, addrlen)), INVALID_SOCKET);
-    return (OPEN_SOCK(r));
+	return (socket_fd(accept(TO_SOCK(s), addr, addrlen)));
 }
 
 int
@@ -188,7 +198,7 @@ nt_listen(int s, int backlog)
 int
 nt_closesocket(int s)
 {
-	int	sock = TO_SOCK(s);
+	SOCKET	sock = TO_SOCK(s);
 
 	close(s);
 	return (closesocket(sock));
@@ -210,57 +220,48 @@ nt_shutdown(int s, int how)
  */
 
 static void
-fdset2sock(fd_set *fds, int **map)
+fdset2sock(fd_set *fds)
 {
-	int	i;
-	int	n, o;
-	int	*p = *map;
+	u_int i;
 
 	for (i = 0; i < fds->fd_count; i++) {
-		o = fds->fd_array[i];
-		n = TO_SOCK(o);
-		*p++ = n;
-		*p++ = o;
-		fds->fd_array[i] = n;
+		fds->fd_array[i] = TO_SOCK((int)fds->fd_array[i]);
 	}
-	*map = p;
 }
 
 static void
-sockset2fd(fd_set *fds, int *map)
+sockset2fd(fd_set *fds, const fd_set *original)
 {
-	int	i, j;
+	u_int i, j;
 
 	for (i = 0; i < fds->fd_count; i++) {
-		for (j = 0; map[j]; j += 2) {
-			if (map[j] == fds->fd_array[i]) {
-				fds->fd_array[i] = map[j+1];
+		for (j = 0; j < original->fd_count; j++) {
+			if (TO_SOCK((int)original->fd_array[j]) == fds->fd_array[i]) {
+				fds->fd_array[i] = original->fd_array[j];
 				break;
 			}
 		}
-		assert(map[j]);
+		assert(j < original->fd_count);
 	}
 }
 
 int
 nt_select(int n, fd_set *rfds, fd_set *wfds, fd_set *efds, struct timeval *t)
 {
-	int	map[2*64];
-	int	*mapp = map;
-	int	rc;
+	fd_set r, w, e;
+	int rc;
 
-	if (rfds) fdset2sock(rfds, &mapp);
-	if (wfds) fdset2sock(wfds, &mapp);
-	if (efds) fdset2sock(efds, &mapp);
-
-	assert((mapp - map) < sizeof(map)/sizeof(int));
-	*mapp = 0;
-
-	rc = select(n, rfds, wfds, efds, t);
-	
-	if (rfds) sockset2fd(rfds, map);
-	if (wfds) sockset2fd(wfds, map);
-	if (efds) sockset2fd(efds, map);
-	
+	if (rfds) { r = *rfds; fdset2sock(&r); }
+	if (wfds) { w = *wfds; fdset2sock(&w); }
+	if (efds) { e = *efds; fdset2sock(&e); }
+	rc = select(n, rfds ? &r : NULL, wfds ? &w : NULL,
+	    efds ? &e : NULL, t);
+	if (rc == SOCKET_ERROR) {
+		errno = WSAGetLastError();
+		return (-1);
+	}
+	if (rfds) { sockset2fd(&r, rfds); *rfds = r; }
+	if (wfds) { sockset2fd(&w, wfds); *wfds = w; }
+	if (efds) { sockset2fd(&e, efds); *efds = e; }
 	return (rc);
 }
