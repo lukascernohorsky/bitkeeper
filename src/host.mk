@@ -29,7 +29,22 @@ endif
 # Native tools may be overridden independently of the installed interpreter.
 BUILD_TCLSH ?= $(TCLSH)
 ifneq ($(BK_NATIVE_WINDOWS),)
-BUILD_CC ?= x86_64-w64-mingw32-clang
+# BUILD_CC runs generators on the build host, not the cross target.
+# PROCESSOR_ARCHITECTURE describes the running process; MAKE_HOST is
+# preferred when it identifies a supported compiler architecture.
+BK_BUILD_ARCH ?= $(firstword $(subst -, ,$(MAKE_HOST)))
+ifeq ($(filter x86_64 i686 aarch64 armv7,$(BK_BUILD_ARCH)),)
+ifneq ($(filter ARM64,$(PROCESSOR_ARCHITECTURE)),)
+BK_BUILD_ARCH := aarch64
+else ifneq ($(filter x86,$(PROCESSOR_ARCHITECTURE)),)
+BK_BUILD_ARCH := i686
+else ifneq ($(filter ARM,$(PROCESSOR_ARCHITECTURE)),)
+BK_BUILD_ARCH := armv7
+else
+BK_BUILD_ARCH := x86_64
+endif
+endif
+BUILD_CC ?= $(BK_BUILD_ARCH)-w64-mingw32-clang
 else
 BUILD_CC ?= cc
 endif
