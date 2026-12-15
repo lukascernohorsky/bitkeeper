@@ -2235,3 +2235,40 @@ bk edit $Q proj4/foo
 bk delta $Q -yfoo proj4/foo
 test -f "$HERE/OUT" || fail
 echo OK
+
+# Exercise the local pre/post output ordering repeatedly with real changesets.
+echo $N Local pull trigger synchronization stress ...................$NL
+cd "$HERE"
+commercial sync_parent
+cd "$HERE"
+bk clone $Q sync_parent sync_child || fail
+cd "$HERE/sync_parent"
+mkdir -p BitKeeper/triggers
+cat > BitKeeper/triggers/pre-outgoing <<'EOF'
+#!/bin/sh
+echo BK_SYNC_PRE
+EOF
+cat > BitKeeper/triggers/post-outgoing <<'EOF'
+#!/bin/sh
+echo BK_SYNC_POST
+EOF
+chmod +x BitKeeper/triggers/pre-outgoing BitKeeper/triggers/post-outgoing
+printf 'BK_SYNC_PRE\nBK_SYNC_POST\n' > "$HERE/sync.want"
+i=1
+while test "$i" -le 100; do
+    cd "$HERE/sync_parent"
+    echo "$i" > "sync-$i"
+    bk new $Q "sync-$i" || fail
+    bk commit $Q -ysync || fail
+    cd "$HERE/sync_child"
+    bk pull > "$HERE/sync.out" 2>&1 || fail -f "$HERE/sync.out"
+    # Preserve order and duplicates; do not sort the trigger output.
+    sed -n 's/.*\(BK_SYNC_PRE\|BK_SYNC_POST\).*/\1/p' "$HERE/sync.out" > "$HERE/sync.got"
+    cmp "$HERE/sync.want" "$HERE/sync.got" || {
+        echo "Trigger synchronization failed at iteration $i"
+        fail -f "$HERE/sync.out"
+    }
+    test -f "sync-$i" || fail
+    i=$((i + 1))
+done
+echo OK
