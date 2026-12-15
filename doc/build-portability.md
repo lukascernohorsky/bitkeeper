@@ -442,3 +442,42 @@ Next: move the main Makefile Tcl version check and parse-time platform
 operations to portable GNU make/Tcl, then migrate native generators
 before building the internal Win32 libc. Full configure/build/runtime
 without POSIX shell and removal of the historical payload remain open.
+
+## Main Makefile configuration without Windows POSIX utilities (W03/W04)
+
+Verified predecessor dbf9106d34552aeccb8615405aced4ac5a23c093:
+seven successful push workflows, including
+[Windows toolchain](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49556672886)
+and [full legacy regressions](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49556672928).
+
+src/main-config.mk contains the main in-tree configuration previously
+in src/Makefile. GNU make handles repository-directory detection and
+path metadata. scripts/check-build-tcl.tcl replaces the POSIX printf
+pipeline and /dev/null redirection, retaining Tcl >=8.6 as a hard
+requirement except for the clean-only goal. Native Windows configuration
+does not discover or execute a previously installed bk or use its
+registry command; BINDIR is overridable and defaults to ProgramFiles
+(or C:/Program Files) plus /BitKeeper. Legacy POSIX MSYS and Unix
+installation selection is retained. The native installation recipes
+are not yet migrated; the path default alone is not an installer.
+The historical LOG shell operation remains lazy and is used only
+by legacy crank/developer targets.
+
+Local tests: GNU make 4.4.1 and Tcl 8.6.16 passed nine configuration
+cases (five native simulations with empty PATH, Unix, legacy MINGW,
+missing Tcl rejection, and clean without Tcl). The actual Tcl checker
+also passed the current interpreter and six simulated patchlevels,
+rejecting 8.5 and 8.6 alpha, accepting 8.6 and 9.x. Tests:
+scripts/test-main-config.mk, scripts/test-main-config.sh,
+scripts/test-build-tcl.tcl. The existing Windows toolchain workflow
+runs these fixtures in its Linux job. Native Windows execution of
+the main configuration with an actual Windows Tcl and full CI
+remain pending. Local full checkout is blocked by DNS resolution
+of github.com; relevant fragments were tested independently.
+
+No new build/runtime dependency. Historical MSYS EXE/DLL counts
+remain 61 tracked and 60 staged. Next: port cmd.h/cmd.c and
+kw2val_lookup.c generation/error cleanup away from POSIX recipes,
+then version metadata generation and Win32 libc object recipes.
+Full Windows configure/build/install/runtime tests, dependency audit
+and deletion of historical payload remain open.

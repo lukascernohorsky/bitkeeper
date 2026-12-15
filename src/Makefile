@@ -36,59 +36,7 @@
 
 include host.mk
 
-INSTALLED_BK	?= $(shell cd / && command -v bk)
-INREPO  ?= $(shell test -d ../.bk && printf true || printf false)
-HERE    := $(shell pwd)
-ROOT	:= $(shell dirname $(HERE))
-REPO    := $(notdir $(ROOT))
-URL     := $(shell echo bk://work/$(ROOT) | sed s,/home/bk/,,)
-LOG	= $(shell echo LOG-`bk getuser`)
-
-# Export the selected interpreter to the documentation and libc builds.
-export TCLSH BUILD_TCLSH BUILD_CC
-ifneq ($(MAKECMDGOALS),clean)
-ifneq ($(shell printf '%s\n' 'puts [expr {[package vcompare [info patchlevel] 8.6] >= 0}]' | "$(BUILD_TCLSH)" 2>/dev/null),1)
-$(error Native Tcl 8.6 or higher is required. Set BUILD_TCLSH to its executable)
-endif
-endif
-
-ifneq ($(MAKECMDGOALS),clean)
-include conf.mk
-endif
-
-## Which hosts are used for producing nightly builds
-NIGHTLY_HOSTS	:= macos106 win7-vm debian40 debian40-64
-
-ifneq ($(BK_WINDOWS),)
-	SYS=win32
-	EXE=.exe
-	XTRA=win32
-	ifeq (,$(INSTALLED_BK))
-		# BINDIR should really be :C:/Program Files/BitKeeper
-		# The shell can not handle space in pathname, so
-		# we use the short name here
-		BINDIR := "C:/PROGRA~1/BITKEE~1"
-	else
-		BINDIR := $(shell bk pwd -s "`bk _registry get 'HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion' ProgramFilesDir`/BitKeeper")
-	endif
-	INSTALL=installdir
-	RESOURCE=bkres.o
-	UWT_C=$(patsubst %,win32/uwtlib/%.c, wapi_intf wcrt_intf)
-	BKGUI=bkg$(EXE)
-	BKG_O=bkg.o
-else
-	SYS=unix
-	EXE=
-	# You can set this to anywhere you like and do a 
-	# build production" and you'll have an installed BitKeeper.
-	ifeq (,$(INSTALLED_BK))
-		BINDIR := /usr/local/bitkeeper
-	else
-		BINDIR := $(shell "$(INSTALLED_BK)" bin)
-	endif
-	INSTALL=install
-	RESOURCE=
-endif
+include main-config.mk
 
 # By default, we don't print verbose output. If you want to see
 # the full compiler command line, use 'make V=1'

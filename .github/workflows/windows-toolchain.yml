@@ -117,6 +117,8 @@ jobs:
           sudo apt-get install -y tcl
           sh scripts/test-host-make.sh
           sh scripts/test-compiler-make.sh
+          sh scripts/test-main-config.sh
+          tclsh scripts/test-build-tcl.tcl scripts/check-build-tcl.tcl
           tclsh scripts/test-windows-probe.tcl scripts/check-windows-probe.tcl
           bin="$RUNNER_TEMP/llvm-mingw-20261202-ucrt-ubuntu-22.04-x86_64/bin"
           "$bin/x86_64-w64-mingw32-clang" --version
