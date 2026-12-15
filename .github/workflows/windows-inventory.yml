@@ -22,6 +22,18 @@ jobs:
       - name: Validate source inventory
         shell: sh
         run: sh scripts/test-windows-inventory.sh
+      - name: Validate transitional local MSYS staging
+        shell: sh
+        run: |
+          tclsh scripts/test-stage-msys.tcl src/win32/stage-msys.tcl
+          make -C src/win32 msys BUILD_TCLSH=tclsh MSYSBIN="$RUNNER_TEMP/msys-stage"
+          git ls-files src/win32/msys | sed 's@^src/win32/msys/@@' | grep -vx 'bin/rxvt.exe' | LC_ALL=C sort > "$RUNNER_TEMP/msys-files"
+          cmp "$RUNNER_TEMP/msys-files" src/win32/msys-files.txt
+          while IFS= read -r path; do
+            cmp "src/win32/msys/$path" "$RUNNER_TEMP/msys-stage/$path"
+          done < src/win32/msys-files.txt
+          test ! -e "$RUNNER_TEMP/msys-stage/bin/rxvt.exe"
+          test -d "$RUNNER_TEMP/msys-stage/tmp"
       - name: Inventory sources without VCS commands
         shell: sh
         run: |

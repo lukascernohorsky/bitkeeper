@@ -37,26 +37,10 @@ svcmgr: FORCE
 blat: FORCE
 	$(MAKE) -C pub/blat
 
+# Transitional local staging only. Do not fetch or rebuild historical MSYS.
 MSYSBIN = ../gnu
-msys: ./msysver.sh FORCE
-	mkdir -p $(MSYSBIN)/tmp
-	-MSYSVER=`./msysver.sh`; \
-	if [ -n "$$MSYSVER" -a -f "$$MSYSVER" ]; \
-	then	tar -C$(MSYSBIN) -xpzf $$MSYSVER; \
-	else	test -d msys || bk here add MSYS || \
-		bk here add -@bk://data.bitkeeper.com$_BUILD_PORT/bk MSYS; \
-		(cd msys && bk -Ugr bk get -S); \
-		(cd msys; bk sfiles -Ug) | \
-			tar -Cmsys -cf- -T- | \
-			tar -C$(MSYSBIN) -xf-; \
-		MSYSVER=`./msysver.sh`; \
-		test -n "$$MSYSVER" -a \! -f "$$MSYSVER" && { \
-			(cd msys; bk sfiles -Ug | tar -czf $$MSYSVER -T-); \
-			chmod 666 $$MSYSVER; \
-		}; \
-		true; \
-	fi
-	rm -f $(MSYSBIN)/bin/rxvt.exe
+msys: stage-msys.tcl msys-files.txt FORCE
+	"$(BUILD_TCLSH)" stage-msys.tcl msys "$(MSYSBIN)" msys-files.txt
 
 # Require a complete local source tree; no implicit VCS or network access.
 populate: FORCE

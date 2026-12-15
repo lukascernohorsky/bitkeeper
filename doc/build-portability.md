@@ -318,3 +318,29 @@ reference packages as distribution-approved. A complete file-level
 copyright/provenance inventory, legacy binary corresponding-source review,
 and release maintainer metadata remain open. No legacy Windows files were
 removed by this audit.
+
+## Windows migration: transitional MSYS staging (W01/W02)
+
+Baseline: d45efb4d2c2aea0428d394549f1782881cc18580, all six push
+workflows successful, including [Windows source inventory](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49515410855).
+The tracked MSYS subtree contains 106 files (61 EXE/DLL). The old
+src/win32/Makefile msys target invoked msysver.sh, prior bk commands,
+tar and a possible remote BitKeeper repository. It now stages the explicit
+105-file msys-files.txt inventory with BUILD_TCLSH, excluding rxvt.exe as
+before, without invoking bk, tar or any historical executable. Missing or
+empty inputs fail instead of silently accepting an incomplete stage.
+This does not approve redistribution or remove the remaining runtime
+dependency: 61 historical binaries remain tracked, 60 are staged.
+
+Evidence: scripts/test-stage-msys.tcl fixture (Tcl 8.6 on Linux);
+windows-inventory.yml additionally invokes the make target, compares the
+manifest to tracked paths and compares each staged file to its input.
+Windows execution and the new CI cycle are not yet verified.
+
+Open: audit remaining shell execution paths and build/test/runtime
+dependencies; add a native AMD64 UCRT compiler/linker probe (LLVM-MinGW
+preferred), then migrate internal commands and build recipes away from
+POSIX shell on Windows. Do not remove historical binaries before their
+replacements and clean Windows CLI/GUI tests pass. MSYS 1.0 is a removal
+target, not a license-approved dependency. No new runtime dependency was
+introduced. GNU make and Tcl >=8.6 remain the selected build tools.
