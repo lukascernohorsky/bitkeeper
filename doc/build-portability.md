@@ -558,3 +558,7 @@ Verified d5d22a22d3a250974581c48f1391eac6ca495f63: seven successful workflows in
 ## libc target selection (W05)
 
 Verified 705ad0726384724c53d131f2c7c88de0c51f3d7a: seven successful workflows including [Windows smoke](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49624881602). Separate libc target OS from host OS in target.mk; Windows target selects Win32 objects, Winsock and executable suffix even on Unix cross hosts. Native Windows defaults to llvm-ar and llvm-ranlib, preserving explicit overrides. Five make fixtures cover cross directions, native defaults, overrides and legacy MINGW. CI pending; full native libc compilation not yet verified.
+
+## First Windows libc cross build (W05)
+
+Verified ed1f2f8553c3b26384bd9e6bbf088b15efab21ec: all seven workflows successful, including [Windows smoke](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49626533108). Extend its Linux job with a mandatory actual libc.a build for Windows AMD64, using the existing verified LLVM-MinGW and manifest-verified zlib/LZ4 source headers. Build in a separate object directory, inspect archive members and upload the archive on success. This is a compilation gate, not a linked executable or native Windows runtime test. First CI result pending; fix actual compiler diagnostics before expanding the architecture matrix.

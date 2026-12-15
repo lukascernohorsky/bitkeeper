@@ -147,3 +147,28 @@ jobs:
             ${{ runner.temp }}/bk-cross-probe/imports.txt
             ${{ runner.temp }}/bk-cross-probe/
           if-no-files-found: error
+      - name: Cross compile actual BitKeeper libc for Windows AMD64
+        shell: sh
+        run: |
+          set -eu
+          sh scripts/vendor.sh fetch zlib lz4
+          sh scripts/vendor.sh extract zlib lz4
+          bin="$RUNNER_TEMP/llvm-mingw-20261202-ucrt-ubuntu-22.04-x86_64/bin"
+          root="$PWD"
+          obj="$RUNNER_TEMP/bk-windows-libc"
+          mkdir -p "$obj"
+          printf '# Standalone libc configuration for Windows cross compilation\n' > "$obj/conf.mk"
+          make -C "$obj" -f "$root/src/libc/Makefile" \
+            LIBC_CONFIG="$obj/conf.mk" BK_CONFIG_FILE="$obj/conf.mk" \
+            BK_TARGET_OS=Windows_NT CC="$bin/x86_64-w64-mingw32-clang" \
+            AR="$bin/llvm-ar" RANLIB="$bin/llvm-ranlib" BUILD_TCLSH=tclsh \
+            ZLIB_CPPFLAGS="-I$root/vendor/sources/zlib-1.4" \
+            LZ4_CPPFLAGS="-I$root/vendor/sources/lz4-1.11.1/lib" \
+            libc.a
+          "$bin/llvm-ar" t "$obj/libc.a"
+          test -s "$obj/libc.a"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-amd64-libc
+          path: ${{ runner.temp }}/bk-windows-libc/libc.a
+          if-no-files-found: error
