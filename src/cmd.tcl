@@ -31,24 +31,25 @@ proc cstr {s} {
     return "\"$s\""
 }
 
+# Compare generated files byte-for-byte without a POSIX cmp executable.
+proc generated_bytes {path} {
+    set fd [open $path rb]
+    try {
+        return [read $fd]
+    } finally {
+        close $fd
+    }
+}
+
 proc maybe_replace {path} {
     set newpath "${path}.new"
-    if {[file exists $newpath]} {
-        if {[file exists $path]} {
-            if {[catch {exec cmp -s $path $newpath}]} {
-                if {[catch {file rename -force $newpath $path} error]} {
-                    puts stderr "Error renaming $newpath to $path: $error"
-                    file delete -force $newpath
-                }
-            } else {
-                file delete -force $newpath
-            }
-        } else {
-            if {[catch {file rename -force $newpath $path} error]} {
-                puts stderr "Error renaming $newpath to $path: $error"
-                file delete -force $newpath
-            }
-        }
+    if {![file exists $newpath]} {return}
+    if {[file exists $path] &&
+        [file size $path] == [file size $newpath] &&
+        [generated_bytes $path] eq [generated_bytes $newpath]} {
+        file delete $newpath
+    } else {
+        file rename -force $newpath $path
     }
 }
 

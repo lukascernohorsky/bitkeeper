@@ -35,6 +35,35 @@ EOF
 echo OK
 fi
 
+echo $N Generate command table without external cmp .................$NL
+mkdir "$HERE/cmdgen" || fail
+BK_CMDGEN_SRC="$BK_SRC" BK_CMDGEN_OUT="$HERE/cmdgen" bk tclsh <<'EOF' > "$HERE/cmdgen.log" 2>&1 || fail -f "$HERE/cmdgen.log"
+set argv0 [file join $::env(BK_CMDGEN_SRC) cmd.tcl]
+set argv [list $::env(BK_CMDGEN_OUT)]
+set argc 1
+set env(PATH) ""
+source $argv0
+foreach name {cmd.c cmd.h} {
+    set want($name) [generated_bytes $name]
+    file mtime $name 946684800
+}
+source $argv0
+foreach name {cmd.c cmd.h} {
+    if {[file mtime $name] != 946684800 ||
+        [generated_bytes $name] ne $want($name)} {
+        error "unchanged generated file replaced: $name"
+    }
+}
+set fd [open cmd.c ab]
+puts -nonewline $fd "stale"
+close $fd
+source $argv0
+if {[generated_bytes cmd.c] ne $want(cmd.c)} {
+    error "changed generated file not replaced"
+}
+EOF
+echo OK
+
 echo $N Escape angle brackets in generated HTML ...................$NL
 printf '=head1 Example\n\na < b and b > c\n\nx << 2\n' > "$HERE/example"
 bk tclsh "$BK_ROOT/doc/bin/pod2html.tcl" "$HERE/example" > "$HERE/example.html" || fail
