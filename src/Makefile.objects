@@ -68,17 +68,9 @@ cmd.c: cmd.h
 kw2val_lookup.c: $(BK_OBJECT_SRCDIR)/slib.c $(BK_OBJECT_SRCDIR)/kw2val.tcl $(GENERATOR_RUNNER)
 	"$(BUILD_TCLSH)" "$(GENERATOR_RUNNER)" kw "$(BK_OBJECT_SRCDIR)"
 
-bkver.c: $(BK_OBJECT_SRCDIR)/utils/bk_version FORCE
-	@set -e; \
-	platform="$(BK_TARGET_PLATFORM)"; \
-	if [ -z "$$platform" ]; then platform=$$(CC_FOR_BUILD="$(BUILD_CC)" sh "$<"); fi; \
-	stamp=$${SOURCE_DATE_EPOCH:-$$(date +%s)}; \
-	case "$$stamp" in ''|*[!0-9]*) exit 1;; esac; \
-	stamp=$$(printf '%s\n' "$$stamp" | sed 's/^0*//'); \
-	if [ -n "$$SOURCE_DATE_EPOCH" ]; then dir=/usr/src/bitkeeper; else dir=$$(pwd); fi; \
-	printf '#include "sccs.h"\nchar *bk_platform = "%s";\nint test_release = %s;\ntime_t bk_build_timet = %s;\nchar *bk_build_dir = "%s";\n' \
-	    "$$platform" "$(TRIAL)" "$${stamp:-0}" "$$dir" > bk.v; \
-	if cmp -s bk.v bkver.c; then rm -f bk.v; else mv -f bk.v bkver.c; fi
+bkver.c: $(BK_OBJECT_SRCDIR)/utils/bk_version $(BK_OBJECT_SRCDIR)/../scripts/gen-bkver.tcl FORCE
+	"$(BUILD_TCLSH)" "$(BK_OBJECT_SRCDIR)/../scripts/gen-bkver.tcl" "$(BK_TARGET_PLATFORM)" "$(TRIAL)" "$(BK_HOST_OS)" "$(BUILD_CC)" "$(BK_OBJECT_SRCDIR)/utils/bk_version"
+
 
 version: $(BK_OBJECT_SRCDIR)/version.sh FORCE
 	(cd "$(BK_OBJECT_SRCDIR)" && sh version.sh) > "$@.tmp"

@@ -511,3 +511,9 @@ No new dependency; historical MSYS counts remain 61 tracked EXE/DLL,
 generator recipes in libc; obtain the first actual native Windows
 libc.a build. Native configure, runtime shell removal, CLI/GUI
 regressions and removal of the historical payload remain open.
+
+## Portable build metadata (W03/W04)
+
+Predecessor a2c63e2fb40c00b3c1e2e4487839af200a912187: all seven push workflows passed, including [legacy regressions](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49566009585) and [Windows toolchain](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49566009423).
+
+Both object layouts now generate bkver.c through scripts/gen-bkver.tcl. Explicit target metadata needs no POSIX utilities; native Windows requires BK_TARGET_PLATFORM rather than guessing an ABI identifier. Unix retains the existing shell platform probe when no target is configured. The generator preserves reproducible epoch/path semantics, escapes C strings, and avoids rewriting identical output. CI fixtures cover epoch normalization, unchanged mtime, escaping and invalid inputs. Local execution not verified in this run; full CI pending. No new dependency or historical MSYS deletion. Next: libc filesystem generator recipes and native Windows target configuration. version.sh remains open.
