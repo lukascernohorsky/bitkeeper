@@ -27,6 +27,20 @@ jobs:
             throw 'LLVM-MinGW archive SHA-256 mismatch'
           }
           Expand-Archive -LiteralPath $zip -DestinationPath $env:RUNNER_TEMP
+      - name: Fetch and verify native GNU make
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # Portable make 4.4.1 from Chocolatey; extract without running its installer.
+          $zip = Join-Path $env:RUNNER_TEMP 'make-4.4.1.zip'
+          $dir = Join-Path $env:RUNNER_TEMP 'make-4.4.1'
+          Invoke-WebRequest 'https://community.chocolatey.org/api/v2/package/make/4.4.1' -OutFile $zip
+          Expand-Archive -LiteralPath $zip -DestinationPath $dir
+          $make = Join-Path $dir 'tools\install\bin\make.exe'
+          $expected = 'cc6dc291113dcbcc7735835acbfc23c52ed037e4e124ff2d7a0aeae6df563a9f'
+          if ((Get-FileHash $make -Algorithm SHA256).Hash.ToLowerInvariant() -ne $expected) {
+            throw 'GNU make executable SHA-256 mismatch'
+          }
       - name: Compile natively and run without POSIX tools
         shell: pwsh
         run: |
@@ -42,8 +56,15 @@ jobs:
           }
           & $compiler --version
           if ($LASTEXITCODE -ne 0) { throw 'Compiler version failed' }
-          & $compiler -std=c17 -Wall -Wextra -Werror -O2 -static scripts/windows-toolchain-probe.c -o $exe
-          if ($LASTEXITCODE -ne 0) { throw 'Native compiler/linker failed' }
+          foreach ($var in @('TCLSH','BUILD_TCLSH','BUILD_CC','BK_HOST_OS','BK_CONFIG_FILE','MAKEFLAGS','MFLAGS')) {
+            Remove-Item "Env:$var" -ErrorAction SilentlyContinue
+          }
+          $make = Join-Path $env:RUNNER_TEMP 'make-4.4.1\tools\install\bin\make.exe'
+          & $make --version
+          if ($LASTEXITCODE -ne 0) { throw 'GNU make version failed' }
+          $probePath = $exe.Replace('\','/')
+          & $make -f scripts/test-host-make.mk probe BK_CONFIG_FILE=nonexistent.mk EXPECT_HOST=Windows_NT EXPECT_WINDOWS=Windows_NT EXPECT_NATIVE=Windows_NT EXPECT_TCLSH=tclsh.exe EXPECT_BUILD_TCLSH=tclsh.exe EXPECT_CC=x86_64-w64-mingw32-clang "PROBE_EXE=$probePath"
+          if ($LASTEXITCODE -ne 0) { throw 'Native GNU make compiler/linker failed' }
           $env:PATH = "$system;$env:SystemRoot"
           Push-Location $runtime.FullName
           try {
@@ -92,6 +113,7 @@ jobs:
           set -eu
           sudo apt-get update
           sudo apt-get install -y tcl
+          sh scripts/test-host-make.sh
           tclsh scripts/test-windows-probe.tcl scripts/check-windows-probe.tcl
           bin="$RUNNER_TEMP/llvm-mingw-20261202-ucrt-ubuntu-22.04-x86_64/bin"
           "$bin/x86_64-w64-mingw32-clang" --version

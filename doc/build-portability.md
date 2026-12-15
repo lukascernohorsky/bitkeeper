@@ -377,3 +377,38 @@ Next: once the toolchain smoke and existing CI are green, migrate the
 Windows host/target configuration and native generator recipes in
 src/host.mk, configure and src/Makefile; audit shell() runtime callers
 before removing any of the legacy payload.
+
+## Native Windows host configuration (W03/W04)
+
+Verified predecessor db199e0ce799d9624c05b9a3c501617653d4bf5b:
+seven successful push workflows, including
+[Windows AMD64 toolchain smoke](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49540189765).
+This confirms the standalone compiler/linker and PE import smoke tests,
+not a complete BitKeeper build.
+
+src/host.mk now identifies a native Windows GNU make from MAKE_HOST and
+OS=Windows_NT without executing uname or command -v. MSYSTEM preserves
+the existing POSIX-oriented path when present; Cygwin and Unix still
+use uname. BK_HOST_OS remains explicitly overridable. Native defaults
+are tclsh.exe and x86_64-w64-mingw32-clang, with TCLSH, BUILD_TCLSH and
+BUILD_CC overrides retained. A versioned Tcl installation may be selected
+explicitly. Tcl availability/version checks in the main Makefile are not
+yet migrated.
+
+Local Linux GNU make 4.4.1: scripts/test-host-make.sh passed seven
+configuration cases, including a deliberately nonexistent shell for
+native classification, explicit tool overrides, Unix with OS=Windows_NT,
+and legacy MSYS/MINGW/Cygwin host names. The Windows smoke workflow now
+also stages the portable GNU make 4.4.1 executable from the
+[versioned Chocolatey package](https://community.chocolatey.org/packages/make/4.4.1),
+checks its published SHA-256 before execution, and uses it to compile
+the existing C17 probe with the default native compiler. Chocolatey
+installation scripts are not executed. This package is a CI acquisition
+mechanism only; it is not a new BitKeeper build/runtime dependency.
+The new Windows run is pending; Linux fixtures simulate classification
+and do not prove native Windows execution.
+
+Counts unchanged: 61 historical MSYS EXE/DLL tracked, 60 staged.
+Next: migrate compiler.mk version inspection and src/Makefile parse-time
+POSIX commands, then replace native generator recipes with Tcl and C.
+Full Windows configure, build, install and regression tests remain open.
