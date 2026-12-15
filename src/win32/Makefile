@@ -58,22 +58,15 @@ msys: ./msysver.sh FORCE
 	fi
 	rm -f $(MSYSBIN)/bin/rxvt.exe
 
+# Require a complete local source tree; no implicit VCS or network access.
 populate: FORCE
-	bk here add WIN32_DLL || \
-	  bk here add -@bk://data.bitkeeper.com$$_BUILD_PORT/bk WIN32_DLL
-	bk -U^G -sWIN32_DLL get -Sq
+	"$(BUILD_TCLSH)" stage-dll.tcl dll
 
 install: all blat data/bk.ico
 	@if [ X$(BINDIR) = X ]; then echo Must set BINDIR; exit 1; fi
 	cp -f svcmgr/svcmgr.exe $(BINDIR)/svcmgr.exe
 	cp -f data/bk.ico $(BINDIR)/bk.ico
-	cp -f dll/scc/lib/bkscc.dll $(BINDIR)
-	cp -f dll/shellx/bin/shellx $(BINDIR)
-	cp -f dll/shellx/bin/bkshellx_cmd.sh $(BINDIR)
-	mkdir $(BINDIR)/Icons
-	cp -f `bk gfiles dll/shellx/lib/Icons '*.ico'` $(BINDIR)/Icons
-	cp -f dll/shellx/lib/BkShellX.dll $(BINDIR)
-	cp -f dll/shellx/lib/BkShellX64.dll $(BINDIR)
+	"$(BUILD_TCLSH)" stage-dll.tcl dll "$(BINDIR)"
 	$(MAKE) -C pub/blat BINDIR="$(BINDIR)" install
 	$(MAKE) -C pub/winctl BINDIR="$(BINDIR)" install
 	$(MAKE) MSYSBIN="$(BINDIR)/gnu" msys	
