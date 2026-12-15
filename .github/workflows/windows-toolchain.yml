@@ -109,7 +109,7 @@ jobs:
           curl -fL --retry 3 -o "$name.tar.xz" "https://github.com/mstorsjo/llvm-mingw/releases/download/20261202/$name.tar.xz"
           printf '%s  %s\n' a6e2251b0e80035795726afe6b8f5be7c095826ff28434188ce18c4b82f0802b "$name.tar.xz" | sha256sum -c -
           tar -xJf "$name.tar.xz"
-      - name: Compile cross probe and inspect both PE import tables
+      - name: Compile cross probes and inspect PE import tables
         shell: sh
         run: |
           set -eu
@@ -126,6 +126,13 @@ jobs:
           "$bin/x86_64-w64-mingw32-clang" --version
           mkdir -p "$RUNNER_TEMP/bk-cross-probe"
           "$bin/x86_64-w64-mingw32-clang" -std=c17 -Wall -Wextra -Werror -O2 -static scripts/windows-toolchain-probe.c -o "$RUNNER_TEMP/bk-cross-probe/probe.exe"
+          for arch in i686 aarch64 armv7; do
+            dir="$RUNNER_TEMP/bk-cross-probe/$arch"
+            mkdir -p "$dir"
+            "$bin/$arch-w64-mingw32-clang" -std=c17 -Wall -Wextra -Werror -O2 -static scripts/windows-toolchain-probe.c -o "$dir/probe.exe"
+            "$bin/llvm-readobj" --file-headers --coff-imports "$dir/probe.exe" > "$dir/imports.txt"
+            tclsh scripts/check-windows-probe.tcl "$dir/imports.txt" "$arch"
+          done
           for variant in native cross; do
             dir="$RUNNER_TEMP/bk-$variant-probe"
             "$bin/llvm-readobj" --file-headers --coff-imports "$dir/probe.exe" > "$dir/imports.txt"
@@ -133,9 +140,9 @@ jobs:
           done
       - uses: actions/upload-artifact@v4
         with:
-          name: windows-amd64-probe-imports
+          name: windows-multiarch-probe-imports
           path: |
             ${{ runner.temp }}/bk-native-probe/imports.txt
             ${{ runner.temp }}/bk-cross-probe/imports.txt
-            ${{ runner.temp }}/bk-cross-probe/probe.exe
+            ${{ runner.temp }}/bk-cross-probe/
           if-no-files-found: error
