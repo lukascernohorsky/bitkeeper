@@ -1151,17 +1151,18 @@ with the following command:
 
 	blat -install <smtp_server_address> <your email address>
 
-If you have a non-standard connection, you can supply a bk_mail.bat
-file to connect BitKeeper to your mail server; the bk_mail.bat file
-should accept the three arguments, as follows:
+For a non-standard connection, you can supply a native bk_mail.exe
+adapter, or the legacy bk_mail.bat file, in the BitKeeper executable
+directory. The native adapter is preferred when both exist. Both
+accept three arguments in this order:
 
-	bk_mail.bat file recipient subject
+	bk_mail.exe subject recipients file
 
-(recipient is a comma separated list if there is more than one)
+(recipients is a comma-separated list; file contains the message body)
 
-You should put the bk_mail.bat file in the BitKeeper directory.
-The bk_mail.bat command should exit with status zero when the mail is
-sent successfully.
+The adapter must exit with status zero only when mail was sent
+successfully. A native adapter does not require the batch shell.
+Alternatively, use an existing BitKeeper mail proxy with bk mail -u URL.
 $
 #upgrade-badperms
 The current user does not have permissions to replace the version of

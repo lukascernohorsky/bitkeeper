@@ -20,6 +20,22 @@ fi
 
 cd "$HERE"
 
+echo $N Native mail adapter without a shell or bundled mailer .........$NL
+# Use a private executable directory: never replace an installed mailer.
+BK_MAIL_BIN="$(bk bin)"
+mkdir "$HERE/native mail" || fail
+cp "$BK_MAIL_BIN/bk.exe" "$HERE/native mail/bk.exe" || fail
+cp "$BK_MAIL_BIN/t/win32/mail-test.exe" "$HERE/native mail/bk_mail.exe" || fail
+printf '%s\n' 'fixture body' > "$HERE/mail-body"
+"$HERE/native mail/bk.exe" mail -u SMTP -s 'subject with spaces' \
+    alice@example.invalid bob@example.invalid < "$HERE/mail-body" > GOT 2>&1 || fail -f GOT
+grep -qx 'native mail fixture OK' GOT || fail -f GOT
+if "$HERE/native mail/bk.exe" mail -u SMTP -s 'wrong subject' \
+    alice@example.invalid bob@example.invalid < "$HERE/mail-body" > GOT 2>&1; then
+    fail "native mail adapter failure was ignored"
+fi
+echo OK
+
 echo $N Test win32 waitpid when child has exited.....................$NL
 # See src/win32/t/waitpid-test-01.c
 waitpid-test-01 || {

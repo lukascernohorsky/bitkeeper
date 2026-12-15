@@ -22,7 +22,7 @@ CPPFLAGS = -I../../libc
 TESTS	= waitpid-test-01
 
 # useful progs
-PROGS	= prog01
+PROGS	= prog01 mail-test
 
 EXES	= $(TESTS:=.exe) $(PROGS:=.exe)
 

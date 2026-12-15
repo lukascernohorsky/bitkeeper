@@ -103,7 +103,9 @@ smtpmail(char **to, char *subject, char *file)
 	/*
 	 * user have a non-standard email configuration
 	 */
-	sprintf(buf, "%s/bk_mail.bat", bin);
+	/* A native adapter takes the same arguments as the legacy batch file. */
+	sprintf(buf, "%s/bk_mail.exe", bin);
+	unless (exists(buf)) sprintf(buf, "%s/bk_mail.bat", bin);
 	if (exists(buf)) {
 		av = addLine(0, strdup(buf));
 		av = addLine(av, strdup(subject));
