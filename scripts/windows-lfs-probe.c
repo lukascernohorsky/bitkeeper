@@ -1,0 +1,62 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+#include <windows.h>
+#include <winioctl.h>
+#include <sys/types.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#include <fcntl.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+_Static_assert(sizeof(off_t) == 8, "off_t");
+_Static_assert(sizeof(((struct stat *)0)->st_size) == 8, "stat size");
+#define CHECK(x) do { if (!(x)) { fprintf(stderr, "LFS failure line %d: %s\n", __LINE__, #x); goto out; } } while (0)
+int main(void)
+{
+    const off_t size = INT64_C(5)*1024*1024*1024;
+    const off_t offset = INT64_C(4)*1024*1024*1024;
+    char path[MAX_PATH], dir[MAX_PATH], value = 0;
+    struct stat st;
+    DWORD bytes;
+    HANDLE h, mapping = NULL;
+    void *view = NULL;
+    int fd = -1, rc = 1;
+    if (!GetTempPathA(MAX_PATH, dir) || !GetTempFileNameA(dir, "bkl", 0, path)) return 1;
+    fd = open(path, O_RDWR | O_BINARY);
+    CHECK(fd >= 0);
+    h = (HANDLE)_get_osfhandle(fd);
+    CHECK(DeviceIoControl(h, FSCTL_SET_SPARSE, NULL, 0, NULL, 0, &bytes, NULL));
+    CHECK(ftruncate(fd, size) == 0);
+    CHECK(stat(path, &st) == 0 && st.st_size == size);
+    CHECK(fstat(fd, &st) == 0 && st.st_size == size);
+    CHECK(lseek(fd, offset/2 + 1, SEEK_SET) == offset/2 + 1);
+    CHECK(lseek(fd, offset + 1, SEEK_SET) == offset + 1);
+    CHECK(write(fd, "X", 1) == 1);
+    CHECK(lseek(fd, offset + 1, SEEK_SET) == offset + 1);
+    CHECK(read(fd, &value, 1) == 1 && value == 'X');
+    mapping = CreateFileMappingA(h, NULL, PAGE_READWRITE, 0, 0, NULL);
+    CHECK(mapping != NULL);
+    view = MapViewOfFile(mapping, FILE_MAP_WRITE, (DWORD)((uint64_t)offset >> 32), (DWORD)offset, 4096);
+    CHECK(view != NULL);
+    CHECK(((char *)view)[1] == 'X');
+    ((char *)view)[2] = 'Y';
+    CHECK(FlushViewOfFile(view, 4096));
+    CHECK(UnmapViewOfFile(view)); view = NULL;
+    CHECK(CloseHandle(mapping)); mapping = NULL;
+    CHECK(lseek(fd, offset + 2, SEEK_SET) == offset + 2);
+    CHECK(read(fd, &value, 1) == 1 && value == 'Y');
+    CHECK(ftruncate(fd, offset) == 0);
+    CHECK(lseek(fd, 0, SEEK_CUR) == offset + 3);
+    CHECK(ftruncate(fd, size) == 0);
+    CHECK(fstat(fd, &st) == 0 && st.st_size == size);
+    CHECK(lseek(fd, -1, SEEK_SET) == -1);
+    rc = 0;
+out:
+    if (view) UnmapViewOfFile(view);
+    if (mapping) CloseHandle(mapping);
+    if (fd >= 0) close(fd);
+    DeleteFileA(path);
+    if (!rc) puts("BK_WINDOWS_LFS_OK");
+    return rc;
+}

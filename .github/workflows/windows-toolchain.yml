@@ -82,6 +82,16 @@ jobs:
           } finally {
             Pop-Location
           }
+      - name: Native sparse file ABI regression
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $bin = Join-Path $env:RUNNER_TEMP 'llvm-mingw-20261202-ucrt-x86_64\bin'
+          $exe = Join-Path $env:RUNNER_TEMP 'bk-lfs.exe'
+          & (Join-Path $bin 'x86_64-w64-mingw32-clang.exe') -D_FILE_OFFSET_BITS=64 -std=c17 -Wall -Wextra -Werror -static scripts/windows-lfs-probe.c -o $exe
+          if ($LASTEXITCODE -ne 0) { throw 'LFS compilation failed' }
+          & $exe
+          if ($LASTEXITCODE -ne 0) { throw 'LFS runtime failed' }
       - uses: actions/upload-artifact@v4
         with:
           name: windows-native-amd64-probe

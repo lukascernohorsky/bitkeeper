@@ -37,6 +37,10 @@
 #include <time.h>
 #include <fcntl.h>
 #include <sys/stat.h>
+#if defined(__MINGW32__)
+_Static_assert(sizeof(off_t) == 8, "BitKeeper requires 64-bit off_t");
+_Static_assert(sizeof(((struct stat *)0)->st_size) == 8, "BitKeeper requires 64-bit stat size");
+#endif
 
 #include "string/local_string.h"
 #ifdef WIN32

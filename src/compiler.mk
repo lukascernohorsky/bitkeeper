@@ -105,6 +105,9 @@ ifeq (clang, $(findstring clang, $(BK_CC_BANNER)))
 endif
 
 GCCOPTS=
+ifneq ($(filter Windows_NT MSYS% MINGW% CYGWIN%,$(BK_TARGET_OS)),)
+GCCOPTS += -D_FILE_OFFSET_BITS=64
+endif
 CC_DEBUG=$(GCCOPTS) $G $(WARNINGS) $(TRACE)
 CC_FAST_DEBUG=$(GCCOPTS) $G -O2 $(WARNINGS) $(TRACE)
 CC_FAST	=$(CC_FAST_DEBUG)

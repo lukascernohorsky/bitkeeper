@@ -3,6 +3,7 @@
 BK_TARGET_OS ?= $(BK_HOST_OS)
 LIBC_WINDOWS := $(filter Windows_NT MSYS% MINGW% CYGWIN%,$(BK_TARGET_OS))
 ifneq ($(LIBC_WINDOWS),)
+override CPPFLAGS += -D_FILE_OFFSET_BITS=64
 XLIBS = -lws2_32
 EXE = .exe
 # Use standalone LLVM tools for native Windows unless explicitly configured.

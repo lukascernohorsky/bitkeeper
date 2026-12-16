@@ -590,3 +590,7 @@ Predecessor 0a65715117e0874b36059ccc3911bd8531f5c457: all seven push workflows p
 ## W05: mapping offsets and stat overflow
 
 At 62bbcd35f37c228f9b802878b3caad27b0aac42c, all seven workflows passed (Windows 49666943991). Use explicit int64_t Windows mmap offset, validate nonnegative offset and nonzero length and signed 64-bit end, pass high/low words of end and offset to Win32 mapping APIs. Correct pointer diagnostics. nt_stat combines both file size words and returns EOVERFLOW rather than asserting or truncating when current signed CRT stat ABI cannot represent the size. This does not yet migrate the entire stat/off_t/ftruncate ABI or prove >4 GiB support. Audit callers, zero-length mapping assumptions and runtime tests on sparse files remain required. No local Windows execution; cross CI pending.
+
+## W05 LFS ABI baseline
+
+At d85971464194770ffb562a6bcb9bae3d0b30cea9 all seven workflows passed. Enable _FILE_OFFSET_BITS=64 in Windows libc and main compiler flags; enforce off_t and stat size in system.h. MinGW supplies 64-bit POSIX lseek/ftruncate/stat/fstat with this setting. Add native CRT/Win32 sparse-file regression (5 GiB) and file-ABI candidate inventory. Probe does not link BitKeeper libc and does not validate its private mmap or stdio; full caller review and linked tests remain pending. No local execution. CI pending.

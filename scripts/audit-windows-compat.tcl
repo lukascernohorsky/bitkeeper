@@ -19,6 +19,7 @@ proc scan {dir} {
             if {[regexp {\m(GetVersionEx[AW]?|GetWindowLong[AW]?|SetWindowLong[AW]?|SetFilePointer|GetFileSize|IsBadReadPtr|IsBadWritePtr)\M} $line]} {lappend tags legacy-api}
             if {[regexp {\m(int|long)\s+\w+\s*=\s*(TO_SOCK|_get_osfhandle)\s*\(} $line]} {lappend tags handle-width}
             if {[regexp {\m(MSYS|CYGWIN|_MSC_VER|__MINGW32__|WIN32|_WIN64)\M} $line]} {lappend tags platform-branch}
+            if {[regexp {\m(off_t|ftruncate|_lseek|lseek|mmap|fstat|stat|fseek|ftell|fseeko|ftello)\M} $line]} {lappend tags file-abi}
             if {[llength $tags]} {puts "$p:$n\t[join $tags ,]\t[string trim $line]"}
         }
         close $f
