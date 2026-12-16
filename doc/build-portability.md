@@ -594,3 +594,5 @@ At 62bbcd35f37c228f9b802878b3caad27b0aac42c, all seven workflows passed (Windows
 ## W05 LFS ABI baseline
 
 At d85971464194770ffb562a6bcb9bae3d0b30cea9 all seven workflows passed. Enable _FILE_OFFSET_BITS=64 in Windows libc and main compiler flags; enforce off_t and stat size in system.h. MinGW supplies 64-bit POSIX lseek/ftruncate/stat/fstat with this setting. Add native CRT/Win32 sparse-file regression (5 GiB) and file-ABI candidate inventory. Probe does not link BitKeeper libc and does not validate its private mmap or stdio; full caller review and linked tests remain pending. No local execution. CI pending.
+
+At e721afd698986d8867ef9d17d4e5bb8a1b24d9a9 all seven workflows passed, including native CRT sparse file test. Add linked nt_stat/mmap sparse file probe and Windows execution job, reject ftell overflow, use _chsize_s in legacy non-MinGW fallback, remove unnecessary named mapping. Linked archive dependencies and runtime pending CI; private stdio runtime and complete caller review still open.

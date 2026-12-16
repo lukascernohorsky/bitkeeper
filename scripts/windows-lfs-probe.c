@@ -8,6 +8,10 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#ifdef BK_LINKED_LFS
+#include "win32/mman.h"
+extern int nt_stat(const char *, struct stat *);
+#endif
 
 _Static_assert(sizeof(off_t) == 8, "off_t");
 _Static_assert(sizeof(((struct stat *)0)->st_size) == 8, "stat size");
@@ -30,6 +34,18 @@ int main(void)
     CHECK(ftruncate(fd, size) == 0);
     CHECK(stat(path, &st) == 0 && st.st_size == size);
     CHECK(fstat(fd, &st) == 0 && st.st_size == size);
+#ifdef BK_LINKED_LFS
+    CHECK(nt_stat(path, &st) == 0 && st.st_size == size);
+    {
+        char *p = mmap(NULL, 4096, PROT_READ | PROT_WRITE, MAP_SHARED, fd, offset);
+        CHECK(p != (char *)-1);
+        p[0] = 'B';
+        msync(p, 4096, MS_SYNC);
+        CHECK(munmap(p, 4096) == 0);
+        CHECK(lseek(fd, offset, SEEK_SET) == offset);
+        CHECK(read(fd, &value, 1) == 1 && value == 'B');
+    }
+#endif
     CHECK(lseek(fd, offset/2 + 1, SEEK_SET) == offset/2 + 1);
     CHECK(lseek(fd, offset + 1, SEEK_SET) == offset + 1);
     CHECK(write(fd, "X", 1) == 1);

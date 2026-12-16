@@ -427,7 +427,7 @@ mmap(caddr_t addr, size_t len, int prot, int flags, int fd, int64_t off)
 	DWORD	flProtect, dwDesiredAccess, err;
 	uint64_t end, offset;
 	int	i;
-	char	mmap_name[100];
+	
 
 	debug((stderr, "mmap: fd = %d\n", fd));
 	if (mi_init) {
@@ -482,9 +482,8 @@ mmap(caddr_t addr, size_t len, int prot, int flags, int fd, int64_t off)
 
 	fh = (HANDLE) _get_osfhandle(fd);
 
-	sprintf(mmap_name, "mmap%5d-%5d", getpid(), i); /* id must be unique */
 	if ((mh = CreateFileMapping(
-	    fh, NULL, flProtect, (DWORD)(end >> 32), (DWORD)end, mmap_name)) == NULL) {
+	    fh, NULL, flProtect, (DWORD)(end >> 32), (DWORD)end, NULL)) == NULL) {
 		err = GetLastError(); /* set errno */
 		fprintf(stderr, "mmap: cannot CreateFileMapping file, "
 				"error code =%lu, writeMode = %x, fd =%d\n",
@@ -562,32 +561,19 @@ msync(caddr_t addr, size_t size, int mode)
 #define	BAD_HANDLE	((HANDLE)-1)
 #ifndef __MINGW32__
 int
-ftruncate(int fd, size_t len)
+ftruncate(int fd, int64_t len)
 {
-	HANDLE h = (HANDLE) _get_osfhandle(fd);
-	size_t old_loc;
+	int rc;
 
-	if (h == BAD_HANDLE) {
-		errno = EBADF;
+	if (len < 0) {
+		errno = EINVAL;
 		return (-1);
 	}
-
-	/*
-	 * Save current file location
-	 */
-	old_loc = _lseek(fd, 0, SEEK_CUR);
-
-	_lseek(fd, len, SEEK_SET);
-	if (!SetEndOfFile(h)) {
-		(void)GetLastError();			/* set errno */
-		fprintf(stderr, "error = %d\n", errno); /* awc debug */
+	rc = _chsize_s(fd, len);
+	if (rc) {
+		errno = rc;
 		return (-1);
 	}
-
-	/*
-	 * Restore original file location
-	 */
-	_lseek(fd, old_loc, 0);
 	return (0);
 }
 #endif

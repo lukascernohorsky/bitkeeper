@@ -178,10 +178,13 @@ jobs:
             libc.a
           "$bin/llvm-ar" t "$obj/libc.a"
           test -s "$obj/libc.a"
+          "$bin/x86_64-w64-mingw32-clang" -D_FILE_OFFSET_BITS=64 -DBK_LINKED_LFS -iquote "$root/src/libc" -static scripts/windows-lfs-probe.c "$obj/libc.a" -lws2_32 -ladvapi32 -luser32 -lshell32 -lole32 -o "$obj/bk-linked-lfs.exe"
       - uses: actions/upload-artifact@v4
         with:
           name: windows-amd64-libc
-          path: ${{ runner.temp }}/bk-windows-libc/libc.a
+          path: |
+            ${{ runner.temp }}/bk-windows-libc/libc.a
+            ${{ runner.temp }}/bk-windows-libc/bk-linked-lfs.exe
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
@@ -189,3 +192,16 @@ jobs:
           name: windows-compat-audit
           path: ${{ runner.temp }}/windows-compat-audit.tsv
           if-no-files-found: warn
+  linked-lfs:
+    needs: cross
+    runs-on: windows-2022
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-amd64-libc
+      - name: Run linked BitKeeper sparse-file regression
+        shell: pwsh
+        run: |
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          & .\bk-linked-lfs.exe
+          if ($LASTEXITCODE -ne 0) { throw 'Linked LFS regression failed' }

@@ -42,6 +42,7 @@ __RCSID("$NetBSD: ftell.c,v 1.14 2003/01/18 11:29:54 thorpej Exp $");
 
 #include <assert.h>
 #include <errno.h>
+#include <limits.h>
 #include <stdio.h>
 #include "reentrant.h"
 #include "local.h"
@@ -95,5 +96,9 @@ ftell(FILE *fp)
 		pos += fp->_p - fp->_bf._base;
 	}
 	FUNLOCKFILE(fp);
+	if (pos > LONG_MAX || pos < LONG_MIN) {
+		errno = EOVERFLOW;
+		return (-1L);
+	}
 	return (long)(pos);
 }

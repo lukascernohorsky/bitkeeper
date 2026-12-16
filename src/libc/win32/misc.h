@@ -46,7 +46,8 @@ extern char *getlogin(void);
 const char *nt_tmpdir(void);
 extern int  nt_is_full_path_name(char *);
 #ifndef __MINGW32__
-extern int ftruncate(int, size_t);
+#include <stdint.h>
+extern int ftruncate(int, int64_t);
 extern void usleep(unsigned long);
 #endif
 extern int getdomainname(char *buf, size_t len);
