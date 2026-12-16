@@ -20,13 +20,7 @@ endif
 include $(LIBC_SRCDIR)/../host.mk
 .DEFAULT_GOAL := all
 .DELETE_ON_ERROR:
-ifneq ($(CURDIR),$(LIBC_SRCDIR))
-ifeq ($(strip $(LIBC_CONFIG)),)
-$(error Set LIBC_CONFIG to src/conf.mk from a configured build)
-endif
-include $(LIBC_CONFIG)
-vpath %.c $(LIBC_SRCDIR)
-endif
+include $(LIBC_SRCDIR)/config.mk
 
 include $(LIBC_SRCDIR)/target.mk
 all: libc.a mtst$(EXE)
