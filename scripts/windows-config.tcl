@@ -31,9 +31,9 @@ foreach {name archive header} {
     }
     set flags "-I\"$inc\""
     if {$name eq "PCRE"} {append flags " -DPCRE2_STATIC"}
-    append data "\${name}_SYSTEM=1\n\${name}_ORIGIN=external\n"
-    append data "\${name}_CPPFLAGS=$flags\n\${name}_LDFLAGS=\"$a\"\n"
-    append data "export \${name}_SYSTEM \${name}_CPPFLAGS \${name}_LDFLAGS\n"
+    append data "${name}_SYSTEM=1\n${name}_ORIGIN=external\n"
+    append data "${name}_CPPFLAGS=$flags\n${name}_LDFLAGS=\"$a\"\n"
+    append data "export ${name}_SYSTEM ${name}_CPPFLAGS ${name}_LDFLAGS\n"
 }
 set f [file tempfile tmp [file join [file dirname [file normalize $output]] .conf.XXXXXX]]
 try {
