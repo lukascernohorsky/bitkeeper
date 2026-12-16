@@ -15,6 +15,7 @@
  */
 
 #include "system.h"
+#include <stdint.h>
 
 
 #undef	mopen
@@ -52,6 +53,13 @@ mopen(char *file, char *mode)
 	unless (fstat(fd, &st) == 0) {
 		perror(file);
 		close(fd);
+		return (0);
+	}
+	/* A whole-file mapping cannot represent more bytes than size_t. */
+	if (S_ISREG(st.st_mode) &&
+	    ((st.st_size < 0) || ((uintmax_t)st.st_size > SIZE_MAX))) {
+		close(fd);
+		errno = EOVERFLOW;
 		return (0);
 	}
 	m = new(MMAP);

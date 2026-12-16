@@ -12,6 +12,7 @@
 #include <errno.h>
 #ifdef BK_LINKED_LFS
 #include "win32/mman.h"
+#include "mmap.h"
 extern int nt_stat(const char *, struct stat *);
 extern int bk_test_lfs_stdio(int fd, off_t offset);
 extern int bk_mkstemp(char *);
@@ -142,6 +143,25 @@ int main(void)
     CHECK(ftruncate(fd, size) == 0);
     CHECK(fstat(fd, &st) == 0 && st.st_size == size);
     CHECK(lseek(fd, -1, SEEK_SET) == -1);
+#if defined(BK_LINKED_LFS) && SIZE_MAX < UINT64_MAX
+    /* 5 GiB must not be silently mapped as 1 GiB on a 32-bit target. */
+    CHECK(close(fd) == 0);
+    fd = -1;
+    {
+        MMAP *whole;
+        int saved;
+        errno = 0;
+        whole = mopen(path, "rb");
+        saved = errno;
+        if (whole) {
+            mclose(whole);
+            fprintf(stderr, "mopen accepted a size exceeding SIZE_MAX\n");
+            goto out;
+        }
+        CHECK(saved == EOVERFLOW);
+        puts("BK_WINDOWS_MOPEN_OVERFLOW_OK");
+    }
+#endif
     rc = 0;
 out:
     if (view) UnmapViewOfFile(view);

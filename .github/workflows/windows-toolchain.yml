@@ -395,3 +395,126 @@ jobs:
           & scripts/test-windows-repository.ps1 `
             -Artifact (Join-Path $env:RUNNER_TEMP 'bk-cli-artifact') `
             -Work (Join-Path $env:RUNNER_TEMP 'bk-native-repository-test')
+  multiarch-dependency-cross:
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [i686, aarch64]
+    if: github.ref == 'refs/heads/build/deps'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Fetch and verify standalone Linux cross-toolchain
+        shell: sh
+        run: |
+          set -eu
+          name=llvm-mingw-20261202-ucrt-ubuntu-22.04-x86_64
+          cd "$RUNNER_TEMP"
+          curl -fL --retry 3 -o "$name.tar.xz" "https://github.com/mstorsjo/llvm-mingw/releases/download/20261202/$name.tar.xz"
+          printf '%s  %s\n' a6e2251b0e80035795726afe6b8f5be7c095826ff28434188ce18c4b82f0802b "$name.tar.xz" | sha256sum -c -
+          tar -xJf "$name.tar.xz"
+      - name: Build all five Windows static dependencies from pinned sources
+        shell: sh
+        run: |
+          set -eu
+          sudo apt-get -o Acquire::Retries=3 -o APT::Update::Error-Mode=any update
+          sudo apt-get install -y tcl build-essential
+          tclsh scripts/test-stage-windows-deps.tcl scripts/stage-windows-deps.tcl
+          bin="$RUNNER_TEMP/llvm-mingw-20261202-ucrt-ubuntu-22.04-x86_64/bin"
+          arch="${{ matrix.arch }}"
+          export BK_DEP_BUILD="$(cc -dumpmachine)" BK_DEP_HOST="$arch-w64-mingw32"
+          export PATH="$bin:$PATH"
+          export CC="$bin/$arch-w64-mingw32-clang" AR="$bin/llvm-ar" RANLIB="$bin/llvm-ranlib"
+          export CHOST="$BK_DEP_HOST"
+          export CFLAGS="-O2 -DWINVER=0x0A00 -D_WIN32_WINNT=0x0A00"
+          export BK_CONFIGURE=1 BK_BUILD_ROOT="$RUNNER_TEMP/bk-windows-deps-build"
+          set -- libtommath libtomcrypt pcre2 lz4 zlib
+          sh scripts/vendor.sh fetch "$@"
+          sh scripts/build-deps.sh "$@"
+          sh scripts/dependency-key.sh > "$RUNNER_TEMP/bk-windows-deps.key"
+          prefix="$RUNNER_TEMP/bk-windows-deps"
+          tclsh scripts/stage-windows-deps.tcl vendor/sources.lock "$BK_BUILD_ROOT/build/deps" "$RUNNER_TEMP/bk-windows-deps.key" "$prefix"
+          tclsh scripts/windows-config.tcl "$CC" "$prefix" "$RUNNER_TEMP/bk-windows-deps-conf.mk"
+          mkdir "$prefix/bin"
+          "$CC" -std=c17 -O2 -static -I"$prefix/include" scripts/windows-deps-probe.c \
+            "$prefix/lib/libtomcrypt.a" "$prefix/lib/libtommath.a" "$prefix/lib/libpcre2-8.a" \
+            "$prefix/lib/liblz4.a" "$prefix/lib/libz.a" -ladvapi32 -lbcrypt -o "$prefix/bin/dependency-probe.exe"
+          "$bin/llvm-readobj" --file-headers --coff-imports "$prefix/bin/dependency-probe.exe" > "$prefix/imports.txt"
+          case "$arch" in
+            i686) format=COFF-i386;;
+            aarch64) format=COFF-ARM64;;
+            *) exit 1;;
+          esac
+          grep -q "^Format: $format$" "$prefix/imports.txt"
+          if grep -Ei 'Name: (msys[^ ]*|cygwin[^ ]*)\.dll' "$prefix/imports.txt"; then exit 1; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-${{ matrix.arch }}-deps
+          path: ${{ runner.temp }}/bk-windows-deps/
+          if-no-files-found: error
+  multiarch-cli:
+    needs: multiarch-dependency-cross
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [i686, aarch64]
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-${{ matrix.arch }}-deps
+          path: ${{ runner.temp }}/bk-windows-deps
+      - name: Fetch and verify standalone LLVM-MinGW UCRT
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $name = 'llvm-mingw-20261202-ucrt-x86_64'
+          $zip = Join-Path $env:RUNNER_TEMP "$name.zip"
+          Invoke-WebRequest "https://github.com/mstorsjo/llvm-mingw/releases/download/20261202/$name.zip" -OutFile $zip
+          $expected = '89853ceeae5863c9e69b13576d0da910b586aff5b250a3a4c2951cd71b497158'
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant() -ne $expected) {
+            throw 'LLVM-MinGW archive SHA-256 mismatch'
+          }
+          Expand-Archive -LiteralPath $zip -DestinationPath $env:RUNNER_TEMP
+      - name: Fetch and verify native GNU make
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # Portable make 4.4.1 from Chocolatey; extract without running its installer.
+          $zip = Join-Path $env:RUNNER_TEMP 'make-4.4.1.zip'
+          $dir = Join-Path $env:RUNNER_TEMP 'make-4.4.1'
+          Invoke-WebRequest 'https://community.chocolatey.org/api/v2/package/make/4.4.1' -OutFile $zip
+          Expand-Archive -LiteralPath $zip -DestinationPath $dir
+          $make = Join-Path $dir 'tools\install\bin\make.exe'
+          $expected = 'cc6dc291113dcbcc7735835acbfc23c52ed037e4e124ff2d7a0aeae6df563a9f'
+          if ((Get-FileHash $make -Algorithm SHA256).Hash.ToLowerInvariant() -ne $expected) {
+            throw 'GNU make executable SHA-256 mismatch'
+          }
+      - name: Build native Tcl from verified upstream source
+        shell: pwsh
+        run: |
+          & scripts/build-windows-tcl.ps1 -Work (Join-Path $env:RUNNER_TEMP 'bk-tcl-native')
+      - name: Compile and link actual BitKeeper CLI without MSYS
+        shell: pwsh
+        run: |
+          & scripts/build-windows-cli.ps1 `
+            -ToolchainBin (Join-Path $env:RUNNER_TEMP 'llvm-mingw-20261202-ucrt-x86_64\bin') `
+            -Make (Join-Path $env:RUNNER_TEMP 'make-4.4.1\tools\install\bin\make.exe') `
+            -Tcl (Join-Path $env:RUNNER_TEMP 'bk-tcl-native\install\bin\tclsh91.exe') `
+            -Deps (Join-Path $env:RUNNER_TEMP 'bk-windows-deps') `
+            -Output (Join-Path $env:RUNNER_TEMP 'bk-native-cli') `
+            -Architecture '${{ matrix.arch }}' `
+            -CrossOnly:('${{ matrix.arch }}' -eq 'aarch64')
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-${{ matrix.arch }}-cli
+          path: ${{ runner.temp }}/bk-native-cli/
+          if-no-files-found: warn

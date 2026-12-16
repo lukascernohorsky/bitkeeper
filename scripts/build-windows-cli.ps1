@@ -5,22 +5,33 @@ param(
     [Parameter(Mandatory=$true)][string]$Make,
     [Parameter(Mandatory=$true)][string]$Tcl,
     [Parameter(Mandatory=$true)][string]$Deps,
-    [Parameter(Mandatory=$true)][string]$Output
+    [Parameter(Mandatory=$true)][string]$Output,
+    [ValidateSet('x86_64','i686','aarch64')][string]$Architecture = 'x86_64',
+    [switch]$CrossOnly
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $src = Join-Path $root 'src'
-$compiler = Join-Path $ToolchainBin 'x86_64-w64-mingw32-clang.exe'
+$compiler = Join-Path $ToolchainBin "$Architecture-w64-mingw32-clang.exe"
+$hostCompiler = Join-Path $ToolchainBin 'x86_64-w64-mingw32-clang.exe'
+if ($Architecture -eq 'aarch64' -and -not $CrossOnly) { throw 'ARM64 requires an ARM64 runtime runner or explicit CrossOnly' }
+if ($CrossOnly -and $Architecture -ne 'aarch64') { throw 'Only ARM64 is cross-only on this runner' }
+$targetFormat = @{ x86_64 = 'COFF-x86-64'; i686 = 'COFF-i386'; aarch64 = 'COFF-ARM64' }[$Architecture]
+$targetMachine = @{ x86_64 = 'AMD64'; i686 = 'I386'; aarch64 = 'ARM64' }[$Architecture]
+$targetCode = @{ x86_64 = '0x8664'; i686 = '0x14C'; aarch64 = '0xAA64' }[$Architecture]
 $system = Join-Path $env:SystemRoot 'System32'
 foreach ($var in @('MSYSTEM','MSYS','CYGWIN','SHELL','MAKESHELL','BASH_ENV','TCL_LIBRARY','TCLLIBPATH','TK_LIBRARY',
     'BK_HOST_OS','BK_CONFIG_FILE','BK_TARGET_OS','BK_TARGET_PLATFORM','MAKEFLAGS','MFLAGS','CC','LD','AR','RANLIB',
     'CFLAGS','CPPFLAGS','LDFLAGS','BUILD_TCLSH','BUILD_CC','TCLSH','BK_BIN','BK_OLDPATH','_BK_VERSION')) {
     Remove-Item "Env:$var" -ErrorAction SilentlyContinue
 }
-foreach ($file in @($compiler,$Make,$Tcl,(Join-Path $Deps 'toolchain.txt'),(Join-Path $Deps 'sources.lock'))) {
+foreach ($file in @($compiler,$hostCompiler,$Make,$Tcl,(Join-Path $Deps 'toolchain.txt'),(Join-Path $Deps 'sources.lock'))) {
     if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw "Missing build input: $file" }
 }
 if (Test-Path -LiteralPath $Output) { throw "Output directory already exists: $Output" }
+$key = Get-Content -LiteralPath (Join-Path $Deps 'toolchain.txt')
+if ($key -cnotcontains "host=$Architecture-w64-mingw32") { throw 'Dependency prefix target differs from selected architecture' }
+if (Test-Path -LiteralPath (Join-Path $src 'bk.exe')) { throw 'Use a fresh source checkout for each target architecture' }
 if ((Get-FileHash -LiteralPath (Join-Path $Deps 'sources.lock')).Hash -ne
     (Get-FileHash -LiteralPath (Join-Path $root 'vendor\sources.lock')).Hash) {
     # Git checkout line ending conversion is allowed, but not different manifest entries.
@@ -53,8 +64,8 @@ if ($LASTEXITCODE -ne 0) { throw 'Native compiler argv fixtures failed' }
 & $Tcl (Join-Path $root 'scripts\windows-config.tcl') ($compiler.Replace('\','/')) ($Deps.Replace('\','/')) (Join-Path $src 'conf.mk')
 if ($LASTEXITCODE -ne 0) { throw 'Native Windows configuration failed' }
 $tclPath = $Tcl.Replace('\','/')
-$compilerPath = $compiler.Replace('\','/')
-& $Make -C $src -j2 V=1 GUI_ENABLED=no "BUILD_TCLSH=$tclPath" "TCLSH=$tclPath" "BUILD_CC=$compilerPath" BK_TARGET_PLATFORM=x86_64-win32 LDFLAGS=-static bk-cli version
+$hostCompilerPath = $hostCompiler.Replace('\','/')
+& $Make -C $src -j2 V=1 GUI_ENABLED=no "BUILD_TCLSH=$tclPath" "TCLSH=$tclPath" "BUILD_CC=$hostCompilerPath" "BK_TARGET_PLATFORM=$Architecture-win32" LDFLAGS=-static bk-cli version
 if ($LASTEXITCODE -ne 0) { throw 'Native bk-cli compilation or link failed' }
 $exe = Join-Path $src 'bk.exe'
 $version = Join-Path $src 'version'
@@ -68,9 +79,9 @@ $report = & (Join-Path $ToolchainBin 'llvm-readobj.exe') --file-headers --coff-i
 if ($LASTEXITCODE -ne 0) { throw 'PE inspection failed' }
 $report | Set-Content -LiteralPath (Join-Path $Output 'imports.txt') -Encoding utf8
 $reportText = $report -join "`n"
-if ($reportText -notmatch '(?m)^Format: COFF-x86-64\s*$' -or
-    $reportText -notmatch '(?m)^\s*Machine: IMAGE_FILE_MACHINE_AMD64 \(0x8664\)\s*$') {
-    throw 'Expected AMD64 PE executable'
+if ($reportText -notmatch "(?m)^Format: $targetFormat\s*$" -or
+    $reportText -notmatch "(?m)^\s*Machine: IMAGE_FILE_MACHINE_$targetMachine \($targetCode\)\s*$") {
+    throw "Expected $Architecture PE executable"
 }
 $imports = @([regex]::Matches($reportText,'(?im)^\s*Name:\s+([^\s]+\.dll)\s*$') | ForEach-Object { $_.Groups[1].Value })
 if ($imports.Count -eq 0 -or -not ($imports -match '^(ucrtbase|api-ms-win-crt-.+)\.dll$')) {
@@ -80,6 +91,16 @@ if ($imports -match '^(msys|cygwin|libgcc|libstdc\+\+|libwinpthread|(?:lib)?(?:t
     throw "Unexpected POSIX/compiler/third-party dynamic dependency: $($imports -join ', ')"
 }
 Copy-Item -LiteralPath $exe,$version -Destination $Output
+if ($CrossOnly) {
+    Write-Host "BK_WINDOWS_CROSS_CLI_OK arch=$Architecture (PE inspected; not executed)"
+    exit 0
+}
+if ($Architecture -eq 'i686') {
+    # Use the actual target libc, not just the standalone toolchain probe.
+    $probe = Join-Path $Output 'bk-linked-lfs.exe'
+    & $compiler -D_FILE_OFFSET_BITS=64 -DBK_LINKED_LFS -iquote (Join-Path $src 'libc') -static (Join-Path $root 'scripts\windows-lfs-probe.c') (Join-Path $root 'scripts\windows-lfs-stdio.c') (Join-Path $src 'libc\libc.a') -lws2_32 -ladvapi32 -luser32 -lshell32 -lole32 -o $probe
+    if ($LASTEXITCODE -ne 0) { throw 'i686 linked LFS probe compilation failed' }
+}
 # Runtime smoke from a clean directory, with no toolchain or Tcl on PATH.
 $env:PATH = "$system;$env:SystemRoot"
 $env:BK_NONET = 'YES'
@@ -93,5 +114,9 @@ try {
     if ($LASTEXITCODE -ne 0 -or ($out -join '') -cne $expected) { throw 'Native bk version smoke failed' }
     $out = & $env:ComSpec /d /c 'bk.exe version -s'
     if ($LASTEXITCODE -ne 0 -or ($out -join '') -cne $expected) { throw 'CMD bk version smoke failed' }
-    Write-Host "BK_NATIVE_CLI_OK version=$expected"
+    if ($Architecture -eq 'i686') {
+        & .\bk-linked-lfs.exe
+        if ($LASTEXITCODE -ne 0) { throw 'i686 linked LFS runtime failed' }
+    }
+    Write-Host "BK_NATIVE_CLI_OK version=$expected arch=$Architecture"
 } finally { Pop-Location }
