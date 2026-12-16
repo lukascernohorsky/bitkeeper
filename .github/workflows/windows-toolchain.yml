@@ -377,3 +377,21 @@ jobs:
           name: windows-native-amd64-cli
           path: ${{ runner.temp }}/bk-native-cli/
           if-no-files-found: warn
+  native-repository:
+    needs: native-cli
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-native-amd64-cli
+          path: ${{ runner.temp }}/bk-cli-artifact
+      - name: Audit native imports and run repository operations
+        shell: pwsh
+        run: |
+          & scripts/test-windows-repository.ps1 `
+            -Artifact (Join-Path $env:RUNNER_TEMP 'bk-cli-artifact') `
+            -Work (Join-Path $env:RUNNER_TEMP 'bk-native-repository-test')

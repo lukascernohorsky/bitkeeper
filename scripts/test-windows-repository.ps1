@@ -1,0 +1,84 @@
+# SPDX-License-Identifier: Apache-2.0
+# Test an actual staged native executable, not the build tree or an installed bk.
+param(
+    [Parameter(Mandatory=$true)][string]$Artifact,
+    [Parameter(Mandatory=$true)][string]$Work
+)
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $PSScriptRoot
+$Artifact = [IO.Path]::GetFullPath($Artifact)
+$Work = [IO.Path]::GetFullPath($Work)
+if (Test-Path -LiteralPath $Work) { throw "Work directory already exists: $Work" }
+$null = New-Item -ItemType Directory -Path $Work
+$bin = Join-Path $Work 'runtime'
+$homeDir = Join-Path $Work 'home'
+$tmp = Join-Path $Work 'tmp'
+$repoDir = Join-Path $Work 'workspace'
+$null = New-Item -ItemType Directory -Path $bin,$homeDir,$tmp,$repoDir
+foreach ($file in @('bk.exe','version','imports.txt')) {
+    $source = Join-Path $Artifact $file
+    if (-not (Test-Path -LiteralPath $source -PathType Leaf) -or
+        (Get-Item -LiteralPath $source).Length -eq 0) { throw "Missing artifact: $file" }
+    Copy-Item -LiteralPath $source -Destination $bin
+}
+# These are the data files used by setup and changes, not shell scripts.
+Copy-Item -LiteralPath (Join-Path $root 'src\bkmsg.doc') -Destination (Join-Path $bin 'bkmsg.txt')
+foreach ($file in @('dspec-changes','dspec-changes-vv','dspec-log','dspec-prs')) {
+    Copy-Item -LiteralPath (Join-Path $root "src\$file") -Destination $bin
+}
+# Check every direct PE import against the Windows system directory or API sets.
+# No private DLLs are installed in the test runtime.
+$report = Get-Content -Raw -LiteralPath (Join-Path $bin 'imports.txt')
+$imports = @([regex]::Matches($report,'(?im)^\s*Name:\s+([^\s]+\.dll)\s*$') | ForEach-Object { $_.Groups[1].Value.ToLowerInvariant() } | Sort-Object -Unique)
+$system = Join-Path $env:SystemRoot 'System32'
+if ($report -notmatch '(?m)^Format: COFF-x86-64\s*$' -or
+    -not ($imports -match '^(ucrtbase|api-ms-win-crt-.+)\.dll$')) { throw 'Invalid AMD64 UCRT import report' }
+foreach ($dll in $imports) {
+    if ($dll -notmatch '^[a-z0-9._-]+\.dll$') { throw "Invalid DLL name: $dll" }
+    if ($dll -match '^(msys|cygwin|libgcc|libstdc\+\+|libwinpthread|(?:lib)?(?:tomcrypt|tommath|pcre2|lz4|zlib)).*\.dll$') {
+        throw "Forbidden runtime dependency: $dll"
+    }
+    if ($dll -match '^(api-ms-win|ext-ms-win)-[a-z0-9-]+\.dll$') { continue }
+    if (-not (Test-Path -LiteralPath (Join-Path $system $dll) -PathType Leaf)) { throw "Non-system DLL import: $dll" }
+}
+Write-Host "BK_WINDOWS_SYSTEM_IMPORTS: $($imports -join ', ')"
+# Isolate BitKeeper state from the host and use only the staged binary.
+Get-ChildItem Env: | Where-Object { $_.Name -match '^_?BK_' -or $_.Name -in @('MSYSTEM','MSYS','CYGWIN','SHELL','MAKESHELL','BASH_ENV','TCL_LIBRARY','TCLLIBPATH','TK_LIBRARY') } | ForEach-Object {
+    Remove-Item -LiteralPath "Env:$($_.Name)" -ErrorAction Stop
+}
+$env:PATH = "$bin;$system;$env:SystemRoot"
+$env:ComSpec = Join-Path $system 'cmd.exe'
+$env:HOME = $homeDir
+$env:BK_TEST_HOME = $homeDir
+$env:TEMP = $tmp
+$env:TMP = $tmp
+$env:BK_NONET = 'YES'
+$bk = Join-Path $bin 'bk.exe'
+function Invoke-Bk {
+    param([string[]]$Arguments)
+    Write-Host "bk $($Arguments -join ' ')"
+    $result = & $bk @Arguments
+    $status = $LASTEXITCODE
+    if ($result) { $result | ForEach-Object { Write-Host $_ } }
+    if ($status -ne 0) { throw "bk $($Arguments -join ' ') failed with exit $status" }
+    return $result
+}
+Push-Location $repoDir
+try {
+    $null = Invoke-Bk @('version','-s')
+    $null = Invoke-Bk @('setup','repo')
+    Push-Location (Join-Path $repoDir 'repo')
+    try {
+        $file = 'file.txt'
+        $payload = "native-windows-repository-test"
+        $marker = "native-windows-commit"
+        [IO.File]::WriteAllText((Join-Path (Get-Location).Path $file), "$payload"+[char]10, [Text.Encoding]::ASCII)
+        $null = Invoke-Bk @('new','-q',$file)
+        $null = Invoke-Bk @('commit',"-qy$marker")
+        $changes = @(Invoke-Bk @('changes'))
+        if (($changes -join ' ') -notmatch [regex]::Escape($marker)) { throw 'Committed changeset not found' }
+        $contents = @(Invoke-Bk @('get','-p',$file))
+        if ($contents.Count -ne 1 -or $contents[0] -cne $payload) { throw 'Retrieved file content differs' }
+        Write-Host 'BK_WINDOWS_REPOSITORY_OK'
+    } finally { Pop-Location }
+} finally { Pop-Location }
