@@ -12,7 +12,7 @@ $root = Split-Path -Parent $PSScriptRoot
 $src = Join-Path $root 'src'
 $compiler = Join-Path $ToolchainBin 'x86_64-w64-mingw32-clang.exe'
 $system = Join-Path $env:SystemRoot 'System32'
-foreach ($var in @('MSYSTEM','MSYS','CYGWIN','SHELL','BASH_ENV','TCL_LIBRARY','TCLLIBPATH','TK_LIBRARY',
+foreach ($var in @('MSYSTEM','MSYS','CYGWIN','SHELL','MAKESHELL','BASH_ENV','TCL_LIBRARY','TCLLIBPATH','TK_LIBRARY',
     'BK_HOST_OS','BK_CONFIG_FILE','BK_TARGET_OS','BK_TARGET_PLATFORM','MAKEFLAGS','MFLAGS','CC','LD','AR','RANLIB',
     'CFLAGS','CPPFLAGS','LDFLAGS','BUILD_TCLSH','BUILD_CC','TCLSH','BK_BIN','BK_OLDPATH','_BK_VERSION')) {
     Remove-Item "Env:$var" -ErrorAction SilentlyContinue
@@ -28,9 +28,22 @@ if ((Get-FileHash -LiteralPath (Join-Path $Deps 'sources.lock')).Hash -ne
     $expected = (Get-Content -LiteralPath (Join-Path $root 'vendor\sources.lock')) -join "`n"
     if ($actual -cne $expected) { throw 'Dependency manifest differs from checkout' }
 }
-$env:PATH = "$ToolchainBin;$(Split-Path -Parent $Make);$(Split-Path -Parent $Tcl);$system;$env:SystemRoot"
-foreach ($tool in @('sh.exe','bash.exe','cygpath.exe','uname.exe')) {
-    if (Get-Command $tool -CommandType Application -ErrorAction SilentlyContinue) { throw "Unexpected POSIX tool on PATH: $tool" }
+# Windows system directories can expose the optional WSL bash launcher.
+# Do not put them on build PATH; GNU make can use native CMD via absolute COMSPEC.
+# This does not disable Windows' system DLL loading or modify the runner.
+$env:ComSpec = Join-Path $system 'cmd.exe'
+if (-not (Test-Path -LiteralPath $env:ComSpec -PathType Leaf)) { throw 'Missing native CMD' }
+$env:PATH = "$ToolchainBin;$(Split-Path -Parent $Make);$(Split-Path -Parent $Tcl)"
+Write-Host "Restricted build PATH: $env:PATH"
+foreach ($tool in @('sh.exe','bash.exe','cygpath.exe','uname.exe','wsl.exe')) {
+    $found = @(Get-Command $tool -All -CommandType Application -ErrorAction SilentlyContinue)
+    if ($found.Count -ne 0) {
+        throw "Unexpected POSIX tool on PATH: $tool ($($found.Source -join ', '))"
+    }
+}
+$out = & $env:ComSpec /d /c 'echo BK_NATIVE_CMD_OK'
+if ($LASTEXITCODE -ne 0 -or ($out -join '') -cne 'BK_NATIVE_CMD_OK') {
+    throw 'Native CMD unavailable under restricted build PATH'
 }
 & $Tcl (Join-Path $root 'scripts\test-windows-config.tcl')
 if ($LASTEXITCODE -ne 0) { throw 'Native Windows configuration fixtures failed' }
