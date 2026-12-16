@@ -215,8 +215,8 @@ get_http_proxy(char *host)
 #include <wininet.h>
 
 /* jscript helper function */
-DWORD __stdcall 
-ResolveHostName(char *host, char *ipaddr, u32 *ipaddrlen)
+DWORD WINAPI
+ResolveHostName(char *host, char *ipaddr, DWORD *ipaddrlen)
 {
 	int	trace = getenv("BK_HTTP_PROXY_DEBUG") != 0;
 	struct in_addr sin_addr;
@@ -232,18 +232,18 @@ ResolveHostName(char *host, char *ipaddr, u32 *ipaddrlen)
 }
 
 /* jscript helper function */
-BOOL __stdcall
+BOOL WINAPI
 IsResolvable(char *host)
 {
 	char	buf[256];
-	u32	size = sizeof(buf) - 1;
+	DWORD	size = sizeof(buf) - 1;
 
 	return (ResolveHostName(host, buf, &size) ? FALSE : TRUE);
 }
 
 /* jscript helper function */
-DWORD __stdcall 
-GetIPAddress(char *ipaddr, u32 *ipaddrsize )
+DWORD WINAPI
+GetIPAddress(char *ipaddr, DWORD *ipaddrsize)
 {
 	char	host[256];
 
@@ -255,7 +255,7 @@ GetIPAddress(char *ipaddr, u32 *ipaddrsize )
 
 
 /* jscript helper function */
-BOOL __stdcall 
+BOOL WINAPI
 IsInNet(char *ipaddr, char *dest, char *mask)
 {
 	u32	ipaddrn, destn, maskn;
@@ -271,8 +271,7 @@ IsInNet(char *ipaddr, char *dest, char *mask)
 	return (TRUE);
 }
 
-#define  PROXY_AUTO_DETECT_TYPE_DHCP    1
-#define  PROXY_AUTO_DETECT_TYPE_DNS_A   2
+typedef BOOL (WINAPI *bk_detect_autoproxy_url_fn)(LPSTR, DWORD, DWORD);
 
 /*
  * This finds the URL of a wpad.dat javascript file on the local
@@ -294,23 +293,23 @@ _get_http_autoproxy(char **proxies, char *host)
 	int	flags = getenv("BK_HTTP_PROXY_DEBUG") ? 0 : SILENT;
 	static HMODULE	hModWI = 0;
 	char	WPAD_url[1024]= "";
-	static	BOOL (CALLBACK *DetectAutoProxyUrl)
-		(char *proxyurl, u32 proxyurllen, u32 flags);
+	static bk_detect_autoproxy_url_fn detectAutoProxyUrl;
 
 	unless (hModWI) {
 		unless (hModWI = LoadLibrary("wininet.dll")) {
 			verbose((stderr, "LoadLibrary(wininet.dll) failed\n"));
 			goto out;
 		}
-		DetectAutoProxyUrl = 
-			(void *)GetProcAddress(hModWI, "DetectAutoProxyUrl");
-		unless (DetectAutoProxyUrl) {
-			verbose((stderr,
-			    "Failed to load address from wininet.dll\n"));
-			goto out;
-		}
+		detectAutoProxyUrl = (bk_detect_autoproxy_url_fn)
+			GetProcAddress(hModWI, "DetectAutoProxyUrl");
 	}
-	unless (DetectAutoProxyUrl(WPAD_url, sizeof(WPAD_url), 
+	/* A loaded DLL need not export this optional function. */
+	unless (detectAutoProxyUrl) {
+		verbose((stderr,
+		    "Failed to load address from wininet.dll\n"));
+		goto out;
+	}
+	unless (detectAutoProxyUrl(WPAD_url, sizeof(WPAD_url), 
 	    PROXY_AUTO_DETECT_TYPE_DHCP | PROXY_AUTO_DETECT_TYPE_DNS_A)) {
 		verbose((stderr, "No WPAD found\n"));
 		goto out;
@@ -350,57 +349,36 @@ _get_http_autoproxyurl(char **proxies, char *host, char *WPAD_url)
 	remote	*r;
 	char	proxyBuffer[1024];
 	char	*proxy = proxyBuffer;
-	u32	dwProxyHostNameLength = sizeof(proxyBuffer);
+	DWORD	dwProxyHostNameLength = sizeof(proxyBuffer);
 
-	struct AutoProxyHelperVtbl {
-		BOOL (__stdcall *pIsResolvable)(char *host);
-		DWORD (__stdcall *pGetIPAddress)
-		     (char *ipaddr, u32 *ipaddrsize);
-		DWORD (__stdcall *pResolveHostName)
-		     (char *host, char *ipaddr, u32 *);
-		BOOL (__stdcall *pIsInNet)
-		     (char *ipaddr, char *dest, char *mask);
-	} Vtbl = {
+	AutoProxyHelperVtbl Vtbl = {
 		IsResolvable,
 		GetIPAddress,
 		ResolveHostName,
 		IsInNet
 	};
-	struct AutoProxyHelperFunctions {
-		const struct AutoProxyHelperVtbl *Vtbl;
-	} HelperFunctions = { &Vtbl };
-	// Declare function pointers for the three autoproxy functions
-	static BOOL (CALLBACK *InternetInitializeAutoProxyDll)(
-		DWORD Version, char *tmpf, char *mime,
-		struct AutoProxyHelperFunctions *callbacks,
-		void *AutoProxyScriptBuffer);
-	static BOOL (CALLBACK *InternetDeInitializeAutoProxyDll)(
-		char *mime, DWORD reserved);
-	static BOOL (CALLBACK *InternetGetProxyInfo)(
-		char *url, u32 urllen, 
-		char *host, u32 hostlen,
-		char **proxy, u32 *proxylen);
+	AutoProxyHelperFunctions HelperFunctions = { &Vtbl };
+	static pfnInternetInitializeAutoProxyDll initializeAutoProxy;
+	static pfnInternetDeInitializeAutoProxyDll deinitializeAutoProxy;
+	static pfnInternetGetProxyInfo getProxyInfo;
 
 	unless (hModJS) {
 		unless (hModJS = LoadLibrary("jsproxy.dll")) {
 			verbose((stderr, "LoadLibrary(jsproxy.dll) failed\n"));
 			goto out;
 		}
-		InternetInitializeAutoProxyDll =
-			GetProcAddress(hModJS,
-			    "InternetInitializeAutoProxyDll");
-		InternetDeInitializeAutoProxyDll =
-			GetProcAddress(hModJS,
-			    "InternetDeInitializeAutoProxyDll");
-		InternetGetProxyInfo =
+		initializeAutoProxy = (pfnInternetInitializeAutoProxyDll)
+			GetProcAddress(hModJS, "InternetInitializeAutoProxyDll");
+		deinitializeAutoProxy = (pfnInternetDeInitializeAutoProxyDll)
+			GetProcAddress(hModJS, "InternetDeInitializeAutoProxyDll");
+		getProxyInfo = (pfnInternetGetProxyInfo)
 			GetProcAddress(hModJS, "InternetGetProxyInfo");
-		unless (InternetInitializeAutoProxyDll &&
-		    InternetDeInitializeAutoProxyDll &&
-		    InternetGetProxyInfo) {
-			verbose((stderr,
-			    "Failed to load addresses from jsproxy.dll\n"));
-			goto out;
-		}
+	}
+	/* Check every call, including after an earlier missing export. */
+	unless (initializeAutoProxy && deinitializeAutoProxy && getProxyInfo) {
+		verbose((stderr,
+		    "Failed to load addresses from jsproxy.dll\n"));
+		goto out;
 	}
 
 	unless (tmpf = bktmp(0)) goto out;
@@ -424,19 +402,19 @@ _get_http_autoproxyurl(char **proxies, char *host, char *WPAD_url)
 		goto out;
 	}
 	remote_free(r);
-	unless (InternetInitializeAutoProxyDll(0, tmpf, NULL, 
+	unless (initializeAutoProxy(0, tmpf, NULL, 
 	    &HelperFunctions, NULL)) {
 		verbose((stderr, "InternetInitializeAutoProxyDll failed\n"));
 		goto out;
 	}
 	url = aprintf("http://%s", host);
-	unless (InternetGetProxyInfo(url, strlen(url), host, strlen(host),
+	unless (getProxyInfo(url, strlen(url), host, strlen(host),
 	    &proxy, &dwProxyHostNameLength)) {
 		verbose((stderr, "InternetGetProxyInfo(%s) failed\n",
 		    url));
 		goto out;
 	}
-	unless (InternetDeInitializeAutoProxyDll(0, 0)) goto out;
+	unless (deinitializeAutoProxy(NULL, 0)) goto out;
 	verbose((stderr, "proxy==%s\n", proxy));
 	unless (streq(proxy, "DIRECT")) {
 		proxies = addLine(proxies, strdup(proxy));
