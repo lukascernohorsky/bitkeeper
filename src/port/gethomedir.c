@@ -17,17 +17,7 @@
 #include "../sccs.h"
 
 #ifdef WIN32
-#include <Shlwapi.h>	/* brings in shlobj.h, which has CSIDL_APPDATA */
-	/*
-	 * according to this MS, the var below is defined as 0 in
-	 * /Program Files/Microsoft Visual Studio 8/VC/PlatformSDK/Include/
-	 *     ShlObj.h
-	 * However, our msys's /build/buildenv/mingw/include/shlobj.h 
-	 * does not have it defined, so we do it here, and will have
-	 * a compiler failure if ever defined differently.
-	 */
-#define	SHGFP_TYPE_CURRENT	0
-#define	FLAGS	(CSIDL_APPDATA|CSIDL_FLAG_CREATE)
+#include <shlobj.h>	/* SHGetFolderPathA, CSIDL_APPDATA */
 
 char *
 getHomeDir(void)
@@ -40,7 +30,8 @@ getHomeDir(void)
 		return homeDir;
 	}
 	unless (SUCCEEDED(
-	    SHGetFolderPath(NULL, FLAGS, NULL, SHGFP_TYPE_CURRENT, buf))) {
+	    SHGetFolderPathA(NULL, CSIDL_APPDATA | CSIDL_FLAG_CREATE,
+		NULL, SHGFP_TYPE_CURRENT, buf))) {
 		return (0);
 	}
 	nt2bmfname(buf, buf);

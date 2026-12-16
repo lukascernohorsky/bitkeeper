@@ -518,7 +518,8 @@ polyAdd(sccs *cset, ser_t d, char *ckey, char *pkey, int side)
 		assert(nLines(lower) <= 3);
 		EACH(lower) {
 			if (i == 1) {
-				sprintf(key, "%lu", DATE(cset, lower[i]));
+				/* The on-disk date is u32, not the host time_t. */
+				sprintf(key, "%lu", (unsigned long)DATE(cset, lower[i]));
 			} else {
 				sccs_sdelta(cset, lower[i], key);
 			}
