@@ -9,12 +9,15 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <errno.h>
 #ifdef BK_LINKED_LFS
 #include "win32/mman.h"
 extern int nt_stat(const char *, struct stat *);
 extern int bk_test_lfs_stdio(int fd, off_t offset);
 extern int bk_mkstemp(char *);
 extern char *bk_mkdtemp(char *);
+extern char **getdir(char *);
+extern void freeLines(char **, void (*)(void *));
 
 /* Exercise the two formerly conflicting archive members in one executable. */
 static int test_tempfiles(void)
@@ -23,7 +26,13 @@ static int test_tempfiles(void)
     char first[MAX_PATH], second[MAX_PATH], value = 0;
     int a = -1, b = -1, rc = 1;
     DWORD flags;
+    char **entries = NULL;
+    char child[MAX_PATH], longdir[2048];
+    int child_created = 0;
     if (!bk_mkdtemp(dir)) return 1;
+    snprintf(child, sizeof child, "%s/subdir", dir);
+    if (!CreateDirectoryA(child, NULL)) goto out;
+    child_created = 1;
     snprintf(first, sizeof first, "%s/file-XXXXXX", dir);
     snprintf(second, sizeof second, "%s/file-XXXXXX", dir);
     a = bk_mkstemp(first);
@@ -34,12 +43,35 @@ static int test_tempfiles(void)
         (flags & HANDLE_FLAG_INHERIT)) goto out;
     if (write(a, "T", 1) != 1 || lseek(a, 0, SEEK_SET) != 0 ||
         read(a, &value, 1) != 1 || value != 'T') goto out;
+    /* getdir returns a sorted, 1-based lines array with a type byte. */
+    entries = getdir(dir);
+    if (!entries || !entries[1] || !entries[2] || !entries[3] || entries[4]) goto out;
+    if (strcmp(entries[1], strrchr(first, '/') + 1) &&
+        strcmp(entries[1], strrchr(second, '/') + 1)) goto out;
+    if (strcmp(entries[2], strrchr(first, '/') + 1) &&
+        strcmp(entries[2], strrchr(second, '/') + 1)) goto out;
+    if (!strcmp(entries[1], entries[2]) || strcmp(entries[3], "subdir")) goto out;
+    if (entries[1][strlen(entries[1])+1] != 'f' ||
+        entries[2][strlen(entries[2])+1] != 'f' ||
+        entries[3][strlen(entries[3])+1] != 'd') goto out;
+    freeLines(entries, free);
+    entries = NULL;
+    memset(longdir, 'x', sizeof longdir - 1);
+    longdir[sizeof longdir - 1] = 0;
+    errno = 0;
+    entries = getdir(longdir);
+    if (entries || errno != ENAMETOOLONG) goto out;
     rc = 0;
 out:
+    if (entries) freeLines(entries, free);
+    if (child_created && !RemoveDirectoryA(child)) rc = 1;
     if (b >= 0) { close(b); if (!DeleteFileA(second)) rc = 1; }
     if (a >= 0) { close(a); if (!DeleteFileA(first)) rc = 1; }
     if (!RemoveDirectoryA(dir)) rc = 1;
-    if (!rc) puts("BK_WINDOWS_TEMPFILES_OK");
+    if (!rc) {
+        puts("BK_WINDOWS_TEMPFILES_OK");
+        puts("BK_WINDOWS_GETDIR_OK");
+    }
     return rc;
 }
 #endif

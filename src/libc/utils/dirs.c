@@ -221,14 +221,18 @@ getdir(char *dir)
 	char	*file = found_file.name;
 	char	**lines = 0;
 	char	buf[MAXPATH];
-	long	dh;
+	intptr_t dh;
 	int	type;
 	int	retry = 5;
 
+	if (strlen(dir) > sizeof(buf) - sizeof("/*.*")) {
+		errno = ENAMETOOLONG;
+		return (0);
+	}
 	strcpy(buf, dir);
 	strcat(buf, "/*.*");
 again:
-	if ((dh =  _findfirst(buf, &found_file)) == -1L) {
+	if ((dh = _findfirst(buf, &found_file)) == (intptr_t)-1) {
 		if (errno == ENOENT) return (0);
 		if ((errno == EINVAL) && (retry-- > 0)) {
 			usleep(100000);
@@ -249,6 +253,15 @@ again:
 		}
 		lines = addLine(lines, aprintf("%s%c%c", file, 0, type));
 	} while (_findnext(dh, &found_file) == 0);
+	if (errno != ENOENT) {
+		int saved = errno;
+
+		_findclose(dh);
+		freeLines(lines, free);
+		errno = saved;
+		perror(dir);
+		return (0);
+	}
 	_findclose(dh);
 	sortLines(lines, 0);
 	unless (lines) lines = allocLines(2);

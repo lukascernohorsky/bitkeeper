@@ -73,7 +73,20 @@ try {
     if ($effectiveHost.Count -ne 1 -or $effectiveHost[0] -cne $env:BK_HOST) {
         throw 'BitKeeper did not accept the configured test hostname'
     }
-    $null = Invoke-Bk @('setup','repo')
+    try {
+        $null = Invoke-Bk @('setup','repo')
+    } catch {
+        $failedRepo = Join-Path $repoDir 'repo'
+        if (Test-Path -LiteralPath $failedRepo -PathType Container) {
+            Push-Location $failedRepo
+            try {
+                Write-Host 'Diagnostic: direct gfiles after failed setup'
+                & $bk gfiles -vpC | ForEach-Object { Write-Host $_ }
+                Write-Host "Diagnostic gfiles exit: $LASTEXITCODE"
+            } finally { Pop-Location }
+        }
+        throw
+    }
     Push-Location (Join-Path $repoDir 'repo')
     try {
         $file = 'file.txt'

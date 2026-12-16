@@ -254,14 +254,20 @@ commit_main(int ac, char **av)
 		    opts.resync ? "r" : "",
 		    opts.ci ? "c" : "");
 		fin = popen(cmd, "r");
-		assert(fin);
+		if (!fin) {
+			fprintf(stderr, "commit: cannot start %s\n", cmd);
+			fclose(f);
+			free(cmd);
+			return (1);
+		}
 		while (bufp = fgetline(fin)) {
 			fprintf(f, "%s\n", bufp);
 		}
-		if (pclose(fin)) {
+		if ((i = pclose(fin)) != 0) {
+			fprintf(stderr, "commit: %s failed (wait status %d)\n",
+			    cmd, i);
 			fclose(f);
 			free(cmd);
-			getMsg("duplicate_IDs", 0, 0, stdout);
 			return (1);
 		}
 		free(cmd);
