@@ -291,8 +291,9 @@ mkstemp(char *template)
 	char	*result;
 
 	result = _mktemp(template);
-	if (!result) return (-1);
-	fd = _open(result, _O_CREAT|_O_EXCL|_O_BINARY|_O_SHORT_LIVED, 0600);
+	if (!result || !*result) return (-1);
+	fd = _open(result, _O_CREAT|_O_EXCL|_O_RDWR|_O_BINARY|
+	    _O_NOINHERIT|_O_SHORT_LIVED, 0600);
 	if (fd >= 0) {
 		nt2bmfname(result, result);
 	} else {

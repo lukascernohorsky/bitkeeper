@@ -8,10 +8,40 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #ifdef BK_LINKED_LFS
 #include "win32/mman.h"
 extern int nt_stat(const char *, struct stat *);
 extern int bk_test_lfs_stdio(int fd, off_t offset);
+extern int bk_mkstemp(char *);
+extern char *bk_mkdtemp(char *);
+
+/* Exercise the two formerly conflicting archive members in one executable. */
+static int test_tempfiles(void)
+{
+    char dir[] = "bk-temp-regression-XXXXXX";
+    char first[MAX_PATH], second[MAX_PATH], value = 0;
+    int a = -1, b = -1, rc = 1;
+    DWORD flags;
+    if (!bk_mkdtemp(dir)) return 1;
+    snprintf(first, sizeof first, "%s/file-XXXXXX", dir);
+    snprintf(second, sizeof second, "%s/file-XXXXXX", dir);
+    a = bk_mkstemp(first);
+    if (a < 0) goto out;
+    b = bk_mkstemp(second);
+    if (b < 0 || !strcmp(first, second)) goto out;
+    if (!GetHandleInformation((HANDLE)_get_osfhandle(a), &flags) ||
+        (flags & HANDLE_FLAG_INHERIT)) goto out;
+    if (write(a, "T", 1) != 1 || lseek(a, 0, SEEK_SET) != 0 ||
+        read(a, &value, 1) != 1 || value != 'T') goto out;
+    rc = 0;
+out:
+    if (b >= 0) { close(b); if (!DeleteFileA(second)) rc = 1; }
+    if (a >= 0) { close(a); if (!DeleteFileA(first)) rc = 1; }
+    if (!RemoveDirectoryA(dir)) rc = 1;
+    if (!rc) puts("BK_WINDOWS_TEMPFILES_OK");
+    return rc;
+}
 #endif
 
 _Static_assert(sizeof(off_t) == 8, "off_t");
@@ -36,6 +66,7 @@ int main(void)
     CHECK(stat(path, &st) == 0 && st.st_size == size);
     CHECK(fstat(fd, &st) == 0 && st.st_size == size);
 #ifdef BK_LINKED_LFS
+    CHECK(test_tempfiles() == 0);
     CHECK(nt_stat(path, &st) == 0 && st.st_size == size);
     {
         int stdio_rc = bk_test_lfs_stdio(fd, offset);

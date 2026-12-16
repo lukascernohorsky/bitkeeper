@@ -54,7 +54,6 @@ STDIO_OBJS = $(patsubst %,stdio/%, \
 	gettemp.o \
 	makebuf.o \
 	mkdtemp.o \
-	mkstemp.o \
 	printf.o \
 	puts.o \
 	refill.o \
@@ -80,6 +79,12 @@ STDIO_OBJS = $(patsubst %,stdio/%, \
 	vsscanf.o \
 	wbuf.o \
 	wsetup.o)
+
+# On Windows wcrt_intf.c provides the platform-specific bk_mkstemp.
+# Retain gettemp.o and mkdtemp.o on all targets for directory creation.
+ifeq ($(LIBC_WINDOWS),)
+STDIO_OBJS += stdio/mkstemp.o
+endif
 
 STDIO_HDRS = stdio.h stdio_remap.h \
 	stdio/fileext.h \

@@ -16,5 +16,13 @@ ifneq ($(RANLIB),$(EXPECT_RANLIB))
 $(error unexpected ranlib $(RANLIB))
 endif
 endif
+include src/libc/stdio/Makefile
+ifneq ($(filter stdio/mkstemp.o,$(STDIO_OBJS)),$(if $(EXPECT_WINDOWS),,stdio/mkstemp.o))
+$(error wrong mkstemp implementation for target $(BK_TARGET_OS))
+endif
+ifneq ($(filter stdio/gettemp.o stdio/mkdtemp.o,$(STDIO_OBJS)),stdio/gettemp.o stdio/mkdtemp.o)
+$(error missing temporary directory support)
+endif
+.DEFAULT_GOAL := check
 .PHONY: check
 check:
