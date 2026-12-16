@@ -87,13 +87,30 @@ function Assert-BkTip {
         throw 'Changeset tip differs from the expected repository'
     }
 }
+function Assert-BkCheckoutGet {
+    $mode = @(Invoke-Bk @('config','checkout'))
+    if ($mode.Count -ne 1 -or $mode[0] -cne 'get') {
+        throw 'Expected checkout=get for the explicit edit lifecycle test'
+    }
+}
+function Assert-BkReadOnly {
+    param([string]$File, [bool]$Expected)
+    $item = Get-Item -LiteralPath $File -ErrorAction Stop
+    if ($item.PSIsContainer -or $item.IsReadOnly -ne $Expected) {
+        throw "Unexpected working file attributes for $File (expected readonly=$Expected, actual=$($item.Attributes))"
+    }
+}
 function Add-BkRevision {
     param([string]$File, [string]$Payload, [string]$Marker)
     $before = Get-BkKey 'ChangeSet'
-    $null = Invoke-Bk @('edit','-q',$File)
+    Assert-BkCheckoutGet
+    Assert-BkReadOnly -File $File -Expected $true
+    $null = Invoke-Bk @('edit',$File)
+    Assert-BkReadOnly -File $File -Expected $false
     [IO.File]::WriteAllText((Join-Path (Get-Location).Path $File), $Payload+[char]10, [Text.Encoding]::ASCII)
-    $null = Invoke-Bk @('delta',"-qy$Marker",$File)
-    $null = Invoke-Bk @('commit',"-qy$Marker")
+    $null = Invoke-Bk @('delta',"-y$Marker",$File)
+    $null = Invoke-Bk @('commit',"-y$Marker")
+    Assert-BkReadOnly -File $File -Expected $true
     $history = @(Invoke-Bk @('changes'))
     if (($history -join ' ') -notmatch [regex]::Escape($Marker)) {
         throw "Missing changeset comment: $Marker"
@@ -111,7 +128,9 @@ try {
         throw 'BitKeeper did not accept the configured test hostname'
     }
     try {
-        $null = Invoke-Bk @('setup','repo')
+        # Setup normally writes checkout:edit. Test explicit edit transitions
+        # using checkout=get, which leaves clean working files read-only.
+        $null = Invoke-Bk @('setup','-Fcheckout=get','repo')
     } catch {
         $failedRepo = Join-Path $repoDir 'repo'
         if (Test-Path -LiteralPath $failedRepo -PathType Container) {
@@ -126,12 +145,14 @@ try {
     }
     Push-Location (Join-Path $repoDir 'repo')
     try {
+        Assert-BkCheckoutGet
         $file = 'file.txt'
         $payload = "native-windows-repository-test"
         $marker = "native-windows-commit"
         [IO.File]::WriteAllText((Join-Path (Get-Location).Path $file), "$payload"+[char]10, [Text.Encoding]::ASCII)
         $null = Invoke-Bk @('new','-q',$file)
         $null = Invoke-Bk @('commit',"-qy$marker")
+        Assert-BkReadOnly -File $file -Expected $true
         $changes = @(Invoke-Bk @('changes'))
         if (($changes -join ' ') -notmatch [regex]::Escape($marker)) { throw 'Committed changeset not found' }
         # Exercise the actual shipped template in both byte encodings.
@@ -168,9 +189,11 @@ try {
     # Use only explicit local filesystem paths; no external repository or server.
     $sourceRepo = (Join-Path $repoDir 'repo').Replace('\','/')
     $peerRepo = (Join-Path $repoDir 'peer').Replace('\','/')
-    $null = Invoke-Bk @('clone','-q',$sourceRepo,$peerRepo)
+    $null = Invoke-Bk @('clone','--checkout=get',$sourceRepo,$peerRepo)
     Push-Location $peerRepo
     try {
+        Assert-BkCheckoutGet
+        Assert-BkReadOnly -File $file -Expected $true
         Assert-BkTip $cloneTip
         Assert-BkContents -File $file -Expected $payload2
         Assert-BkContents -File $file -Expected $payload -Revision $firstRevision
