@@ -16,6 +16,8 @@
 
 #define	_RE_MAP_H_	/* Don't remap API */
 #include "system.h"
+#include <stdint.h>
+#include <limits.h>
 
 private	time_t	filetime2timet(FILETIME *ft);
 private	int	attribute2mode(int attribute);
@@ -24,6 +26,7 @@ int
 nt_stat(const char *file, struct stat *sb)
 {
 	WIN32_FILE_ATTRIBUTE_DATA	info;
+	uint64_t size, maxsize;
 
 	assert(sb);
 	assert(file);
@@ -39,9 +42,14 @@ nt_stat(const char *file, struct stat *sb)
 	sb->st_mode = attribute2mode(info.dwFileAttributes);
 
 	sb->st_nlink = 1;
-	/* We don't support files larger than 4GB on NTFS */
-	assert(info.nFileSizeHigh == 0);
-	sb->st_size = info.nFileSizeLow;
+	/* Reject sizes not representable by the current signed CRT stat ABI. */
+	size = ((uint64_t)info.nFileSizeHigh << 32) | info.nFileSizeLow;
+	maxsize = UINT64_MAX >> (65 - sizeof(sb->st_size) * CHAR_BIT);
+	if (size > maxsize) {
+		errno = EOVERFLOW;
+		return (-1);
+	}
+	sb->st_size = size;
 
 	return (0);
 }

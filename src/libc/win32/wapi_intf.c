@@ -67,6 +67,7 @@
 
 #define	_RE_MAP_H_	/* Don't remap API */
 #include "system.h"
+#include <stdint.h>
 
 static	int	win32_flags = WIN32_NOISY | WIN32_RETRY;
 
@@ -419,11 +420,12 @@ private struct mmap_info {
 private	int mi_init = 1;
 
 caddr_t
-mmap(caddr_t addr, size_t len, int prot, int flags, int fd, off_t off)
+mmap(caddr_t addr, size_t len, int prot, int flags, int fd, int64_t off)
 {
 	HANDLE	fh, mh;
 	LPVOID	p;
 	DWORD	flProtect, dwDesiredAccess, err;
+	uint64_t end, offset;
 	int	i;
 	char	mmap_name[100];
 
@@ -436,7 +438,14 @@ mmap(caddr_t addr, size_t len, int prot, int flags, int fd, off_t off)
 	/*
 	 * Bitkeeper sometime call mmap() with fd == -1
 	 */
-	if (fd < 0) return (BAD_ADDR);
+	if (fd < 0) { errno = EBADF; return (BAD_ADDR); }
+	if (off < 0 || !len) { errno = EINVAL; return (BAD_ADDR); }
+	offset = (uint64_t)off;
+	if ((uint64_t)len > (uint64_t)INT64_MAX - offset) {
+		errno = EOVERFLOW;
+		return (BAD_ADDR);
+	}
+	end = offset + (uint64_t)len;
 
 	/*
 	 * Check if we are re-mapping a existing mmap area
@@ -475,7 +484,7 @@ mmap(caddr_t addr, size_t len, int prot, int flags, int fd, off_t off)
 
 	sprintf(mmap_name, "mmap%5d-%5d", getpid(), i); /* id must be unique */
 	if ((mh = CreateFileMapping(
-	    fh, NULL, flProtect, 0, len, mmap_name)) == NULL) {
+	    fh, NULL, flProtect, (DWORD)(end >> 32), (DWORD)end, mmap_name)) == NULL) {
 		err = GetLastError(); /* set errno */
 		fprintf(stderr, "mmap: cannot CreateFileMapping file, "
 				"error code =%lu, writeMode = %x, fd =%d\n",
@@ -483,12 +492,9 @@ mmap(caddr_t addr, size_t len, int prot, int flags, int fd, off_t off)
 		return (BAD_ADDR);
 	}
 
-	/*
-	 * Mmap interface  support 32 bit offset
-	 * MapViewOfFileEx support 64 bit offset
-	 * We just set the high order 32 bit to zero for now
-	 */
-	p = MapViewOfFileEx(mh, dwDesiredAccess, 0,  off, len, addr);
+	/* Win32 takes the two halves of the 64-bit file offset. */
+	p = MapViewOfFileEx(mh, dwDesiredAccess, (DWORD)(offset >> 32),
+	    (DWORD)offset, len, addr);
 	if (p == NULL) {
 		err = GetLastError(); /* set errno */
 		fprintf(stderr,
@@ -502,8 +508,8 @@ mmap(caddr_t addr, size_t len, int prot, int flags, int fd, off_t off)
 	mi[i].size = len;
 
 	debug((stderr,
-		">mmap: fd = %d, addr = 0x%x, end = 0x%x\n",
-		mi[i].fd, p, mi[i].addr + mi[i].size));
+		">mmap: fd = %d, addr = %p, end = %p\n",
+		mi[i].fd, p, (void *)(mi[i].addr + mi[i].size)));
 	return ((caddr_t) p);
 }
 
@@ -537,8 +543,8 @@ munmap(caddr_t addr, size_t notused)
 	}
 
 	debug((stderr,
-	    "<mumap: fd = %d, addr = 0x%x, end = 0x%x\n",
-	    mi[i].fd, mi[i].addr, mi[i].addr + mi[i].size));
+	    "<mumap: fd = %d, addr = %p, end = %p\n",
+	    mi[i].fd, (void *)mi[i].addr, (void *)(mi[i].addr + mi[i].size)));
 	mi[i].fd = -1;
 	mi[i].addr = BAD_ADDR;
 	return (0);
