@@ -104,8 +104,13 @@ srcs: $(SRCS) $(LIBC_HEADERS)
 # a fake way to make bk's Makefile have the right dependancies
 ifeq ($(CURDIR),$(LIBC_SRCDIR))
 system.h: $(filter-out system.h,$(HDRS))
+ifneq ($(BK_NATIVE_WINDOWS),)
+	$(if $(wildcard ../../.bk ../../BitKeeper/etc),$(error Native Windows requires a plain source tree))
+	$(Q)$(LIBC_FILE_TOOL) touch "$@"
+else
 	@if test -d ../../.bk; then bk get -qS $@; fi
 	touch $@
+endif
 else
 # The external object build must not touch the tracked system.h.
 .PHONY: system.h
