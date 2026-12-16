@@ -37,7 +37,11 @@ int main(void)
     CHECK(fstat(fd, &st) == 0 && st.st_size == size);
 #ifdef BK_LINKED_LFS
     CHECK(nt_stat(path, &st) == 0 && st.st_size == size);
-    CHECK(bk_test_lfs_stdio(fd, offset) == 0);
+    {
+        int stdio_rc = bk_test_lfs_stdio(fd, offset);
+        if (stdio_rc) fprintf(stderr, "BitKeeper private stdio test failed at line %d\n", stdio_rc);
+        CHECK(stdio_rc == 0);
+    }
     CHECK(mmap(NULL, 4096, PROT_READ, MAP_SHARED, fd, -1) == (char *)-1);
     CHECK(mmap(NULL, 4096, PROT_READ, MAP_SHARED, fd, INT64_MAX) == (char *)-1);
     {

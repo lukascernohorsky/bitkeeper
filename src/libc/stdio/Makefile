@@ -15,6 +15,8 @@
 stdio.fake:
 	$(MAKE) -C.. stdio
 
+# Use ftello.c's complete implementation, not the historical NetBSD
+# _ftello.c alias wrapper (which also exports bk_ftello after remapping).
 STDIO_OBJS = $(patsubst %,stdio/%, \
 	asprintf.o \
 	fclose.o \
@@ -44,7 +46,6 @@ STDIO_OBJS = $(patsubst %,stdio/%, \
 	fseeko.o \
 	fsetpos.o \
 	ftell.o \
-	_ftello.o \
 	ftello.o \
 	funopen.o \
 	fvwrite.o \

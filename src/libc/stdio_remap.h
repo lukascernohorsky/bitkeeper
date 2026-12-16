@@ -41,10 +41,8 @@
 #define fscanf	bk_fscanf
 #define fseek	bk_fseek
 #define fseeko	bk_fseeko
-#define fseeko	bk_fseeko
 #define fsetpos	bk_fsetpos
 #define ftell	bk_ftell
-#define ftello	bk_ftello
 #define ftello	bk_ftello
 #define funopen	bk_funopen
 #define _fwalk	bk__fwalk
