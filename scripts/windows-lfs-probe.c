@@ -31,36 +31,40 @@ static int test_tempfiles(void)
     int child_created = 0;
     if (!bk_mkdtemp(dir)) return 1;
     snprintf(child, sizeof child, "%s/subdir", dir);
-    if (!CreateDirectoryA(child, NULL)) goto out;
+    if (!CreateDirectoryA(child, NULL)) { fprintf(stderr, "Temporary file/directory test failed at line %d (errno=%d, Win32=%lu)\n", __LINE__, errno, (unsigned long)GetLastError()); goto out; }
     child_created = 1;
     snprintf(first, sizeof first, "%s/file-XXXXXX", dir);
     snprintf(second, sizeof second, "%s/file-XXXXXX", dir);
     a = bk_mkstemp(first);
-    if (a < 0) goto out;
+    if (a < 0) { fprintf(stderr, "Temporary file/directory test failed at line %d (errno=%d, Win32=%lu)\n", __LINE__, errno, (unsigned long)GetLastError()); goto out; }
     b = bk_mkstemp(second);
-    if (b < 0 || !strcmp(first, second)) goto out;
+    if (b < 0 || !strcmp(first, second)) { fprintf(stderr, "Temporary file/directory test failed at line %d (errno=%d, Win32=%lu)\n", __LINE__, errno, (unsigned long)GetLastError()); goto out; }
     if (!GetHandleInformation((HANDLE)_get_osfhandle(a), &flags) ||
-        (flags & HANDLE_FLAG_INHERIT)) goto out;
+        (flags & HANDLE_FLAG_INHERIT)) { fprintf(stderr, "Temporary file/directory test failed at line %d (errno=%d, Win32=%lu)\n", __LINE__, errno, (unsigned long)GetLastError()); goto out; }
     if (write(a, "T", 1) != 1 || lseek(a, 0, SEEK_SET) != 0 ||
-        read(a, &value, 1) != 1 || value != 'T') goto out;
+        read(a, &value, 1) != 1 || value != 'T') { fprintf(stderr, "Temporary file/directory test failed at line %d (errno=%d, Win32=%lu)\n", __LINE__, errno, (unsigned long)GetLastError()); goto out; }
     /* getdir returns a sorted, 1-based lines array with a type byte. */
     entries = getdir(dir);
-    if (!entries || !entries[1] || !entries[2] || !entries[3] || entries[4]) goto out;
+    /* liblines stores the length in slot zero, not a trailing NULL. */
+    uint32_t count = 0;
+    if (entries) memcpy(&count, entries, sizeof count);
+    if (!entries || (count & UINT32_C(0x07ffffff)) != 3) { fprintf(stderr, "Temporary file/directory test failed at line %d (errno=%d, Win32=%lu)\n", __LINE__, errno, (unsigned long)GetLastError()); goto out; }
+    if (!entries[1] || !entries[2] || !entries[3]) { fprintf(stderr, "Temporary file/directory test failed at line %d (errno=%d, Win32=%lu)\n", __LINE__, errno, (unsigned long)GetLastError()); goto out; }
     if (strcmp(entries[1], strrchr(first, '/') + 1) &&
-        strcmp(entries[1], strrchr(second, '/') + 1)) goto out;
+        strcmp(entries[1], strrchr(second, '/') + 1)) { fprintf(stderr, "Temporary file/directory test failed at line %d (errno=%d, Win32=%lu)\n", __LINE__, errno, (unsigned long)GetLastError()); goto out; }
     if (strcmp(entries[2], strrchr(first, '/') + 1) &&
-        strcmp(entries[2], strrchr(second, '/') + 1)) goto out;
-    if (!strcmp(entries[1], entries[2]) || strcmp(entries[3], "subdir")) goto out;
+        strcmp(entries[2], strrchr(second, '/') + 1)) { fprintf(stderr, "Temporary file/directory test failed at line %d (errno=%d, Win32=%lu)\n", __LINE__, errno, (unsigned long)GetLastError()); goto out; }
+    if (!strcmp(entries[1], entries[2]) || strcmp(entries[3], "subdir")) { fprintf(stderr, "Temporary file/directory test failed at line %d (errno=%d, Win32=%lu)\n", __LINE__, errno, (unsigned long)GetLastError()); goto out; }
     if (entries[1][strlen(entries[1])+1] != 'f' ||
         entries[2][strlen(entries[2])+1] != 'f' ||
-        entries[3][strlen(entries[3])+1] != 'd') goto out;
+        entries[3][strlen(entries[3])+1] != 'd') { fprintf(stderr, "Temporary file/directory test failed at line %d (errno=%d, Win32=%lu)\n", __LINE__, errno, (unsigned long)GetLastError()); goto out; }
     freeLines(entries, free);
     entries = NULL;
     memset(longdir, 'x', sizeof longdir - 1);
     longdir[sizeof longdir - 1] = 0;
     errno = 0;
     entries = getdir(longdir);
-    if (entries || errno != ENAMETOOLONG) goto out;
+    if (entries || errno != ENAMETOOLONG) { fprintf(stderr, "Temporary file/directory test failed at line %d (errno=%d, Win32=%lu)\n", __LINE__, errno, (unsigned long)GetLastError()); goto out; }
     rc = 0;
 out:
     if (entries) freeLines(entries, free);

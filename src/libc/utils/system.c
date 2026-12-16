@@ -133,7 +133,7 @@ done:
 	 */
 	if (killall) {
 		EACH(pids) {
-			pid = p2int(pids[i]);
+			pid = (pid_t)(intptr_t)pids[i];
 			unless (pid == -1) kill(pid, SIGKILL);
 		}
 		freeLines(pids, 0);
@@ -156,7 +156,7 @@ safe_system(char *cmd)
 
 	unless (pids = spawn_pipeline(cmd)) return (-1);
 	EACH (pids) {
-		pid = p2int(pids[i]);
+		pid = (pid_t)(intptr_t)pids[i];
 		if (waitpid(pid, &rc, 0) != pid) rc = -1;
 		if (rc) status = rc;
 	}
@@ -317,7 +317,8 @@ popenvp(char *av[], char *type)
 int
 safe_pclose(FILE *f)
 {
-	int	pid, i, j, rc, status = 0;
+	pid_t	pid;
+	int	i, j, rc, status = 0;
 
 	unless (f) {
 		errno = EBADF;
@@ -329,7 +330,7 @@ safe_pclose(FILE *f)
 	assert(j != MAX_POPEN);
 	bk_fclose(f);
 	EACH (child[j].pids) {
-		pid = p2int(child[j].pids[i]);
+		pid = (pid_t)(intptr_t)child[j].pids[i];
 		unless (waitpid(pid, &rc, 0) == pid) rc = -1;
 		if (rc) status = rc;
 	}

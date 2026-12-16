@@ -112,8 +112,8 @@ sane(int readonly, int resync)
 	assert(sizeof(u32) == 4);
 	assert(sizeof(u64) == 8);
 
-	/* See the port/system.c in this same changeset */
-	assert(sizeof(pid_t) <= sizeof(int));
+	/* Process lists store pid_t through intptr_t, not int. */
+	assert(sizeof(pid_t) <= sizeof(intptr_t));
 
 	/* verify byte_order.h is correct */
 	val = 0x00030201;

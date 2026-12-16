@@ -93,7 +93,7 @@ done:
 	/* wait for all pids and kept first failure */
 	rc = 0;
 	EACH(pids) {
-		if (waitpid((pid_t)p2int(pids[i]), &status, 0) < 0) {
+		if (waitpid((pid_t)(intptr_t)pids[i], &status, 0) < 0) {
 			status = -1;
 		}
 		unless (rc) rc = status;

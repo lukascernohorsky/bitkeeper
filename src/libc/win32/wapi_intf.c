@@ -854,7 +854,7 @@ _waitpid(int i, int *status, int flags)
 {
 	DWORD	timeout = (flags & WNOHANG) ? 0 : INFINITE;
 	DWORD	exitcode;
-	int	ret;
+	pid_t	ret;
 
 	if (status) *status = 0;
 	switch (WaitForSingleObject(procs[i].h, timeout)) {
