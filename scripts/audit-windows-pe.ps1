@@ -17,8 +17,28 @@ if ([System.Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture.ToS
 $system = if ($Architecture -eq 'i686') { Join-Path $env:SystemRoot 'SysWOW64' } else { Join-Path $env:SystemRoot 'System32' }
 $exe = Join-Path $Artifact 'bk.exe'
 $rootReport = Get-Content -Raw -LiteralPath (Join-Path $Artifact 'imports.txt')
-$forbidden = '^(msys|cygwin|libgcc|libstdc\+\+|libwinpthread|(?:lib)?(?:tomcrypt|tommath|pcre2|lz4|zlib)).*\.dll$'
+$forbidden = '^(msys|cygwin|libgcc|libstdc\+\+|libwinpthread|(?:lib)?(?:tomcrypt|tommath|pcre2|lz4|zlib))'
 $apiSet = '^(api-ms-win|ext-ms-win)-[a-z0-9-]+\.dll$'
+function Assert-ImportName {
+    param([string]$Name)
+    # Windows PE modules can have other extensions, e.g. winspool.drv.
+    # Accept only a bare, non-device filename; resolution is still restricted
+    # to the target system directory and each concrete image is PE-parsed.
+    if ($Name -notmatch '^[a-z0-9_-][a-z0-9._-]*\.[a-z0-9]+$' -or
+        $Name -match '^(con|prn|aux|nul|com[0-9]|lpt[0-9])\.' -or
+        $Name.Contains('..')) {
+        throw "Invalid PE import name: $Name"
+    }
+}
+foreach ($valid in @('kernel32.dll','winspool.drv','example.ocx','example.acm')) {
+    Assert-ImportName $valid
+}
+foreach ($invalid in @('../kernel32.dll','C:\temp\bad.dll','\\server\bad.dll','nul.dll','foo..dll','foo.dll:bar','bad dll.dll')) {
+    $rejected = $false
+    try { Assert-ImportName $invalid } catch { $rejected = $true }
+    if (-not $rejected) { throw "PE name validation fixture accepted: $invalid" }
+}
+Write-Host 'BK_WINDOWS_PE_NAME_FIXTURES_OK'
 function Read-DllName {
     param($PE, [uint32]$Rva)
     if ($Rva -eq 0 -or $Rva -gt [int]::MaxValue) { throw "Invalid DLL name RVA: $Rva" }
@@ -29,7 +49,7 @@ function Read-DllName {
     $end = [Array]::IndexOf($bytes,[byte]0)
     if ($end -le 0) { throw 'Unterminated or empty DLL import name' }
     $name = [Text.Encoding]::ASCII.GetString($bytes,0,$end).ToLowerInvariant()
-    if ($name -notmatch '^[a-z0-9._-]+\.dll$') { throw "Invalid DLL import name: $name" }
+    Assert-ImportName $name
     return $name
 }
 function Read-ImportDirectory {
@@ -81,7 +101,7 @@ function Read-PEImports {
 }
 # Cross-check our parser against the independently generated LLVM report.
 $rootImports = @(Read-PEImports $exe)
-$expected = @([regex]::Matches($rootReport,'(?im)^\s*Name:\s+([^\s]+\.dll)\s*$') |
+$expected = @([regex]::Matches($rootReport,'(?im)^\s*Name:\s+([^\s]+\.[a-z0-9]+)\s*$') |
     ForEach-Object { $_.Groups[1].Value.ToLowerInvariant() } | Sort-Object -Unique)
 $actual = @($rootImports | ForEach-Object { $_.Name } | Sort-Object -Unique)
 if ($expected.Count -eq 0 -or ($expected -join ',') -cne ($actual -join ',')) {
@@ -93,6 +113,8 @@ $rows = [System.Collections.Generic.List[object]]::new()
 $queue.Enqueue($exe)
 $null = $seen.Add($exe)
 $errors = 0
+$module = $exe
+try {
 while ($queue.Count -gt 0) {
     $module = $queue.Dequeue()
     $edges = if ($module -ceq $exe) { $rootImports } else { @(Read-PEImports $module) }
@@ -127,8 +149,20 @@ while ($queue.Count -gt 0) {
             Path = $path
         })
     }
+} 
+} catch {
+    $rows.Add([pscustomobject]@{
+        Module = [IO.Path]::GetFileName($module)
+        Kind = 'audit'
+        Import = ''
+        Resolution = 'parse-error'
+        Path = $module
+    })
+    Write-Host "PE audit failed while parsing $module"
+    throw
+} finally {
+    $rows | Sort-Object Module,Kind,Import | Export-Csv -LiteralPath $Report -Delimiter ([char]9) -NoTypeInformation -Encoding utf8
 }
-$rows | Sort-Object Module,Kind,Import | Export-Csv -LiteralPath $Report -Delimiter ([char]9) -NoTypeInformation -Encoding utf8
 $summary = @($rows | Group-Object Resolution | Sort-Object Name | ForEach-Object { "$($_.Name)=$($_.Count)" })
 Write-Host "BK_WINDOWS_PE_CLOSURE arch=$Architecture modules=$($seen.Count) edges=$($rows.Count) $($summary -join ' ')"
 if ($errors) { throw "$errors forbidden or unresolved required import edges; see $Report" }
