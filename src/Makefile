@@ -116,6 +116,10 @@ SUBDIRS = libc
 
 all: $(ALL)
 
+# Build only the executable, without GUI, docs, or historical MSYS staging.
+.PHONY: bk-cli
+bk-cli: $(BK)
+
 prof:
 	$(MAKE) CFLAGS="$G -pg -O2" LDFLAGS=-pg all
 gprof:
@@ -327,8 +331,13 @@ bkver.c: utils/bk_version ../scripts/gen-bkver.tcl FORCE
 	$(Q)"$(BUILD_TCLSH)" ../scripts/gen-bkver.tcl "$(BK_TARGET_PLATFORM)" "$(TRIAL)" "$(BK_HOST_OS)" "$(BUILD_CC)" utils/bk_version
 
 
+ifneq ($(BK_NATIVE_WINDOWS),)
+version: ../scripts/gen-version.tcl FORCE
+	$(Q)"$(BUILD_TCLSH)" ../scripts/gen-version.tcl "$@"
+else
 version: version.sh $(NATIVE_LEGACY_BK) FORCE
 	$(SHELL) version.sh > $@
+endif
 
 %: %.sh
 	$(if $(Q),@echo Building $@,)
@@ -462,8 +471,14 @@ else
 endif
 
 # only depend on conf.mk.local if it exists
+ifneq ($(BK_NATIVE_WINDOWS),)
+BK_WINDOWS_CC ?= $(BUILD_CC)
+conf.mk: ../scripts/windows-config.tcl
+	"$(BUILD_TCLSH)" ../scripts/windows-config.tcl "$(BK_WINDOWS_CC)" "$(BK_WINDOWS_DEPS)" "$@"
+else
 conf.mk: mkconf.sh $(wildcard conf.mk.local ../build/config.env)
 	sh mkconf.sh > $@ || { $(RM) $@; false; }
+endif
 
 %.o: %.c
 	$(if $(Q),@echo CC $<,)

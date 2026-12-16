@@ -130,6 +130,7 @@ jobs:
           sh scripts/test-libc-target.sh
           sh scripts/test-compiler-make.sh
           sh scripts/test-main-config.sh
+          tclsh scripts/test-windows-config.tcl
           tclsh scripts/test-build-tcl.tcl scripts/check-build-tcl.tcl
           tclsh scripts/test-run-generator.tcl scripts/run-generator.tcl
           tclsh scripts/test-gen-bkver.tcl scripts/gen-bkver.tcl
