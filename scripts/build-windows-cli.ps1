@@ -91,15 +91,15 @@ if ($imports -match '^(msys|cygwin|libgcc|libstdc\+\+|libwinpthread|(?:lib)?(?:t
     throw "Unexpected POSIX/compiler/third-party dynamic dependency: $($imports -join ', ')"
 }
 Copy-Item -LiteralPath $exe,$version -Destination $Output
-if ($CrossOnly) {
-    Write-Host "BK_WINDOWS_CROSS_CLI_OK arch=$Architecture (PE inspected; not executed)"
-    exit 0
-}
-if ($Architecture -eq 'i686') {
+if ($Architecture -ne 'x86_64') {
     # Use the actual target libc, not just the standalone toolchain probe.
     $probe = Join-Path $Output 'bk-linked-lfs.exe'
     & $compiler -D_FILE_OFFSET_BITS=64 -DBK_LINKED_LFS -iquote (Join-Path $src 'libc') -static (Join-Path $root 'scripts\windows-lfs-probe.c') (Join-Path $root 'scripts\windows-lfs-stdio.c') (Join-Path $src 'libc\libc.a') -lws2_32 -ladvapi32 -luser32 -lshell32 -lole32 -o $probe
-    if ($LASTEXITCODE -ne 0) { throw 'i686 linked LFS probe compilation failed' }
+    if ($LASTEXITCODE -ne 0) { throw "$Architecture linked LFS probe compilation failed" }
+}
+if ($CrossOnly) {
+    Write-Host "BK_WINDOWS_CROSS_CLI_OK arch=$Architecture (PE inspected; not executed)"
+    exit 0
 }
 # Runtime smoke from a clean directory, with no toolchain or Tcl on PATH.
 $env:PATH = "$system;$env:SystemRoot"

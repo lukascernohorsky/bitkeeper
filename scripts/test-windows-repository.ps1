@@ -2,9 +2,14 @@
 # Test an actual staged native executable, not the build tree or an installed bk.
 param(
     [Parameter(Mandatory=$true)][string]$Artifact,
-    [Parameter(Mandatory=$true)][string]$Work
+    [Parameter(Mandatory=$true)][string]$Work,
+    [ValidateSet('x86_64','i686','aarch64')][string]$Architecture = 'x86_64'
 )
 $ErrorActionPreference = 'Stop'
+$osArch = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()
+$expectedOS = if ($Architecture -eq 'aarch64') { 'Arm64' } else { 'X64' }
+if ($osArch -cne $expectedOS) { throw "Expected $expectedOS OS for $Architecture, got $osArch" }
+Write-Host "BK_WINDOWS_RUNTIME_ARCH: target=$Architecture os=$osArch shell=$([System.Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture)"
 $root = Split-Path -Parent $PSScriptRoot
 $Artifact = [IO.Path]::GetFullPath($Artifact)
 $Work = [IO.Path]::GetFullPath($Work)
@@ -31,15 +36,21 @@ foreach ($file in @('dspec-changes','dspec-changes-vv','dspec-log','dspec-prs'))
 $report = Get-Content -Raw -LiteralPath (Join-Path $bin 'imports.txt')
 $imports = @([regex]::Matches($report,'(?im)^\s*Name:\s+([^\s]+\.dll)\s*$') | ForEach-Object { $_.Groups[1].Value.ToLowerInvariant() } | Sort-Object -Unique)
 $system = Join-Path $env:SystemRoot 'System32'
-if ($report -notmatch '(?m)^Format: COFF-x86-64\s*$' -or
-    -not ($imports -match '^(ucrtbase|api-ms-win-crt-.+)\.dll$')) { throw 'Invalid AMD64 UCRT import report' }
+# Use the actual target system library directory, not AMD64 DLLs for i686.
+$dllDir = if ($Architecture -eq 'i686') { Join-Path $env:SystemRoot 'SysWOW64' } else { $system }
+$targetFormat = @{ x86_64 = 'COFF-x86-64'; i686 = 'COFF-i386'; aarch64 = 'COFF-ARM64' }[$Architecture]
+$targetMachine = @{ x86_64 = 'AMD64'; i686 = 'I386'; aarch64 = 'ARM64' }[$Architecture]
+$targetCode = @{ x86_64 = '0x8664'; i686 = '0x14C'; aarch64 = '0xAA64' }[$Architecture]
+if ($report -notmatch "(?m)^Format: $targetFormat\s*$" -or
+    $report -notmatch "(?m)^\s*Machine: IMAGE_FILE_MACHINE_$targetMachine \($targetCode\)\s*$" -or
+    -not ($imports -match '^(ucrtbase|api-ms-win-crt-.+)\.dll$')) { throw "Invalid $Architecture UCRT import report" }
 foreach ($dll in $imports) {
     if ($dll -notmatch '^[a-z0-9._-]+\.dll$') { throw "Invalid DLL name: $dll" }
     if ($dll -match '^(msys|cygwin|libgcc|libstdc\+\+|libwinpthread|(?:lib)?(?:tomcrypt|tommath|pcre2|lz4|zlib)).*\.dll$') {
         throw "Forbidden runtime dependency: $dll"
     }
     if ($dll -match '^(api-ms-win|ext-ms-win)-[a-z0-9-]+\.dll$') { continue }
-    if (-not (Test-Path -LiteralPath (Join-Path $system $dll) -PathType Leaf)) { throw "Non-system DLL import: $dll" }
+    if (-not (Test-Path -LiteralPath (Join-Path $dllDir $dll) -PathType Leaf)) { throw "Non-system DLL import: $dll" }
 }
 Write-Host "BK_WINDOWS_SYSTEM_IMPORTS: $($imports -join ', ')"
 # Isolate BitKeeper state from the host and use only the staged binary.
@@ -225,5 +236,6 @@ try {
         Assert-BkContents -File $file -Expected $payload4
         Assert-BkContents -File $file -Expected $payload -Revision $firstRevision
         Write-Host 'BK_WINDOWS_SYNC_OK'
+        Write-Host "BK_WINDOWS_ARCH_REPOSITORY_OK arch=$Architecture"
     } finally { Pop-Location }
 } finally { Pop-Location }

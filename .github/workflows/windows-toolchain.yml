@@ -518,3 +518,61 @@ jobs:
           name: windows-${{ matrix.arch }}-cli
           path: ${{ runner.temp }}/bk-native-cli/
           if-no-files-found: warn
+  multiarch-repository:
+    needs: [multiarch-cli, multiarch-dependency-cross]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: i686
+            runner: windows-2022
+          - arch: aarch64
+            runner: windows-11-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-${{ matrix.arch }}-cli
+          path: ${{ runner.temp }}/bk-cli-artifact
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-${{ matrix.arch }}-deps
+          path: ${{ runner.temp }}/bk-deps-artifact
+      - name: Execute target static dependency and linked libc regressions
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $arch = '${{ matrix.arch }}'
+          $expected = if ($arch -eq 'aarch64') { 'Arm64' } else { 'X64' }
+          if ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString() -cne $expected) {
+            throw "Unexpected OS architecture for $arch"
+          }
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          $env:BK_NONET = 'YES'
+          $out = & (Join-Path $env:RUNNER_TEMP 'bk-deps-artifact\bin\dependency-probe.exe')
+          if ($LASTEXITCODE -ne 0 -or ($out -join '') -cne 'BK_WINDOWS_DEPS_OK') {
+            throw "$arch static dependency runtime failed"
+          }
+          Write-Host $out
+          Push-Location (Join-Path $env:RUNNER_TEMP 'bk-cli-artifact')
+          try {
+            $out = & .\bk-linked-lfs.exe
+            if ($LASTEXITCODE -ne 0 -or $out -cnotcontains 'BK_WINDOWS_LFS_OK') {
+              throw "$arch linked libc runtime failed"
+            }
+            if ($arch -eq 'i686' -and $out -cnotcontains 'BK_WINDOWS_MOPEN_OVERFLOW_OK') {
+              throw 'i686 whole-file mapping overflow test missing'
+            }
+            $out | ForEach-Object { Write-Host $_ }
+          } finally { Pop-Location }
+      - name: Run full repository lifecycle on target executable
+        shell: pwsh
+        run: |
+          & scripts/test-windows-repository.ps1 `
+            -Artifact (Join-Path $env:RUNNER_TEMP 'bk-cli-artifact') `
+            -Work (Join-Path $env:RUNNER_TEMP 'bk-native-repository-test') `
+            -Architecture '${{ matrix.arch }}'
