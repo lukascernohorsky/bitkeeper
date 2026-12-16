@@ -11,7 +11,8 @@ concurrency:
 jobs:
   debian:
     runs-on: ubuntu-24.04
-    container: debian:trixie
+    # Docker Official Images via ECR Public; avoid Docker Hub auth throttling.
+    container: public.ecr.aws/docker/library/debian:trixie
     timeout-minutes: 60
     strategy:
       fail-fast: false

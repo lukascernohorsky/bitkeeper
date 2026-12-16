@@ -8,7 +8,8 @@ permissions:
 jobs:
   cross:
     runs-on: ubuntu-24.04
-    container: debian:trixie
+    # Docker Official Images via ECR Public; avoid Docker Hub auth throttling.
+    container: public.ecr.aws/docker/library/debian:trixie
     timeout-minutes: 45
     steps:
       - name: Install native LLVM tools

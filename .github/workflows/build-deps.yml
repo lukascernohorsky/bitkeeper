@@ -11,7 +11,8 @@ concurrency:
 jobs:
   debian:
     runs-on: ${{ matrix.runner }}
-    container: debian:trixie
+    # Docker Official Images via ECR Public; avoid Docker Hub auth throttling.
+    container: public.ecr.aws/docker/library/debian:trixie
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -184,7 +185,8 @@ jobs:
 
   debian-package:
     runs-on: ubuntu-24.04
-    container: debian:trixie
+    # Docker Official Images via ECR Public; avoid Docker Hub auth throttling.
+    container: public.ecr.aws/docker/library/debian:trixie
     timeout-minutes: 30
     steps:
       - name: Install packaging dependencies
@@ -282,7 +284,8 @@ jobs:
 
   object-private:
     runs-on: ubuntu-24.04
-    container: debian:trixie
+    # Docker Official Images via ECR Public; avoid Docker Hub auth throttling.
+    container: public.ecr.aws/docker/library/debian:trixie
     timeout-minutes: 45
     steps:
       - name: Install build tools and target X11 libraries
