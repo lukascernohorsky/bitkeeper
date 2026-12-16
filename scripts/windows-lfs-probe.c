@@ -11,6 +11,7 @@
 #ifdef BK_LINKED_LFS
 #include "win32/mman.h"
 extern int nt_stat(const char *, struct stat *);
+extern int bk_test_lfs_stdio(int fd, off_t offset);
 #endif
 
 _Static_assert(sizeof(off_t) == 8, "off_t");
@@ -36,6 +37,9 @@ int main(void)
     CHECK(fstat(fd, &st) == 0 && st.st_size == size);
 #ifdef BK_LINKED_LFS
     CHECK(nt_stat(path, &st) == 0 && st.st_size == size);
+    CHECK(bk_test_lfs_stdio(fd, offset) == 0);
+    CHECK(mmap(NULL, 4096, PROT_READ, MAP_SHARED, fd, -1) == (char *)-1);
+    CHECK(mmap(NULL, 4096, PROT_READ, MAP_SHARED, fd, INT64_MAX) == (char *)-1);
     {
         char *p = mmap(NULL, 4096, PROT_READ | PROT_WRITE, MAP_SHARED, fd, offset);
         CHECK(p != (char *)-1);

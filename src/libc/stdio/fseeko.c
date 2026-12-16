@@ -108,7 +108,15 @@ fseeko(FILE *fp, off_t offset, int whence)
 		} else if (fp->_flags & __SWR && fp->_p != NULL)
 			curoff += fp->_p - fp->_bf._base;
 
+#if defined(__GNUC__) || defined(__clang__)
+		if (__builtin_add_overflow(offset, curoff, &offset)) {
+			errno = EOVERFLOW;
+			FUNLOCKFILE(fp);
+			return (-1);
+		}
+#else
 		offset += curoff;
+#endif
 		whence = SEEK_SET;
 		havepos = 1;
 		break;
@@ -161,7 +169,15 @@ fseeko(FILE *fp, off_t offset, int whence)
 	else {
 		if (fstat(fp->_file, &st))
 			goto dumb;
+#if defined(__GNUC__) || defined(__clang__)
+		if (__builtin_add_overflow(st.st_size, offset, &target)) {
+			errno = EOVERFLOW;
+			FUNLOCKFILE(fp);
+			return (-1);
+		}
+#else
 		target = st.st_size + offset;
+#endif
 	}
 
 	if (!havepos) {

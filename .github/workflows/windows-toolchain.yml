@@ -101,7 +101,7 @@ jobs:
     if: github.ref == 'refs/heads/build/deps'
     needs: native
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
@@ -178,7 +178,34 @@ jobs:
             libc.a
           "$bin/llvm-ar" t "$obj/libc.a"
           test -s "$obj/libc.a"
-          "$bin/x86_64-w64-mingw32-clang" -D_FILE_OFFSET_BITS=64 -DBK_LINKED_LFS -iquote "$root/src/libc" -static scripts/windows-lfs-probe.c "$obj/libc.a" -lws2_32 -ladvapi32 -luser32 -lshell32 -lole32 -o "$obj/bk-linked-lfs.exe"
+          "$bin/x86_64-w64-mingw32-clang" -D_FILE_OFFSET_BITS=64 -DBK_LINKED_LFS -iquote "$root/src/libc" -static scripts/windows-lfs-probe.c scripts/windows-lfs-stdio.c "$obj/libc.a" -lws2_32 -ladvapi32 -luser32 -lshell32 -lole32 -o "$obj/bk-linked-lfs.exe"
+      - name: Cross compile actual BitKeeper libc for Windows ARM64 and i686
+        shell: sh
+        run: |
+          set -eu
+          bin="$RUNNER_TEMP/llvm-mingw-20261202-ucrt-ubuntu-22.04-x86_64/bin"
+          root="$PWD"
+          for arch in aarch64 i686; do
+            obj="$RUNNER_TEMP/bk-windows-libc-$arch"
+            mkdir -p "$obj"
+            printf '# Standalone libc configuration\n' > "$obj/conf.mk"
+            make -C "$obj" -f "$root/src/libc/Makefile" \
+              LIBC_CONFIG="$obj/conf.mk" BK_CONFIG_FILE="$obj/conf.mk" \
+              BK_TARGET_OS=Windows_NT CC="$bin/$arch-w64-mingw32-clang" \
+              AR="$bin/llvm-ar" RANLIB="$bin/llvm-ranlib" BUILD_TCLSH=tclsh \
+              ZLIB_CPPFLAGS="-I$root/vendor/sources/zlib-1.4" \
+              LZ4_CPPFLAGS="-I$root/vendor/sources/lz4-1.11.1/lib" \
+              libc.a
+            "$bin/llvm-ar" t "$obj/libc.a"
+            test -s "$obj/libc.a"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-arm64-i686-libc
+          path: |
+            ${{ runner.temp }}/bk-windows-libc-aarch64/libc.a
+            ${{ runner.temp }}/bk-windows-libc-i686/libc.a
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: windows-amd64-libc
