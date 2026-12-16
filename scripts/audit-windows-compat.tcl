@@ -20,6 +20,8 @@ proc scan {dir} {
             if {[regexp {\m(int|long)\s+\w+\s*=\s*(TO_SOCK|_get_osfhandle)\s*\(} $line]} {lappend tags handle-width}
             if {[regexp {\m(MSYS|CYGWIN|_MSC_VER|__MINGW32__|WIN32|_WIN64)\M} $line]} {lappend tags platform-branch}
             if {[regexp {\m(off_t|ftruncate|_lseek|lseek|mmap|fstat|stat|fseek|ftell|fseeko|ftello)\M} $line]} {lappend tags file-abi}
+            if {[regexp {\m(LoadLibrary(Ex)?[AW]?|LoadPackagedLibrary|LdrLoadDll|GetProcAddress|GetModuleHandle(Ex)?[AW]?|dlopen|dlsym|Tcl_LoadFile|Tcl_FindSymbol)\M} $line]} {lappend tags dynamic-loader}
+            if {[regexp -nocase {["'][^"']*\.dll["']} $line]} {lappend tags dll-literal}
             if {[llength $tags]} {puts "$p:$n\t[join $tags ,]\t[string trim $line]"}
         }
         close $f

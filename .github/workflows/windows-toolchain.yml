@@ -389,6 +389,16 @@ jobs:
         with:
           name: windows-native-amd64-cli
           path: ${{ runner.temp }}/bk-cli-artifact
+      - name: Inspect concrete transitive and delay imports
+        shell: pwsh
+        run: |
+          & scripts/audit-windows-pe.ps1 -Artifact (Join-Path $env:RUNNER_TEMP 'bk-cli-artifact') -Report (Join-Path $env:RUNNER_TEMP 'pe-closure.tsv')
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-amd64-pe-closure
+          path: ${{ runner.temp }}/pe-closure.tsv
+          if-no-files-found: warn
       - name: Audit native imports and run repository operations
         shell: pwsh
         run: |
@@ -569,6 +579,16 @@ jobs:
             }
             $out | ForEach-Object { Write-Host $_ }
           } finally { Pop-Location }
+      - name: Inspect concrete transitive and delay imports
+        shell: pwsh
+        run: |
+          & scripts/audit-windows-pe.ps1 -Artifact (Join-Path $env:RUNNER_TEMP 'bk-cli-artifact') -Report (Join-Path $env:RUNNER_TEMP 'pe-closure.tsv') -Architecture '${{ matrix.arch }}'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-${{ matrix.arch }}-pe-closure
+          path: ${{ runner.temp }}/pe-closure.tsv
+          if-no-files-found: warn
       - name: Run full repository lifecycle on target executable
         shell: pwsh
         run: |
