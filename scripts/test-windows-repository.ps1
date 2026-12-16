@@ -66,6 +66,43 @@ function Invoke-Bk {
     if ($status -ne 0) { throw "bk $($Arguments -join ' ') failed with exit $status" }
     return $result
 }
+function Assert-BkContents {
+    param([string]$File, [string]$Expected, [string]$Revision = '+')
+    $lines = @(Invoke-Bk @('get','-p',"-r$Revision",$File))
+    if ($lines.Count -ne 1 -or $lines[0] -cne $Expected) {
+        throw "Unexpected content in $File at revision $Revision"
+    }
+}
+function Get-BkKey {
+    param([string]$File)
+    $keys = @(Invoke-Bk @('prs','-hd:KEY:','-r+',$File))
+    if ($keys.Count -ne 1 -or [string]::IsNullOrWhiteSpace($keys[0])) {
+        throw "Missing or ambiguous tip key for $File"
+    }
+    return $keys[0]
+}
+function Assert-BkTip {
+    param([string]$Expected)
+    if ((Get-BkKey 'ChangeSet') -cne $Expected) {
+        throw 'Changeset tip differs from the expected repository'
+    }
+}
+function Add-BkRevision {
+    param([string]$File, [string]$Payload, [string]$Marker)
+    $before = Get-BkKey 'ChangeSet'
+    $null = Invoke-Bk @('edit','-q',$File)
+    [IO.File]::WriteAllText((Join-Path (Get-Location).Path $File), $Payload+[char]10, [Text.Encoding]::ASCII)
+    $null = Invoke-Bk @('delta',"-qy$Marker",$File)
+    $null = Invoke-Bk @('commit',"-qy$Marker")
+    $history = @(Invoke-Bk @('changes'))
+    if (($history -join ' ') -notmatch [regex]::Escape($Marker)) {
+        throw "Missing changeset comment: $Marker"
+    }
+    Assert-BkContents -File $File -Expected $Payload
+    $after = Get-BkKey 'ChangeSet'
+    if ($after -ceq $before) { throw 'Commit did not advance the changeset tip' }
+    return $after
+}
 Push-Location $repoDir
 try {
     $null = Invoke-Bk @('version','-s')
@@ -115,5 +152,55 @@ try {
         $contents = @(Invoke-Bk @('get','-p',$file))
         if ($contents.Count -ne 1 -or $contents[0] -cne $payload) { throw 'Retrieved file content differs' }
         Write-Host 'BK_WINDOWS_REPOSITORY_OK'
+
+        # Save the actual original revision, then verify both old and new content.
+        $revisions = @(Invoke-Bk @('prs','-hnd:REV:','-r+',$file))
+        if ($revisions.Count -ne 1 -or $revisions[0] -notmatch '^\d+(?:\.\d+)+$') {
+            throw 'Cannot determine original file revision'
+        }
+        $firstRevision = $revisions[0]
+        $payload2 = 'native-windows-second-revision'
+        $cloneTip = Add-BkRevision -File $file -Payload $payload2 -Marker 'native-windows-second-commit'
+        Assert-BkContents -File $file -Expected $payload -Revision $firstRevision
+        Write-Host 'BK_WINDOWS_DELTA_OK'
+    } finally { Pop-Location }
+
+    # Use only explicit local filesystem paths; no external repository or server.
+    $sourceRepo = (Join-Path $repoDir 'repo').Replace('\','/')
+    $peerRepo = (Join-Path $repoDir 'peer').Replace('\','/')
+    $null = Invoke-Bk @('clone','-q',$sourceRepo,$peerRepo)
+    Push-Location $peerRepo
+    try {
+        Assert-BkTip $cloneTip
+        Assert-BkContents -File $file -Expected $payload2
+        Assert-BkContents -File $file -Expected $payload -Revision $firstRevision
+        Write-Host 'BK_WINDOWS_CLONE_OK'
+    } finally { Pop-Location }
+
+    $payload3 = 'native-windows-pull-revision'
+    Push-Location $sourceRepo
+    try {
+        $pullTip = Add-BkRevision -File $file -Payload $payload3 -Marker 'native-windows-pull-commit'
+    } finally { Pop-Location }
+    Push-Location $peerRepo
+    try {
+        Assert-BkTip $cloneTip
+        $null = Invoke-Bk @('pull','-q',$sourceRepo)
+        Assert-BkTip $pullTip
+        Assert-BkContents -File $file -Expected $payload3
+        Write-Host 'BK_WINDOWS_PULL_OK'
+
+        $payload4 = 'native-windows-push-revision'
+        $pushTip = Add-BkRevision -File $file -Payload $payload4 -Marker 'native-windows-push-commit'
+        $null = Invoke-Bk @('push','-q',$sourceRepo)
+        Assert-BkTip $pushTip
+        Write-Host 'BK_WINDOWS_PUSH_SENT'
+    } finally { Pop-Location }
+    Push-Location $sourceRepo
+    try {
+        Assert-BkTip $pushTip
+        Assert-BkContents -File $file -Expected $payload4
+        Assert-BkContents -File $file -Expected $payload -Revision $firstRevision
+        Write-Host 'BK_WINDOWS_SYNC_OK'
     } finally { Pop-Location }
 } finally { Pop-Location }
