@@ -34,6 +34,11 @@ jobs:
           done < src/win32/msys-files.txt
           test ! -e "$RUNNER_TEMP/msys-stage/bin/rxvt.exe"
           test -d "$RUNNER_TEMP/msys-stage/tmp"
+      - name: Audit exact bytes and line endings of all tracked files
+        shell: sh
+        run: |
+          mkdir -p "$RUNNER_TEMP/bk-inventory"
+          tclsh scripts/audit-eol.tcl "$RUNNER_TEMP/bk-inventory/line-endings.tsv"
       - name: Inventory sources without VCS commands
         shell: sh
         run: |

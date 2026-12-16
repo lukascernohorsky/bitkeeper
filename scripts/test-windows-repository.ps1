@@ -97,6 +97,21 @@ try {
         $null = Invoke-Bk @('commit',"-qy$marker")
         $changes = @(Invoke-Bk @('changes'))
         if (($changes -join ' ') -notmatch [regex]::Escape($marker)) { throw 'Committed changeset not found' }
+        # Exercise the actual shipped template in both byte encodings.
+        $template = Join-Path $bin 'dspec-changes'
+        $original = [IO.File]::ReadAllBytes($template)
+        $lf = [Text.Encoding]::ASCII.GetString($original).Replace("`r`n","`n")
+        try {
+            [IO.File]::WriteAllText($template, $lf, [Text.Encoding]::ASCII)
+            $lfChanges = @(Invoke-Bk @('changes'))
+            [IO.File]::WriteAllText($template, $lf.Replace("`n","`r`n"), [Text.Encoding]::ASCII)
+            $crlfChanges = @(Invoke-Bk @('changes'))
+            if (($lfChanges -join "`n") -cne ($crlfChanges -join "`n") -or
+                ($crlfChanges -join ' ') -notmatch [regex]::Escape($marker)) {
+                throw 'LF and CRLF dspec output differs'
+            }
+            Write-Host 'BK_WINDOWS_DSPEC_EOL_OK'
+        } finally { [IO.File]::WriteAllBytes($template, $original) }
         $contents = @(Invoke-Bk @('get','-p',$file))
         if ($contents.Count -ne 1 -or $contents[0] -cne $payload) { throw 'Retrieved file content differs' }
         Write-Host 'BK_WINDOWS_REPOSITORY_OK'

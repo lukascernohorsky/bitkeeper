@@ -782,7 +782,7 @@ void
 dspec_collapse(char **dspec, char **begin, char **end)
 {
 	FILE	*f;
-	char	*p, *t;
+	char	*p, *t, *body;
 	char	*who, ***where;
 
 	/*
@@ -802,6 +802,10 @@ dspec_collapse(char **dspec, char **begin, char **end)
 	for (p++; *p && isspace(*p); p++);
 	if (strneq(p, "dv2\\n", 5)) {
 		p += 5;
+	} else if (strneq(p, "dv2\r\n", 5)) {
+		p += 5;
+	} else if (strneq(p, "dspec-v2\r\n", 10)) {
+		p += 10;
 	} else if (strneq(p, "dv2\n", 4)) {
 		p += 4;
 	} else if (strneq(p, "dspec-v2\n", 9)) {
@@ -809,6 +813,15 @@ dspec_collapse(char **dspec, char **begin, char **end)
 	} else {
 		return;
 	}
+	/* Normalize physical CRLF only in recognized v2 source. Keep bare CR
+	 * and escaped \\r intact, including inside quoted strings. */
+	body = p;
+	for (t = p; *t; p++, t++) {
+		if ((*t == '\r') && (t[1] == '\n')) ++t;
+		*p = *t;
+	}
+	*p = 0;
+	p = body;
 	f = fmem();
 	for (; *p; p++) {
 		switch (*p) {

@@ -1,0 +1,4 @@
+# Preserve the exact committed bytes on every platform. Historical SCCS,
+# regression fixtures, binaries and upstream sources must not be rewritten.
+# New source files should be authored with LF; CRLF fixtures stay intentional.
+* -text
