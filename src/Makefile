@@ -261,11 +261,7 @@ win32: FORCE
 libc/mtst$(EXE): libc/libc.a FORCE
 	$(Q)$(MAKE) -C libc mtst$(EXE)
 
-bkres.o: win32/data/bk.rc bk.ico
-	windres -i win32/data/bk.rc -o bkres.o
-
-bk.ico: win32/data/bk.ico
-	@cp -f win32/data/bk.ico .
+include windows-resource.mk
 
 ifneq ($(TOMCRYPT_SYSTEM),1)
 # add dependency on building libraries first
@@ -474,7 +470,7 @@ endif
 ifneq ($(BK_NATIVE_WINDOWS),)
 BK_WINDOWS_CC ?= $(BUILD_CC)
 conf.mk: ../scripts/windows-config.tcl
-	"$(BUILD_TCLSH)" ../scripts/windows-config.tcl "$(BK_WINDOWS_CC)" "$(BK_WINDOWS_DEPS)" "$@"
+	"$(BUILD_TCLSH)" ../scripts/windows-config.tcl "$(BK_WINDOWS_CC)" "$(BK_WINDOWS_DEPS)" "$@" "$(BK_WINDOWS_RC)"
 else
 conf.mk: mkconf.sh $(wildcard conf.mk.local ../build/config.env)
 	sh mkconf.sh > $@ || { $(RM) $@; false; }

@@ -1,13 +1,18 @@
 # SPDX-License-Identifier: Apache-2.0
 # Explicit native Windows configuration for a prebuilt dependency prefix.
 # No shell, installed bk, package manager or implicit download.
-if {$argc != 3} {error "usage: windows-config.tcl compiler dependency-prefix output"}
-lassign $argv compiler prefix output
+if {$argc < 3 || $argc > 4} {error "usage: windows-config.tcl compiler dependency-prefix output ?resource-compiler?"}
+lassign $argv compiler prefix output rc
+if {$rc eq ""} {
+    if {![regsub -- {-(clang|gcc)(\.exe)?$} $compiler {-windres\2} rc]} {
+        error "Set BK_WINDOWS_RC for a compiler without a target-prefixed clang/gcc name"
+    }
+}
 if {$prefix eq ""} {error "Set BK_WINDOWS_DEPS to the target dependency prefix"}
 set prefix [file normalize $prefix]
 # Make and command-shell metacharacters must not enter generated recipes.
-foreach value [list $compiler $prefix] {
-    if {[regexp {[\r\n"#$%&|<>^!]} $value]} {error "Unsupported character in compiler or dependency path"}
+foreach value [list $compiler $prefix $rc] {
+    if {[regexp {[\r\n"#$%&|<>^!]} $value]} {error "Unsupported character in compiler, resource compiler or dependency path"}
 }
 if {$compiler eq ""} {error "Missing Windows compiler"}
 set inc [file join $prefix include]
@@ -15,6 +20,7 @@ set lib [file join $prefix lib]
 set data "# Generated native Windows configuration; do not edit.\n"
 append data "CC = \"$compiler\" -DWINVER=0x0A00 -D_WIN32_WINNT=0x0A00\nexport CC\n"
 append data "LD = \"$compiler\" -Wl,--stack,33554432\nexport LD\n"
+append data "BK_WINDRES = $rc\n"
 append data "RANLIB = llvm-ranlib\nAR = llvm-ar\n"
 append data "XLIBS = -lws2_32 -lole32 -luuid -lpsapi -ladvapi32 -luser32 -lshell32\n"
 foreach {name archive header} {

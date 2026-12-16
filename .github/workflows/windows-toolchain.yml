@@ -67,6 +67,11 @@ jobs:
           $probePath = $exe.Replace('\','/')
           & $make -f scripts/test-host-make.mk probe BK_CONFIG_FILE=nonexistent.mk EXPECT_HOST=Windows_NT EXPECT_WINDOWS=Windows_NT EXPECT_NATIVE=Windows_NT EXPECT_TCLSH=tclsh.exe EXPECT_BUILD_TCLSH=tclsh.exe EXPECT_CC=x86_64-w64-mingw32-clang "PROBE_EXE=$probePath"
           if ($LASTEXITCODE -ne 0) { throw 'Native GNU make compiler/linker failed' }
+          $rc = Join-Path $bin 'x86_64-w64-mingw32-windres.exe'
+          & $make -C src -f windows-resource.mk -B "BK_WINDRES=$rc" bkres.o
+          if ($LASTEXITCODE -ne 0) { throw 'Native resource compilation failed' }
+          & $compiler -std=c17 -Wall -Wextra -Werror -O2 -static scripts/windows-toolchain-probe.c src/bkres.o -o $exe
+          if ($LASTEXITCODE -ne 0) { throw 'Native resource link failed' }
           $env:PATH = "$system;$env:SystemRoot"
           Push-Location $runtime.FullName
           try {
@@ -146,6 +151,15 @@ jobs:
             "$bin/llvm-readobj" --file-headers --coff-imports "$dir/probe.exe" > "$dir/imports.txt"
             tclsh scripts/check-windows-probe.tcl "$dir/imports.txt" "$arch"
           done
+          for arch in x86_64 i686 aarch64; do
+            dir="$RUNNER_TEMP/bk-cross-probe/$arch"
+            mkdir -p "$dir"
+            make -C src -f windows-resource.mk -B BK_WINDRES="$bin/$arch-w64-mingw32-windres" bkres.o
+            "$bin/$arch-w64-mingw32-clang" -std=c17 -Wall -Wextra -Werror -O2 -static scripts/windows-toolchain-probe.c src/bkres.o -o "$dir/resource-probe.exe"
+            "$bin/llvm-readobj" --file-headers --coff-imports "$dir/resource-probe.exe" > "$dir/resource-imports.txt"
+            tclsh scripts/check-windows-probe.tcl "$dir/resource-imports.txt" "$arch"
+          done
+          rm -f src/bkres.o
           for variant in native cross; do
             dir="$RUNNER_TEMP/bk-$variant-probe"
             "$bin/llvm-readobj" --file-headers --coff-imports "$dir/probe.exe" > "$dir/imports.txt"
