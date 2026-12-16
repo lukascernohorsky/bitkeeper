@@ -138,6 +138,7 @@ jobs:
           sh scripts/test-main-config.sh
           tclsh scripts/test-windows-config.tcl
           tclsh scripts/test-build-files.tcl
+          tclsh scripts/test-str-config.tcl src/libc/string/mk_str_cfg.tcl
           tclsh scripts/test-build-tcl.tcl scripts/check-build-tcl.tcl
           tclsh scripts/test-run-generator.tcl scripts/run-generator.tcl
           tclsh scripts/test-gen-bkver.tcl scripts/gen-bkver.tcl
