@@ -53,6 +53,9 @@ $env:BK_TEST_HOME = $homeDir
 $env:TEMP = $tmp
 $env:TMP = $tmp
 $env:BK_NONET = 'YES'
+# Hosted Windows runners need not have a DNS suffix. Supply a valid test
+# identity via BitKeeper's supported override, not a bypass of chk_host().
+$env:BK_HOST = 'bkci.example.test'
 $bk = Join-Path $bin 'bk.exe'
 function Invoke-Bk {
     param([string[]]$Arguments)
@@ -66,6 +69,10 @@ function Invoke-Bk {
 Push-Location $repoDir
 try {
     $null = Invoke-Bk @('version','-s')
+    $effectiveHost = @(Invoke-Bk @('gethost'))
+    if ($effectiveHost.Count -ne 1 -or $effectiveHost[0] -cne $env:BK_HOST) {
+        throw 'BitKeeper did not accept the configured test hostname'
+    }
     $null = Invoke-Bk @('setup','repo')
     Push-Location (Join-Path $repoDir 'repo')
     try {
