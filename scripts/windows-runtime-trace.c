@@ -97,12 +97,27 @@ static HANDLE copy_std_handle(DWORD selector)
     return copy;
 }
 
-static DWORD trace(FILE *out, const wchar_t *exe, wchar_t *line)
+/* Most CLI calls retain a short deadline. Only the regression harness's
+ * separate, explicitly stopped uniq_server needs a longer observation. */
+static DWORD trace_timeout(void)
+{
+    wchar_t value[16], *end;
+    DWORD size = GetEnvironmentVariableW(L"BK_RUNTIME_TRACE_TIMEOUT_MS",
+        value, ARRAYSIZE(value));
+    unsigned long timeout;
+    if (!size) return 90000;
+    if (size >= ARRAYSIZE(value)) return 0;
+    timeout = wcstoul(value, &end, 10);
+    if (*end || timeout < 1000 || timeout > 480000) return 0;
+    return (DWORD)timeout;
+}
+
+static DWORD trace(FILE *out, const wchar_t *exe, wchar_t *line, DWORD timeout)
 {
     STARTUPINFOW startup = { 0 };
     PROCESS_INFORMATION process = { 0 };
     DWORD root, active = 0, exit_code = TRACE_ERROR, dlls = 0;
-    int paths_ok = 1;
+    int paths_ok = 1, root_exited = 0;
     ULONGLONG until;
 
     startup.cb = sizeof(startup);
@@ -127,17 +142,23 @@ static DWORD trace(FILE *out, const wchar_t *exe, wchar_t *line)
     /* Kill all children if collection fails or exceeds the fixed deadline. */
     if (!DebugSetProcessKillOnExit(TRUE))
         return report_error("DebugSetProcessKillOnExit");
-    until = GetTickCount64() + 90000;
+    until = GetTickCount64() + timeout;
     do {
         DEBUG_EVENT event;
         DWORD disposition = DBG_CONTINUE;
         ULONGLONG now = GetTickCount64();
         if (now >= until) {
-            fprintf(stderr, "DLL trace: timeout\n");
+            fprintf(stderr, "DLL trace: timeout (root=%lu exited=%d live=%lu)\n",
+                root, root_exited, active);
             return TRACE_ERROR;
         }
-        if (!WaitForDebugEvent(&event, (DWORD)(until - now)))
+        if (!WaitForDebugEvent(&event, (DWORD)(until - now))) {
+            DWORD error = GetLastError();
+            fprintf(stderr, "DLL trace: root=%lu exited=%d live=%lu\n",
+                root, root_exited, active);
+            SetLastError(error);
             return report_error("WaitForDebugEvent");
+        }
         switch (event.dwDebugEventCode) {
         case CREATE_PROCESS_DEBUG_EVENT:
             ++active;
@@ -162,8 +183,10 @@ static DWORD trace(FILE *out, const wchar_t *exe, wchar_t *line)
         }
         case EXIT_PROCESS_DEBUG_EVENT:
             --active;
-            if (event.dwProcessId == root)
+            if (event.dwProcessId == root) {
                 exit_code = event.u.ExitProcess.dwExitCode;
+                root_exited = 1;
+            }
             break;
         }
         if (!ContinueDebugEvent(event.dwProcessId, event.dwThreadId, disposition))
@@ -182,13 +205,18 @@ int wmain(int argc, wchar_t **argv)
         fprintf(stderr, "usage: windows-runtime-trace REPORT EXE [ARG...]\n");
         return TRACE_ERROR;
     }
+    DWORD timeout = trace_timeout();
+    if (!timeout) {
+        fprintf(stderr, "DLL trace: invalid BK_RUNTIME_TRACE_TIMEOUT_MS\n");
+        return TRACE_ERROR;
+    }
     FILE *out = _wfopen(argv[1], L"ab");
     if (!out) {
         perror("DLL trace report");
         return TRACE_ERROR;
     }
     wchar_t *line = _wcsdup(skip_path(skip_path(GetCommandLineW())));
-    DWORD code = line ? trace(out, argv[2], line) : TRACE_ERROR;
+    DWORD code = line ? trace(out, argv[2], line, timeout) : TRACE_ERROR;
     free(line);
     if (fclose(out) != 0) code = TRACE_ERROR;
     return (int)code;

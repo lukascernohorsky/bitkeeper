@@ -733,3 +733,14 @@ which may include loader-selected hosts and modules loaded at runtime. It
 does not identify the host of each API-set contract, prove that all optional
 delay imports were exercised, or cover GUI, network-only paths or other
 Windows versions. The next step after native CI verification is W07 Tcl/Tk GUI.
+
+### W06-12b-01: give the uniq server its own traced lifetime
+
+CI #56 passed the dynamic DLL fixture on AMD64, i686 and ARM64, but all
+three jobs timed out tracing `bk setup`. The usual `uniq_server` is a
+detached descendant with a ten-minute idle lifetime. A per-command trace
+must not wait for that server to time out. Start the regular server under a
+separate collector with a private test database; use the existing loopback
+readiness handshake and require an acknowledged `uniq_server --quit` at
+the end of the repository scenario. Audit both traces, keep both artifacts,
+and leave the CLI commands, DLL policy and per-command timeout unchanged.

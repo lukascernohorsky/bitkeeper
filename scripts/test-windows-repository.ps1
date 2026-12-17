@@ -173,8 +173,46 @@ function Add-BkRevision {
     if ($after -ceq $before) { throw 'Commit did not advance the changeset tip' }
     return $after
 }
+# Setup normally starts uniq_server as a detached descendant with a ten-minute
+# idle lifetime. Tracing that whole tree per command would wait for the daemon,
+# not just setup. Give the same production daemon a separately traced lifecycle,
+# an isolated DB, its real readiness handshake and an explicit acknowledged stop.
+$uniqDir = Join-Path $Work 'uniqdb'
+$null = New-Item -ItemType Directory -Path $uniqDir
+$env:_BK_UNIQ_DIR = $uniqDir.Replace('\','/')
+$serverReport = Join-Path $Work 'trace-uniq-server.tsv'
+$ready = $false
+$completed = $false
+$server = $null
 Push-Location $repoDir
 try {
+    $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
+    try {
+        $listener.Start(1)
+        $port = $listener.LocalEndpoint.Port
+        $accept = $listener.AcceptTcpClientAsync()
+        $start = [Diagnostics.ProcessStartInfo]::new()
+        $start.FileName = $tracer
+        $start.WorkingDirectory = $repoDir
+        $start.UseShellExecute = $false
+        $start.Environment['BK_RUNTIME_TRACE_TIMEOUT_MS'] = '440000'
+        foreach ($arg in @($serverReport,$bk,'uniq_server','--idle=120',"--startsock=$port")) {
+            $start.ArgumentList.Add($arg)
+        }
+        $server = [Diagnostics.Process]::Start($start)
+        if (!$accept.Wait(20000)) { throw 'Traced uniq_server readiness connection timed out' }
+        $client = $accept.Result
+        try {
+            $reader = [IO.StreamReader]::new($client.GetStream())
+            $handshake = $reader.ReadLineAsync()
+            if (!$handshake.Wait(5000) -or $handshake.Result -cnotlike 'OK-daemon started in *') {
+                throw 'Traced uniq_server did not acknowledge a fresh ready instance'
+            }
+            $ready = $true
+            Write-Host 'BK_WINDOWS_TRACED_UNIQ_READY'
+        } finally { $client.Dispose() }
+    } finally { $listener.Stop() }
+
     $null = Invoke-Bk @('version','-s')
     $effectiveHost = @(Invoke-Bk @('gethost'))
     if ($effectiveHost.Count -ne 1 -or $effectiveHost[0] -cne $env:BK_HOST) {
@@ -280,5 +318,37 @@ try {
         Write-Host 'BK_WINDOWS_SYNC_OK'
         Write-Host "BK_WINDOWS_ARCH_REPOSITORY_OK arch=$Architecture"
     } finally { Pop-Location }
-    & $auditRuntime -Report $RuntimeReport -Executable $bk -StaticReport $StaticReport
-} finally { Pop-Location }
+    $completed = $true
+} finally {
+    try {
+        if ($server -and $ready -and !$server.HasExited) {
+            $ack = @(Invoke-Bk @('uniq_server','--quit'))
+            if ($ack -cnotcontains 'uniq_server stopped' -or !$server.WaitForExit(15000)) {
+                throw 'Traced uniq_server did not acknowledge and finish shutdown'
+            }
+            # info_server_main returns the last select() count after an
+            # acknowledged shutdown; one ready socket is normal.
+            if ($server.ExitCode -notin @(0,1)) { throw "uniq_server trace exited $($server.ExitCode)" }
+            Write-Host 'BK_WINDOWS_TRACED_UNIQ_STOPPED'
+        } elseif ($completed) {
+            throw 'Traced uniq_server exited before the shutdown request'
+        }
+    } catch {
+        if ($completed) { throw }
+        Write-Warning "Cleanup after failed regression: $_"
+    } finally {
+        if ($server) {
+            if (!$server.HasExited) {
+                # Kill only the collector we started. Windows terminates its
+                # debuggees on debugger exit if a graceful stop failed.
+                $server.Kill()
+                $null = $server.WaitForExit(5000)
+            }
+            $server.Dispose()
+        }
+        Remove-Item Env:_BK_UNIQ_DIR
+        Pop-Location
+    }
+}
+& $auditRuntime -Report $serverReport -Executable $bk -StaticReport $StaticReport
+& $auditRuntime -Report $RuntimeReport -Executable $bk -StaticReport $StaticReport

@@ -414,6 +414,7 @@ jobs:
           path: |
             ${{ runner.temp }}/runtime-modules.tsv
             ${{ runner.temp }}/bk-native-repository-test/trace-fixture.tsv
+            ${{ runner.temp }}/bk-native-repository-test/trace-uniq-server.tsv
           if-no-files-found: warn
   multiarch-dependency-cross:
     strategy:
@@ -615,4 +616,5 @@ jobs:
           path: |
             ${{ runner.temp }}/runtime-modules.tsv
             ${{ runner.temp }}/bk-native-repository-test/trace-fixture.tsv
+            ${{ runner.temp }}/bk-native-repository-test/trace-uniq-server.tsv
           if-no-files-found: warn
