@@ -744,3 +744,21 @@ separate collector with a private test database; use the existing loopback
 readiness handshake and require an acknowledged `uniq_server --quit` at
 the end of the repository scenario. Audit both traces, keep both artifacts,
 and leave the CLI commands, DLL policy and per-command timeout unchanged.
+
+## W07a: native Windows Tcl/Tk preview
+
+The AMD64 Windows job builds matching Tcl and Tk releases from the pinned
+archives with upstream MSVC/NMAKE and assembles the BitKeeper scripts and
+images using Tcl 8.6+ alone. The Unix GUI generator uses the same assembler;
+the historical output was compared byte for byte. The CLI-only artifact
+remains independent. The preview holds a private runtime beside `bk.exe`,
+compiled help and the relevant Tcl, Tk and third-party notices. Explicit
+interpreter overrides still win, and a CLI-only Windows build can still
+fall back to system Tcl/Tk.
+
+The CI smoke test relocates the preview under a path containing spaces,
+removes inherited Tcl/Tk and POSIX setup, checks the Tcl and Tk versions,
+and opens and closes real `bk msgtool` and `bk helptool` windows belonging
+to its own Wish executable. The preview is uploaded only after the gate
+passes. This step does not package or validate the GUI on i686/ARM64, cover
+all GUI tools or replace the existing Windows installer.

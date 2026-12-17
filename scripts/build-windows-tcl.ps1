@@ -2,7 +2,8 @@
 # Build the upstream native Windows Tcl interpreter from the pinned manifest.
 # MSVC/NMAKE are used only for this upstream dependency.
 param(
-    [Parameter(Mandatory=$true)][string]$Work
+    [Parameter(Mandatory=$true)][string]$Work,
+    [switch]$WithTk
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -21,14 +22,32 @@ $env:PATH = "$system;$env:SystemRoot"
 foreach ($var in @('MSYSTEM','MSYS','CYGWIN','SHELL','BASH_ENV','TCL_LIBRARY','TCLLIBPATH','TK_LIBRARY')) {
     Remove-Item "Env:$var" -ErrorAction SilentlyContinue
 }
-$file = Join-Path $Work $archive
-& (Join-Path $system 'curl.exe') --fail --location --retry 3 --proto '=https' --proto-redir '=https' --output $file $url
-if ($LASTEXITCODE -ne 0) { throw 'Tcl source download failed' }
-if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant() -ne $digest) {
-    throw 'Tcl archive SHA-256 mismatch'
+function Expand-VerifiedSource {
+    param([string]$Name,[string]$Archive,[string]$Digest,[string]$Url)
+    $file = Join-Path $Work $Archive
+    & (Join-Path $system 'curl.exe') --fail --location --retry 3 --proto '=https' --proto-redir '=https' --output $file $Url
+    if ($LASTEXITCODE -ne 0) { throw "$Name source download failed" }
+    if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant() -ne $Digest) {
+        throw "$Name archive SHA-256 mismatch"
+    }
+    & (Join-Path $system 'tar.exe') -xf $file -C $Work
+    if ($LASTEXITCODE -ne 0) { throw "$Name archive extraction failed" }
 }
-& (Join-Path $system 'tar.exe') -xf $file -C $Work
-if ($LASTEXITCODE -ne 0) { throw 'Tcl archive extraction failed' }
+Expand-VerifiedSource $name $archive $digest $url
+if ($WithTk) {
+    $tkRows = @(Get-Content -LiteralPath (Join-Path $root 'vendor\sources.lock') | Where-Object { $_ -match '^tk\|' })
+    if ($tkRows.Count -ne 1) { throw 'Expected exactly one Tk manifest entry' }
+    $tkName,$tkVersion,$tkArchive,$tkDigest,$tkUrl = $tkRows[0] -split '\|'
+    if ($tkVersion -cne $version -or $tkArchive -cne "tk$version-src.tar.gz" -or
+        $tkDigest -cnotmatch '^[0-9a-f]{64}$' -or $tkUrl -cnotmatch '^https://') {
+        throw 'Invalid or mismatched Tk manifest entry'
+    }
+    Expand-VerifiedSource $tkName $tkArchive $tkDigest $tkUrl
+    $tkSource = Join-Path $Work "tk$version\win"
+    if (!(Test-Path -LiteralPath (Join-Path $tkSource 'makefile.vc') -PathType Leaf)) {
+        throw 'Missing upstream Tk Windows makefile'
+    }
+}
 $source = Join-Path $Work "tcl$version\win"
 if (-not (Test-Path -LiteralPath (Join-Path $source 'makefile.vc') -PathType Leaf)) {
     throw 'Missing upstream Tcl Windows makefile'
@@ -51,10 +70,21 @@ if errorlevel 1 exit /b 1
 nmake /nologo /f makefile.vc install "INSTALLDIR=$prefix"
 if errorlevel 1 exit /b 1
 "@ | Set-Content -LiteralPath $batch -Encoding ascii
+if ($WithTk) {
+    $tclRoot = Split-Path -Parent $source
+    @"
+cd /d "$tkSource"
+if errorlevel 1 exit /b 1
+nmake /nologo /f makefile.vc release "TCLDIR=$tclRoot" "INSTALLDIR=$prefix"
+if errorlevel 1 exit /b 1
+nmake /nologo /f makefile.vc install "TCLDIR=$tclRoot" "INSTALLDIR=$prefix"
+if errorlevel 1 exit /b 1
+"@ | Add-Content -LiteralPath $batch -Encoding ascii
+}
 Push-Location $Work
 try {
     & $env:ComSpec /d /c build-tcl.cmd
-    if ($LASTEXITCODE -ne 0) { throw 'Upstream native Tcl build or installation failed' }
+    if ($LASTEXITCODE -ne 0) { throw 'Upstream native Tcl/Tk build or installation failed' }
 } finally { Pop-Location }
 $series = ($version -split '\.')[0..1] -join ''
 $tcl = Join-Path $prefix "bin\tclsh$series.exe"
@@ -63,3 +93,8 @@ $env:PATH = "$(Split-Path -Parent $tcl);$system;$env:SystemRoot"
 $out = & $tcl (Join-Path $root 'scripts\check-build-tcl.tcl')
 if ($LASTEXITCODE -ne 0 -or ($out -join '') -ne '1') { throw 'Native Tcl initialization failed' }
 Write-Host "Verified native Tcl shell: $tcl"
+if ($WithTk) {
+    $wish = Join-Path $prefix "bin\wish$series.exe"
+    if (!(Test-Path -LiteralPath $wish -PathType Leaf)) { throw "Missing installed Tk shell: $wish" }
+    Write-Host "Built native Tcl/Tk $version with NMAKE"
+}

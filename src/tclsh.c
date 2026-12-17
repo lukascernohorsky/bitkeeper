@@ -39,6 +39,13 @@ bk_findInterpreter(int gui)
 
 	env = getenv(gui ? "BK_WISH" : "BK_TCLSH");
 	if (env && *env) return (strdup(env));
+#ifdef WIN32
+	/* A Windows GUI preview can ship Wish/Tcl alongside the same CLI.
+	 * Keep the override and historical system fallback for CLI-only builds. */
+	path = aprintf("%s/runtime/bin/%s.exe", bin, gui ? "wish" : "tclsh");
+	if (executable(path)) return (path);
+	free(path);
+#endif
 #ifdef BK_PRIVATE_TCL
 	path = aprintf("%s/runtime/bin/bk-%s", bin, gui ? "wish" : "tclsh");
 	if (access(path, X_OK) == 0) return (path);

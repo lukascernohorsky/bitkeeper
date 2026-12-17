@@ -1,0 +1,79 @@
+# SPDX-License-Identifier: Apache-2.0
+# A relocatable native GUI preview, separate from the CLI-only artifact.
+param(
+    [Parameter(Mandatory=$true)][string]$Cli,
+    [Parameter(Mandatory=$true)][string]$TclTkWork,
+    [Parameter(Mandatory=$true)][string]$HelpFile,
+    [Parameter(Mandatory=$true)][string]$Output
+)
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $PSScriptRoot
+$Output = [IO.Path]::GetFullPath($Output)
+if (Test-Path -LiteralPath $Output) { throw "GUI output already exists: $Output" }
+$manifest = Get-Content -LiteralPath (Join-Path $root 'vendor\sources.lock')
+$versions = @($manifest | Where-Object { $_ -match '^t(cl|k)\|' } |
+    ForEach-Object { ($_ -split '\|')[1] })
+if ($versions.Count -ne 2 -or $versions[0] -cne $versions[1] -or
+    $versions[0] -cnotmatch '^\d+\.\d+\.\d+$') { throw 'Expected matching Tcl/Tk releases' }
+$version = $versions[0]
+$dotSeries = ($version -split '\.')[0..1] -join '.'
+$series = $dotSeries.Replace('.','')
+$tkDll = if ($version.StartsWith('9.')) { "tcl9tk$series.dll" } else { "tk$series.dll" }
+$tclDll = if ($version.StartsWith('8.')) { "tcl${series}t.dll" } else { "tcl$series.dll" }
+$prefix = Join-Path $TclTkWork 'install'
+$bin = Join-Path $Output 'runtime\bin'
+$lib = Join-Path $Output 'runtime\lib'
+$licenses = Join-Path $Output 'licenses'
+$null = New-Item -ItemType Directory -Path $bin,$lib,$licenses
+function Copy-RequiredFile {
+    param([string]$From,[string]$To)
+    if (!(Test-Path -LiteralPath $From -PathType Leaf) -or
+        (Get-Item -LiteralPath $From).Length -eq 0) { throw "Missing or empty GUI input: $From" }
+    Copy-Item -LiteralPath $From -Destination $To
+}
+foreach ($name in @('bk.exe','version','imports.txt')) {
+    Copy-RequiredFile (Join-Path $Cli $name) (Join-Path $Output $name)
+}
+Copy-RequiredFile $HelpFile (Join-Path $Output 'bkhelp.txt')
+Copy-RequiredFile (Join-Path $root 'src\bkmsg.doc') (Join-Path $Output 'bkmsg.txt')
+foreach ($name in @('dspec-changes','dspec-changes-3.2','dspec-changes-4.0','dspec-changes-h',
+    'dspec-changes-hv','dspec-changes-json','dspec-changes-json-v','dspec-changes-vv','dspec-log','dspec-prs')) {
+    Copy-RequiredFile (Join-Path $root "src\$name") (Join-Path $Output $name)
+}
+Copy-RequiredFile (Join-Path $root 'RELEASE-NOTES.md') (Join-Path $Output 'RELEASE-NOTES.md')
+Copy-RequiredFile (Join-Path $root 'src\win32\data\bk.ico') (Join-Path $Output 'bk.ico')
+Copy-RequiredFile (Join-Path $root 'LICENSE') (Join-Path $licenses 'BitKeeper.txt')
+Copy-RequiredFile (Join-Path $root 'NOTICE') (Join-Path $licenses 'BitKeeper-NOTICE.txt')
+foreach ($pair in @(
+    @{Source="tcl$version\license.terms"; Name='Tcl.txt'},
+    @{Source="tk$version\license.terms"; Name='Tk.txt'},
+    @{Source="tcl$version\libtommath\LICENSE"; Name='Tcl-LibTomMath.txt'},
+    @{Source="tcl$version\compat\zlib\LICENSE"; Name='Tcl-zlib.txt'}
+)) {
+    Copy-RequiredFile (Join-Path $TclTkWork $pair.Source) (Join-Path $licenses $pair.Name)
+}
+Copy-RequiredFile (Join-Path $prefix "bin\tclsh$series.exe") (Join-Path $bin 'tclsh.exe')
+Copy-RequiredFile (Join-Path $prefix "bin\wish$series.exe") (Join-Path $bin 'wish.exe')
+foreach ($dll in @($tclDll,$tkDll,'zlib1.dll','libtommath.dll')) {
+    Copy-RequiredFile (Join-Path $prefix "bin\$dll") (Join-Path $bin $dll)
+}
+# Preserve Tk's installed script package and the core Tcl/Tk zip libraries.
+Get-ChildItem -LiteralPath (Join-Path $prefix 'lib') | Where-Object {
+    $_.Name -in @("tcl$dotSeries","tk$dotSeries") -or
+    $_.Name -match '^lib(tcl|tk)[0-9.]+\.zip$'
+} | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $lib -Recurse }
+# Keep Win32 registry/DDE package directories if they were installed by Tcl.
+Get-ChildItem -Directory -LiteralPath (Join-Path $prefix 'lib') | Where-Object {
+    $_.Name -match '^(dde|reg)[0-9.]+$'
+} | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $lib -Recurse }
+
+$system = Join-Path $env:SystemRoot 'System32'
+$env:PATH = "$system;$env:SystemRoot"
+foreach ($var in @('TCL_LIBRARY','TCLLIBPATH','TK_LIBRARY')) {
+    Remove-Item "Env:$var" -ErrorAction SilentlyContinue
+}
+& (Join-Path $bin 'tclsh.exe') (Join-Path $PSScriptRoot 'stage-gui.tcl') win32 (Join-Path $root 'src\gui') (Join-Path $Output 'gui')
+if ($LASTEXITCODE -ne 0) { throw 'Native GUI assembly failed' }
+Copy-RequiredFile (Join-Path $root 'src\utils\registry.tcl') (Join-Path $Output 'gui\lib\registry.tcl')
+Set-Content -LiteralPath (Join-Path $Output 'runtime\version.txt') -Value $version -Encoding ascii
+Write-Host "BK_WINDOWS_GUI_STAGED tcltk=$version"

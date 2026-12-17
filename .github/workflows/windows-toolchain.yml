@@ -377,6 +377,68 @@ jobs:
           name: windows-native-amd64-cli
           path: ${{ runner.temp }}/bk-native-cli/
           if-no-files-found: warn
+  gui-help:
+    needs: native-cli
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-native-amd64-cli
+          path: ${{ runner.temp }}/bk-cli-artifact
+      - name: Build help data for the exact Windows CLI artifact
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends groff tcl
+          mkdir -p "$RUNNER_TEMP/bk-gui-help"
+          make -C "$RUNNER_TEMP/bk-gui-help" -f "$PWD/man/man2help/Makefile" \
+            BUILD_TCLSH=tclsh BK_VERSION_FILE="$RUNNER_TEMP/bk-cli-artifact/version" helptxt
+          test -s "$RUNNER_TEMP/bk-gui-help/helptxt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-native-gui-help
+          path: ${{ runner.temp }}/bk-gui-help/helptxt
+          if-no-files-found: error
+  native-gui:
+    needs: [native-cli, gui-help]
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-native-amd64-cli
+          path: ${{ runner.temp }}/bk-cli-artifact
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-native-gui-help
+          path: ${{ runner.temp }}/bk-gui-help
+      - name: Build manifest-verified native Tcl/Tk and stage the GUI
+        shell: pwsh
+        run: |
+          $tcltk = Join-Path $env:RUNNER_TEMP 'bk-tcltk'
+          $stage = Join-Path $env:RUNNER_TEMP 'bk-native-gui'
+          & scripts/build-windows-tcl.ps1 -WithTk -Work $tcltk
+          & scripts/stage-windows-gui.ps1 -TclTkWork $tcltk -Output $stage `
+            -Cli (Join-Path $env:RUNNER_TEMP 'bk-cli-artifact') `
+            -HelpFile (Join-Path $env:RUNNER_TEMP 'bk-gui-help\helptxt')
+      - name: Launch BitKeeper dialogs using the relocated GUI runtime
+        shell: pwsh
+        run: |
+          & scripts/test-windows-gui.ps1 `
+            -Stage (Join-Path $env:RUNNER_TEMP 'bk-native-gui') `
+            -Work (Join-Path $env:RUNNER_TEMP 'bk-native-gui-test')
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-amd64-gui-preview
+          path: ${{ runner.temp }}/bk-native-gui/
+          if-no-files-found: error
   native-repository:
     needs: native-cli
     runs-on: windows-2022
