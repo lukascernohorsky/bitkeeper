@@ -428,7 +428,7 @@ jobs:
           & scripts/stage-windows-gui.ps1 -TclTkWork $tcltk -Output $stage `
             -Cli (Join-Path $env:RUNNER_TEMP 'bk-cli-artifact') `
             -HelpFile (Join-Path $env:RUNNER_TEMP 'bk-gui-help\helptxt')
-      - name: Launch BitKeeper dialogs using the relocated GUI runtime
+      - name: Test dialogs, repository diff and commit using the relocated GUI runtime
         shell: pwsh
         run: |
           & scripts/test-windows-gui.ps1 `

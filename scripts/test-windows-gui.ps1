@@ -54,10 +54,11 @@ if ($LASTEXITCODE -ne 0 -or !($helpOutput -match '^[ \t]*bk helptool\b') -or
 }
 
 function Test-GuiWindow {
-    param([string[]]$Arguments,[string]$Title,[int]$ExitCode,[switch]$TitlePrefix)
+    param([string[]]$Arguments,[string]$Title,[int]$ExitCode,[switch]$TitlePrefix,
+          [string]$Directory = $Work)
     $info = [Diagnostics.ProcessStartInfo]::new()
     $info.FileName = $bk
-    $info.WorkingDirectory = $Work
+    $info.WorkingDirectory = $Directory
     $info.UseShellExecute = $false
     foreach ($arg in $Arguments) { $info.ArgumentList.Add($arg) }
     $process = [Diagnostics.Process]::Start($info)
@@ -102,3 +103,85 @@ Test-GuiWindow -Arguments @('msgtool','-T',$title,'Native Tcl/Tk message') -Titl
 # title from that topic, so match the title family used by bkhelp.
 Test-GuiWindow -Arguments @('helptool') -Title 'BitKeeper help -- ' -TitlePrefix -ExitCode 0
 Write-Host "BK_WINDOWS_NATIVE_GUI_OK tcltk=$tclVersion"
+
+function Invoke-GuiRepoBk {
+    param([string[]]$Arguments)
+    $out = & $bk @Arguments
+    if ($LASTEXITCODE -ne 0) { throw "bk $($Arguments -join ' ') failed with exit $LASTEXITCODE" }
+    return $out
+}
+function Invoke-GuiRepoDriver {
+    param([string]$Tool,[string]$Marker)
+    $info = [Diagnostics.ProcessStartInfo]::new()
+    $info.FileName = $bk
+    $info.WorkingDirectory = $repo
+    $info.UseShellExecute = $false
+    $info.RedirectStandardOutput = $true
+    $info.RedirectStandardError = $true
+    foreach ($arg in @('tclsh',(Join-Path $PSScriptRoot 'test-gui-repository.tcl'),$Tool,$file,$before,$after)) {
+        $info.ArgumentList.Add($arg)
+    }
+    $process = [Diagnostics.Process]::Start($info)
+    try {
+        $stdout = $process.StandardOutput.ReadToEndAsync()
+        $stderr = $process.StandardError.ReadToEndAsync()
+        if (!$process.WaitForExit(45000)) { throw "$Tool repository test timed out" }
+        if (!$stdout.Wait(5000) -or !$stderr.Wait(5000)) { throw "$Tool left an output stream open" }
+        $stdout.Result | Write-Host
+        if ($stderr.Result) { $stderr.Result | Write-Host }
+        if ($process.ExitCode -ne 0 -or $stdout.Result -cnotmatch "(?m)^$Marker\s*$") {
+            throw "$Tool repository test failed with exit $($process.ExitCode)"
+        }
+    } finally {
+        if (!$process.HasExited) { $process.Kill($true); $null = $process.WaitForExit(5000) }
+        $process.Dispose()
+    }
+}
+
+# One isolated native repo. Only setup and its baseline commit use the CLI.
+# Lock and uniq state must not be shared with another BitKeeper installation.
+$uniqDir = Join-Path $Work 'uniq'
+$null = New-Item -ItemType Directory -Path $uniqDir
+$env:_BK_UNIQ_DIR = $uniqDir.Replace('\','/')
+$repo = Join-Path $Work 'repository'
+$file = 'tracked.txt'
+$before = 'native-original-line'
+$after = 'native-replacement-line'
+Push-Location $Work
+try {
+    $null = Invoke-GuiRepoBk @('setup','-Fcheckout=get','repository')
+    Push-Location $repo
+    try {
+        $path = Join-Path $repo $file
+        [IO.File]::WriteAllText($path,$before+[char]10,[Text.Encoding]::ASCII)
+        $null = Invoke-GuiRepoBk @('new','-q',$file)
+        $null = Invoke-GuiRepoBk @('commit','-qynative GUI baseline')
+        $oldKey = (Invoke-GuiRepoBk @('prs','-hd:KEY:','-r+','ChangeSet')) -join ''
+        $oldRevision = (Invoke-GuiRepoBk @('prs','-hd:REV:','-r+',$file)) -join ''
+        if (!$oldKey -or !$oldRevision) { throw 'Missing baseline revisions' }
+        $null = Invoke-GuiRepoBk @('edit',$file)
+        [IO.File]::WriteAllText($path,$after+[char]10,[Text.Encoding]::ASCII)
+
+        Test-GuiWindow -Arguments @('difftool',$file) -Title 'Diff Tool (' -TitlePrefix -ExitCode 0 -Directory $repo
+        Invoke-GuiRepoDriver -Tool 'difftool' -Marker 'BK_GUI_REPO_DIFF_OK'
+        $unchangedKey = (Invoke-GuiRepoBk @('prs','-hd:KEY:','-r+','ChangeSet')) -join ''
+        if ($unchangedKey -cne $oldKey) { throw 'Diff Tool unexpectedly committed a change' }
+
+        Test-GuiWindow -Arguments @('citool') -Title 'Check In Tool' -ExitCode 0 -Directory $repo
+        Invoke-GuiRepoDriver -Tool 'citool' -Marker 'BK_GUI_REPO_COMMIT_CONFIRMED'
+        $newKey = (Invoke-GuiRepoBk @('prs','-hd:KEY:','-r+','ChangeSet')) -join ''
+        $newRevision = (Invoke-GuiRepoBk @('prs','-hd:REV:','-r+',$file)) -join ''
+        $comment = (Invoke-GuiRepoBk @('prs','-hd:C:','-r+','ChangeSet')) -join ''
+        $fileComment = (Invoke-GuiRepoBk @('prs','-hd:C:','-r+',$file)) -join ''
+        $contents = (Invoke-GuiRepoBk @('get','-p','-r+',$file)) -join ''
+        if (!$newKey -or $newKey -ceq $oldKey -or !$newRevision -or $newRevision -ceq $oldRevision -or
+            $comment -cne 'native GUI changeset' -or $fileComment -cne 'native GUI file revision' -or $contents -cne $after) {
+            throw 'Check In Tool did not create the expected changeset and file revision'
+        }
+        $null = Invoke-GuiRepoBk @('check','-q')
+        Write-Host 'BK_WINDOWS_GUI_REPO_OK'
+    } finally { Pop-Location }
+} finally {
+    try { $null = & $bk uniq_server --quit } finally { Pop-Location }
+}
+exit 0

@@ -1,0 +1,69 @@
+# SPDX-License-Identifier: Apache-2.0
+# Drive the actual installed GUI scripts using their existing test helpers.
+# The separate native window smoke also exercises both public bk commands.
+proc bgerror {message} {
+    puts stderr "GUI callback failed: $message"
+    puts stderr $::errorInfo
+    exit 1
+}
+
+if {[llength $argv] != 4} {
+    puts stderr "usage: test-gui-repository.tcl difftool|citool FILE OLD NEW"
+    exit 2
+}
+lassign $argv tool file old new
+if {$tool ni {difftool citool}} { error "unknown GUI repo test: $tool" }
+set argv0 [file join $env(BK_DATA) gui lib $tool]
+set argv [expr {$tool eq "difftool" ? [list $file] : {}}]
+set argc [llength $argv]
+
+if {[catch {
+    package require Tk 8.6-
+    source $argv0
+    update
+    switch -- $tool {
+        difftool {
+            if {![winfo viewable .]} { error "Diff Tool window is not visible" }
+            test_diffCount 1
+            set left [test_getLeftDiffs]
+            set right [test_getRightDiffs]
+            if {[string first $old $left] < 0 || [string first $new $right] < 0 ||
+                [string first $new $left] >= 0 || [string first $old $right] >= 0} {
+                error "Diff Tool showed unexpected contents:\nLeft: $left\nRight: $right"
+            }
+            puts "BK_GUI_REPO_DIFF_OK"
+            flush stdout
+            .menu.quit invoke
+            error "Diff Tool Quit did not exit"
+        }
+        citool {
+            if {![winfo viewable .citool]} { error "Check In Tool window is not visible" }
+            test_selectFile $file
+            set editor $::citool::editor
+            $editor delete 1.0 end
+            $editor insert 1.0 "native GUI file revision"
+            update
+            test_selectFile ChangeSet
+            $editor delete 1.0 end
+            $editor insert 1.0 "native GUI changeset"
+            update
+            set button $::citool::buttons.checkin
+            if {[$button cget -text] ne "Commit" || [$button instate disabled]} {
+                error "Check In Tool did not offer to commit the edited file"
+            }
+            $button invoke
+            if {$::citool::confirmation ne "commit"} {
+                error "Check In Tool did not request commit confirmation"
+            }
+            puts "BK_GUI_REPO_COMMIT_CONFIRMED"
+            flush stdout
+            # Successful invocation closes the GUI via its normal finish path.
+            # The caller independently verifies the changeset and file history.
+            $button invoke
+            error "Check In Tool did not finish: [test_getDiffs]"
+        }
+    }
+} message options]} {
+    puts stderr [dict get $options -errorinfo]
+    exit 1
+}
