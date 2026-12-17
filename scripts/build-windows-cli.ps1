@@ -151,3 +151,6 @@ try {
     }
     Write-Host "BK_NATIVE_CLI_OK version=$expected arch=$Architecture"
 } finally { Pop-Location }
+# The Tcl probe intentionally exits 7. Do not propagate its verified status
+# to the calling CI step after all checks have succeeded.
+exit 0
