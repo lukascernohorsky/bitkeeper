@@ -14,27 +14,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-orig_args="$@"
-
-ms_env()
-{
-	unset JOBS
-	test "$MSYSBUILDENV" || {
-		echo running in wrong environment, respawning...
-		rm -f conf*.mk
-		bk get -S ./update_buildenv
-		BK_USEMSYS=1 bk sh ./update_buildenv
-		export HOME=`bk pwd`
-		test -d R:/build/buildenv/bin &&
-		    exec R:/build/buildenv/bin/sh --login $0 $orig_args
-		exec C:/build/buildenv/bin/sh --login $0 $orig_args
-	}
-
-	gcc --version | grep -q cyg && {
-		echo No Mingw GCC found, I quit.
-		exit 1
-	}
-}
+# The old Windows bootstrap fetched and installed a private MSYS stack.
+# Native Windows builds use the PowerShell entry point in scripts/.
+case "$(uname -s)" in
+    CYGWIN*|MINGW*|MSYS*|Windows_NT)
+        echo "Use scripts/build-windows-cli.ps1 for native Windows builds." >&2
+        exit 1 ;;
+esac
 
 JOBS=-j4
 while getopts j: opt
@@ -68,12 +54,6 @@ else
 	CCACHE_DISABLE=1
 	export CCACHE_DISABLE
 fi
-
-case "X`uname -s`" in
-	XCYGWIN*|XMINGW*|XMSYS*)
-		ms_env;
-		;;
-esac
 
 test "$MAKE" || MAKE=$(command -v gmake || command -v make) || exit 1
 test "x$BK_VERBOSE_BUILD" != "x" && { V="V=1"; }

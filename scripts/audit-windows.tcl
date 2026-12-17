@@ -3,7 +3,7 @@
 # Optional SHA-256 provider: sha256sum-compatible executable (CI only).
 if {$argc ni {1 2}} {error "usage: audit-windows.tcl source-root ?sha256sum?"}
 set root [file normalize [lindex $argv 0]]
-if {![file isdirectory [file join $root src win32 msys]]} {error "missing src/win32/msys in $root"}
+if {![file isfile [file join $root src win32 Makefile]]} {error "missing src/win32/Makefile in $root"}
 set hashcmd [lindex $argv 1]
 fconfigure stdout -encoding utf-8 -translation lf
 proc row {args} {

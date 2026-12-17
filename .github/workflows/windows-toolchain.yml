@@ -777,6 +777,9 @@ jobs:
         with:
           name: windows-aarch64-cli
           path: ${{ runner.temp }}/bk-release-cli
+      - name: Verify native package layout rejects obsolete shells
+        shell: pwsh
+        run: ./scripts/test-windows-native-layout.ps1
       - name: Test the ARM64 release archive without invoking a compiler
         shell: pwsh
         run: |

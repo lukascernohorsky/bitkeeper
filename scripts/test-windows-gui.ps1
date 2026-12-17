@@ -20,6 +20,8 @@ $relocated = Join-Path $Work 'relocated BitKeeper'
 Copy-Item -LiteralPath $Stage -Destination $relocated -Recurse
 . (Join-Path $PSScriptRoot 'windows-notices.ps1')
 Assert-BkNoticeLedger -Stage $relocated -Gui
+. (Join-Path $PSScriptRoot 'windows-native-layout.ps1')
+Assert-BkNativeWindowsLayout -Stage $relocated
 # Exercise the validator on real distributed bytes. Restore the exact file
 # before continuing with the existing GUI and loader tests.
 $notice = Join-Path $relocated 'licenses\static\lz4\lib_LICENSE'
@@ -75,6 +77,14 @@ Assert-BkTclSourceDeps -Runtime (Join-Path $relocated 'runtime')
 foreach ($image in @($bk,$wishPath,$tclPath)) { Assert-BkPEMachine -Path $image -Architecture $Architecture }
 $tclProbe = Join-Path $Work 'tcl-probe.tcl'
 @'
+foreach variable {PATH BK_OLDPATH} {
+    if {![info exists env($variable)]} {error "missing $variable"}
+    foreach entry [split [string map [list [format %c 92] /] $env($variable)] {;}] {
+        if {[string match -nocase */gnu/bin [string trimright $entry /]]} {
+            error "legacy GNU tools injected into $variable: $entry"
+        }
+    }
+}
 puts [info patchlevel]
 puts [info nameofexecutable]
 puts [package require Tk]

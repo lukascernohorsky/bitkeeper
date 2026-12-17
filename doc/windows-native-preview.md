@@ -46,3 +46,22 @@ the installer signature, installs the prerequisite, and then runs the full
 CLI and GUI smoke tests. An existing runtime cannot count as a first install.
 If the installer requests a restart, restore the clean snapshot before
 re-running the complete gate. Keep the report separate from the preview ZIP.
+
+
+## W08: retire the bundled Windows MSYS runtime
+
+The earlier native ZIP artifacts already built without MSYS. The old Windows
+`installdir` and `image` path still staged a separate historical MSYS runtime, and
+native Windows process startup still added its old `gnu/bin` location to PATH.
+Remove that vendored runtime and bootstrap from the current source, stop
+searching that location implicitly, and reject the retired Windows installer
+entry points with instructions to use the native ZIP. The previous sources and
+their corresponding notices remain in Git history. Unix packaging and
+third-party native library choices are unchanged.
+
+Audit the staged and relocated GUI artifacts for MSYS/Cygwin trees and shell
+binaries, also rejecting unexecuted copies. The native GUI test checks the
+actual PATH inherited by Tcl along with the existing CLI, diff, and commit
+regressions. Features outside those exercised paths, including old ShellX
+integration and a first install on a clean Windows desktop, are not certified
+by this pass.

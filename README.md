@@ -150,10 +150,9 @@ unsigned local binary packages from a clean committed source archive. See
 [packaging/README.md](packaging/README.md) for prerequisites and release
 metadata limitations. These are not official distribution packages.
 
-Building on Windows requires msys and is more involved. See the thread
-on the
-[forum](https://users.bitkeeper.org/t/howto-building-bitkeeper-on-windows/78)
-about Windows builds.
+For native Windows builds, use the PowerShell entry points in `scripts/`
+and the Windows toolchain workflow. The legacy MSYS bootstrap and installer
+are retired. See [the Windows ZIP preview instructions](doc/windows-native-preview.md).
 
 ## Testing BitKeeper
 

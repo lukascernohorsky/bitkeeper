@@ -168,12 +168,6 @@ clean: doc-clean FORCE  ## Remove object files and executables
 		t/doit t/guitest kw2val_lookup.c bkres.o svcmgr.exe \
 		conf.mk
 	$(Q)$(RM) -r tmp
-ifneq ($(BK_WINDOWS),)
-	$(Q)$(RM) -rf gnu/bin gnu/doc gnu/etc gnu/share
-	$(Q)$(RM) -f gnu/m.ico gnu/msys.bat gnu/msys.ico
-	$(Q)-rmdir gnu/tmp
-	$(Q)-rmdir gnu
-endif
 ifeq (true,$(INREPO))
 ifneq (,$(INSTALLED_BK))
 	$(Q)EXTRALIST=`"$(INSTALLED_BK)" -Aax | \
@@ -361,7 +355,12 @@ endif
 install:
 	+$(MAKE) -C .. install
 
-.PHONY: install installdir
+.PHONY: install installdir image _image
+ifeq ($(SYS),win32)
+installdir image _image:
+	@echo "The legacy Windows installer is retired; use the native Windows ZIP preview." >&2
+	@exit 1
+else
 installdir: all utils/registry.tcl
 	rm -rf "$(IMGDIR)"
 	mkdir -p "$(IMGDIR)/contrib"
@@ -381,14 +380,7 @@ endif
 	cp -f $(DATA) "$(IMGDIR)/"
 	cp -f $(CONTRIB) "$(IMGDIR)/contrib/"
 	$(MAKE) -C ../doc/nested install HTML="$(IMGDIR)/html"
-ifeq ($(SYS),unix)
 	$(MAKE) -C ../man install BINDIR="$(IMGDIR)"
-else
-	$(MAKE) -C win32 install BINDIR="$(IMGDIR)"
-ifeq ($(GUI_ENABLED),yes)
-	cp utils/registry.tcl "$(IMGDIR)/gui/lib/"
-endif
-endif
 	chmod -R a+rX "$(IMGDIR)"
 
 image:  ## Build the installer (left in src/utils/bk-*)
@@ -398,6 +390,8 @@ image:  ## Build the installer (left in src/utils/bk-*)
 _image:
 	$(MAKE) installdir
 	${MAKE} -Cutils BINDIR=$(IMGDIR) "CC=$(CC)" "BK=$(HERE)/bk$(EXE)" "CFLAGS=$(CFLAGS)" image
+
+endif # legacy image is Unix-only
 
 crankturn: crank.sh remote.sh  ## Run a clean-build + regressions in cluster
 	REPO=$(REPO) URL=$(URL) REMOTE=remote.sh LOG=$(LOG) $(SHELL) crank.sh

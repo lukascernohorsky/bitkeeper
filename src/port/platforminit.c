@@ -86,9 +86,6 @@ platformInit(char **av)
 	mode_t	m;
 	char    *paths[] = {
 		"",
-#ifdef WIN32
-		"/gnu/bin",
-#endif
 		"/gui/bin",
 		0
 	};
@@ -280,7 +277,7 @@ platformInit(char **av)
 	/* save original path before the toplevel bk */
 	unless ((t = getenv("BK_OLDPATH")) && *t) {
 #ifdef	WIN32
-		safe_putenv("BK_OLDPATH=%s;%s;%s/gnu/bin", bin, p, bin);
+		safe_putenv("BK_OLDPATH=%s;%s", bin, p);
 #else
 		safe_putenv("BK_OLDPATH=%s:%s", bin, p);
 #endif

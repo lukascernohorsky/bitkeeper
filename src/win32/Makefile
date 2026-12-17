@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-all: svcmgr msys populate
+all: svcmgr populate
 	$(MAKE) -C pub/winctl
 
 .PHONY: clean
@@ -37,11 +37,6 @@ svcmgr: FORCE
 blat: FORCE
 	$(MAKE) -C pub/blat
 
-# Transitional local staging only. Do not fetch or rebuild historical MSYS.
-MSYSBIN = ../gnu
-msys: stage-msys.tcl msys-files.txt FORCE
-	"$(BUILD_TCLSH)" stage-msys.tcl msys "$(MSYSBIN)" msys-files.txt
-
 # Require a complete local source tree; no implicit VCS or network access.
 populate: FORCE
 	"$(BUILD_TCLSH)" stage-dll.tcl dll
@@ -53,4 +48,3 @@ install: all blat data/bk.ico
 	"$(BUILD_TCLSH)" stage-dll.tcl dll "$(BINDIR)"
 	$(MAKE) -C pub/blat BINDIR="$(BINDIR)" install
 	$(MAKE) -C pub/winctl BINDIR="$(BINDIR)" install
-	$(MAKE) MSYSBIN="$(BINDIR)/gnu" msys	
