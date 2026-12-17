@@ -3,7 +3,8 @@
 # MSVC/NMAKE are used only for this upstream dependency.
 param(
     [Parameter(Mandatory=$true)][string]$Work,
-    [switch]$WithTk
+    [switch]$WithTk,
+    [ValidateSet('x86_64','i686','aarch64')][string]$Architecture = 'x86_64'
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -52,22 +53,31 @@ $source = Join-Path $Work "tcl$version\win"
 if (-not (Test-Path -LiteralPath (Join-Path $source 'makefile.vc') -PathType Leaf)) {
     throw 'Missing upstream Tcl Windows makefile'
 }
-$vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
-$vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-if ($LASTEXITCODE -ne 0 -or -not $vs) { throw 'MSVC installation not found' }
-$vcvars = Join-Path $vs 'VC\Auxiliary\Build\vcvars64.bat'
-if (-not (Test-Path -LiteralPath $vcvars -PathType Leaf)) { throw 'Missing vcvars64.bat' }
+$os = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()
+$expectedOS = if ($Architecture -eq 'aarch64') { 'Arm64' } else { 'X64' }
+if ($os -cne $expectedOS) { throw "Expected $expectedOS host for Tcl/Tk $Architecture, got $os" }
+$component = if ($Architecture -eq 'aarch64') { 'Microsoft.VisualStudio.Component.VC.Tools.ARM64' } else { 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64' }
+$vswhere = @([Environment]::GetEnvironmentVariable('ProgramFiles(x86)'),$env:ProgramFiles) | Where-Object { $_ } | ForEach-Object {
+    Join-Path $_ 'Microsoft Visual Studio\Installer\vswhere.exe'
+} | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+if (!$vswhere) { throw 'Missing Visual Studio locator' }
+$vs = & $vswhere -latest -products '*' -requires $component -property installationPath
+if ($LASTEXITCODE -ne 0 -or -not $vs) { throw "MSVC installation missing component $component" }
+$vcvars = Join-Path $vs 'VC\Auxiliary\Build\vcvarsall.bat'
+if (-not (Test-Path -LiteralPath $vcvars -PathType Leaf)) { throw 'Missing vcvarsall.bat' }
+$vcTarget = @{ x86_64 = 'amd64'; i686 = 'x86'; aarch64 = 'arm64' }[$Architecture]
+$machine = @{ x86_64 = 'AMD64'; i686 = 'IX86'; aarch64 = 'ARM64' }[$Architecture]
 $prefix = Join-Path $Work 'install'
 $batch = Join-Path $Work 'build-tcl.cmd'
 @"
 @echo off
-call "$vcvars"
+call "$vcvars" $vcTarget
 if errorlevel 1 exit /b 1
 cd /d "$source"
 if errorlevel 1 exit /b 1
-nmake /nologo /f makefile.vc release "INSTALLDIR=$prefix"
+nmake /nologo /f makefile.vc "MACHINE=$machine" release "INSTALLDIR=$prefix"
 if errorlevel 1 exit /b 1
-nmake /nologo /f makefile.vc install "INSTALLDIR=$prefix"
+nmake /nologo /f makefile.vc "MACHINE=$machine" install "INSTALLDIR=$prefix"
 if errorlevel 1 exit /b 1
 "@ | Set-Content -LiteralPath $batch -Encoding ascii
 if ($WithTk) {
@@ -75,9 +85,9 @@ if ($WithTk) {
     @"
 cd /d "$tkSource"
 if errorlevel 1 exit /b 1
-nmake /nologo /f makefile.vc release "TCLDIR=$tclRoot" "INSTALLDIR=$prefix"
+nmake /nologo /f makefile.vc "MACHINE=$machine" release "TCLDIR=$tclRoot" "INSTALLDIR=$prefix"
 if errorlevel 1 exit /b 1
-nmake /nologo /f makefile.vc install "TCLDIR=$tclRoot" "INSTALLDIR=$prefix"
+nmake /nologo /f makefile.vc "MACHINE=$machine" install "TCLDIR=$tclRoot" "INSTALLDIR=$prefix"
 if errorlevel 1 exit /b 1
 "@ | Add-Content -LiteralPath $batch -Encoding ascii
 }
@@ -92,9 +102,13 @@ if (-not (Test-Path -LiteralPath $tcl -PathType Leaf)) { throw "Missing installe
 $env:PATH = "$(Split-Path -Parent $tcl);$system;$env:SystemRoot"
 $out = & $tcl (Join-Path $root 'scripts\check-build-tcl.tcl')
 if ($LASTEXITCODE -ne 0 -or ($out -join '') -ne '1') { throw 'Native Tcl initialization failed' }
-Write-Host "Verified native Tcl shell: $tcl"
+# Verify the actual installed image, not just the requested compiler.
+. (Join-Path $PSScriptRoot 'windows-pe-machine.ps1')
+Assert-BkPEMachine -Path $tcl -Architecture $Architecture
+Write-Host "Verified native Tcl shell: $tcl arch=$Architecture"
 if ($WithTk) {
     $wish = Join-Path $prefix "bin\wish$series.exe"
     if (!(Test-Path -LiteralPath $wish -PathType Leaf)) { throw "Missing installed Tk shell: $wish" }
-    Write-Host "Built native Tcl/Tk $version with NMAKE"
+    Assert-BkPEMachine -Path $wish -Architecture $Architecture
+    Write-Host "Built native Tcl/Tk $version with NMAKE arch=$Architecture"
 }

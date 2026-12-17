@@ -2,9 +2,13 @@
 # Run the actual staged bk.exe, discovered Tcl/Tk and native Tk windows.
 param(
     [Parameter(Mandatory=$true)][string]$Stage,
-    [Parameter(Mandatory=$true)][string]$Work
+    [Parameter(Mandatory=$true)][string]$Work,
+    [ValidateSet('x86_64','i686','aarch64')][string]$Architecture = 'x86_64'
 )
 $ErrorActionPreference = 'Stop'
+$os = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()
+$expectedOS = if ($Architecture -eq 'aarch64') { 'Arm64' } else { 'X64' }
+if ($os -cne $expectedOS) { throw "Expected $expectedOS GUI host for $Architecture, got $os" }
 $PSNativeCommandUseErrorActionPreference = $false
 $Stage = [IO.Path]::GetFullPath($Stage)
 $Work = [IO.Path]::GetFullPath($Work)
@@ -33,16 +37,20 @@ $bk = Join-Path $relocated 'bk.exe'
 $wishPath = Join-Path $relocated 'runtime\bin\wish.exe'
 $tclPath = Join-Path $relocated 'runtime\bin\tclsh.exe'
 $tclVersion = (Get-Content -Raw -LiteralPath (Join-Path $relocated 'runtime\version.txt')).Trim()
+. (Join-Path $PSScriptRoot 'windows-pe-machine.ps1')
+foreach ($image in @($bk,$wishPath,$tclPath)) { Assert-BkPEMachine -Path $image -Architecture $Architecture }
 $tclProbe = Join-Path $Work 'tcl-probe.tcl'
 @'
 puts [info patchlevel]
 puts [info nameofexecutable]
 puts [package require Tk]
+puts $tcl_platform(pointerSize)
 wm withdraw .
 exit 0
 '@ | Set-Content -LiteralPath $tclProbe -Encoding ascii
 $tclOut = @(& $bk tclsh $tclProbe)
-if ($LASTEXITCODE -ne 0 -or $tclOut.Count -ne 3 -or $tclOut[0] -cne $tclVersion -or $tclOut[2] -cne $tclVersion -or
+if ($LASTEXITCODE -ne 0 -or $tclOut.Count -ne 4 -or $tclOut[0] -cne $tclVersion -or $tclOut[2] -cne $tclVersion -or
+    $tclOut[3] -cne $(if ($Architecture -eq 'i686') { '4' } else { '8' }) -or
     [IO.Path]::GetFullPath($tclOut[1]) -ine $tclPath) {
     throw 'bk tclsh did not use the relocated Tcl interpreter'
 }
@@ -180,6 +188,7 @@ try {
         }
         $null = Invoke-GuiRepoBk @('check')
         Write-Host 'BK_WINDOWS_GUI_REPO_OK'
+        Write-Host "BK_WINDOWS_GUI_ARCH_OK arch=$Architecture tcltk=$tclVersion os=$os"
     } finally { Pop-Location }
 } finally {
     try { $null = & $bk uniq_server --quit } finally { Pop-Location }

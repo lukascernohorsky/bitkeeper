@@ -4,7 +4,8 @@ param(
     [Parameter(Mandatory=$true)][string]$Cli,
     [Parameter(Mandatory=$true)][string]$TclTkWork,
     [Parameter(Mandatory=$true)][string]$HelpFile,
-    [Parameter(Mandatory=$true)][string]$Output
+    [Parameter(Mandatory=$true)][string]$Output,
+    [ValidateSet('x86_64','i686','aarch64')][string]$Architecture = 'x86_64'
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -76,4 +77,10 @@ foreach ($var in @('TCL_LIBRARY','TCLLIBPATH','TK_LIBRARY')) {
 if ($LASTEXITCODE -ne 0) { throw 'Native GUI assembly failed' }
 Copy-RequiredFile (Join-Path $root 'src\utils\registry.tcl') (Join-Path $Output 'gui\lib\registry.tcl')
 Set-Content -LiteralPath (Join-Path $Output 'runtime\version.txt') -Value $version -Encoding ascii
-Write-Host "BK_WINDOWS_GUI_STAGED tcltk=$version"
+# Reject mixed-architecture bundles, including optional Tcl extension DLLs.
+. (Join-Path $PSScriptRoot 'windows-pe-machine.ps1')
+$images = @(Get-ChildItem -LiteralPath $Output -Recurse -File | Where-Object { $_.Extension -in @('.exe','.dll') })
+if ($images.Count -lt 7) { throw 'Incomplete GUI PE inventory' }
+foreach ($image in $images) { Assert-BkPEMachine -Path $image.FullName -Architecture $Architecture }
+Write-Host "BK_WINDOWS_GUI_PE_OK arch=$Architecture images=$($images.Count)"
+Write-Host "BK_WINDOWS_GUI_STAGED tcltk=$version arch=$Architecture"
