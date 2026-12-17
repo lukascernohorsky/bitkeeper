@@ -708,3 +708,28 @@ At f07e28803df798f22202edfa370ccaa792d07e98 six workflows passed; Windows had te
 At 55c2230fc3ce3af49f2814e7af73a18a6848863a all 13 Windows jobs and Windows source inventory passed. [AMD64 153774343984](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49896634502/job/153774343984): 209 modules, 7950 edges, 6392 API-set contracts, 1522 system edges, 36 unresolved delay edges; [ARM64 153775242095](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49896634502/job/153775242095): 242 modules, 9753 edges, 7876 contracts, 1823 system edges, 54 unresolved delay edges; [i686 153775242196](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49896634502/job/153775242196): 200 modules, 7481 edges, 6010 contracts, 1427 system edges, 44 unresolved delay edges. All emitted PE_CLOSURE_OK and ARCH_REPOSITORY_OK; no forbidden or unresolved required import edges. W06-12a concrete PE traversal verified; API-set host mapping and runtime loading are not established by this result.
 
 Five other workflows failed before checkout/build at Docker Hub debian:trixie container initialization. Failed jobs retried once, with same infrastructure failure: [cross FreeBSD 153788979948](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49896634550/job/153788979948) unauthorized incorrect username or password; [Linux cross 153788987969](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49896634514/job/153788987969) unauthorized; [legacy 153789006707](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49896634599/job/153789006707) too many failed login attempts; [build/package 153789026116](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49896634450/job/153789026116) same; [reproducibility 153789043463](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49896634472/job/153789043463) unauthorized then throttled. Native FreeBSD package jobs passed. Stop blind retries. Use the Docker Official Images namespace in Amazon ECR Public (https://gallery.ecr.aws/docker/; https://gallery.ecr.aws/docker/library/debian) for the same trixie tag in all ten Debian container declarations, including manual baseline. No credentials, distro change, test exclusions or changes to build commands. Image availability for this tag and runner architectures remains to be demonstrated by CI; no local registry pull available. Existing rolling-tag policy unchanged, not a byte-pinned image claim. Next: verify container startup and original test gates; proceed with W06-12b runtime loader measurement after infrastructure is restored.
+
+## W06-12b: observe DLLs actually loaded by native Windows CLI
+
+The native repository regression now runs each staged `bk.exe` command
+through a CI-only Windows debugger. It records process image and DLL load
+events for the command and its descendants, including modules freed before
+exit. AMD64 and ARM64 use native collectors. The i686 CLI runs under WOW64
+with an AMD64 collector so the trace can also observe native child processes.
+The workflow keeps per-architecture UTF-8 traces even if the tests fail.
+No collector or fixture is staged alongside the CLI.
+
+The gate requires resolved module paths and rejects DLLs outside Windows'
+System32, SysWOW64 and WinSxS directories. Non-system process images are
+limited to the staged executable. POSIX and unwanted compiler/library
+runtimes are rejected by name as well as by location. A fixture loads and
+immediately frees a non-system DLL in a child process. The test requires the
+trace to find it and the policy to reject it, and checks quoted arguments,
+captured output and exit-code forwarding. The original CLI behavior checks
+still verify the full local repository lifecycle.
+
+The log lists concrete runtime DLL names absent from the static PE closure,
+which may include loader-selected hosts and modules loaded at runtime. It
+does not identify the host of each API-set contract, prove that all optional
+delay imports were exercised, or cover GUI, network-only paths or other
+Windows versions. The next step after native CI verification is W07 Tcl/Tk GUI.

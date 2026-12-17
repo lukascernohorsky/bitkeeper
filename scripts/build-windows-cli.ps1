@@ -97,6 +97,19 @@ if ($Architecture -ne 'x86_64') {
     & $compiler -D_FILE_OFFSET_BITS=64 -DBK_LINKED_LFS -iquote (Join-Path $src 'libc') -static (Join-Path $root 'scripts\windows-lfs-probe.c') (Join-Path $root 'scripts\windows-lfs-stdio.c') (Join-Path $src 'libc\libc.a') -lws2_32 -ladvapi32 -luser32 -lshell32 -lole32 -o $probe
     if ($LASTEXITCODE -ne 0) { throw "$Architecture linked LFS probe compilation failed" }
 }
+# CI tools run on the native runner even when the CLI is i686 under WOW64.
+# They are kept apart from the staged runtime and not packaged as BitKeeper.
+$traceCompiler = if ($Architecture -eq 'aarch64') { $compiler } else { $hostCompiler }
+$traceDir = Join-Path $Output 'runtime-trace-tools'
+$null = New-Item -ItemType Directory -Path $traceDir
+$traceSource = Join-Path $PSScriptRoot 'windows-runtime-trace.c'
+$fixtureSource = Join-Path $PSScriptRoot 'windows-runtime-trace-fixture.c'
+& $traceCompiler -std=c17 -Wall -Wextra -Werror -static -municode $traceSource -o (Join-Path $traceDir 'trace.exe')
+if ($LASTEXITCODE -ne 0) { throw 'Native module trace build failed' }
+& $traceCompiler -std=c17 -Wall -Wextra -Werror -static -municode $fixtureSource -o (Join-Path $traceDir 'trace fixture.exe')
+if ($LASTEXITCODE -ne 0) { throw 'Native module trace fixture build failed' }
+& $traceCompiler -std=c17 -Wall -Wextra -Werror -static -shared -DBK_TRACE_FIXTURE_DLL $fixtureSource -o (Join-Path $traceDir 'trace fixture.dll')
+if ($LASTEXITCODE -ne 0) { throw 'Native module trace fixture DLL build failed' }
 if ($CrossOnly) {
     Write-Host "BK_WINDOWS_CROSS_CLI_OK arch=$Architecture (PE inspected; not executed)"
     exit 0

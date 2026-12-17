@@ -404,7 +404,17 @@ jobs:
         run: |
           & scripts/test-windows-repository.ps1 `
             -Artifact (Join-Path $env:RUNNER_TEMP 'bk-cli-artifact') `
-            -Work (Join-Path $env:RUNNER_TEMP 'bk-native-repository-test')
+            -Work (Join-Path $env:RUNNER_TEMP 'bk-native-repository-test') `
+            -RuntimeReport (Join-Path $env:RUNNER_TEMP 'runtime-modules.tsv') `
+            -StaticReport (Join-Path $env:RUNNER_TEMP 'pe-closure.tsv')
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-amd64-runtime-modules
+          path: |
+            ${{ runner.temp }}/runtime-modules.tsv
+            ${{ runner.temp }}/bk-native-repository-test/trace-fixture.tsv
+          if-no-files-found: warn
   multiarch-dependency-cross:
     strategy:
       fail-fast: false
@@ -595,4 +605,14 @@ jobs:
           & scripts/test-windows-repository.ps1 `
             -Artifact (Join-Path $env:RUNNER_TEMP 'bk-cli-artifact') `
             -Work (Join-Path $env:RUNNER_TEMP 'bk-native-repository-test') `
+            -RuntimeReport (Join-Path $env:RUNNER_TEMP 'runtime-modules.tsv') `
+            -StaticReport (Join-Path $env:RUNNER_TEMP 'pe-closure.tsv') `
             -Architecture '${{ matrix.arch }}'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-${{ matrix.arch }}-runtime-modules
+          path: |
+            ${{ runner.temp }}/runtime-modules.tsv
+            ${{ runner.temp }}/bk-native-repository-test/trace-fixture.tsv
+          if-no-files-found: warn
