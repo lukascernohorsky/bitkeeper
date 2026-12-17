@@ -149,3 +149,7 @@ At Tcl core-9-1-0, libtommath/tommath_private.h and tommath.h explicitly carry S
 ## Local Clang IEEE 754 compatibility patch
 
 vendor/patches/tcl-libtommath-clang-ieee754.patch applies a narrowly scoped preprocessor guard to Tcl's bundled LibTomMath bn_mp_set_double.c (SPDX Unlicense). Existing algorithm, public API and exports are unchanged. The patch identifies the modification, retains the original license and is tracked in this repository; its SHA-256 is checked with the archive and DLL provenance. Preserve Tcl license.terms and LibTomMath LICENSE in distribution as before. No new copyleft or relicensing obligation is identified from this patch. Compiler runtime licensing review remains open.
+
+## Tcl bundled zlib native linker compatibility
+
+The Windows Tcl build removes the single historical explicit image-base option from the freshly verified upstream zlib win32/Makefile.msc, marking that build-only alteration in the extracted file. This addresses ARM64 LNK1355 and avoids the AMD64 low-base warning; the modern linker chooses its default base and the resulting DLL must retain ASLR and relocations. No zlib C source, API, exports or license terms are altered. Original copyright and zlib notices are retained in the source and staged distribution. See doc/build-portability.md W07c-03a-03. Native CI verification pending.

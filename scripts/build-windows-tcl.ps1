@@ -84,6 +84,24 @@ foreach ($file in @((Join-Path $zlibSource 'win32\Makefile.msc'),
     (Join-Path $tommathSource 'tommath.def'))) {
     if (!(Test-Path -LiteralPath $file -PathType Leaf)) { throw "Missing upstream dependency build input: $file" }
 }
+# zlib's upstream NMAKE recipe requests an obsolete low DLL image base.
+# It is rejected by ARM64 LINK and warned about on AMD64. Leave image-base
+# selection to the current linker; do not disable relocation or ASLR.
+$zlibMakefile = Join-Path $zlibSource 'win32\Makefile.msc'
+$makeBytes = [IO.File]::ReadAllBytes($zlibMakefile)
+foreach ($byte in $makeBytes) {
+    if ($byte -gt 127) { throw 'Unexpected non-ASCII zlib Makefile; review compatibility edit' }
+}
+$makeText = [Text.Encoding]::ASCII.GetString($makeBytes)
+$oldBase = ' -base:0x5A4C0000'
+if ([regex]::Matches($makeText,[regex]::Escape($oldBase)).Count -ne 1) {
+    throw 'Unexpected zlib Makefile image-base recipe; review upstream'
+}
+$lineEnd = if ($makeText.Contains([string][char]13 + [char]10)) { [string][char]13 + [char]10 } else { [string][char]10 }
+$makeText = '# BitKeeper build compatibility: use linker-selected DLL image base.' + $lineEnd + $makeText.Replace($oldBase,'')
+if ($makeText -match '(?i)[-/]base:') { throw 'Unexpected explicit zlib image base remains' }
+[IO.File]::WriteAllBytes($zlibMakefile,[Text.Encoding]::ASCII.GetBytes($makeText))
+Write-Host 'BK_WINDOWS_ZLIB_LINKER_BASE_DEFAULT'
 $rebuilt = [ordered]@{
     'zlib1.dll' = (Join-Path $zlibDest 'zlib1.dll')
     'libtommath.dll' = (Join-Path $tommathDest 'libtommath.dll')
@@ -179,6 +197,25 @@ $ledger = foreach ($dll in $rebuilt.Keys) {
     }
     "$hash  $dll"
 }
+# Confirm the linker actually emitted a relocatable DLL with an appropriate
+# image base. The old hardcoded base is not a valid ARM64 PE32+ base.
+Add-Type -AssemblyName System.Reflection.Metadata
+$zlibStream = [IO.File]::OpenRead((Join-Path $prefix 'bin\zlib1.dll'))
+try {
+    $pe = [System.Reflection.PortableExecutable.PEReader]::new($zlibStream)
+    try {
+        $header = $pe.PEHeaders.PEHeader
+        if (!$header -or !([int]$header.DllCharacteristics -band 0x40) -or
+            $header.BaseRelocationTableDirectory.Size -le 0) {
+            throw 'Source-built zlib DLL is missing ASLR or base relocations'
+        }
+        if ($Architecture -ne 'i686' -and
+            ($header.Magic.ToString() -cne 'PE32Plus' -or $header.ImageBase -lt [uint64]4294967296)) {
+            throw 'Source-built 64-bit zlib DLL has an invalid image base'
+        }
+        Write-Host "BK_WINDOWS_ZLIB_IMAGE_BASE_OK arch=$Architecture base=0x$($header.ImageBase.ToString('X')) aslr=1"
+    } finally { $pe.Dispose() }
+} finally { $zlibStream.Dispose() }
 $ledger | Set-Content -LiteralPath (Join-Path $Work 'tcl-native-deps.sha256') -Encoding ascii
 Write-Host "BK_WINDOWS_TCL_SOURCE_DEPS_OK arch=$Architecture archive_sha256=$digest"
 $out = & $tcl (Join-Path $root 'scripts\check-build-tcl.tcl')
