@@ -1022,7 +1022,7 @@ proc citool::gui {} {
     wm protocol .citool WM_DELETE_WINDOW ::citool::quit
     wm geometry .citool 800x670
 
-    set images [file join [exec bk bin] gui images]
+    set images [file join $::env(BK_DATA) gui images]
     foreach icon {new modified pending done exclude cset ensemble notincluded} {
         set asset [expr {$icon eq "pending" ? "done" : $icon}]
         image create photo ::citool::icon-$icon -file [file join $images ci-$asset.gif]

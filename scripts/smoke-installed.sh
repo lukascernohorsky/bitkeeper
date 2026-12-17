@@ -27,5 +27,7 @@ puts "Tk [package require Tk]"
 exit 0
 EOF
     "$bk" wish "$tmp/smoke.tcl" "two words"
+    scripts_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+    sh "$scripts_dir/test-gui-repository.sh" "$bk"
 fi
 echo "Installed interpreter smoke test passed."
