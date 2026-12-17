@@ -22,6 +22,40 @@ Copy-Item -LiteralPath $Stage -Destination $relocated -Recurse
 Assert-BkNoticeLedger -Stage $relocated -Gui
 . (Join-Path $PSScriptRoot 'windows-native-layout.ps1')
 Assert-BkNativeWindowsLayout -Stage $relocated
+. (Join-Path $PSScriptRoot 'windows-gui-imports.ps1')
+Assert-BkGuiImportLedger -Stage $relocated -Architecture $Architecture
+# Classifier fixtures preserve the distinction between the Microsoft
+# prerequisite, inbox runtime/API contracts and forbidden POSIX libraries.
+foreach ($fixture in @(
+    @{ Name='vcruntime140.dll'; Provider='vc-redist-v14' },
+    @{ Name='msvcp140_1.dll'; Provider='vc-redist-v14' },
+    @{ Name='msvcrt.dll'; Provider='windows-system' },
+    @{ Name='msvcp_win.dll'; Provider='windows-system' },
+    @{ Name='api-ms-win-crt-runtime-l1-1-0.dll'; Provider='api-set-contract' },
+    @{ Name='zlib1.dll'; Provider='private' }
+)) {
+    if ((Get-BkGuiImportProvider -Name $fixture.Name -Private @{ 'zlib1.dll'='runtime/bin/zlib1.dll' }) -cne $fixture.Provider) {
+        throw "Wrong GUI import provider for $($fixture.Name)"
+    }
+}
+foreach ($name in @('msys-2.0.dll','cygwin1.dll','libgcc_s_seh-1.dll','msvcr120.dll','libtommath.dll')) {
+    $rejected = $false
+    try { $null = Get-BkGuiImportProvider -Name $name -Private @{} } catch { $rejected = $true }
+    if (!$rejected) { throw "Forbidden or missing private import accepted: $name" }
+}
+$importLedger = Join-Path $relocated 'gui-imports.tsv'
+$importBytes = [IO.File]::ReadAllBytes($importLedger)
+try {
+    [IO.File]::AppendAllText($importLedger,"tampered import ledger",[Text.Encoding]::ASCII)
+    $rejected = $false
+    try { Assert-BkGuiImportLedger -Stage $relocated -Architecture $Architecture } catch {
+        if ($_.Exception.Message -cne 'GUI import ledger differs from delivered images') { throw }
+        $rejected = $true
+    }
+    if (!$rejected) { throw 'Altered GUI import ledger accepted' }
+} finally { [IO.File]::WriteAllBytes($importLedger,$importBytes) }
+Assert-BkGuiImportLedger -Stage $relocated -Architecture $Architecture
+Write-Host 'BK_WINDOWS_GUI_IMPORT_FIXTURES_OK'
 # Exercise the validator on real distributed bytes. Restore the exact file
 # before continuing with the existing GUI and loader tests.
 $notice = Join-Path $relocated 'licenses\static\lz4\lib_LICENSE'

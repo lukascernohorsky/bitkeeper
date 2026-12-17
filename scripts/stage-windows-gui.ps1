@@ -94,5 +94,8 @@ if ($images.Count -lt 7) { throw 'Incomplete GUI PE inventory' }
 foreach ($image in $images) { Assert-BkPEMachine -Path $image.FullName -Architecture $Architecture }
 . (Join-Path $PSScriptRoot 'windows-native-layout.ps1')
 Assert-BkNativeWindowsLayout -Stage $Output
+. (Join-Path $PSScriptRoot 'windows-gui-imports.ps1')
+Write-BkGuiImportLedger -Stage $Output -Architecture $Architecture
+Assert-BkGuiImportLedger -Stage $Output -Architecture $Architecture
 Write-Host "BK_WINDOWS_GUI_PE_OK arch=$Architecture images=$($images.Count)"
 Write-Host "BK_WINDOWS_GUI_STAGED tcltk=$version arch=$Architecture"

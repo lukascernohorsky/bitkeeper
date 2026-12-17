@@ -65,3 +65,7 @@ actual PATH inherited by Tcl along with the existing CLI, diff, and commit
 regressions. Features outside those exercised paths, including old ShellX
 integration and a first install on a clean Windows desktop, are not certified
 by this pass.
+
+## GUI PE import inventory
+
+`gui-imports.tsv` records the direct and delay imports of every delivered EXE and DLL (including Tcl extensions). The provider column distinguishes private libraries, Windows inbox DLL names, API-set contracts, and the Microsoft Visual C++ v14 prerequisite. The staging and relocated consumer tests independently regenerate and compare the inventory, reject forbidden runtimes and missing required imports, and report installed prerequisite DLL versions. These are runner observations, not a minimum supported redistributable version. On ARM64 the native loader regression also covers system hybrid images; the inventory does not claim to resolve API-set hosts or every transitive system dependency. The prerequisite is installed separately using the official Microsoft package, not copied into the archive. First-install validation on clean client desktops remains open.

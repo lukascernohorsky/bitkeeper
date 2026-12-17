@@ -153,3 +153,7 @@ vendor/patches/tcl-libtommath-clang-ieee754.patch applies a narrowly scoped prep
 ## Tcl bundled zlib native linker compatibility
 
 The Windows Tcl build removes the single historical explicit image-base option from the freshly verified upstream zlib win32/Makefile.msc, marking that build-only alteration in the extracted file. This addresses ARM64 LNK1355 and avoids the AMD64 low-base warning; the modern linker chooses its default base and the resulting DLL must retain ASLR and relocations. No zlib C source, API, exports or license terms are altered. Original copyright and zlib notices are retained in the source and staged distribution. See doc/build-portability.md W07c-03a-03. Native CI verification pending.
+
+## Windows GUI redistributable prerequisite inventory
+
+The GUI distribution carries a direct/delay PE import ledger identifying the separate Microsoft Visual C++ v14 prerequisite. No Microsoft DLL or redistributable installer is added to the archive. The existing official Microsoft prerequisite links and first-install gate remain in doc/windows-native-preview.md. This records deployment requirements, not Microsoft redistribution permission or a complete license clearance. Source-built Tcl/Tk, zlib and LibTomMath notices remain unchanged; static compiler runtime licensing review is open.
