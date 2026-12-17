@@ -1,0 +1,20 @@
+--- a/libtommath/bn_mp_set_double.c
++++ b/libtommath/bn_mp_set_double.c
+@@ -3,7 +3,16 @@
+ /* LibTomMath, multiple-precision integer library -- Tom St Denis */
+ /* SPDX-License-Identifier: Unlicense */
+ 
+-#if defined(__STDC_IEC_559__) || defined(__GCC_IEC_559)
++#include <float.h>
++/* BitKeeper build compatibility patch: Clang on Windows uses IEEE binary64
++ * but does not necessarily define either of the legacy IEC 559 macros.
++ * Enable the existing implementation only with the required representation.
++ * The native ABI regression additionally checks the actual bit layout. */
++#if defined(__STDC_IEC_559__) || defined(__GCC_IEC_559) || \
++    (defined(__clang__) && defined(_WIN32) && \
++     defined(__SIZEOF_DOUBLE__) && __SIZEOF_DOUBLE__ == 8 && \
++     FLT_RADIX == 2 && DBL_MANT_DIG == 53 && \
++     DBL_MAX_EXP == 1024 && DBL_MIN_EXP == -1021)
+ mp_err mp_set_double(mp_int *a, double b)
+ {
+    uint64_t frac;

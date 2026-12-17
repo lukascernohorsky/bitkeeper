@@ -297,11 +297,6 @@ jobs:
           "$bin/llvm-readobj" --file-headers --coff-imports "$prefix/bin/dependency-probe.exe" > "$prefix/imports.txt"
           grep -q 'Format: COFF-x86-64' "$prefix/imports.txt"
           if grep -Ei 'Name: (msys[^ ]*|cygwin[^ ]*)\.dll' "$prefix/imports.txt"; then exit 1; fi
-      - name: Build Tcl external LibTomMath from verified source
-        shell: sh
-        run: |
-          set -eu
-          sh scripts/build-tcl-tommath-cross.sh 'x86_64' "$RUNNER_TEMP/llvm-mingw-20261202-ucrt-ubuntu-22.04-x86_64/bin" "$RUNNER_TEMP/bk-windows-deps/tcl-tommath"
       - uses: actions/upload-artifact@v4
         with:
           name: windows-amd64-deps
@@ -326,7 +321,7 @@ jobs:
           }
           Write-Host $out
   native-cli:
-    needs: [native, dependency-runtime]
+    needs: [native, dependency-runtime, tcl-tommath-cross]
     runs-on: windows-2022
     timeout-minutes: 45
     steps:
@@ -337,6 +332,10 @@ jobs:
         with:
           name: windows-amd64-deps
           path: ${{ runner.temp }}/bk-windows-deps
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-x86_64-tcl-tommath
+          path: ${{ runner.temp }}/bk-tcl-tommath
       - name: Fetch and verify standalone LLVM-MinGW UCRT
         shell: pwsh
         run: |
@@ -366,7 +365,7 @@ jobs:
       - name: Build native Tcl from verified upstream source
         shell: pwsh
         run: |
-          & scripts/build-windows-tcl.ps1 -Work (Join-Path $env:RUNNER_TEMP 'bk-tcl-native') -TomMathInput (Join-Path $env:RUNNER_TEMP 'bk-windows-deps\tcl-tommath')
+          & scripts/build-windows-tcl.ps1 -Work (Join-Path $env:RUNNER_TEMP 'bk-tcl-native') -TomMathInput (Join-Path $env:RUNNER_TEMP 'bk-tcl-tommath')
       - name: Compile and link actual BitKeeper CLI without MSYS
         shell: pwsh
         run: |
@@ -409,7 +408,7 @@ jobs:
           path: ${{ runner.temp }}/bk-gui-help/helptxt
           if-no-files-found: error
   native-gui:
-    needs: [native-cli, gui-help]
+    needs: [native-cli, gui-help, tcl-tommath-cross]
     runs-on: windows-2022
     timeout-minutes: 25
     steps:
@@ -426,14 +425,14 @@ jobs:
           path: ${{ runner.temp }}/bk-gui-help
       - uses: actions/download-artifact@v4
         with:
-          name: windows-amd64-deps
+          name: windows-x86_64-tcl-tommath
           path: ${{ runner.temp }}/bk-gui-deps
       - name: Build manifest-verified native Tcl/Tk and stage the GUI
         shell: pwsh
         run: |
           $tcltk = Join-Path $env:RUNNER_TEMP 'bk-tcltk'
           $stage = Join-Path $env:RUNNER_TEMP 'bk-native-gui'
-          & scripts/build-windows-tcl.ps1 -WithTk -Work $tcltk -TomMathInput (Join-Path $env:RUNNER_TEMP 'bk-gui-deps\tcl-tommath')
+          & scripts/build-windows-tcl.ps1 -WithTk -Work $tcltk -TomMathInput (Join-Path $env:RUNNER_TEMP 'bk-gui-deps')
           & scripts/stage-windows-gui.ps1 -TclTkWork $tcltk -Output $stage `
             -Cli (Join-Path $env:RUNNER_TEMP 'bk-cli-artifact') `
             -HelpFile (Join-Path $env:RUNNER_TEMP 'bk-gui-help\helptxt')
@@ -551,18 +550,13 @@ jobs:
           esac
           grep -q "^Format: $format$" "$prefix/imports.txt"
           if grep -Ei 'Name: (msys[^ ]*|cygwin[^ ]*)\.dll' "$prefix/imports.txt"; then exit 1; fi
-      - name: Build Tcl external LibTomMath from verified source
-        shell: sh
-        run: |
-          set -eu
-          sh scripts/build-tcl-tommath-cross.sh '${{ matrix.arch }}' "$RUNNER_TEMP/llvm-mingw-20261202-ucrt-ubuntu-22.04-x86_64/bin" "$RUNNER_TEMP/bk-windows-deps/tcl-tommath"
       - uses: actions/upload-artifact@v4
         with:
           name: windows-${{ matrix.arch }}-deps
           path: ${{ runner.temp }}/bk-windows-deps/
           if-no-files-found: error
   multiarch-cli:
-    needs: [dependency-cross, multiarch-dependency-cross]
+    needs: [multiarch-dependency-cross, tcl-tommath-cross]
     strategy:
       fail-fast: false
       matrix:
@@ -579,8 +573,8 @@ jobs:
           path: ${{ runner.temp }}/bk-windows-deps
       - uses: actions/download-artifact@v4
         with:
-          name: windows-amd64-deps
-          path: ${{ runner.temp }}/bk-host-deps
+          name: windows-x86_64-tcl-tommath
+          path: ${{ runner.temp }}/bk-tcl-tommath
       - name: Fetch and verify standalone LLVM-MinGW UCRT
         shell: pwsh
         run: |
@@ -610,7 +604,7 @@ jobs:
       - name: Build native Tcl from verified upstream source
         shell: pwsh
         run: |
-          & scripts/build-windows-tcl.ps1 -Work (Join-Path $env:RUNNER_TEMP 'bk-tcl-native') -TomMathInput (Join-Path $env:RUNNER_TEMP 'bk-host-deps\tcl-tommath')
+          & scripts/build-windows-tcl.ps1 -Work (Join-Path $env:RUNNER_TEMP 'bk-tcl-native') -TomMathInput (Join-Path $env:RUNNER_TEMP 'bk-tcl-tommath')
       - name: Compile and link actual BitKeeper CLI without MSYS
         shell: pwsh
         run: |
@@ -708,7 +702,7 @@ jobs:
             ${{ runner.temp }}/bk-native-repository-test/trace-uniq-server.tsv
           if-no-files-found: warn
   multiarch-gui:
-    needs: [multiarch-cli, gui-help]
+    needs: [multiarch-cli, gui-help, tcl-tommath-cross]
     strategy:
       fail-fast: false
       matrix:
@@ -733,14 +727,14 @@ jobs:
           path: ${{ runner.temp }}/bk-gui-help
       - uses: actions/download-artifact@v4
         with:
-          name: windows-${{ matrix.arch }}-deps
+          name: windows-${{ matrix.arch }}-tcl-tommath
           path: ${{ runner.temp }}/bk-gui-deps
       - name: Build manifest-verified native Tcl/Tk and stage the GUI
         shell: pwsh
         run: |
           $tcltk = Join-Path $env:RUNNER_TEMP 'bk-tcltk'
           $stage = Join-Path $env:RUNNER_TEMP 'bk-native-gui'
-          & scripts/build-windows-tcl.ps1 -WithTk -Work $tcltk -TomMathInput (Join-Path $env:RUNNER_TEMP 'bk-gui-deps\tcl-tommath') -Architecture '${{ matrix.arch }}'
+          & scripts/build-windows-tcl.ps1 -WithTk -Work $tcltk -TomMathInput (Join-Path $env:RUNNER_TEMP 'bk-gui-deps') -Architecture '${{ matrix.arch }}'
           & scripts/stage-windows-gui.ps1 -TclTkWork $tcltk -Output $stage `
             -Cli (Join-Path $env:RUNNER_TEMP 'bk-cli-artifact') `
             -HelpFile (Join-Path $env:RUNNER_TEMP 'bk-gui-help\helptxt') `
@@ -765,4 +759,36 @@ jobs:
         with:
           name: windows-${{ matrix.arch }}-gui-preview
           path: ${{ runner.temp }}/bk-native-gui/
+          if-no-files-found: error
+
+  tcl-tommath-cross:
+    if: github.ref == 'refs/heads/build/deps'
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86_64, i686, aarch64]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Fetch and verify standalone Linux cross-toolchain
+        shell: sh
+        run: |
+          set -eu
+          name=llvm-mingw-20261202-ucrt-ubuntu-22.04-x86_64
+          cd "$RUNNER_TEMP"
+          curl -fL --retry 3 -o "$name.tar.xz" "https://github.com/mstorsjo/llvm-mingw/releases/download/20261202/$name.tar.xz"
+          printf '%s  %s\n' a6e2251b0e80035795726afe6b8f5be7c095826ff28434188ce18c4b82f0802b "$name.tar.xz" | sha256sum -c -
+          tar -xJf "$name.tar.xz"
+      - name: Build Tcl external LibTomMath from verified source
+        shell: sh
+        run: |
+          set -eu
+          sh scripts/build-tcl-tommath-cross.sh '${{ matrix.arch }}' "$RUNNER_TEMP/llvm-mingw-20261202-ucrt-ubuntu-22.04-x86_64/bin" "$RUNNER_TEMP/bk-tcl-tommath"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-${{ matrix.arch }}-tcl-tommath
+          path: ${{ runner.temp }}/bk-tcl-tommath/
           if-no-files-found: error

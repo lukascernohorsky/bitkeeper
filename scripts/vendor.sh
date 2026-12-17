@@ -48,7 +48,7 @@ while IFS='|' read -r name version archive digest url; do
         mkdir -p "$cache"
         tmp=$(mktemp -d "$cache/.fetch.XXXXXX")
         if command -v curl >/dev/null 2>&1; then
-            curl --fail --location --proto '=https' --proto-redir '=https' --output "$tmp/archive" "$url"
+            curl --fail --location --retry 3 --retry-delay 2 --connect-timeout 20 --max-time 180 --retry-max-time 240 --proto '=https' --proto-redir '=https' --output "$tmp/archive" "$url"
         elif command -v fetch >/dev/null 2>&1; then
             fetch -o "$tmp/archive" "$url"
         else

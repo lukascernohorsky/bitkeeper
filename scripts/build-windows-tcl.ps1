@@ -105,18 +105,19 @@ $provenance = @(Get-Content -LiteralPath (Join-Path $TomMathInput 'provenance.tx
 $tommathDll = Join-Path $TomMathInput 'libtommath.dll'
 $tommathProbe = Join-Path $TomMathInput 'tommath-abi.exe'
 $tommathDef = Join-Path $tommathSource 'tommath.def'
-if ($provenance.Count -ne 5 -or $provenance -cnotcontains "arch=$Architecture" -or
+if ($provenance.Count -ne 6 -or $provenance -cnotcontains "arch=$Architecture" -or
     $provenance -cnotcontains "archive_sha256=$digest" -or
     $provenance -cnotcontains "dll_sha256=$((Get-FileHash -LiteralPath $tommathDll -Algorithm SHA256).Hash.ToLowerInvariant())" -or
     $provenance -cnotcontains "def_sha256=$((Get-FileHash -LiteralPath $tommathDef -Algorithm SHA256).Hash.ToLowerInvariant())" -or
-    $provenance -cnotcontains "probe_sha256=$((Get-FileHash -LiteralPath $tommathProbe -Algorithm SHA256).Hash.ToLowerInvariant())") {
+    $provenance -cnotcontains "probe_sha256=$((Get-FileHash -LiteralPath $tommathProbe -Algorithm SHA256).Hash.ToLowerInvariant())" -or
+    $provenance -cnotcontains "patch_sha256=$((Get-FileHash -LiteralPath (Join-Path $root 'vendor\patches\tcl-libtommath-clang-ieee754.patch') -Algorithm SHA256).Hash.ToLowerInvariant())") {
     throw 'Tcl external LibTomMath provenance mismatch'
 }
 . (Join-Path $PSScriptRoot 'windows-pe-machine.ps1')
 Assert-BkPEMachine -Path $tommathDll -Architecture $Architecture
 Assert-BkPEMachine -Path $tommathProbe -Architecture $Architecture
 $probeOut = & $tommathProbe
-if ($LASTEXITCODE -ne 0 -or ($probeOut -join '') -cne 'BK_WINDOWS_TCL_TOMMATH_ABI_OK') {
+if ($LASTEXITCODE -ne 0 -or ($probeOut -join [char]10) -cne ('BK_WINDOWS_TCL_TOMMATH_DOUBLE_OK' + [char]10 + 'BK_WINDOWS_TCL_TOMMATH_ABI_OK')) {
     throw 'External LibTomMath DLL digit ABI mismatch'
 }
 Write-Host $probeOut

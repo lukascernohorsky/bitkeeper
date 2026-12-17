@@ -29,6 +29,9 @@ test -f "$src/makefile.mingw"
 test -f "$src/tommath.def"
 test ! -e "$src/libtommath.dll"
 test ! -e "$src/libtommath.dll.a"
+patch_file="$root/vendor/patches/tcl-libtommath-clang-ieee754.patch"
+# Apply only to the freshly verified archive. Refuse fuzzy or reversed patches.
+patch --batch --forward --fuzz=0 -d "$(dirname "$src")" -p1 < "$patch_file"
 # Match Tcl win/rules.vc's external TomMath ABI. In particular MSVC's
 # default 32-bit digits cannot satisfy the 64-bit Tcl configuration.
 make -C "$src" -f makefile.mingw CC="$cc" STRIP="$bin/llvm-strip" \
@@ -45,6 +48,7 @@ cp "$src/libtommath.dll" "$out/"
 grep -q "^Format: $format$" "$out/imports-exports.txt"
 grep -Eq 'Name: mp_init[[:space:]]*$' "$out/imports-exports.txt"
 grep -Eq 'Name: mp_set_u64[[:space:]]*$' "$out/imports-exports.txt"
+grep -Eq 'Name: mp_set_double[[:space:]]*$' "$out/imports-exports.txt"
 if grep -Ei 'Name: (msys[^ ]*|cygwin[^ ]*|libgcc[^ ]*|libwinpthread[^ ]*)\.dll' "$out/imports-exports.txt"; then exit 1; fi
 hash() { sha256sum "$1" | awk '{print $1}'; }
 {
@@ -52,5 +56,6 @@ hash() { sha256sum "$1" | awk '{print $1}'; }
     printf 'dll_sha256=%s\n' "$(hash "$out/libtommath.dll")"
     printf 'def_sha256=%s\n' "$(hash "$src/tommath.def")"
     printf 'probe_sha256=%s\n' "$(hash "$out/tommath-abi.exe")"
+    printf 'patch_sha256=%s\n' "$(hash "$patch_file")"
 } > "$out/provenance.txt"
 printf 'BK_WINDOWS_TCL_TOMMATH_CROSS_OK arch=%s digit_bits=%s\n' "$arch" "$bits"
