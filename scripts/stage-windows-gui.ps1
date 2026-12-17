@@ -42,6 +42,7 @@ foreach ($name in @('dspec-changes','dspec-changes-3.2','dspec-changes-4.0','dsp
     Copy-RequiredFile (Join-Path $root "src\$name") (Join-Path $Output $name)
 }
 Copy-RequiredFile (Join-Path $root 'RELEASE-NOTES.md') (Join-Path $Output 'RELEASE-NOTES.md')
+Copy-RequiredFile (Join-Path $root 'doc\windows-native-preview.md') (Join-Path $Output 'WINDOWS.md')
 Copy-RequiredFile (Join-Path $root 'src\win32\data\bk.ico') (Join-Path $Output 'bk.ico')
 # Carry the notices from the exact CLI artifact rather than re-downloading or
 # substituting a summary. Verify the input and each copy before adding Tcl/Tk.

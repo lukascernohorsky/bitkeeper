@@ -1,0 +1,48 @@
+# Native BitKeeper for Windows (preview)
+
+Extract the complete archive to a local folder. Keep `runtime\` and `gui\`
+beside `bk.exe`. No MSYS2, Visual Studio, or separate Tcl/Tk installation
+is needed for the preview. Use an archive matching your Windows architecture:
+
+| Archive architecture | Microsoft Visual C++ v14 Redistributable |
+| --- | --- |
+| aarch64 (Windows ARM64) | [ARM64](https://aka.ms/vc14/vc_redist.arm64.exe) |
+| AMD64 (Windows x64) | [x64](https://aka.ms/vc14/vc_redist.x64.exe) |
+| i686 (32-bit BitKeeper) | [x86](https://aka.ms/vc14/vc_redist.x86.exe) |
+
+The Tcl/Tk GUI uses Microsoft's shared Visual C++ runtime. If the matching
+runtime is not already installed, install the current supported package from
+[Microsoft](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist/).
+The BitKeeper ZIP does not include that installer or any copied system DLL.
+Do not download individual DLLs from third-party sites.
+
+From the extracted folder in PowerShell, run `.\bk.exe version` to check the
+CLI and `.\bk.exe helptool` to check Tcl/Tk. Do not copy just `bk.exe` elsewhere.
+
+## ARM64 release validation
+
+The hosted ARM64 consumer job downloads the finished GUI archive and uses only
+its binaries and the Windows system PATH. It separately downloads a CI tracer
+and checks CLI commands, display, real repository diff, and real GUI commit.
+It cannot prove first installation if the Windows runner already has the
+Visual C++ runtime.
+
+For the first-install gate, use a fresh, disposable Windows 11 ARM64 desktop
+snapshot with native PowerShell 7, no Visual Studio or MSYS2, and no
+`vcruntime140.dll` in the native System32 directory. Use the GUI archive, the
+`runtime-trace-tools\trace.exe` from the matching ARM64 CLI artifact, and a
+checkout of their producing commit. Download the ARM64 prerequisite from
+Microsoft and provide its local path explicitly. Use an elevated interactive
+PowerShell to run the test:
+
+```powershell
+.\scripts\test-windows-arm64-consumer.ps1 `
+  -Stage C:\test\gui -Tracer C:\test\cli\runtime-trace-tools\trace.exe `
+  -Work C:\test\work -RequireMissingRuntime -Redistributable C:\test\vc_redist.arm64.exe
+```
+
+This gate checks that Tcl fails with a missing DLL before installation, verifies
+the installer signature, installs the prerequisite, and then runs the full
+CLI and GUI smoke tests. An existing runtime cannot count as a first install.
+If the installer requests a restart, restore the clean snapshot before
+re-running the complete gate. Keep the report separate from the preview ZIP.
