@@ -4,11 +4,13 @@
 param(
     [Parameter(Mandatory=$true)][string]$Work,
     [switch]$WithTk,
+    [Parameter(Mandatory=$true)][string]$TomMathInput,
     [ValidateSet('x86_64','i686','aarch64')][string]$Architecture = 'x86_64'
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $Work = [IO.Path]::GetFullPath($Work)
+$TomMathInput = [IO.Path]::GetFullPath($TomMathInput)
 if (Test-Path -LiteralPath $Work) { throw "Tcl work directory already exists: $Work" }
 $null = New-Item -ItemType Directory -Path $Work
 $rows = @(Get-Content -LiteralPath (Join-Path $root 'vendor\sources.lock') | Where-Object { $_ -match '^tcl\|' })
@@ -70,7 +72,7 @@ $machine = @{ x86_64 = 'AMD64'; i686 = 'IX86'; aarch64 = 'ARM64' }[$Architecture
 $prefix = Join-Path $Work 'install'
 # The upstream shared Tcl build copies these precompiled DLL/import-library
 # pairs from its source archive. Replace the selected pair with actual local
-# builds, preserving upstream's shared CRT and export definitions.
+# builds, preserving upstream's external ABI and export definitions.
 $archDir = @{ x86_64 = 'win64'; i686 = 'win32'; aarch64 = 'win64-arm' }[$Architecture]
 $tclRoot = Split-Path -Parent $source
 $zlibSource = Join-Path $tclRoot 'compat\zlib'
@@ -79,7 +81,6 @@ $zlibDest = Join-Path $zlibSource $archDir
 $tommathDest = Join-Path $tommathSource $archDir
 foreach ($file in @((Join-Path $zlibSource 'win32\Makefile.msc'),
     (Join-Path $zlibSource 'win32\zlib.def'),
-    (Join-Path $tommathSource 'makefile.msvc'),
     (Join-Path $tommathSource 'tommath.def'))) {
     if (!(Test-Path -LiteralPath $file -PathType Leaf)) { throw "Missing upstream dependency build input: $file" }
 }
@@ -98,6 +99,28 @@ foreach ($file in @((Join-Path $zlibSource 'zlib1.dll'),(Join-Path $zlibSource '
     (Join-Path $tommathSource 'tommath.lib'))) {
     if (Test-Path -LiteralPath $file) { throw "Unexpected precompiled build-root input: $file" }
 }
+# The paired artifact was built from the same manifest-verified Tcl source
+# using upstream makefile.mingw, not a precompiled DLL from the archive.
+$provenance = @(Get-Content -LiteralPath (Join-Path $TomMathInput 'provenance.txt'))
+$tommathDll = Join-Path $TomMathInput 'libtommath.dll'
+$tommathProbe = Join-Path $TomMathInput 'tommath-abi.exe'
+$tommathDef = Join-Path $tommathSource 'tommath.def'
+if ($provenance.Count -ne 5 -or $provenance -cnotcontains "arch=$Architecture" -or
+    $provenance -cnotcontains "archive_sha256=$digest" -or
+    $provenance -cnotcontains "dll_sha256=$((Get-FileHash -LiteralPath $tommathDll -Algorithm SHA256).Hash.ToLowerInvariant())" -or
+    $provenance -cnotcontains "def_sha256=$((Get-FileHash -LiteralPath $tommathDef -Algorithm SHA256).Hash.ToLowerInvariant())" -or
+    $provenance -cnotcontains "probe_sha256=$((Get-FileHash -LiteralPath $tommathProbe -Algorithm SHA256).Hash.ToLowerInvariant())") {
+    throw 'Tcl external LibTomMath provenance mismatch'
+}
+. (Join-Path $PSScriptRoot 'windows-pe-machine.ps1')
+Assert-BkPEMachine -Path $tommathDll -Architecture $Architecture
+Assert-BkPEMachine -Path $tommathProbe -Architecture $Architecture
+$probeOut = & $tommathProbe
+if ($LASTEXITCODE -ne 0 -or ($probeOut -join '') -cne 'BK_WINDOWS_TCL_TOMMATH_ABI_OK') {
+    throw 'External LibTomMath DLL digit ABI mismatch'
+}
+Write-Host $probeOut
+Copy-Item -LiteralPath $tommathDll -Destination (Join-Path $tommathDest 'libtommath.dll')
 $batch = Join-Path $Work 'build-tcl.cmd'
 @"
 @echo off
@@ -113,9 +136,7 @@ copy /y zdll.lib "$zlibDest\zdll.lib"
 if errorlevel 1 exit /b 1
 cd /d "$tommathSource"
 if errorlevel 1 exit /b 1
-nmake /nologo /f makefile.msvc "CFLAGS=/Ox /MD" tommath.lib
-if errorlevel 1 exit /b 1
-link /nologo /dll /incremental:no /def:tommath.def "/out:$tommathDest\libtommath.dll" "/implib:$tommathDest\tommath.lib" /wholearchive:tommath.lib advapi32.lib
+lib /nologo "/machine:$machine" /name:libtommath.dll /def:tommath.def "/out:$tommathDest\tommath.lib"
 if errorlevel 1 exit /b 1
 cd /d "$source"
 if errorlevel 1 exit /b 1

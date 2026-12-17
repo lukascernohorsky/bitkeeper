@@ -297,6 +297,11 @@ jobs:
           "$bin/llvm-readobj" --file-headers --coff-imports "$prefix/bin/dependency-probe.exe" > "$prefix/imports.txt"
           grep -q 'Format: COFF-x86-64' "$prefix/imports.txt"
           if grep -Ei 'Name: (msys[^ ]*|cygwin[^ ]*)\.dll' "$prefix/imports.txt"; then exit 1; fi
+      - name: Build Tcl external LibTomMath from verified source
+        shell: sh
+        run: |
+          set -eu
+          sh scripts/build-tcl-tommath-cross.sh 'x86_64' "$RUNNER_TEMP/llvm-mingw-20261202-ucrt-ubuntu-22.04-x86_64/bin" "$RUNNER_TEMP/bk-windows-deps/tcl-tommath"
       - uses: actions/upload-artifact@v4
         with:
           name: windows-amd64-deps
@@ -361,7 +366,7 @@ jobs:
       - name: Build native Tcl from verified upstream source
         shell: pwsh
         run: |
-          & scripts/build-windows-tcl.ps1 -Work (Join-Path $env:RUNNER_TEMP 'bk-tcl-native')
+          & scripts/build-windows-tcl.ps1 -Work (Join-Path $env:RUNNER_TEMP 'bk-tcl-native') -TomMathInput (Join-Path $env:RUNNER_TEMP 'bk-windows-deps\tcl-tommath')
       - name: Compile and link actual BitKeeper CLI without MSYS
         shell: pwsh
         run: |
@@ -419,12 +424,16 @@ jobs:
         with:
           name: windows-native-gui-help
           path: ${{ runner.temp }}/bk-gui-help
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-amd64-deps
+          path: ${{ runner.temp }}/bk-gui-deps
       - name: Build manifest-verified native Tcl/Tk and stage the GUI
         shell: pwsh
         run: |
           $tcltk = Join-Path $env:RUNNER_TEMP 'bk-tcltk'
           $stage = Join-Path $env:RUNNER_TEMP 'bk-native-gui'
-          & scripts/build-windows-tcl.ps1 -WithTk -Work $tcltk
+          & scripts/build-windows-tcl.ps1 -WithTk -Work $tcltk -TomMathInput (Join-Path $env:RUNNER_TEMP 'bk-gui-deps\tcl-tommath')
           & scripts/stage-windows-gui.ps1 -TclTkWork $tcltk -Output $stage `
             -Cli (Join-Path $env:RUNNER_TEMP 'bk-cli-artifact') `
             -HelpFile (Join-Path $env:RUNNER_TEMP 'bk-gui-help\helptxt')
@@ -542,13 +551,18 @@ jobs:
           esac
           grep -q "^Format: $format$" "$prefix/imports.txt"
           if grep -Ei 'Name: (msys[^ ]*|cygwin[^ ]*)\.dll' "$prefix/imports.txt"; then exit 1; fi
+      - name: Build Tcl external LibTomMath from verified source
+        shell: sh
+        run: |
+          set -eu
+          sh scripts/build-tcl-tommath-cross.sh '${{ matrix.arch }}' "$RUNNER_TEMP/llvm-mingw-20261202-ucrt-ubuntu-22.04-x86_64/bin" "$RUNNER_TEMP/bk-windows-deps/tcl-tommath"
       - uses: actions/upload-artifact@v4
         with:
           name: windows-${{ matrix.arch }}-deps
           path: ${{ runner.temp }}/bk-windows-deps/
           if-no-files-found: error
   multiarch-cli:
-    needs: multiarch-dependency-cross
+    needs: [dependency-cross, multiarch-dependency-cross]
     strategy:
       fail-fast: false
       matrix:
@@ -563,6 +577,10 @@ jobs:
         with:
           name: windows-${{ matrix.arch }}-deps
           path: ${{ runner.temp }}/bk-windows-deps
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-amd64-deps
+          path: ${{ runner.temp }}/bk-host-deps
       - name: Fetch and verify standalone LLVM-MinGW UCRT
         shell: pwsh
         run: |
@@ -592,7 +610,7 @@ jobs:
       - name: Build native Tcl from verified upstream source
         shell: pwsh
         run: |
-          & scripts/build-windows-tcl.ps1 -Work (Join-Path $env:RUNNER_TEMP 'bk-tcl-native')
+          & scripts/build-windows-tcl.ps1 -Work (Join-Path $env:RUNNER_TEMP 'bk-tcl-native') -TomMathInput (Join-Path $env:RUNNER_TEMP 'bk-host-deps\tcl-tommath')
       - name: Compile and link actual BitKeeper CLI without MSYS
         shell: pwsh
         run: |
@@ -713,12 +731,16 @@ jobs:
         with:
           name: windows-native-gui-help
           path: ${{ runner.temp }}/bk-gui-help
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-${{ matrix.arch }}-deps
+          path: ${{ runner.temp }}/bk-gui-deps
       - name: Build manifest-verified native Tcl/Tk and stage the GUI
         shell: pwsh
         run: |
           $tcltk = Join-Path $env:RUNNER_TEMP 'bk-tcltk'
           $stage = Join-Path $env:RUNNER_TEMP 'bk-native-gui'
-          & scripts/build-windows-tcl.ps1 -WithTk -Work $tcltk -Architecture '${{ matrix.arch }}'
+          & scripts/build-windows-tcl.ps1 -WithTk -Work $tcltk -TomMathInput (Join-Path $env:RUNNER_TEMP 'bk-gui-deps\tcl-tommath') -Architecture '${{ matrix.arch }}'
           & scripts/stage-windows-gui.ps1 -TclTkWork $tcltk -Output $stage `
             -Cli (Join-Path $env:RUNNER_TEMP 'bk-cli-artifact') `
             -HelpFile (Join-Path $env:RUNNER_TEMP 'bk-gui-help\helptxt') `
