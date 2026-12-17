@@ -1227,7 +1227,7 @@ __install()
 	if [ "$WINDOWS" = YES ]
 	then
 		test $VERBOSE = YES && echo "Updating registry and path ..."
-		_tclsh gui/lib/registry.tcl $UPGRADE $DLLOPTS "$DEST"
+		bk _tclsh gui/lib/registry.tcl $UPGRADE $DLLOPTS "$DEST"
 		# Clean out any old BK menu items
 		bk _startmenu uninstall
 		# Make new entries
@@ -1255,22 +1255,8 @@ __sortmerge()
     bk merge -s "$@"
 }
 
-_tclsh() {
-	if [ -n "$BK_TCLSH" ]; then exec "$BK_TCLSH" "$@"; fi
-	if [ -x "$BK_BIN/runtime/bin/bk-tclsh" ]; then
-		exec "$BK_BIN/runtime/bin/bk-tclsh" "$@"
-	fi
-	for tcl_exe in tclsh tclsh9.1 tclsh9.0 tclsh8.6; do
-		if command -v "$tcl_exe" >/dev/null 2>&1; then
-			exec "$tcl_exe" "$@"
-		fi
-	done
-	echo "Cannot find system Tcl interpreter. Please install Tcl 8.6+." >&2
-	return 126
-}
-
 _L() {
-	_tclsh "$@"
+	exec bk _tclsh "$@"
 }
 
 _wish() {

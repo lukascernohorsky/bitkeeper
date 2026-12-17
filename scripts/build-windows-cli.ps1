@@ -127,6 +127,24 @@ try {
     if ($LASTEXITCODE -ne 0 -or ($out -join '') -cne $expected) { throw 'Native bk version smoke failed' }
     $out = & $env:ComSpec /d /c 'bk.exe version -s'
     if ($LASTEXITCODE -ne 0 -or ($out -join '') -cne $expected) { throw 'CMD bk version smoke failed' }
+    # Verify both names dispatch internally with no shell or Tcl on PATH.
+    # A CLI-only build can use an explicitly configured interpreter.
+    $probeFile = Join-Path $Output 'tcl dispatch probe.tcl'
+    'puts [lindex $argv 0]; exit 7' | Set-Content -LiteralPath $probeFile -Encoding ascii
+    $savedTcl = $env:BK_TCLSH
+    try {
+        $env:BK_TCLSH = [IO.Path]::GetFullPath($Tcl)
+        foreach ($command in @('tclsh','_tclsh')) {
+            $out = & .\bk.exe $command $probeFile 'native dispatch'
+            if ($LASTEXITCODE -ne 7 -or ($out -join '') -cne 'native dispatch') {
+                throw "Native bk $command dispatch or exit status failed: $out"
+            }
+        }
+        Write-Host 'BK_WINDOWS_TCL_DISPATCH_OK'
+    } finally {
+        $env:BK_TCLSH = $savedTcl
+        Remove-Item -LiteralPath $probeFile
+    }
     if ($Architecture -eq 'i686') {
         & .\bk-linked-lfs.exe
         if ($LASTEXITCODE -ne 0) { throw 'i686 linked LFS runtime failed' }

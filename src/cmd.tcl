@@ -313,6 +313,7 @@ _svcinfo
 synckeys
 tagmerge
 takepatch
+tclsh => _tclsh
 _tclsh
 _testlines
 test
