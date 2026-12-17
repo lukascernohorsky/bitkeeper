@@ -1,0 +1,155 @@
+diff --git a/src/t/t.resolve-skipquit b/src/t/t.resolve-skipquit
+--- a/src/t/t.resolve-skipquit
++++ b/src/t/t.resolve-skipquit
+@@ -162,4 +162,8 @@ test ! -f 1 -a ! -f 2 -a ! -f 3 -a -f 4 || fail
+ bk _test ! -f SCCS/a.1 -a ! -f SCCS/a.2 -a ! -f SCCS/a.3 -a ! -f SCCS/a.4 || fail
+ cd ..
+ cmpfiles WANT RESYNC/4
++# This case intentionally stops with a pending resolve. Abort only after
++# checking its contents, so the harness can still detect real temp-file leaks.
++bk abort -f || fail
++test ! -d RESYNC || fail
+ echo OK
+diff --git a/src/t/t.merge b/src/t/t.merge
+--- a/src/t/t.merge
++++ b/src/t/t.merge
+@@ -407,4 +407,7 @@ grep -q "Conflicts during automerge of afile" ERR || {
+ 	cat ERR    
+ 	exit 1
+ }
++test -d RESYNC || fail expected pending resolve
++bk abort -qf || fail abort failed
++test ! -d RESYNC || fail abort left RESYNC
+ echo OK
+diff --git a/src/t/t.nested-resolve b/src/t/t.nested-resolve
+--- a/src/t/t.nested-resolve
++++ b/src/t/t.nested-resolve
+@@ -169,6 +169,9 @@ gcc/stuff
+ EOF
+ bk conflicts > GOT
+ cmpfiles WANT GOT
++test -d RESYNC || fail expected pending port
++bk abort -Sqf || fail abort failed
++test ! -d RESYNC || fail abort left RESYNC
+ echo OK
+ 
+ 
+@@ -252,4 +255,8 @@ chmod 555 .
+ printf "s\nC\n" > ../IN
+ bk resolve $Q < ../IN 2> ../ERR && fail -f ../ERR
+ grep -q 'repository root directory is not writable.' ../ERR || fail -f ../ERR
++chmod u+w . || fail restore root permissions
++test -d RESYNC || fail expected pending resolve
++bk abort -qf || fail abort failed
++test ! -d RESYNC || fail abort left RESYNC
+ echo OK
+diff --git a/src/t/t.preference2 b/src/t/t.preference2
+--- a/src/t/t.preference2
++++ b/src/t/t.preference2
+@@ -47,6 +47,9 @@ test -w testfile.cpp || {
+ 	echo failed to preserve file
+ 	exit 1
+ }
++test -d RESYNC || fail expected pending resolve
++bk abort -qf || fail abort failed
++test ! -d RESYNC || fail abort left RESYNC
+ echo OK
+ 
+ echo $N checkout:EDIT w resolved simple content conflict on pull ....$NL
+diff --git a/src/t/t.rename-conflicts b/src/t/t.rename-conflicts
+--- a/src/t/t.rename-conflicts
++++ b/src/t/t.rename-conflicts
+@@ -388,5 +388,8 @@ grep -q "Commit aborted, no changes applied" ERR || {
+ 	echo failed: resolve msg
+ 	exit 1
+ }
++test -d RESYNC || fail expected pending resolve
++bk abort -qf || fail abort failed
++test ! -d RESYNC || fail abort left RESYNC
+ cd ..
+ echo "failed (bug )"
+diff --git a/src/t/t.resolve b/src/t/t.resolve
+--- a/src/t/t.resolve
++++ b/src/t/t.resolve
+@@ -415,6 +415,9 @@ bk _test -f RESYNC/SCCS/s.xyz || {
+ 	failed to move to xyz
+ 	exit 1
+ }
++test -d RESYNC || fail expected pending resolve
++bk abort -qf || fail abort failed
++test ! -d RESYNC || fail abort left RESYNC
+ echo OK
+ 
+ echon Test selective resolve with uncomitted new-file conflict ....
+@@ -648,6 +651,9 @@ grep -q 'added locally and remotely and must be merged.' OUT || {
+ 	cat OUT
+ 	exit 1
+ }
++test -d RESYNC || fail expected pending resolve
++bk abort -qf || fail abort failed
++test ! -d RESYNC || fail abort left RESYNC
+ echo OK
+ 
+ echo $N Make sure xflags always automerge ...........................$NL
+@@ -841,6 +847,9 @@ grep -q "VERSION 2" VL || {
+ 	cat VL
+ 	exit 1
+ }
++test -d RESYNC || fail expected pending resolve
++bk abort -qf || fail abort failed
++test ! -d RESYNC || fail abort left RESYNC
+ echo OK
+ 
+ echo $N Show you can\'t commit a partial merge in RESYNC .............$NL
+@@ -1343,6 +1352,9 @@ grep -q "<<<< gca foo 1.1" OUT || {
+ 	cat OUT
+ 	exit 1
+ }
++test -d RESYNC || fail expected pending resolve
++bk abort -qf || fail abort failed
++test ! -d RESYNC || fail abort left RESYNC
+ echo OK
+ 
+ echo $N Show that failed resolve will not mangle repo ...............$NL
+@@ -1418,6 +1430,9 @@ echo new > foo
+ echo q | bk resolve 2> ERR4
+ grep -q 'resolve: RESYNC directory left intact' ERR4 || fail -f ERR4
+ test -d RESYNC || fail no RESYNC
++test -d RESYNC || fail expected pending resolve
++bk abort -qf || fail abort failed
++test ! -d RESYNC || fail abort left RESYNC
+ echo OK
+ 
+ echo $N Show that remote rename does not conflict with local edit ...$NL
+@@ -1490,4 +1505,7 @@ stuff
+ q
+ EOF
+ grep -q "^+stuff" OUT || fail -f OUT diffs not shown
++test -d RESYNC || fail expected pending resolve
++bk abort -qf || fail abort failed
++test ! -d RESYNC || fail abort left RESYNC
+ echo OK
+diff --git a/src/t/t.resolve-bin b/src/t/t.resolve-bin
+--- a/src/t/t.resolve-bin
++++ b/src/t/t.resolve-bin
+@@ -61,6 +61,9 @@ grep -q "binary conflict" OUT || {
+ 	cat OUT
+ 	exit 1
+ }
++test -d RESYNC || fail expected pending resolve
++bk abort -qf || fail abort failed
++test ! -d RESYNC || fail abort left RESYNC
+ echo OK
+ 
+ echo $N Add an ascii file but mark it no-merge ......................$NL
+diff --git a/src/t/t.resolve-mergeprog b/src/t/t.resolve-mergeprog
+--- a/src/t/t.resolve-mergeprog
++++ b/src/t/t.resolve-mergeprog
+@@ -97,4 +97,7 @@ resolve: 1 unresolved conflicts, starting manual resolve process for:
+ EOF
+ printf "(content conflict) afile>> " >> WANT
+ cmpfiles WANT GOT
++test -d RESYNC || fail expected pending resolve
++bk abort -qf || fail abort failed
++test ! -d RESYNC || fail abort left RESYNC
+ echo OK

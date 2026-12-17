@@ -2,7 +2,9 @@ name: Baseline master regressions
 on:
   push:
     branches: [build/deps]
-    paths: ['.github/workflows/regression-baseline.yml']
+    paths:
+      - '.github/workflows/regression-baseline.yml'
+      - '.github/patches/historical-baseline-resync-cleanup.patch'
   workflow_dispatch:
 permissions:
   contents: read
@@ -22,7 +24,24 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           ref: f7d7f15623ee913366df9342fd5aeea5c529ae0a
+          path: baseline
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          path: harness
+          sparse-checkout: .github/patches/historical-baseline-resync-cleanup.patch
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Apply test-only RESYNC teardown to the pinned baseline
+        working-directory: baseline
+        run: |
+          # Keep the historical product code unmodified. Import only teardown
+          # from 84f9e79 and f4a797e; the assertions and strict leak checks stay.
+          patch="$GITHUB_WORKSPACE/harness/.github/patches/historical-baseline-resync-cleanup.patch"
+          git apply --check --include='src/t/t.*' "$patch"
+          git apply --include='src/t/t.*' "$patch"
       - name: Run full CLI suite
+        working-directory: baseline
         run: |
           useradd -m -s /bin/sh bkci
           chown -R bkci:bkci .
@@ -61,6 +80,6 @@ jobs:
         with:
           name: master-regression-logs
           path: |
-            src/t/output/
-            src/t/test_output.log
+            baseline/src/t/output/
+            baseline/src/t/test_output.log
           if-no-files-found: warn
