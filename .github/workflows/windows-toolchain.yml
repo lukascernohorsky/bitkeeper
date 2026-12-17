@@ -433,7 +433,16 @@ jobs:
         run: |
           & scripts/test-windows-gui.ps1 `
             -Stage (Join-Path $env:RUNNER_TEMP 'bk-native-gui') `
+            -Tracer (Join-Path $env:RUNNER_TEMP 'bk-cli-artifact\runtime-trace-tools\trace.exe') `
             -Work (Join-Path $env:RUNNER_TEMP 'bk-native-gui-test')
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-amd64-gui-runtime
+          path: |
+            ${{ runner.temp }}/bk-native-gui-test/gui-runtime-modules.tsv
+            ${{ runner.temp }}/bk-native-gui-test/gui-uniq-server.tsv
+          if-no-files-found: warn
       - uses: actions/upload-artifact@v4
         with:
           name: windows-amd64-gui-preview
@@ -719,8 +728,17 @@ jobs:
         run: |
           & scripts/test-windows-gui.ps1 `
             -Stage (Join-Path $env:RUNNER_TEMP 'bk-native-gui') `
+            -Tracer (Join-Path $env:RUNNER_TEMP 'bk-cli-artifact\runtime-trace-tools\trace.exe') `
             -Work (Join-Path $env:RUNNER_TEMP 'bk-native-gui-test') `
             -Architecture '${{ matrix.arch }}'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-${{ matrix.arch }}-gui-runtime
+          path: |
+            ${{ runner.temp }}/bk-native-gui-test/gui-runtime-modules.tsv
+            ${{ runner.temp }}/bk-native-gui-test/gui-uniq-server.tsv
+          if-no-files-found: warn
       - uses: actions/upload-artifact@v4
         with:
           name: windows-${{ matrix.arch }}-gui-preview

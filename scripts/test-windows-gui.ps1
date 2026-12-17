@@ -3,6 +3,7 @@
 param(
     [Parameter(Mandatory=$true)][string]$Stage,
     [Parameter(Mandatory=$true)][string]$Work,
+    [Parameter(Mandatory=$true)][string]$Tracer,
     [ValidateSet('x86_64','i686','aarch64')][string]$Architecture = 'x86_64'
 )
 $ErrorActionPreference = 'Stop'
@@ -34,6 +35,11 @@ $env:TMP = $tmp
 $env:BK_NONET = 'YES'
 $env:BK_HOST = 'bkci.example.test'
 $bk = Join-Path $relocated 'bk.exe'
+$Tracer = [IO.Path]::GetFullPath($Tracer)
+if (!(Test-Path -LiteralPath $Tracer -PathType Leaf)) { throw "Missing runtime collector: $Tracer" }
+$runtimeReport = Join-Path $Work 'gui-runtime-modules.tsv'
+$serverReport = Join-Path $Work 'gui-uniq-server.tsv'
+$auditRuntime = Join-Path $PSScriptRoot 'audit-windows-runtime.ps1'
 $wishPath = Join-Path $relocated 'runtime\bin\wish.exe'
 $tclPath = Join-Path $relocated 'runtime\bin\tclsh.exe'
 $tclVersion = (Get-Content -Raw -LiteralPath (Join-Path $relocated 'runtime\version.txt')).Trim()
@@ -48,14 +54,14 @@ puts $tcl_platform(pointerSize)
 wm withdraw .
 exit 0
 '@ | Set-Content -LiteralPath $tclProbe -Encoding ascii
-$tclOut = @(& $bk tclsh $tclProbe)
+$tclOut = @(& $Tracer $runtimeReport $bk tclsh $tclProbe)
 if ($LASTEXITCODE -ne 0 -or $tclOut.Count -ne 4 -or $tclOut[0] -cne $tclVersion -or $tclOut[2] -cne $tclVersion -or
     $tclOut[3] -cne $(if ($Architecture -eq 'i686') { '4' } else { '8' }) -or
     [IO.Path]::GetFullPath($tclOut[1]) -ine $tclPath) {
     throw 'bk tclsh did not use the relocated Tcl interpreter'
 }
 
-$helpOutput = @(& $bk help -p helptool)
+$helpOutput = @(& $Tracer $runtimeReport $bk help -p helptool)
 if ($LASTEXITCODE -ne 0 -or !($helpOutput -match '^[ \t]*bk helptool\b') -or
     ($helpOutput -match 'No help for')) {
     throw 'The preview does not have working command help'
@@ -65,10 +71,10 @@ function Test-GuiWindow {
     param([string[]]$Arguments,[string]$Title,[int]$ExitCode,[switch]$TitlePrefix,
           [string]$Directory = $Work)
     $info = [Diagnostics.ProcessStartInfo]::new()
-    $info.FileName = $bk
+    $info.FileName = $Tracer
     $info.WorkingDirectory = $Directory
     $info.UseShellExecute = $false
-    foreach ($arg in $Arguments) { $info.ArgumentList.Add($arg) }
+    foreach ($arg in @($runtimeReport,$bk) + $Arguments) { $info.ArgumentList.Add($arg) }
     $process = [Diagnostics.Process]::Start($info)
     $wish = $null
     try {
@@ -114,19 +120,19 @@ Write-Host "BK_WINDOWS_NATIVE_GUI_OK tcltk=$tclVersion"
 
 function Invoke-GuiRepoBk {
     param([string[]]$Arguments)
-    $out = & $bk @Arguments
+    $out = & $Tracer $runtimeReport $bk @Arguments
     if ($LASTEXITCODE -ne 0) { throw "bk $($Arguments -join ' ') failed with exit $LASTEXITCODE" }
     return $out
 }
 function Invoke-GuiRepoDriver {
     param([string]$Tool,[string]$Marker)
     $info = [Diagnostics.ProcessStartInfo]::new()
-    $info.FileName = $bk
+    $info.FileName = $Tracer
     $info.WorkingDirectory = $repo
     $info.UseShellExecute = $false
     $info.RedirectStandardOutput = $true
     $info.RedirectStandardError = $true
-    foreach ($arg in @('tclsh',(Join-Path $PSScriptRoot 'test-gui-repository.tcl'),$Tool,$file,$before,$after)) {
+    foreach ($arg in @($runtimeReport,$bk,'tclsh',(Join-Path $PSScriptRoot 'test-gui-repository.tcl'),$Tool,$file,$before,$after)) {
         $info.ArgumentList.Add($arg)
     }
     $process = [Diagnostics.Process]::Start($info)
@@ -155,8 +161,38 @@ $repo = Join-Path $Work 'repository'
 $file = 'tracked.txt'
 $before = 'native-original-line'
 $after = 'native-replacement-line'
+$ready = $false
+$completed = $false
+$server = $null
 Push-Location $Work
 try {
+    $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
+    try {
+        $listener.Start(1)
+        $port = $listener.LocalEndpoint.Port
+        $accept = $listener.AcceptTcpClientAsync()
+        $start = [Diagnostics.ProcessStartInfo]::new()
+        $start.FileName = $Tracer
+        $start.WorkingDirectory = $Work
+        $start.UseShellExecute = $false
+        $start.Environment['BK_RUNTIME_TRACE_TIMEOUT_MS'] = '440000'
+        foreach ($arg in @($serverReport,$bk,'uniq_server','--idle=120',"--startsock=$port")) {
+            $start.ArgumentList.Add($arg)
+        }
+        $server = [Diagnostics.Process]::Start($start)
+        if (!$accept.Wait(20000)) { throw 'Traced uniq_server readiness connection timed out' }
+        $client = $accept.Result
+        try {
+            $reader = [IO.StreamReader]::new($client.GetStream())
+            $handshake = $reader.ReadLineAsync()
+            if (!$handshake.Wait(5000) -or $handshake.Result -cnotlike 'OK-daemon started in *') {
+                throw 'Traced uniq_server did not acknowledge a fresh ready instance'
+            }
+            $ready = $true
+            Write-Host 'BK_WINDOWS_TRACED_UNIQ_READY'
+        } finally { $client.Dispose() }
+    } finally { $listener.Stop() }
+
     $null = Invoke-GuiRepoBk @('setup','-Fcheckout=get','repository')
     Push-Location $repo
     try {
@@ -190,7 +226,67 @@ try {
         Write-Host 'BK_WINDOWS_GUI_REPO_OK'
         Write-Host "BK_WINDOWS_GUI_ARCH_OK arch=$Architecture tcltk=$tclVersion os=$os"
     } finally { Pop-Location }
+    $completed = $true
 } finally {
-    try { $null = & $bk uniq_server --quit } finally { Pop-Location }
+    try {
+        if ($server -and $ready -and !$server.HasExited) {
+            $ack = @(Invoke-GuiRepoBk @('uniq_server','--quit'))
+            if ($ack -cnotcontains 'uniq_server stopped' -or !$server.WaitForExit(15000)) {
+                throw 'Traced uniq_server did not acknowledge and finish shutdown'
+            }
+            # info_server_main returns the last select() count after an
+            # acknowledged shutdown; one ready socket is normal.
+            if ($server.ExitCode -notin @(0,1)) { throw "uniq_server trace exited $($server.ExitCode)" }
+            Write-Host 'BK_WINDOWS_TRACED_UNIQ_STOPPED'
+        } elseif ($completed) {
+            throw 'Traced uniq_server exited before the shutdown request'
+        }
+    } catch {
+        if ($completed) { throw }
+        Write-Warning "Cleanup after failed regression: $_"
+    } finally {
+        if ($server) {
+            if (!$server.HasExited) {
+                # Kill only the collector we started. Windows terminates its
+                # debuggees on debugger exit if a graceful stop failed.
+                $server.Kill()
+                $null = $server.WaitForExit(5000)
+            }
+            $server.Dispose()
+        }
+        Remove-Item Env:_BK_UNIQ_DIR
+        Pop-Location
+    }
 }
+& $auditRuntime -Report $serverReport -Executable $bk
+& $auditRuntime -Report $runtimeReport -Executable $bk -GuiStage $relocated
+# Require both shells and the main Tcl/Tk DLLs to have actually loaded, not
+# just been present in the preview. Check exact resolved paths.
+$tracePaths = @(Get-Content -LiteralPath $runtimeReport -Encoding utf8 | ForEach-Object {
+    $path = ($_ -split "\t",3)[2]
+    if ($path.StartsWith('\\?\',[StringComparison]::Ordinal)) { $path = $path.Substring(4) }
+    $path
+})
+foreach ($path in @($tclPath,$wishPath)) {
+    if ($tracePaths -inotcontains $path) { throw "GUI trace did not observe staged shell $path" }
+}
+$runtimeBin = Split-Path -Parent $tclPath
+foreach ($dll in Get-ChildItem -LiteralPath $runtimeBin -File -Filter '*.dll') {
+    if ($dll.Name -match '^(tcl[0-9]|tk[0-9])' -and $tracePaths -inotcontains $dll.FullName) {
+        throw "GUI trace did not observe Tcl/Tk core $($dll.Name)"
+    }
+}
+# Negative fixture: exact same name outside the staged tree must fail.
+$badReport = Join-Path $Work 'gui-runtime-negative.tsv'
+Copy-Item -LiteralPath $runtimeReport -Destination $badReport
+Add-Content -LiteralPath $badReport -Encoding utf8 -Value ("1" + [char]9 + "dll" + [char]9 + (Join-Path $Work 'zlib1.dll'))
+$rejected = $false
+try {
+    & $auditRuntime -Report $badReport -Executable $bk -GuiStage $relocated
+} catch {
+    if ($_.Exception.Message -notmatch 'Runtime module policy rejected: unexpected dll image: .*zlib1\.dll') { throw }
+    $rejected = $true
+}
+if (!$rejected) { throw 'GUI audit accepted zlib outside its private runtime' }
+Write-Host "BK_WINDOWS_GUI_RUNTIME_OK arch=$Architecture"
 exit 0
