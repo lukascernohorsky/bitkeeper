@@ -302,6 +302,7 @@ runTriggers(int remote, char *event, char *what, char *when, char **triggers)
 	int	i, quiet, proto, len;
 	int	rc = 0;
 	char	*bkd_data, *trigger, *h, *p;
+	char	*header, *fileinfo, *exitinfo;
 	FILE	*f, *out;
 	FILE	*gui = 0, *logfile = 0;
 	char	output[MAXPATH], buf[MAXLINE];
@@ -361,18 +362,34 @@ runTriggers(int remote, char *event, char *what, char *when, char **triggers)
 		if (quiet && (rc == 0)) continue;
 
 		if (out == stdout) progress_injectnl();
-		fprintf(out, "%s>> Trigger \"%s\"", bkd_data, trigger);
+		fileinfo = 0;
+		exitinfo = 0;
 		if (strneq("pre-delta", trigger, 9) && getenv("BK_FILE")) {
-			fprintf(out, " on \"%s\"", getenv("BK_FILE"));
+			fileinfo = aprintf(" on \"%s\"", getenv("BK_FILE"));
 		}
-		if (rc) {
-			fprintf(out, " (exit status was %d)", rc);
-			if (gui) {
-				fprintf(gui,
-				    "\t%s failed - exited %d\n", trigger, rc);
-		    	}
+		if (rc) exitinfo = aprintf(" (exit status was %d)", rc);
+		header = aprintf("%s>> Trigger \"%s\"%s%s\n",
+		    bkd_data, trigger, fileinfo ? fileinfo : "",
+		    exitinfo ? exitinfo : "");
+		/*
+		 * Local bkd post-trigger output shares stderr with takepatch.
+		 * Emit the whole header, including the newline, as one write
+		 * when possible, just as progress_frame() does. Otherwise a
+		 * carriage-return progress update can overwrite the header.
+		 * Keep protocol and GUI streams on their original stdio path.
+		 */
+		if (out == stderr) {
+			fflush(out);
+			(void)writen(fileno(out), header, strlen(header));
+		} else {
+			fputs(header, out);
 		}
-		fprintf(out, "\n");
+		free(header);
+		if (fileinfo) free(fileinfo);
+		if (exitinfo) free(exitinfo);
+		if (rc && gui) {
+			fprintf(gui, "\t%s failed - exited %d\n", trigger, rc);
+		}
 		/*
 		 * Caution: tricky stuff: if newline is output fputs style
 		 * instead of in buf, regressions can fail because of

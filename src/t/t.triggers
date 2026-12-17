@@ -1614,6 +1614,12 @@ project/BitKeeper/triggers/post-outgoing: @trigger fired
 copy/BitKeeper/triggers/post-incoming: @trigger fired
 pull                                 1 changeset,   no merges in   2 files
 EOF
+# Preserve the original control bytes in the CI log on a mismatch.
+# The strict comparison below still requires every trigger header.
+if ! cmp -s GOT WANT; then
+    echo "Raw pull output (hex and characters):"
+    od -An -tx1c pull.out
+fi
 cmpfiles GOT WANT
 echo OK
 
