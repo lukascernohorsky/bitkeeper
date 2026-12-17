@@ -59,7 +59,8 @@ private	int	pull_ensemble(remote *r, char **rmt_aliases,
 private int	pull_finish(remote *r, int status, char **envVar);
 private void	resolve_comments(remote *r);
 private	int	resolve(void);
-private	int	takepatch(remote *r);
+private	int	takepatch(remote *r, int postframe);
+private	int	read_local_post(remote *r);
 
 #define	PULL_NO_MORE	71	/* local prob; don't look elsewhere */
 
@@ -588,7 +589,7 @@ send_keys_msg(remote *r, char probe_list[], char **envVar)
 	if (r->type == ADDR_HTTP) add_cd_command(f, r);
 	fprintf(f, "pull_part2");
 	/* Only the directly spawned bkd shares our stderr. */
-	if (r->type == ADDR_FILE && !r->host) fprintf(f, " -A");
+	if (r->type == ADDR_FILE && !r->host) fprintf(f, " -A -B");
 	fprintf(f, " -z%d", r->gzip);
 	if (opts.quiet) fprintf(f, " -q");
 	if (opts.rev) fprintf(f, " '-r%s'", opts.rev);
@@ -639,7 +640,7 @@ private int
 pull_part2(char **av, remote *r, char probe_list[], char **envVar,
     char ***conflicts)
 {
-	int	rc = 0, i;
+	int	rc = 0, i, postframe = 0;
 	FILE	*info;
 	char	**rmt_aliases = 0;
 	hash	*rmt_urllist = 0;
@@ -711,8 +712,10 @@ pull_part2(char **av, remote *r, char probe_list[], char **envVar,
 		getline2(r, buf, sizeof (buf));
 	}
 
-	/* Local bkd must not print post-trigger output before this point. */
-	if (r->type == ADDR_FILE && !r->host && streq(buf, "@PULL ACK@")) {
+	/* Acknowledge the pre-trigger block; negotiate framed post output. */
+	if ((r->type == ADDR_FILE) && !r->host &&
+	    (streq(buf, "@PULL ACK@") || streq(buf, "@PULL ACK POST@"))) {
+		postframe = streq(buf, "@PULL ACK POST@");
 		if (writen(r->wfd, "@OK@\n", 5) != 5) goto err;
 		if (getline2(r, buf, sizeof(buf)) <= 0) goto err;
 	}
@@ -737,7 +740,7 @@ pull_part2(char **av, remote *r, char probe_list[], char **envVar,
 	}
 	if (streq(buf, "@PATCH@")) {
 
-		if (i = takepatch(r)) {
+		if (i = takepatch(r, postframe)) {
 			fprintf(stderr,
 			    "Pull failed: takepatch exited %d.\n", i);
 			putenv("BK_STATUS=TAKEPATCH FAILED");
@@ -1298,7 +1301,9 @@ pull(char **av, remote *r, char **envVar)
 	 * trigger failure. In both cases the remote side (if nested)
 	 * has already unlocked, so no need for push_finish().
 	 */
-	if ((opts.product && (rc != 2)) || opts.unlockRemote) {
+	/* A corrupt local post stream closes the connection in takepatch(). */
+	if (((opts.product && (rc != 2)) || opts.unlockRemote) &&
+	    ((r->type == ADDR_HTTP) || (r->wfd != -1))) {
 		rc = pull_finish(r, rc, envVar);
 	}
 
@@ -1310,8 +1315,10 @@ pull(char **av, remote *r, char **envVar)
 	 * This is important when trigger/error condition
 	 * short circuit the code path
 	 */
-	wait_eof(r, opts.debug);
-	disconnect(r);
+	if ((r->rfd != -1) || (r->wfd != -1)) {
+		wait_eof(r, opts.debug);
+		disconnect(r);
+	}
 
 	/* pull component - poly detection and fixups */
 	if (!rc && opts.mergefile) {
@@ -1435,10 +1442,35 @@ again:	if ((r->type == ADDR_HTTP) && bkd_connect(r, 0)) return (1);
 	return (status);
 }
 
-private	int
-takepatch(remote *r)
+/*
+ * Read the local daemon's post-trigger stderr after takepatch has exited.
+ * The lengths are bounded; preserve the exact bytes (including long lines)
+ * rather than using the line-oriented trigger protocol.
+ */
+private int
+read_local_post(remote *r)
 {
-	int	n, status, pfd;
+	char	buf[8192];
+	u16	len;
+
+	if ((getline2(r, buf, sizeof(buf)) <= 0) ||
+	    !streq(buf, "@PULL POST@")) return (1);
+	for (;;) {
+		if (readn(r->rfd, &len, sizeof(len)) != sizeof(len)) return (1);
+		len = ntohs(len);
+		unless (len) return (fflush(stderr) != 0);
+		if ((len > sizeof(buf)) ||
+		    (readn(r->rfd, buf, len) != len)) return (1);
+		/* Do not overwrite the last progress frame with normal text. */
+		progress_injectnl();
+		if (fwrite(buf, 1, len, stderr) != len) return (1);
+	}
+}
+
+private	int
+takepatch(remote *r, int postframe)
+{
+	int	n, status, pfd, unziprc;
 	pid_t	pid;
 	FILE	*f;
 	char	*cmds[10];
@@ -1456,16 +1488,33 @@ takepatch(remote *r)
 	}
 	unless (opts.automerge) cmds[++n] = "--no-automerge";
 	cmds[++n] = 0;
-	pid = spawnvpio(&pfd, 0, 0, cmds);
-	f = fdopen(pfd, "wb");
-	gunzipAll2fh(r->rfd, f, &(opts.in), &(opts.out));
-	fclose(f);
-
-	n = waitpid(pid, &status, 0);
+	if ((pid = spawnvpio(&pfd, 0, 0, cmds)) < 0) {
+		perror("takepatch");
+		if (postframe) disconnect(r);
+		return (1);
+	}
+	if (f = fdopen(pfd, "wb")) {
+		unziprc = gunzipAll2fh(r->rfd, f, &(opts.in), &(opts.out));
+		if (fclose(f)) unziprc = 1;
+	} else {
+		close(pfd);
+		unziprc = 1;
+	}
+	do {
+		n = waitpid(pid, &status, 0);
+	} while ((n < 0) && (errno == EINTR));
 	if (n != pid) {
 		perror("WAITPID");
 		fprintf(stderr, "Waiting for %d\n", pid);
 	}
+	if (postframe && (unziprc || (n != pid) || read_local_post(r))) {
+		fprintf(stderr, "Pull failed: invalid local patch/post-trigger stream.\n");
+		/* Do not issue another bkd command on an unframed stream. */
+		disconnect(r);
+		return (1);
+	}
+	if (n != pid) return (100);
+	if (unziprc) return (1);
 
 	if (opts.verbose) {
 		if (r->gzip) {

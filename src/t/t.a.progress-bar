@@ -610,7 +610,7 @@ bk pull ../standalone >OUT 2>&1 || fail -f OUT
 bk grep -q pre-incoming OUT || fail -f OUT
 bk grep -q pre-outgoing OUT || fail -f OUT
 bk grep -q pre-resolve OUT || fail -f OUT
-chkoutput OUT || fail $msg
+chkoutput OUT || fail -f OUT "$msg"
 chkpasses OUT takepatch pull check || fail -f OUT $msg
 chknumbars OUT 2 || fail $msg
 chkblanks OUT 0 || fail $msg

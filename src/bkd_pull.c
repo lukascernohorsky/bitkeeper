@@ -20,6 +20,7 @@
 #include "config.h"
 
 private	int	checkAlias(sccs *cset, char *rev, char ***comps);
+private	int	local_post_trigger(char *cmd);
 
 int
 cmd_pull_part1(int ac, char **av)
@@ -100,6 +101,7 @@ cmd_pull_part2(int ac, char **av)
 	int	c, n, rc = 0, fd, fd0, rfd, status, local, rem;
 	int	gzip = 0, verbose = 1, triggers_failed = 0;
 	int	rtags, update_only = 0, delay = -1, ack = 0;
+	int	postframe = 0, patch_sent = 0;
 	char	*port = 0;
 	char	*keys;
 	char	*makepatch[10] = { "bk", "makepatch", 0 };
@@ -114,13 +116,14 @@ cmd_pull_part2(int ac, char **av)
 	pid_t	pid;
 	char	buf[MAXKEY];
 
-	while ((c = getopt(ac, av, "AdlnNqr|uw|z|", 0)) != -1) {
+	while ((c = getopt(ac, av, "ABdlnNqr|uw|z|", 0)) != -1) {
 		switch (c) {
 		    case 'z':
 			gzip = optarg ? atoi(optarg) : Z_BEST_SPEED;
 			if (gzip < 0 || gzip > 9) gzip = Z_BEST_SPEED;
 			break;
 		    case 'A': ack = 1; break;
+		    case 'B': postframe = 1; break;
 		    case 'd': break;  // debug, unused
 		    case 'q': verbose = 0; break;
 		    case 'r': rev = optarg; break;
@@ -130,6 +133,8 @@ cmd_pull_part2(int ac, char **av)
 		    default:  /* ignore and pray */ break;
 		}
 	}
+	/* -B extends the private, directly spawned bkd (-A) protocol. */
+	postframe = ack && postframe;
 	trigger_setQuiet(!verbose);
 	unless (isdir("BitKeeper/etc")) {
 		out("ERROR-Not at package root\n");
@@ -233,7 +238,8 @@ cmd_pull_part2(int ac, char **av)
 
 	/* The local client has to display pre-trigger output before we proceed. */
 	if (ack) {
-		if (fputs("@PULL ACK@\n", stdout) < 0 || fflush(stdout) ||
+		if (fputs(postframe ? "@PULL ACK POST@\n" : "@PULL ACK@\n",
+		    stdout) < 0 || fflush(stdout) ||
 		    !fgets(buf, sizeof(buf), stdin) || !streq(buf, "@OK@\n")) {
 			triggers_failed = rc = 1;
 			goto done;
@@ -277,6 +283,7 @@ cmd_pull_part2(int ac, char **av)
 
 	}
 	fputs("@PATCH@\n", stdout);
+	patch_sent = 1;
 
 	n = 2;
 	if (bk_hasFeature(FEAT_BKMERGE)) {
@@ -350,9 +357,82 @@ done:	fflush(stdout);
 	/*
 	 * Fire up the post-trigger but only if we didn't fail pre-triggers.
 	 */
-	unless (triggers_failed) trigger(av[0], "post");
+	unless (triggers_failed) {
+		if (postframe && patch_sent) {
+			if (local_post_trigger(av[0])) rc = 1;
+		} else {
+			trigger(av[0], "post");
+		}
+	}
 	if (delay > 0) sleep(delay);
 	free(keys);
+	return (rc);
+}
+
+/*
+ * A directly spawned bkd and takepatch otherwise write to the same stderr
+ * concurrently.  Keep the post trigger's execution at the original point,
+ * but spool its diagnostics and send them after the framed patch on stdout.
+ * The client drains this stream only after takepatch exits and owns terminal
+ * progress state.  A zero-length chunk ends the stream (0xffff is an error).
+ * No output is a valid empty stream; do not manufacture a blank line.
+ */
+private int
+local_post_trigger(char *cmd)
+{
+	char	*tmp = bktmp(0);
+	char	buf[8192];
+	int	fd = -1, saved = -1, ran = 0, framed = 0;
+	int	n, rc = 1;
+	u16	len;
+
+	unless (tmp) goto out;
+	if ((fd = open(tmp, O_RDWR, 0)) < 0) goto out;
+	setmode(fd, _O_BINARY);
+	if (fflush(stderr) || ((saved = dup(2)) < 0) ||
+	    (dup2(fd, 2) < 0)) goto out;
+
+	/* The client's progress state is not the daemon's state. */
+	progress_nldone();
+	trigger(cmd, "post");
+	ran = 1;
+	n = fflush(stderr);
+	if (dup2(saved, 2) < 0) goto out;
+	close(saved);
+	saved = -1;
+	if (n || (lseek(fd, 0, SEEK_SET) < 0)) goto out;
+
+	framed = 1;
+	if (fputs("@PULL POST@\n", stdout) < 0) goto out;
+	for (;;) {
+		do {
+			n = read(fd, buf, sizeof(buf));
+		} while ((n < 0) && (errno == EINTR));
+		if (n <= 0) break;
+		len = htons((u16)n);
+		if ((fwrite(&len, sizeof(len), 1, stdout) != 1) ||
+		    (fwrite(buf, 1, n, stdout) != (size_t)n)) goto out;
+	}
+	len = htons(n < 0 ? 0xffff : 0);
+	if ((fwrite(&len, sizeof(len), 1, stdout) != 1) ||
+	    fflush(stdout)) goto out;
+	rc = (n < 0);
+out:
+	if (saved >= 0) {
+		(void)dup2(saved, 2);
+		close(saved);
+	}
+	if (fd >= 0) close(fd);
+	if (tmp) {
+		unlink(tmp);
+		free(tmp);
+	}
+	/* Do not silently skip a post hook if its output cannot be captured. */
+	unless (ran) trigger(cmd, "post");
+	if (rc && !framed) {
+		fputs("@PULL POST ERROR@\n", stdout);
+		fflush(stdout);
+	}
 	return (rc);
 }
 

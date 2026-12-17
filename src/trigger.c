@@ -379,6 +379,8 @@ runTriggers(int remote, char *event, char *what, char *when, char **triggers)
 		 * Keep protocol and GUI streams on their original stdio path.
 		 */
 		if (out == stderr) {
+			/* writen() bypasses the stderr progress write hook. */
+			progress_injectnl();
 			fflush(out);
 			(void)writen(fileno(out), header, strlen(header));
 		} else {

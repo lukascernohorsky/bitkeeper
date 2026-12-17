@@ -1585,19 +1585,18 @@ fi
 
 echo $N Pull w/trivial triggers .....................................$NL
 cd "$HERE/copy"
-bk pull >pull.out 2>&1 || fail -f pull.out
-cat pull.out | perl -ne '
+_BK_PROGRESS_ALWAYS=1 bk pull >pull.out 2>&1 || fail -f pull.out
+perl -ne '
     BEGIN{binmode(STDIN);binmode(STDOUT)}
-    # Progress updates may share a line with a remote trigger header.
-    # Preserve the header and all trigger output; discard only a transient
-    # takepatch percentage, not the final summary or trigger assertions.
-    next if /^\r? *\[takepatch\] +[0-9]+% *\r?\n?$/;
-    if (s/\r? *\[takepatch\] +[0-9]+% *(?:\| *)?\r?(?=>> Trigger)//g) {
-        # The progress bar pads the shared terminal line to its width.
-        s/ +(?=\r?\n?$)//;
-    }
-    s/.*\r//; s/\.regression /reg/;s/[^ ]*\/sandbox\///; print;
-    ' > GOT
+    # Reject text inserted inside progress updates. Remove only complete
+    # frames, never arbitrary text before a CR or an actual trigger line.
+    die "output interleaved with progress bar\n" if /\|\r[^\r\n]/;
+    my $frames = s/\r *\[(?:takepatch|pull|check)\] +[0-9]+% \|[= ]*\|\r//g;
+    s/\r\n$/\n/;
+    next if $frames && $_ eq "\n";
+    s/^\r(?=pull +[0-9]+ changesets?, +[0-9]+ merges? +in +[0-9]+ files?\n$)//;
+    s/\.regression /reg/;s/[^ ]*\/sandbox\///; print;
+    ' pull.out > GOT || fail -f pull.out
 cat <<EOF > WANT
 Pull project
   -> copy
@@ -1609,7 +1608,6 @@ project/BitKeeper/triggers/pre-outgoing: @trigger fired
 ---------------------------------------------------------------------------
 >> Trigger "post-outgoing"
 project/BitKeeper/triggers/post-outgoing: @trigger fired
-
 >> Trigger "post-incoming"
 copy/BitKeeper/triggers/post-incoming: @trigger fired
 pull                                 1 changeset,   no merges in   2 files
@@ -2273,8 +2271,10 @@ while test "$i" -le 100; do
     cd "$HERE/sync_child" || fail "iteration $i: cannot enter child"
     # The default checkout mode is none. Request working files explicitly,
     # as in the earlier pull trigger test, before checking their contents.
-    BK_CONFIG=checkout:get bk pull > "$HERE/sync.out" 2>&1 ||
+    _BK_PROGRESS_ALWAYS=1 BK_CONFIG=checkout:get bk pull > "$HERE/sync.out" 2>&1 ||
         fail -f "$HERE/sync.out" "iteration $i: bk pull failed"
+    perl -ne 'exit 1 if /\|\r[^\r\n]/' "$HERE/sync.out" ||
+        fail -f "$HERE/sync.out" "iteration $i: interleaved progress output"
     # Preserve order and duplicates; do not sort the trigger output.
     sed -n 's/.*\(BK_SYNC_PRE\|BK_SYNC_POST\).*/\1/p' "$HERE/sync.out" > "$HERE/sync.got"
     cmp "$HERE/sync.want" "$HERE/sync.got" || {
@@ -2287,3 +2287,38 @@ while test "$i" -le 100; do
     i=$((i + 1))
 done
 echo OK
+
+# A post-trigger output larger than a pipe buffer must not deadlock the
+# patch receiver, lose bytes, duplicate lines, or corrupt the progress bar.
+echo $N Local pull large post-trigger output ........................$NL
+cd "$HERE/sync_parent" || fail
+cat > BitKeeper/triggers/post-outgoing <<'TRIGGER'
+#!/bin/sh
+awk 'BEGIN { for (i = 0; i < 4096; i++) printf "BK_SYNC_DATA %06d 01234567890123456789012345678901234567890123456789\n", i; print "BK_SYNC_END" }'
+TRIGGER
+chmod +x BitKeeper/triggers/post-outgoing || fail
+echo large > sync-large
+bk new $Q sync-large || fail
+bk commit $Q -ysync-large || fail
+cd "$HERE/sync_child" || fail
+_BK_PROGRESS_ALWAYS=1 BK_CONFIG=checkout:get bk pull > "$HERE/sync.out" 2>&1 ||
+    fail -f "$HERE/sync.out"
+perl -ne 'exit 1 if /\|\r[^\r\n]/' "$HERE/sync.out" ||
+    fail -f "$HERE/sync.out"
+awk '/^BK_SYNC_DATA / || /^BK_SYNC_END$/ {print}' "$HERE/sync.out" > "$HERE/sync.got"
+awk 'BEGIN { for (i = 0; i < 4096; i++) printf "BK_SYNC_DATA %06d 01234567890123456789012345678901234567890123456789\n", i; print "BK_SYNC_END" }' > "$HERE/sync.want"
+cmp "$HERE/sync.want" "$HERE/sync.got" || fail -f "$HERE/sync.out"
+test "$(grep -c '^>> Trigger "post-outgoing"$' "$HERE/sync.out")" -eq 1 ||
+    fail -f "$HERE/sync.out"
+echo OK
+
+echo $N Local pull quiet and empty post streams ....................$NL
+bk unpull -fsq || fail
+BK_CONFIG=checkout:get bk pull -q > "$HERE/sync.out" 2>&1 ||
+    fail -f "$HERE/sync.out"
+test ! -s "$HERE/sync.out" || fail -f "$HERE/sync.out"
+# No @PATCH@ means no post-output frame is expected.
+bk pull -q > "$HERE/sync.out" 2>&1 || fail -f "$HERE/sync.out"
+test ! -s "$HERE/sync.out" || fail -f "$HERE/sync.out"
+echo OK
+
