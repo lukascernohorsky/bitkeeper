@@ -12,6 +12,9 @@ tkseries=${tkver%.*}
 mkdir -p "$dest/bin" "$dest/lib" "$dest/licenses"
 cp "$runtime/bin/bk-tclsh" "$runtime/bin/tclsh$tclseries" "$dest/bin/"
 cp -R -P "$runtime/lib/tcl$tclseries" "$dest/lib/"
+# Tcl installs its standard .tm modules separately from init.tcl.
+# Retain the versioned directory so the relocated interpreter can find them.
+cp -R -P "$runtime/lib/tcl${tclseries%%.*}" "$dest/lib/"
 cp -R -P "$runtime/licenses/tcl" "$dest/licenses/"
 if [ "$gui" = yes ]; then
     cp "$runtime/bin/bk-wish" "$runtime/bin/wish$tkseries" "$dest/bin/"

@@ -10,7 +10,7 @@ mode=$2
 "$bk" tclsh <<'EOF'
 if {[package vcompare [info patchlevel] 8.6] < 0 || ![llength [info commands auto_load]]} {exit 1}
 if {![info exists ::env(BK_DATA)] || ![file isfile [file join $::env(BK_DATA) bkhelp.txt]]} {exit 1}
-puts "Tcl [info patchlevel]"
+puts "Tcl [info patchlevel], msgcat [package require msgcat]"
 exit 0
 EOF
 if [ "$mode" = gui ]; then

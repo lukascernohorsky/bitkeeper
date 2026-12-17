@@ -108,7 +108,8 @@ jobs:
               mkdir -p /usr/local/etc/pkg/repos
               printf '%s\n' 'FreeBSD-ports: { url: "pkg+https://pkg.FreeBSD.org/${ABI}/latest" }' > /usr/local/etc/pkg/repos/FreeBSD-ports.conf
               pkg update -f
-              pkg install -y tcl86 tk86 xorg-vfbserver xauth
+              # Tk widget tests need an actual font, not just the X server.
+              pkg install -y tcl86 tk86 xorg-vfbserver xauth dejavu
             else
               pkg install -y tcl86
             fi
