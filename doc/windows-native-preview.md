@@ -19,34 +19,21 @@ Do not download individual DLLs from third-party sites.
 From the extracted folder in PowerShell, run `.\bk.exe version` to check the
 CLI and `.\bk.exe helptool` to check Tcl/Tk. Do not copy just `bk.exe` elsewhere.
 
-## ARM64 release validation
+## Release validation and first installation
 
-The hosted ARM64 consumer job downloads the finished GUI archive and uses only
-its binaries and the Windows system PATH. It separately downloads a CI tracer
-and checks CLI commands, display, real repository diff, and real GUI commit.
-It cannot prove first installation if the Windows runner already has the
-Visual C++ runtime.
+Separate hosted consumer jobs download the finished AMD64, i686 and ARM64 GUI archives and the matching CI tracer. They use the Windows system PATH, inspect the target runtime directory (System32 for native packages, SysWOW64 for i686 on x64), execute the actual staged Tcl shell in a bounded loader probe, and run the complete GUI/repository regression without invoking a compiler. An existing VC runtime is not evidence of a first install; the log explicitly reports first_install=False.
 
-For the first-install gate, use a fresh, disposable Windows 11 ARM64 desktop
-snapshot with native PowerShell 7, no Visual Studio or MSYS2, and no
-`vcruntime140.dll` in the native System32 directory. Use the GUI archive, the
-`runtime-trace-tools\trace.exe` from the matching ARM64 CLI artifact, and a
-checkout of their producing commit. Download the ARM64 prerequisite from
-Microsoft and provide its local path explicitly. Use an elevated interactive
-PowerShell to run the test:
+For the first-install gate use a disposable clean Windows 10/11 x64 or Windows 11 ARM64 desktop snapshot, native PowerShell 7, no Visual Studio or MSYS2, and no target vcruntime140.dll. For i686 on x64 use native x64 PowerShell and the x86 redistributable. Provide the exact producing commit, matching GUI/CLI artifacts and an explicitly downloaded, Microsoft-signed offline installer. Example ARM64 (use x86_64/x64 or i686/x86 for other packages):
 
 ```powershell
-.\scripts\test-windows-arm64-consumer.ps1 `
-  -Stage C:\test\gui -Tracer C:\test\cli\runtime-trace-tools\trace.exe `
-  -Work C:\test\work -RequireMissingRuntime -Redistributable C:\test\vc_redist.arm64.exe
+.\scripts\test-windows-consumer.ps1 `
+  -Architecture aarch64 -Stage C:\test\gui `
+  -Tracer C:\test\cli\runtime-trace-tools\trace.exe `
+  -Work C:\test\work -RequireMissingRuntime `
+  -Redistributable C:\test\vc_redist.arm64.exe
 ```
 
-This gate checks that Tcl fails with a missing DLL before installation, verifies
-the installer signature, installs the prerequisite, and then runs the full
-CLI and GUI smoke tests. An existing runtime cannot count as a first install.
-If the installer requests a restart, restore the clean snapshot before
-re-running the complete gate. Keep the report separate from the preview ZIP.
-
+This explicit test requires a missing target DLL and actual loader failure before installing, validates the Microsoft signature, checks the installed target runtime and actual Tcl startup afterward, then performs full regressions. Use elevated interactive PowerShell on the disposable desktop. It never removes an installed shared runtime and no installation occurs in hosted jobs. A restart request fails the uninterrupted first-install gate; preserve evidence and restore a clean snapshot before repeating. The old ARM64 script remains a wrapper. Native 32-bit Windows and x64 emulation on ARM64 are not covered by this test matrix. The package does not embed the Redistributable. The standalone prerequisite helper is a building block for the future installer, not an installer itself.
 
 ## W08: retire the bundled Windows MSYS runtime
 
