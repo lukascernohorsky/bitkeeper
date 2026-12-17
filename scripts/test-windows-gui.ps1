@@ -69,6 +69,8 @@ $auditRuntime = Join-Path $PSScriptRoot 'audit-windows-runtime.ps1'
 $wishPath = Join-Path $relocated 'runtime\bin\wish.exe'
 $tclPath = Join-Path $relocated 'runtime\bin\tclsh.exe'
 $tclVersion = (Get-Content -Raw -LiteralPath (Join-Path $relocated 'runtime\version.txt')).Trim()
+. (Join-Path $PSScriptRoot 'windows-tcl-deps.ps1')
+Assert-BkTclSourceDeps -Runtime (Join-Path $relocated 'runtime')
 . (Join-Path $PSScriptRoot 'windows-pe-machine.ps1')
 foreach ($image in @($bk,$wishPath,$tclPath)) { Assert-BkPEMachine -Path $image -Architecture $Architecture }
 $tclProbe = Join-Path $Work 'tcl-probe.tcl'
@@ -87,6 +89,11 @@ if ($LASTEXITCODE -ne 0 -or $tclOut.Count -ne 4 -or $tclOut[0] -cne $tclVersion 
     throw 'bk tclsh did not use the relocated Tcl interpreter'
 }
 
+$dependencyOut = @(& $Tracer $runtimeReport $bk tclsh (Join-Path $PSScriptRoot 'check-tcl-native-deps.tcl'))
+if ($LASTEXITCODE -ne 0 -or ($dependencyOut -join '') -cne 'BK_TCL_NATIVE_DEPS_OK') {
+    throw 'Relocated Tcl compression or bignum regression failed'
+}
+Write-Host $dependencyOut
 $helpOutput = @(& $Tracer $runtimeReport $bk help -p helptool)
 if ($LASTEXITCODE -ne 0 -or !($helpOutput -match '^[ \t]*bk helptool\b') -or
     ($helpOutput -match 'No help for')) {
@@ -298,7 +305,8 @@ foreach ($path in @($tclPath,$wishPath)) {
 }
 $runtimeBin = Split-Path -Parent $tclPath
 foreach ($dll in Get-ChildItem -LiteralPath $runtimeBin -File -Filter '*.dll') {
-    if ($dll.Name -match '^(tcl[0-9]|tk[0-9])' -and $tracePaths -inotcontains $dll.FullName) {
+    if (($dll.Name -match '^(tcl[0-9]|tk[0-9])' -or $dll.Name -in @('zlib1.dll','libtommath.dll')) -and
+        $tracePaths -inotcontains $dll.FullName) {
         throw "GUI trace did not observe Tcl/Tk core $($dll.Name)"
     }
 }

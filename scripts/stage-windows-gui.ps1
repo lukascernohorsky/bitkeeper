@@ -64,6 +64,9 @@ Copy-RequiredFile (Join-Path $prefix "bin\wish$series.exe") (Join-Path $bin 'wis
 foreach ($dll in @($tclDll,$tkDll,'zlib1.dll','libtommath.dll')) {
     Copy-RequiredFile (Join-Path $prefix "bin\$dll") (Join-Path $bin $dll)
 }
+Copy-RequiredFile (Join-Path $TclTkWork 'tcl-native-deps.sha256') (Join-Path $Output 'runtime\source-deps.sha256')
+. (Join-Path $PSScriptRoot 'windows-tcl-deps.ps1')
+Assert-BkTclSourceDeps -Runtime (Join-Path $Output 'runtime')
 # Preserve Tk's installed script package and the core Tcl/Tk zip libraries.
 Get-ChildItem -LiteralPath (Join-Path $prefix 'lib') | Where-Object {
     $_.Name -in @("tcl$dotSeries","tk$dotSeries") -or

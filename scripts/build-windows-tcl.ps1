@@ -68,10 +68,54 @@ if (-not (Test-Path -LiteralPath $vcvars -PathType Leaf)) { throw 'Missing vcvar
 $vcTarget = @{ x86_64 = 'amd64'; i686 = 'x86'; aarch64 = 'arm64' }[$Architecture]
 $machine = @{ x86_64 = 'AMD64'; i686 = 'IX86'; aarch64 = 'ARM64' }[$Architecture]
 $prefix = Join-Path $Work 'install'
+# The upstream shared Tcl build copies these precompiled DLL/import-library
+# pairs from its source archive. Replace the selected pair with actual local
+# builds, preserving upstream's shared CRT and export definitions.
+$archDir = @{ x86_64 = 'win64'; i686 = 'win32'; aarch64 = 'win64-arm' }[$Architecture]
+$tclRoot = Split-Path -Parent $source
+$zlibSource = Join-Path $tclRoot 'compat\zlib'
+$tommathSource = Join-Path $tclRoot 'libtommath'
+$zlibDest = Join-Path $zlibSource $archDir
+$tommathDest = Join-Path $tommathSource $archDir
+foreach ($file in @((Join-Path $zlibSource 'win32\Makefile.msc'),
+    (Join-Path $zlibSource 'win32\zlib.def'),
+    (Join-Path $tommathSource 'makefile.msvc'),
+    (Join-Path $tommathSource 'tommath.def'))) {
+    if (!(Test-Path -LiteralPath $file -PathType Leaf)) { throw "Missing upstream dependency build input: $file" }
+}
+$rebuilt = [ordered]@{
+    'zlib1.dll' = (Join-Path $zlibDest 'zlib1.dll')
+    'libtommath.dll' = (Join-Path $tommathDest 'libtommath.dll')
+}
+foreach ($file in @($rebuilt.Values) + @((Join-Path $zlibDest 'zdll.lib'),(Join-Path $tommathDest 'tommath.lib'))) {
+    if (!(Test-Path -LiteralPath $file -PathType Leaf)) { throw "Missing expected upstream prebuilt input: $file" }
+    Remove-Item -LiteralPath $file -Force
+    if (Test-Path -LiteralPath $file) { throw "Could not remove upstream prebuilt input: $file" }
+}
+# Fresh source archive must not offer an already compiled output at either
+# build root. NMAKE will produce the new outputs using the selected MSVC.
+foreach ($file in @((Join-Path $zlibSource 'zlib1.dll'),(Join-Path $zlibSource 'zdll.lib'),
+    (Join-Path $tommathSource 'tommath.lib'))) {
+    if (Test-Path -LiteralPath $file) { throw "Unexpected precompiled build-root input: $file" }
+}
 $batch = Join-Path $Work 'build-tcl.cmd'
 @"
 @echo off
 call "$vcvars" $vcTarget
+if errorlevel 1 exit /b 1
+cd /d "$zlibSource"
+if errorlevel 1 exit /b 1
+nmake /nologo /f win32/Makefile.msc zlib1.dll zdll.lib
+if errorlevel 1 exit /b 1
+copy /y zlib1.dll "$zlibDest\zlib1.dll"
+if errorlevel 1 exit /b 1
+copy /y zdll.lib "$zlibDest\zdll.lib"
+if errorlevel 1 exit /b 1
+cd /d "$tommathSource"
+if errorlevel 1 exit /b 1
+nmake /nologo /f makefile.msvc "CFLAGS=/Ox /MD" tommath.lib
+if errorlevel 1 exit /b 1
+link /nologo /dll /incremental:no /def:tommath.def "/out:$tommathDest\libtommath.dll" "/implib:$tommathDest\tommath.lib" /wholearchive:tommath.lib advapi32.lib
 if errorlevel 1 exit /b 1
 cd /d "$source"
 if errorlevel 1 exit /b 1
@@ -100,12 +144,32 @@ $series = ($version -split '\.')[0..1] -join ''
 $tcl = Join-Path $prefix "bin\tclsh$series.exe"
 if (-not (Test-Path -LiteralPath $tcl -PathType Leaf)) { throw "Missing installed Tcl shell: $tcl" }
 $env:PATH = "$(Split-Path -Parent $tcl);$system;$env:SystemRoot"
+# Record the exact rebuilt and installed DLLs and reject any substitution.
+. (Join-Path $PSScriptRoot 'windows-pe-machine.ps1')
+$ledger = foreach ($dll in $rebuilt.Keys) {
+    $from = $rebuilt[$dll]
+    $installed = Join-Path $prefix "bin\$dll"
+    Assert-BkPEMachine -Path $from -Architecture $Architecture
+    Assert-BkPEMachine -Path $installed -Architecture $Architecture
+    $hash = (Get-FileHash -LiteralPath $from -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($hash -cne (Get-FileHash -LiteralPath $installed -Algorithm SHA256).Hash.ToLowerInvariant()) {
+        throw "Installed Tcl dependency differs from source-built DLL: $dll"
+    }
+    "$hash  $dll"
+}
+$ledger | Set-Content -LiteralPath (Join-Path $Work 'tcl-native-deps.sha256') -Encoding ascii
+Write-Host "BK_WINDOWS_TCL_SOURCE_DEPS_OK arch=$Architecture archive_sha256=$digest"
 $out = & $tcl (Join-Path $root 'scripts\check-build-tcl.tcl')
 if ($LASTEXITCODE -ne 0 -or ($out -join '') -ne '1') { throw 'Native Tcl initialization failed' }
 # Verify the actual installed image, not just the requested compiler.
 . (Join-Path $PSScriptRoot 'windows-pe-machine.ps1')
 Assert-BkPEMachine -Path $tcl -Architecture $Architecture
 Write-Host "Verified native Tcl shell: $tcl arch=$Architecture"
+$out = & $tcl (Join-Path $root 'scripts\check-tcl-native-deps.tcl')
+if ($LASTEXITCODE -ne 0 -or ($out -join '') -cne 'BK_TCL_NATIVE_DEPS_OK') {
+    throw 'Source-built Tcl dependency regression failed'
+}
+Write-Host $out
 if ($WithTk) {
     $wish = Join-Path $prefix "bin\wish$series.exe"
     if (!(Test-Path -LiteralPath $wish -PathType Leaf)) { throw "Missing installed Tk shell: $wish" }
