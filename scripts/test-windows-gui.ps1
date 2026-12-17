@@ -178,7 +178,7 @@ try {
             $comment -cne 'native GUI changeset' -or $fileComment -cne 'native GUI file revision' -or $contents -cne $after) {
             throw 'Check In Tool did not create the expected changeset and file revision'
         }
-        $null = Invoke-GuiRepoBk @('check','-q')
+        $null = Invoke-GuiRepoBk @('check')
         Write-Host 'BK_WINDOWS_GUI_REPO_OK'
     } finally { Pop-Location }
 } finally {
