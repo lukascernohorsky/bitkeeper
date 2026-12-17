@@ -779,7 +779,7 @@ jobs:
             runner: windows-11-arm
             gui: windows-aarch64-gui-preview
             cli: windows-aarch64-cli
-    runs-on: RUNNER
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
@@ -787,12 +787,12 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          name: GUI
-          path: TEMP/bk-release-gui
+          name: ${{ matrix.gui }}
+          path: ${{ runner.temp }}/bk-release-gui
       - uses: actions/download-artifact@v4
         with:
-          name: CLI
-          path: TEMP/bk-release-cli
+          name: ${{ matrix.cli }}
+          path: ${{ runner.temp }}/bk-release-cli
       - name: Verify native package layout rejects obsolete shells
         shell: pwsh
         run: ./scripts/test-windows-native-layout.ps1
