@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # Assemble BitKeeper GUI scripts and images using Tcl alone (8.6+).
 # Usage: tclsh stage-gui.tcl unix|win32 GUI-SOURCE OUTPUT ?all|images|TOOL?
-package require Tcl 8.6
+# An open-ended requirement accepts Tcl 9 as well as Tcl 8.6.
+package require Tcl 8.6-
 if {$argc ni {3 4}} {
     puts stderr "usage: [file tail [info script]] unix|win32 GUI-SOURCE OUTPUT ?all|images|TOOL?"
     exit 2
