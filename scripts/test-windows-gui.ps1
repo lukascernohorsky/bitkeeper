@@ -18,6 +18,32 @@ $null = New-Item -ItemType Directory -Path $Work
 # Running after the copy also catches absolute build/stage paths in the runtime.
 $relocated = Join-Path $Work 'relocated BitKeeper'
 Copy-Item -LiteralPath $Stage -Destination $relocated -Recurse
+. (Join-Path $PSScriptRoot 'windows-notices.ps1')
+Assert-BkNoticeLedger -Stage $relocated -Gui
+# Exercise the validator on real distributed bytes. Restore the exact file
+# before continuing with the existing GUI and loader tests.
+$notice = Join-Path $relocated 'licenses\static\lz4\lib_LICENSE'
+$original = [IO.File]::ReadAllBytes($notice)
+try {
+    [IO.File]::AppendAllText($notice,'notice tampering fixture',[Text.Encoding]::ASCII)
+    $rejected = $false
+    try { Assert-BkNoticeLedger -Stage $relocated -Gui } catch {
+        if ($_.Exception.Message -cne 'Distribution notice ledger differs from delivered files') { throw }
+        $rejected = $true
+    }
+    if (!$rejected) { throw 'Altered distribution notice was accepted' }
+    Remove-Item -LiteralPath $notice
+    $rejected = $false
+    try { Assert-BkNoticeLedger -Stage $relocated -Gui } catch {
+        if ($_.Exception.Message -notlike 'Missing or empty distribution notice:*') { throw }
+        $rejected = $true
+    }
+    if (!$rejected) { throw 'Missing distribution notice was accepted' }
+} finally {
+    [IO.File]::WriteAllBytes($notice,$original)
+}
+Assert-BkNoticeLedger -Stage $relocated -Gui
+Write-Host 'BK_WINDOWS_NOTICE_FIXTURES_OK'
 $homeDir = Join-Path $Work 'home'
 $tmp = Join-Path $Work 'temp'
 $null = New-Item -ItemType Directory -Path $homeDir,$tmp

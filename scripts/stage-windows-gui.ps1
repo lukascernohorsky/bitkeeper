@@ -43,16 +43,22 @@ foreach ($name in @('dspec-changes','dspec-changes-3.2','dspec-changes-4.0','dsp
 }
 Copy-RequiredFile (Join-Path $root 'RELEASE-NOTES.md') (Join-Path $Output 'RELEASE-NOTES.md')
 Copy-RequiredFile (Join-Path $root 'src\win32\data\bk.ico') (Join-Path $Output 'bk.ico')
-Copy-RequiredFile (Join-Path $root 'LICENSE') (Join-Path $licenses 'BitKeeper.txt')
-Copy-RequiredFile (Join-Path $root 'NOTICE') (Join-Path $licenses 'BitKeeper-NOTICE.txt')
-foreach ($pair in @(
-    @{Source="tcl$version\license.terms"; Name='Tcl.txt'},
-    @{Source="tk$version\license.terms"; Name='Tk.txt'},
-    @{Source="tcl$version\libtommath\LICENSE"; Name='Tcl-LibTomMath.txt'},
-    @{Source="tcl$version\compat\zlib\LICENSE"; Name='Tcl-zlib.txt'}
-)) {
-    Copy-RequiredFile (Join-Path $TclTkWork $pair.Source) (Join-Path $licenses $pair.Name)
+# Carry the notices from the exact CLI artifact rather than re-downloading or
+# substituting a summary. Verify the input and each copy before adding Tcl/Tk.
+. (Join-Path $PSScriptRoot 'windows-notices.ps1')
+Assert-BkNoticeLedger -Stage $Cli
+$cliLicenses = Join-Path ([IO.Path]::GetFullPath($Cli)) 'licenses'
+foreach ($notice in Get-ChildItem -LiteralPath $cliLicenses -Recurse -File) {
+    $relative = [IO.Path]::GetRelativePath($cliLicenses,$notice.FullName)
+    Copy-BkNotice $notice.FullName (Join-Path $licenses $relative)
 }
+foreach ($name in $script:BkGuiNotices.Keys) {
+    foreach ($file in $script:BkGuiNotices[$name]) {
+        Copy-BkNotice (Join-Path $TclTkWork "$name$version\$file") (Join-Path $licenses "gui\$name\$($file.Replace('/','_'))")
+    }
+}
+Write-BkNoticeLedger -Stage $Output -Gui
+Assert-BkNoticeLedger -Stage $Output -Gui
 Copy-RequiredFile (Join-Path $prefix "bin\tclsh$series.exe") (Join-Path $bin 'tclsh.exe')
 Copy-RequiredFile (Join-Path $prefix "bin\wish$series.exe") (Join-Path $bin 'wish.exe')
 foreach ($dll in @($tclDll,$tkDll,'zlib1.dll','libtommath.dll')) {

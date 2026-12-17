@@ -17,6 +17,8 @@ Write-Host "BK_WINDOWS_RUNTIME_ARCH: target=$Architecture os=$osArch shell=$([Sy
 $root = Split-Path -Parent $PSScriptRoot
 $Artifact = [IO.Path]::GetFullPath($Artifact)
 $Work = [IO.Path]::GetFullPath($Work)
+. (Join-Path $PSScriptRoot 'windows-notices.ps1')
+Assert-BkNoticeLedger -Stage $Artifact
 if (Test-Path -LiteralPath $Work) { throw "Work directory already exists: $Work" }
 $null = New-Item -ItemType Directory -Path $Work
 $bin = Join-Path $Work 'runtime'

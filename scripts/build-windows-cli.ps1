@@ -91,6 +91,26 @@ if ($imports -match '^(msys|cygwin|libgcc|libstdc\+\+|libwinpthread|(?:lib)?(?:t
     throw "Unexpected POSIX/compiler/third-party dynamic dependency: $($imports -join ', ')"
 }
 Copy-Item -LiteralPath $exe,$version -Destination $Output
+. (Join-Path $PSScriptRoot 'windows-notices.ps1')
+$licenseRoot = Join-Path $Output 'licenses'
+foreach ($pair in @(
+    @{Source=(Join-Path $root 'LICENSE'); Name='BitKeeper.txt'},
+    @{Source=(Join-Path $root 'NOTICE'); Name='BitKeeper-NOTICE.txt'},
+    @{Source=(Join-Path $root 'src\gnu\diffutils\COPYING'); Name='GNU-diffutils-COPYING'},
+    @{Source=(Join-Path $root 'src\gnu\patch\COPYING'); Name='GNU-patch-COPYING'},
+    @{Source=(Join-Path $Deps 'sources.lock'); Name='sources.lock'},
+    @{Source=(Join-Path $Deps 'toolchain.txt'); Name='toolchain.txt'}
+)) {
+    Copy-BkNotice $pair.Source (Join-Path $licenseRoot $pair.Name)
+}
+foreach ($name in $script:BkStaticNotices.Keys) {
+    $from = Join-Path $Deps "licenses\$name"
+    foreach ($notice in Get-ChildItem -LiteralPath $from -File) {
+        Copy-BkNotice $notice.FullName (Join-Path $licenseRoot "static\$name\$($notice.Name)")
+    }
+}
+Write-BkNoticeLedger -Stage $Output
+Assert-BkNoticeLedger -Stage $Output
 if ($Architecture -ne 'x86_64') {
     # Use the actual target libc, not just the standalone toolchain probe.
     $probe = Join-Path $Output 'bk-linked-lfs.exe'
