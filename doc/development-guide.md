@@ -1,0 +1,106 @@
+# BitKeeper development guide
+
+This guide describes the configured build frontend on the stable branch. For platform prerequisites see [installation](installation-guide.md); for detailed historical validation see [build portability](build-portability.md). GNU make is required: substitute gmake for make on FreeBSD.
+
+## Source and build layout
+
+| Path | Responsibility |
+| --- | --- |
+| configure | POSIX shell configuration and dependency probes |
+| Makefile | Configured build, staging, packaging and test frontend |
+| src/ | Core C implementation and legacy build rules |
+| src/libc/ | Internal portability library |
+| src/gui/ | Tcl/Tk graphical tools and generated GUI assets |
+| src/t/ | Regression scenarios and harness |
+| scripts/ | Build, dependency, packaging and platform helpers |
+| vendor/sources.lock | Pinned upstream archive inventory |
+| packaging/ | Debian and FreeBSD reference recipes |
+| doc/ and man/ | Reference documentation and help sources |
+
+## Choose a build layout
+
+For ordinary local development, configure in the checkout:
+
+```sh
+./configure --with-deps=system
+make -j4
+make config-summary
+```
+
+For isolated builds of working sources, choose an empty object directory outside the source tree, with an existing parent:
+
+```sh
+./configure --objectdir=/tmp/bk-dev-objects --with-deps=system
+make -C /tmp/bk-dev-objects -j4
+make -C /tmp/bk-dev-objects install DESTDIR=/tmp/bk-dev-stage
+```
+
+Use a fresh object directory when changing compiler, target or dependency mode. The alternative --builddir option copies committed Git sources into a separate directory; it deliberately excludes uncommitted changes. Packaging likewise builds committed sources, so do not use package output to validate uncommitted patches.
+
+The configured frontend separates the native generators from target compilation. BUILD_CC and BUILD_TCLSH run on the build machine; target executables must not run during cross configuration or compilation. The native-tools target generates command tables, version, help and GUI scripts without linking or executing target bk.
+
+## Dependencies
+
+Prefer system libraries with distribution security updates. The configure modes are:
+
+- auto: prefer compatible system providers, fall back to verified local archives.
+- system: require compatible system providers.
+- bundled: use pinned private providers.
+
+Use make config-summary to record selected providers. Tcl/Tk private runtimes must use a matching series. A CLI-only build disables GUI with --disable-gui but still needs native Tcl generators.
+
+```sh
+make fetch-deps
+make check-deps
+./configure --with-deps=bundled
+make -j4
+```
+
+Only explicit fetching requests network access. For read-only source builds, populate the archive cache first or set BK_VENDOR_ARCHIVES to an absolute cache directory. Each object build maintains separate dependency work trees. Do not edit extracted upstream sources. Review upstream releases, hashes, security implications and notices before changing vendor/sources.lock; keep dependency updates in dedicated commits. See [vendor policy](../vendor/README.md).
+
+## Cross compilation
+
+Documented configurations include Linux AMD64 to ARM64 and Linux to FreeBSD 15.0 AMD64. Use --host for the target compiler triplet and --with-sysroot where appropriate. --build must match BUILD_CC -dumpmachine. Target pkg-config metadata must describe target libraries; ambient host PKG_CONFIG_PATH is cleared. TARGET_TCLSH and TARGET_WISH name target commands, not native generators.
+
+Example Linux-to-FreeBSD configuration, with Clang/LLD and a prepared FreeBSD 15.0 sysroot:
+
+```sh
+make fetch-deps COMPONENTS="libtommath libtomcrypt pcre2 lz4 zlib"
+./configure --objectdir=/tmp/bk-freebsd \
+    --host=x86_64-unknown-freebsd15.0 --with-sysroot=/opt/freebsd15-sysroot \
+    --with-deps=bundled --with-tcl=system --with-tk=system
+make -C /tmp/bk-freebsd -j4
+```
+
+This example requires target Tcl/Tk and the toolchain prerequisites described in the portability notes. Verify target ABI and run tests on the target OS or a suitable VM. Cross-build success alone does not establish runtime compatibility.
+
+## Test workflow
+
+Run as a non-root user. Provide a resolvable fully qualified hostname, localhost SSH and required network utilities; use a disposable test environment.
+
+```sh
+make test-build
+make test-regression REGRESSION_JOBS=2
+# For an independent object build:
+make -C /tmp/bk-dev-objects test-regression REGRESSION_JOBS=2
+```
+
+The regression frontend accepts TESTS to restrict scenarios. Use exact scenario names accepted by src/t/doit; omit TESTS for the complete suite. The in-tree frontend writes results under build/regression-full. Preserve BAD.t.* artifacts and the full log on failure. Do not remove assertions, skip failing tests or treat infrastructure failures as passes. Compare with a baseline using the same OS, toolchain and test prerequisites.
+
+For installation changes, stage into DESTDIR and run scripts/smoke-installed.sh against the staged public bk path with the cli argument. GUI changes also require execution of the actual Tcl/Tk tools. Windows consumer validation is described in [Windows preview](windows-native-preview.md).
+
+## CI and release review
+
+Review the workflow definitions under .github/workflows and the [Actions results](https://github.com/lukascernohorsky/bitkeeper/actions) for the exact revision being reviewed. Historical green runs in the portability audit are evidence for their recorded commits only.
+
+For a build-related change, record the revision, OS, architecture, compiler, dependency mode, Tcl/Tk series, configure arguments, failing or passing tests and relevant CI links. Select the affected native, cross, packaging, reproducibility and regression jobs. Do not claim untested platforms as supported.
+
+For reproducibility, compare builds using identical toolchains and dependencies, fixed SOURCE_DATE_EPOCH and appropriate compiler path mapping. make dist-core exports committed source; make dist-full adds verified upstream archives. Local packages are unsigned reference outputs; consult [packaging policy](../packaging/README.md) before distribution.
+
+## Contribution checklist
+
+- Keep functional changes and unrelated dependency updates separate.
+- Explain the problem, implementation and validation in the pull request.
+- Update installation or developer documentation when interfaces change.
+- Preserve third-party license notices and record unresolved portability limitations.
+- Report tests not run explicitly.
