@@ -1,5 +1,21 @@
 # Native BitKeeper for Windows (preview)
 
+Choose one distribution for your architecture. GitHub Actions wraps each
+download in an outer ZIP. Unpack that wrapper first.
+
+- `BitKeeper-Portable-<arch>.zip` includes the CLI, GUI and private Tcl/Tk.
+  Extract it to a writable subdirectory without semicolons and start `portable.exe`.
+  Keep the folder name when moving the application and its sibling data folder.
+- `BitKeeper-Setup-<arch>.exe` is a standalone installer. Run it directly.
+  It checks the embedded payload for corruption, extracts it under TEMP,
+  starts the bundled Tk installer, then attempts to remove the extracted files
+  on exit. Use a short local TEMP path (classic Windows path length limit).
+  The checksum is not a digital signature. Use trusted builds only.
+
+The combined GUI preview remains available for diagnostics and scripted
+installation. Instructions below referring to `setup.exe` or `install.tcl`
+inside an archive apply to that combined preview.
+
 Extract the complete archive to a local folder. Keep `runtime\` and `gui\`
 beside `bk.exe`. No MSYS2, Visual Studio, or separate Tcl/Tk installation
 is needed for the preview. Choose AMD64 for x64 Windows, i686 for 32-bit BitKeeper on x64,
@@ -18,7 +34,7 @@ No installer registration, persistent PATH changes or shortcuts are requested.
 This is environment isolation, not a sandbox for other programs or Windows
 history. A bare `bk.exe` invocation uses the calling shell's environment.
 
-For a managed copy, run `setup.exe`. New GUI installs default to Start menu
+For a managed copy, run the standalone installer or the combined preview’s setup.exe. New GUI installs default to Start menu
 links for Terminal and Help, user PATH, and Installed apps. Desktop Terminal
 and the Explorer folder menu are opt-in. Open a new terminal to use PATH.
 The Explorer verb may be under Show more options on Windows 11.

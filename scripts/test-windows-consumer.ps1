@@ -5,6 +5,7 @@ param(
     [Parameter(Mandatory=$true)][string]$Stage,
     [Parameter(Mandatory=$true)][string]$Tracer,
     [Parameter(Mandatory=$true)][string]$Work,
+    [string]$Distribution,
     [ValidateSet('x86_64','i686','aarch64')][string]$Architecture = 'x86_64',
     [switch]$RequireMissingRuntime
 )
@@ -43,7 +44,7 @@ Write-Host "BK_WINDOWS_CONSUMER_RUNTIME arch=$Architecture version=$($state.Vers
 Write-Host "BK_WINDOWS_PREREQUISITE_OK arch=$Architecture"
 # Verify the delivered archive's complete managed install, update and removal.
 & (Join-Path $PSScriptRoot 'test-windows-install.ps1') -Stage $Stage -Work ($Work + '-install') -Architecture $Architecture
-& (Join-Path $PSScriptRoot 'test-windows-setup.ps1') -Stage $Stage -Tracer $Tracer -Work ($Work + '-setup') -Architecture $Architecture
+& (Join-Path $PSScriptRoot 'test-windows-setup.ps1') -Stage $Stage -Tracer $Tracer -Work ($Work + '-setup') -Architecture $Architecture -Distribution $Distribution
 & (Join-Path $PSScriptRoot 'test-windows-gui.ps1') -Stage $Stage -Tracer $Tracer -Work $Work -Architecture $Architecture
 if ($RequireMissingRuntime -and (Test-Path -LiteralPath $state.RuntimePath)) {
     throw 'Shared runtime appeared during clean-host validation'

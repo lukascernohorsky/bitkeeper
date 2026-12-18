@@ -798,13 +798,31 @@ jobs:
       - name: Verify native package layout rejects obsolete shells
         shell: pwsh
         run: ./scripts/test-windows-native-layout.ps1
+      - name: Assemble portable ZIP and standalone setup
+        shell: pwsh
+        run: |
+          & scripts/package-windows.ps1 `
+            -Stage (Join-Path $env:RUNNER_TEMP 'bk-release-gui') `
+            -Stub (Join-Path $env:RUNNER_TEMP 'bk-release-cli/gui-bootstrap/sfx.bin') `
+            -Output (Join-Path $env:RUNNER_TEMP 'bk-dist') -Architecture '${{ matrix.arch }}'
       - name: Test release archive without invoking a compiler
         shell: pwsh
         run: |
           & scripts/test-windows-consumer.ps1 `
             -Stage (Join-Path $env:RUNNER_TEMP 'bk-release-gui') `
             -Tracer (Join-Path $env:RUNNER_TEMP 'bk-release-cli\runtime-trace-tools\trace.exe') `
+            -Distribution (Join-Path $env:RUNNER_TEMP 'bk-dist') `
             -Work (Join-Path $env:RUNNER_TEMP 'bk-release-test') -Architecture '${{ matrix.arch }}'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BitKeeper-Portable-${{ matrix.arch }}
+          path: ${{ runner.temp }}/bk-dist/BitKeeper-Portable-${{ matrix.arch }}.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BitKeeper-Setup-${{ matrix.arch }}
+          path: ${{ runner.temp }}/bk-dist/BitKeeper-Setup-${{ matrix.arch }}.exe
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with:

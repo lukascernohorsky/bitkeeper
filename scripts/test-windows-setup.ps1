@@ -5,6 +5,7 @@ param(
     [Parameter(Mandatory=$true)][string]$Stage,
     [Parameter(Mandatory=$true)][string]$Tracer,
     [Parameter(Mandatory=$true)][string]$Work,
+    [string]$Distribution,
     [ValidateSet('x86_64','i686','aarch64')][string]$Architecture
 )
 $ErrorActionPreference = 'Stop'
@@ -115,3 +116,7 @@ $after = Assert-BkPayloadLedger -Root $archive
 if ($after.Sha256 -cne $payload.Sha256) { throw 'Setup modified the extracted package' }
 Write-Host "BK_WINDOWS_PRIVATE_SETUP_OK arch=$Architecture tcltk=$version"
 Write-Host "BK_WINDOWS_SETUP_GUI_LIFECYCLE_OK arch=$Architecture"
+
+if ($Distribution) {
+    . (Join-Path $PSScriptRoot 'test-windows-distributions.ps1')
+}

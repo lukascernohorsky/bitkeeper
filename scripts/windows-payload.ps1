@@ -72,7 +72,7 @@ function Write-BkPayloadLedger {
 }
 
 function Assert-BkPayloadLedger {
-    param([string]$Root,[switch]$Installed)
+    param([string]$Root,[switch]$Installed,[switch]$Portable)
     $Root = Get-BkSafeDirectory $Root
     $actual = @(Get-BkPayloadRows -Root $Root -Installed:$Installed)
     $ledger = Join-Path $Root $script:BkPayloadName
@@ -88,8 +88,16 @@ function Assert-BkPayloadLedger {
     if (($expected[1..($expected.Length-1)] -join "`n") -cne ($actual -join "`n")) {
         throw "Payload inventory differs from delivered files: $Root"
     }
-    foreach ($required in @('bk.exe','runtime/bin/tclsh.exe','runtime/bin/wish.exe',
-        'runtime/version.txt','gui/lib/helptool','install.tcl','installer/setup.tcl','setup.exe')) {
+    $requiredFiles = @('bk.exe','runtime/bin/tclsh.exe','runtime/bin/wish.exe',
+        'runtime/version.txt','gui/lib/helptool')
+    if ($Portable) {
+        if ($Installed) { throw 'A portable package cannot be installed' }
+        $requiredFiles += 'portable.exe'
+        foreach ($name in 'setup.exe','install.tcl','installer') {
+            if (Test-Path -LiteralPath (Join-Path $Root $name)) { throw "Installer in portable ZIP: $name" }
+        }
+    } else { $requiredFiles += @('install.tcl','installer/setup.tcl','setup.exe') }
+    foreach ($required in $requiredFiles) {
         if (!(Test-Path -LiteralPath (Join-Path $Root $required) -PathType Leaf)) {
             throw "Required payload file missing: $required"
         }

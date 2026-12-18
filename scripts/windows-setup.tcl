@@ -189,7 +189,10 @@ proc ::bksetup::buildWindow {version} {
         pack .actions.$id -side left -padx {0 8}
     }
     ttk::button .actions.portable -text "Portable terminal" -command ::bksetup::portable
-    pack .actions.portable -side left -padx 8
+    # A self-extracting installer deletes its runtime when the UI exits.
+    if {[envValue BK_SETUP_TEMPORARY] ne "1"} {
+        pack .actions.portable -side left -padx 8
+    }
     ttk::button .actions.close -text Close -command ::bksetup::closeWindow
     pack .actions.close -side right
     pack .actions -fill x
@@ -227,7 +230,9 @@ proc ::bksetup::selfTest {work} {
     # Shell writes are tested separately against disposable keys and folders.
     variable options
     foreach key [array names options] {set options($key) 0}
-    if {![winfo exists .actions.portable]} {error "Missing portable option"}
+    if {([winfo manager .actions.portable] eq "pack") != ([envValue BK_SETUP_TEMPORARY] ne "1")} {
+        error "Unexpected portable action visibility"
+    }
     if {![file isdirectory $work]} {error "Missing diagnostic work directory"}
     set destination [file normalize [file join $work {GUI installed BitKeeper}]]
     if {[file exists $destination]} {error "Diagnostic destination already exists"}

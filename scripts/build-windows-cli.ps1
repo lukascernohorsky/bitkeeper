@@ -100,6 +100,10 @@ $setup = Join-Path $bootstrap 'setup.exe'
 if ($LASTEXITCODE -ne 0) { throw 'Native GUI setup bootstrap build failed' }
 . (Join-Path $PSScriptRoot 'windows-pe-machine.ps1')
 Assert-BkPEMachine -Path $setup -Architecture $Architecture
+$stub = Join-Path $bootstrap "sfx.bin"
+& $compiler -std=c17 -Wall -Wextra -Werror -static -municode -mwindows (Join-Path $PSScriptRoot "windows-sfx.c") -luser32 -lshell32 -lbcrypt -o $stub
+if ($LASTEXITCODE -ne 0) { throw "Windows self-extractor build failed" }
+Assert-BkPEMachine -Path $stub -Architecture $Architecture
 . (Join-Path $PSScriptRoot 'windows-notices.ps1')
 $licenseRoot = Join-Path $Output 'licenses'
 foreach ($pair in @(
