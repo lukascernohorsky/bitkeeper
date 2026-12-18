@@ -152,7 +152,20 @@ proc ::bksetup::operation {action} {
         set args [list [file normalize $pwsh] -NoLogo -NoProfile -NonInteractive \
             -ExecutionPolicy Bypass -File [file join $root install.ps1] \
             -Action $action -Destination $target]
-        set lastCode [catch {exec -- {*}$args 2>@1} lastOutput]
+        # Wish is a GUI subsystem executable. Capture the child output in an
+        # explicit file rather than relying on inherited console handles.
+        set outputChannel [file tempfile outputPath]
+        try {
+            set lastCode [catch {exec -- {*}$args >@$outputChannel 2>@1} diagnostic]
+            seek $outputChannel 0
+            set lastOutput [read $outputChannel]
+            if {$lastCode && $diagnostic ne ""} {
+                append lastOutput "\n" $diagnostic
+            }
+        } finally {
+            ::close $outputChannel
+            file delete -- $outputPath
+        }
         if {!$lastCode &&
             [string first "BK_WINDOWS_INSTALL_OK action=$action" $lastOutput] < 0} {
             set lastCode 1
