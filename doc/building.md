@@ -1,6 +1,14 @@
 # Building BitKeeper from source
 
-Install the [platform prerequisites](installation.md) first. Run the examples from the checkout root in a POSIX shell. Use GNU make (`gmake` on FreeBSD). A command with `DESTDIR` writes a staging tree. For a system installation, follow the package instructions in the same guide.
+Start with the instructions for [FreeBSD](platforms/freebsd.md#build-locally),
+[Debian](platforms/debian.md#build-from-a-checkout),
+[Windows](platforms/windows.md#build-the-x64-cli-and-gui-from-source),
+[other Unix systems](platforms/other-unix.md) or
+[cross compilation](platforms/cross.md).
+
+Run the Unix examples from the checkout root in a POSIX shell. Use GNU
+make (`gmake` on FreeBSD). A command with `DESTDIR` writes a staging tree.
+For a system installation, follow the [package instructions](installation.md).
 
 ## Dependency selection
 

@@ -11,15 +11,16 @@ The `master` branch tracks the current stable snapshot of this fork.
 Use the instructions shipped with your checkout. The `build/deps` branch
 contains ongoing development.
 
-| Platform | Installation path |
+| Platform | Installation and build guide |
 | --- | --- |
-| [FreeBSD 15](doc/installation.md#freebsd-15) | Build a local package with `gmake package-pkg` and install it with `pkg`. |
-| [Debian 13 (trixie)](doc/installation.md#debian-13-trixie) | Build a local package with `make package-deb` and install it with APT. |
-| [Windows](doc/installation.md#windows-preview) | Extract the native GUI preview ZIP for your architecture. |
-| [Other systems](doc/installation.md#other-systems) | Check the toolchain requirements and test a staged build. |
+| [FreeBSD 15](doc/platforms/freebsd.md) | Install a CI package or build a local pkg with Tcl/Tk 8.6 or 9.1. |
+| [Debian 13](doc/platforms/debian.md) | Install the AMD64 package, build a DEB or test a staged tree. |
+| [Windows](doc/platforms/windows.md) | Run the x64, x86 or ARM64 GUI preview or build on x64. |
+| [Other Unix systems](doc/platforms/other-unix.md) | Try a user installation on macOS, other BSDs, Ubuntu or Fedora. |
+| [Cross compilation](doc/platforms/cross.md) | Build for Linux ARM64 or FreeBSD AMD64 on Linux AMD64. |
 
-The Unix packages are unsigned local builds. To try the CLI without changing
-system directories, [stage a build](doc/installation.md#test-without-installing).
+See the [installation overview](doc/installation.md) for snapshot selection
+and a CLI test without system changes. Unix CI packages are unsigned.
 
 ## First steps
 
