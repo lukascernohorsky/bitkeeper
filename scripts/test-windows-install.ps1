@@ -59,6 +59,37 @@ Push-Location $Work
 try {
     $version = @(& $bk version)
     if ($LASTEXITCODE -ne 0 -or !$version.Count) { throw 'Installed bk version failed' }
+    # Exercise the actual probe in both interpreters on every architecture.
+    $probe = Join-Path $destination 'installer/runtime-probe.tcl'
+    $width = if ($Architecture -eq 'i686') { '4' } else { '8' }
+    foreach ($exe in 'tclsh.exe','wish.exe') {
+        $info = [Diagnostics.ProcessStartInfo]::new()
+        $info.FileName = Join-Path $destination "runtime/bin/$exe"
+        $info.UseShellExecute = $false
+        $info.ArgumentList.Add($probe)
+        $info.ArgumentList.Add($width)
+        $child = [Diagnostics.Process]::Start($info)
+        try {
+            if (!$child.WaitForExit(10000)) { throw "$exe probe timed out" }
+            if ($child.ExitCode -ne 10901) { throw "$exe failed runtime probe with $($child.ExitCode)" }
+        } finally {
+            if (!$child.HasExited) { $child.Kill($true) }
+            $child.Dispose()
+        }
+    }
+    $report = Join-Path $Work 'runtime selection.tcl'
+    @'
+puts [info nameofexecutable]
+puts [info patchlevel]
+puts [package require Tk 8.6-]
+exit 0
+'@ | Set-Content -LiteralPath $report -Encoding ascii
+    $selected = @(& $bk tclsh $report)
+    if ($LASTEXITCODE -ne 0 -or $selected.Count -ne 3 -or
+        [version]$selected[1] -lt [version]'8.6' -or [version]$selected[2] -lt [version]'8.6') {
+        throw "Installed runtime selection failed: $selected"
+    }
+    Write-Host "BK_WINDOWS_RUNTIME_SELECTION_OK $selected"
 } finally { Pop-Location }
 
 # Model a second release with different package bytes and a newly generated

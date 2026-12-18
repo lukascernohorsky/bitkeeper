@@ -11,6 +11,20 @@ proc assertEqual {actual expected message} {
     }
 }
 
+source [file join [file dirname [lindex $argv 0]] runtime-probe.tcl]
+foreach {tcl tk code} {
+    8.5.19 8.5.19 1
+    8.6.0 8.6.18 10806
+    8.6.18 9.1.0 1
+    9.0.4 9.0.4 10900
+    9.1.0 9.1.0 10901
+    9.2.0 9.2.2 10902
+    9.1.0 9.0.4 1
+    9.1.0 {} 1
+} {
+    assertEqual [runtimeCode $tcl $tk] $code "Runtime pair $tcl / $tk"
+}
+
 # A local procedure can silently intercept a Tcl core or global command.
 # In particular, ::bksetup::close formerly intercepted channel closes.
 foreach command [info procs ::bksetup::*] {

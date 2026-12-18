@@ -123,7 +123,12 @@ puts $tcl_platform(pointerSize)
 wm withdraw .
 exit 0
 '@ | Set-Content -LiteralPath $tclProbe -Encoding ascii
-$tclOut = @(& $Tracer $runtimeReport $bk tclsh $tclProbe)
+# An unpacked package must ignore external interpreter overrides.
+$savedOverride = $env:BK_TCLSH
+try {
+    $env:BK_TCLSH = Join-Path $Work 'missing external Tcl.exe'
+    $tclOut = @(& $Tracer $runtimeReport $bk tclsh $tclProbe)
+} finally { $env:BK_TCLSH = $savedOverride }
 if ($LASTEXITCODE -ne 0 -or $tclOut.Count -ne 4 -or $tclOut[0] -cne $tclVersion -or $tclOut[2] -cne $tclVersion -or
     $tclOut[3] -cne $(if ($Architecture -eq 'i686') { '4' } else { '8' }) -or
     [IO.Path]::GetFullPath($tclOut[1]) -ine $tclPath) {

@@ -144,6 +144,16 @@ proc ::bksetup::operation {action} {
             set status "$action failed. See the details below."
         } else {
             set status "$action completed."
+            # Report the installed CLI's actual choice. The transaction has
+            # committed, so a diagnostic error must not trigger a retry.
+            if {$action ne "Uninstall" && [file isfile [file join $target bk.exe]]} {
+                if {[catch {exec -- [file join $target bk.exe] tclsh \
+                    [file join $target installer runtime-probe.tcl] --report} report]} {
+                    log "Could not verify the installed runtime: $report"
+                } else {
+                    log $report
+                }
+            }
         }
     } finally {
         set busy 0
@@ -160,7 +170,7 @@ proc ::bksetup::buildWindow {version} {
     ttk::frame .header -padding {18 16 18 6}
     ttk::label .header.title -text "BitKeeper Setup" -font TkHeadingFont
     ttk::label .header.description -text "Install, update or remove BitKeeper for the current Windows user."
-    ttk::label .header.runtime -text "Private Tcl/Tk $version - no system Tcl/Tk required."
+    ttk::label .header.runtime -text "Installed tools prefer compatible system Tcl/Tk 8.6+. Setup and fallback use Tcl/Tk $version."
     pack .header.title .header.description .header.runtime -anchor w -pady 3
     pack .header -fill x
     ttk::separator .sep

@@ -18,6 +18,7 @@ if ($versions.Count -ne 2 -or $versions[0] -cne $versions[1] -or
     $versions[0] -cnotmatch '^\d+\.\d+\.\d+$') { throw 'Expected matching Tcl/Tk releases' }
 $version = $versions[0]
 $dotSeries = ($version -split '\.')[0..1] -join '.'
+if ($dotSeries -ne '9.1') { throw 'Windows distributions require bundled Tcl/Tk 9.1.x' }
 $series = $dotSeries.Replace('.','')
 $tkDll = if ($version.StartsWith('9.')) { "tcl9tk$series.dll" } else { "tk$series.dll" }
 $tclDll = if ($version.StartsWith('8.')) { "tcl${series}t.dll" } else { "tcl$series.dll" }
@@ -105,6 +106,7 @@ $installerDir = Join-Path $Output 'installer'
 $null = New-Item -ItemType Directory -Path $installerDir
 Copy-RequiredFile (Join-Path $PSScriptRoot 'windows-setup.tcl') (Join-Path $installerDir 'setup.tcl')
 Copy-RequiredFile (Join-Path $PSScriptRoot 'windows-integration.tcl') (Join-Path $installerDir 'integration.tcl')
+Copy-RequiredFile (Join-Path $PSScriptRoot 'windows-runtime-probe.tcl') (Join-Path $installerDir 'runtime-probe.tcl')
 # Test the staged script using the very same private Tcl before packaging.
 & (Join-Path $bin 'tclsh.exe') (Join-Path $PSScriptRoot 'test-windows-setup.tcl') (Join-Path $installerDir 'setup.tcl')
 if ($LASTEXITCODE -ne 0) { throw 'Native setup Tcl regression failed' }

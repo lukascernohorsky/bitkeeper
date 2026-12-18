@@ -65,6 +65,23 @@ This check requires the target runtime DLL to remain absent through installation
 update, removal and GUI testing. Hosted runs with a preinstalled runtime cannot
 certify this clean-host scenario. Never remove a shared runtime to run the test.
 
+### Tcl/Tk selection on Windows
+
+Setup, portable mode and unpacked previews use the bundled Tcl/Tk 9.1.x.
+The managed installation keeps that copy for recovery. Each time an installed
+tool needs Tcl or Wish, BitKeeper looks for a pair in the same directory.
+It reads absolute local entries from the machine PATH in the registry and
+then checks the machine's Program Files\Tcl\bin. Use unquoted drive paths
+without environment variables. User PATH, the working directory and
+BK_TCLSH/BK_WISH overrides do not select a packaged interpreter.
+
+Each candidate must match the executable architecture and run the packaged
+probe within four seconds. Both must support Tcl/Tk 8.6 or later with the
+same major and minor version, ttk, zlib and large integers. The probe runs
+before the requested script. No user operation is retried. Elevated sessions
+use the bundled pair. Removing a system installation restores the fallback
+on the next launch. BitKeeper never modifies the system Tcl/Tk installation.
+
 ### Clean desktop test with the two release packages
 
 On a disposable Windows desktop, extract the portable ZIP to C:\test\portable.

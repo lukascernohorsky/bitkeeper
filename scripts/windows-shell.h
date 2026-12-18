@@ -47,6 +47,7 @@ static int terminal(const wchar_t *cwd, int portable)
     if (!n || n >= CAP || !join_path(exe, systemdir, L"cmd.exe")) return 1;
     if (wcschr(root, L';')) return 1;
     if (portable) {
+        if (!SetEnvironmentVariableW(L"BK_PORTABLE", L"1")) return 1;
         if (!join_path(buf, root, L"bk.exe") || GetFileAttributesW(buf) == INVALID_FILE_ATTRIBUTES)
             return 1;
         const wchar_t *names[] = {L"HOME", L"USERPROFILE", L"APPDATA",
