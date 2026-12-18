@@ -91,6 +91,15 @@ if ($imports -match '^(msys|cygwin|libgcc|libstdc\+\+|libwinpthread|(?:lib)?(?:t
     throw "Unexpected POSIX/compiler/third-party dynamic dependency: $($imports -join ', ')"
 }
 Copy-Item -LiteralPath $exe,$version -Destination $Output
+# Build the small GUI bootstrap with the target compiler, not MSVC/Tcl.
+# Keep it separate in this intermediate artifact until GUI assembly.
+$bootstrap = Join-Path $Output 'gui-bootstrap'
+$null = New-Item -ItemType Directory -Path $bootstrap
+$setup = Join-Path $bootstrap 'setup.exe'
+& $compiler -std=c17 -Wall -Wextra -Werror -static -municode -mwindows (Join-Path $PSScriptRoot 'windows-setup.c') -luser32 -lshell32 -o $setup
+if ($LASTEXITCODE -ne 0) { throw 'Native GUI setup bootstrap build failed' }
+. (Join-Path $PSScriptRoot 'windows-pe-machine.ps1')
+Assert-BkPEMachine -Path $setup -Architecture $Architecture
 . (Join-Path $PSScriptRoot 'windows-notices.ps1')
 $licenseRoot = Join-Path $Output 'licenses'
 foreach ($pair in @(

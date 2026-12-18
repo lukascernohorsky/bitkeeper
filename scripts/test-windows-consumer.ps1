@@ -66,5 +66,6 @@ Write-Host "BK_WINDOWS_CONSUMER_RUNTIME arch=$Architecture version=$($state.Vers
 Write-Host "BK_WINDOWS_PREREQUISITE_OK arch=$Architecture"
 # Verify the delivered archive's complete managed install, update and removal.
 & (Join-Path $PSScriptRoot 'test-windows-install.ps1') -Stage $Stage -Work ($Work + '-install') -Architecture $Architecture
+& (Join-Path $PSScriptRoot 'test-windows-setup.ps1') -Stage $Stage -Tracer $Tracer -Work ($Work + '-setup') -Architecture $Architecture
 & (Join-Path $PSScriptRoot 'test-windows-gui.ps1') -Stage $Stage -Tracer $Tracer -Work $Work -Architecture $Architecture
 Write-Host "BK_WINDOWS_CONSUMER_OK arch=$Architecture first_install=$([bool]$RequireMissingRuntime)"

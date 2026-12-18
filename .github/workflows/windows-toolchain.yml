@@ -812,6 +812,7 @@ jobs:
           path: |
             ${{ runner.temp }}/bk-release-test/gui-runtime-modules.tsv
             ${{ runner.temp }}/bk-release-test/gui-uniq-server.tsv
+            ${{ runner.temp }}/bk-release-test-setup/setup-runtime-modules.tsv
           if-no-files-found: warn
 
   tcl-tommath-cross:

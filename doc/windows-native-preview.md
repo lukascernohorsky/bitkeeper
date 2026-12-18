@@ -110,3 +110,38 @@ version, replacement with changed package bytes, uninstall, inventory
 mismatch rejection, architecture mismatch, unmanaged destinations, junctions
 and an existing lock. Clean desktop first-install testing and a signed
 graphical installer / shell integration remain separate release gates.
+
+## W09b-01: graphical setup with its own Tcl/Tk
+
+Extract the complete GUI ZIP for your Windows architecture and double-click
+`setup.exe`. No system Tcl or Tk installation, file association, interpreter
+on PATH, or MSYS installation is needed. The native launcher uses only the
+Windows inbox runtime and starts the bundled `runtime\bin\wish.exe` by
+absolute path with a Windows-only PATH and no inherited Tcl library overrides.
+Do not copy just setup.exe away from the extracted archive.
+
+The graphical window offers Install, Update and Uninstall; these invoke the
+same verified W09a transaction engine. It locates native PowerShell 7 in the
+standard installation directory, or allows selecting its pwsh.exe. The window
+can open before PowerShell is installed, but system changes require native
+PowerShell 7. Its child process uses process-scoped execution policy only; no
+system execution policy is changed. The launcher and GUI do not download
+or silently install anything.
+
+If the matching Microsoft shared VC v14 runtime is absent, setup.exe itself
+can show a native Windows error with the official download address instead of
+depending on Tk to display it. Install that runtime separately, then reopen
+setup.exe. The bundled Tcl/Tk DLLs still use the shared runtime; this is not a
+claim that the Tcl/Tk window runs on a completely dependency-free machine.
+Run setup from an extracted archive outside the managed installation directory,
+particularly when updating or uninstalling, so Wish is not running from the
+tree to be replaced or removed.
+
+Consumer CI must trace a real relocated setup window with deliberately poisoned
+Tcl/Tk environment variables and fake external interpreters, reject a launcher
+missing its private runtime, and invoke the real GUI install, duplicate-install
+rejection, update and uninstall buttons in a disposable directory. Static
+import inspection additionally rejects direct private Tcl/Tk or shared VC
+imports by setup.exe itself. Clean desktop first-install with missing
+prerequisites, Start-menu integration and the Windows installed-apps registry
+entry remain separate milestones.

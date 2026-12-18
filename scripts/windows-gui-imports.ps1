@@ -36,7 +36,7 @@ function Get-BkGuiImportInventory {
     }
     $system = if ($Architecture -eq 'i686') { Join-Path $env:SystemRoot 'SysWOW64' } else { Join-Path $env:SystemRoot 'System32' }
     $images = @(Get-ChildItem -LiteralPath $Stage -Force -Recurse -File | Where-Object { $_.Extension -in @('.exe','.dll') })
-    if ($images.Count -lt 7) { throw 'Incomplete GUI import inventory' }
+    if ($images.Count -lt 8 -or !(Test-Path -LiteralPath (Join-Path $Stage 'setup.exe') -PathType Leaf)) { throw 'Incomplete GUI import inventory' }
     $private = @{}
     foreach ($image in $images) {
         Assert-BkPEMachine -Path $image.FullName -Architecture $Architecture
@@ -49,7 +49,7 @@ function Get-BkGuiImportInventory {
             }
             if ($private.ContainsKey($image.Name)) { throw "Duplicate private GUI DLL name: $($image.Name)" }
             $private[$image.Name] = $rel
-        } elseif ($rel -cnotin @('bk.exe','runtime/bin/tclsh.exe','runtime/bin/wish.exe')) {
+        } elseif ($rel -cnotin @('bk.exe','setup.exe','runtime/bin/tclsh.exe','runtime/bin/wish.exe')) {
             throw "Unexpected GUI executable: $rel"
         }
     }
@@ -67,10 +67,10 @@ function Get-BkGuiImportInventory {
             switch ($provider) {
                 'private' {
                     $target = $private[$name]
-                    if ($rel -ceq 'bk.exe') { throw "CLI unexpectedly imports private GUI DLL: $name" }
+                    if ($rel -cin @('bk.exe','setup.exe')) { throw "Native bootstrap/CLI unexpectedly imports private GUI DLL: $name" }
                 }
                 'vc-redist-v14' {
-                    if ($rel -ceq 'bk.exe') { throw "CLI unexpectedly requires Visual C++ Redistributable: $name" }
+                    if ($rel -cin @('bk.exe','setup.exe')) { throw "Native bootstrap/CLI unexpectedly requires Visual C++ Redistributable: $name" }
                     if ($edge.Kind -eq 'import') { $null = $required.Add($name) }
                 }
             }

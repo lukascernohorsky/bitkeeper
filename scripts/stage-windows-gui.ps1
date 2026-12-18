@@ -35,6 +35,7 @@ function Copy-RequiredFile {
 foreach ($name in @('bk.exe','version','imports.txt')) {
     Copy-RequiredFile (Join-Path $Cli $name) (Join-Path $Output $name)
 }
+Copy-RequiredFile (Join-Path $Cli 'gui-bootstrap/setup.exe') (Join-Path $Output 'setup.exe')
 Copy-RequiredFile $HelpFile (Join-Path $Output 'bkhelp.txt')
 Copy-RequiredFile (Join-Path $root 'src\bkmsg.doc') (Join-Path $Output 'bkmsg.txt')
 foreach ($name in @('dspec-changes','dspec-changes-3.2','dspec-changes-4.0','dspec-changes-h',
@@ -102,6 +103,7 @@ Assert-BkGuiImportLedger -Stage $Output -Architecture $Architecture
 Copy-RequiredFile (Join-Path $PSScriptRoot 'install-windows.ps1') (Join-Path $Output 'install.ps1')
 $installerDir = Join-Path $Output 'installer'
 $null = New-Item -ItemType Directory -Path $installerDir
+Copy-RequiredFile (Join-Path $PSScriptRoot 'windows-setup.tcl') (Join-Path $installerDir 'setup.tcl')
 foreach ($helper in @('windows-payload.ps1','windows-prerequisite.ps1','windows-pe-machine.ps1')) {
     Copy-RequiredFile (Join-Path $PSScriptRoot $helper) (Join-Path $installerDir $helper)
 }

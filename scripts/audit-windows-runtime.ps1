@@ -19,7 +19,8 @@ $privateChildren = [System.Collections.Generic.HashSet[string]]::new([StringComp
 $privateCryptoCompression = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
 if ($GuiStage) {
     $GuiStage = [IO.Path]::GetFullPath($GuiStage)
-    if ($executablePath -ine (Join-Path $GuiStage 'bk.exe')) { throw 'GUI stage does not match traced executable' }
+    if ($executablePath -ine (Join-Path $GuiStage 'bk.exe') -and
+        $executablePath -ine (Join-Path $GuiStage 'setup.exe')) { throw 'GUI stage does not match traced executable' }
     $runtime = Join-Path $GuiStage 'runtime'
     foreach ($name in @('tclsh.exe','wish.exe')) {
         $path = Join-Path $runtime "bin\$name"
