@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Run with the extracted portable runtime. Strict by default. Hosted CI
 # exercises the same binaries but cannot certify absence of host runtimes.
-package require Tcl 8.6-
 proc readMarker {path} {
     set channel [open $path r]
     try {return [string trim [read $channel]]} finally {close $channel}
@@ -40,7 +39,7 @@ foreach key {TCL_LIBRARY TCLLIBPATH TK_LIBRARY TCL_PACKAGE_PATH BK_TCLSH BK_WISH
     unset -nocomplain env($key)
 }
 set version [readMarker [file join $root runtime version.txt]]
-if {[info patchlevel] ne $version || [package require Tk 8.6-] ne $version} {
+if {[info patchlevel] ne $version || [package require -exact Tk $version] ne $version} {
     error "Private Tcl/Tk version mismatch"
 }
 wm withdraw .
