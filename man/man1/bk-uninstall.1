@@ -6,6 +6,19 @@ bk uninstall \- uninstall BitKeeper
 .B bk uninstall
 .[B] \-f
 .SH DESCRIPTION
+Use this command only for a legacy installation.
+For a package installed by a package manager, remove the package with
+that manager so its file list and package database stay consistent.
+For example, use
+.B pkg delete bitkeeper
+on FreeBSD or
+.B apt-get remove bitkeeper
+on Debian.
+.LP
+For the native Windows ZIP preview, close BitKeeper, move any repositories
+and personal files out of the extracted directory, then remove the
+extracted copy.
+.LP
 .B bk uninstall
 removes the current \*[BK] installation from the host computer.
 On non-Windows platforms,
@@ -15,7 +28,7 @@ installation (see
 .B bk help links
 for information about installing symlinks pointing to installation
 images).
-On Windows platforms,
+For legacy Windows installations,
 .B bk uninstall
 removes \*[BK] entries from the registry.
 .SH OPTIONS

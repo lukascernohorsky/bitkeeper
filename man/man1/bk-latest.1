@@ -1,15 +1,31 @@
 .so ../bk-macros
 .TH "bk latest" "\*[BKVER]" %E% "\*(BC" "\*(UM"
 .SH NAME
-bk latest \- run command using the latest version of bk
+bk latest \- run a command with a separate BitKeeper installation
 .SH SYNOPSIS
 .B bk latest
 .ARG command
+.[ARG] arguments
 .SH DESCRIPTION
-Run the specified
-.ARG command
-using the latest released version of BitKeeper. The new BitKeeper
-version is downloaded from http://bitkeeper.com and installed in
-$HOME/.bk/latest.
+The shell wrapper uses the directory named
+.B latest
+under the directory printed by
+.BR "bk dotbk" .
+On first use it attempts to download a legacy installer with
+.B bk upgrade \-dqf
+and run it to create that copy.
+.LP
+If the directory already exists, the wrapper runs
+.B bk upgrade \-q
+using the separate copy and suppresses the upgrade output.
+It then prints the short version to standard error and attempts to run
+the requested command with that copy.
+A failed refresh can leave an older version in use.
+.LP
+This command does not select a Git branch or update a system package.
+Check the configured release source before use.
+.SH "SEE ALSO"
+.SA upgrade
+.SA version
 .SH CATEGORY
 .B Utility

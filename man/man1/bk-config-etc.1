@@ -451,19 +451,22 @@ It is a way to run product level triggers in each component.
 All other paths starting with "$" are ignored, that character is
 reserved.
 .SS UPGRADE URL
-.LP
-The upgrade command normally looks for new versions of \*[BK] here:
-.B http://upgrades.bitkeeper.com/upgrades/
-but that location may be overridden by setting the
-.I upgrade_url
-field to an different URL.
-.LP
-For example,
+The
+.B upgrade_url
+setting selects the directory containing the legacy upgrade INDEX
+and its installer files.
+An explicit source argument to
+.B bk upgrade
+takes precedence over this setting.
+For example, to use a trusted local release directory:
 .DS
-upgrade_url:	http://www.example.com/bk-release/
+upgrade_url: /srv/bk/releases
 .DE
-The contents of that directory will need to be manually mirrored
-from BitKeeper Inc.
+Without either override, the compiled default is
+.BR http://www.bitkeeper.org/downloads/latest .
+See
+.B bk help upgrade
+for source formats and package update guidance.
 .SS USER PREFERENCES
 .LP
 Repository preferences can be defined in your configuration:
