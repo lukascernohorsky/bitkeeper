@@ -1,6 +1,70 @@
-# BitKeeper Distributed Source Control System
+# BitKeeper
 
-**Welcome to BitKeeper!**
+BitKeeper is a distributed version control system. Work in a local repository,
+record related edits as a changeset, and exchange changes with other repositories
+using `bk pull` and `bk push`. Nested repositories let a product track a set of
+independently versioned components.
+
+## Install BitKeeper
+
+The `master` branch tracks the current stable snapshot of this fork.
+Use the instructions shipped with your checkout. The `build/deps` branch
+contains ongoing development.
+
+| Platform | Installation and build guide |
+| --- | --- |
+| [FreeBSD 15](doc/platforms/freebsd.md) | Install a CI package or build a local pkg with Tcl/Tk 8.6 or 9.1. |
+| [Debian 13](doc/platforms/debian.md) | Install the AMD64 package, build a DEB or test a staged tree. |
+| [Windows](doc/platforms/windows.md) | Run the x64, x86 or ARM64 GUI preview or build on x64. |
+| [Other Unix systems](doc/platforms/other-unix.md) | Try a user installation on macOS, other BSDs, Ubuntu or Fedora. |
+| [Cross compilation](doc/platforms/cross.md) | Build for Linux ARM64 or FreeBSD AMD64 on Linux AMD64. |
+
+See the [installation overview](doc/installation.md) for snapshot selection
+and a CLI test without system changes. Unix CI packages are unsigned.
+
+## First steps
+
+After installation, run these commands from a terminal. In the Windows
+preview directory, replace `bk` with `.\bk.exe` in PowerShell.
+
+```sh
+bk version
+bk help bk
+bk helptopics
+```
+
+To create a repository, choose a new directory in a writable location.
+Run `bk help setup` to review the configuration options first.
+
+```sh
+bk setup my-project
+cd my-project
+bk status
+```
+
+Use `bk help commit` to learn how to record changes. With Tk and a graphical
+display available, `bk helptool` opens the help browser.
+
+## Documentation and development
+
+- [Build from source and run regressions](doc/building.md) covers dependency selection, independent builds and tests.
+- [Package recipes](packaging/README.md) describe staging, package metadata and reproducibility.
+- [External sources](vendor/README.md) explains how to verify archives for offline builds.
+- [Portability notes](doc/build-portability.md) record cross builds and earlier migration steps.
+- [Development notes](src/Notes/README.md) and [nested repository lessons](README.nested) provide design background.
+- [Historical release notes](RELEASE-NOTES.md) describe earlier upstream versions.
+
+[Report an issue](https://github.com/lukascernohorsky/bitkeeper/issues)
+with your OS, architecture, revision, reproduction steps and expected result.
+Keep related changes in one pull request and explain why they belong together,
+how you tested them and which platforms remain untested.
+
+## License
+
+See the [Apache 2.0 license](LICENSE), [notices](NOTICE) and
+[third-party license inventory](vendor/LICENSES.md).
+
+## Project history
 
 BitKeeper is the original distributed source control system.  Well,
 sort of.  Larry wrote a semi-distributed source-control system back at
@@ -22,164 +86,3 @@ It took a couple years. Then the PowerPC people led by Cort Dougan took
 a chance on early BK. A couple years later Linus moved to it and most of
 the developers followed.  They stayed in it for three more years before
 moving to Git because BitKeeper wasn't open source.
-
-## License
-
-BitKeeper is now distributed under the
-[Apache 2.0](http://www.apache.org/licenses/LICENSE-2.0)
-license. It is free to use and free to modify.
-There are some open source components and they have their own licenses.
-
-## Getting Started
-
-Information on using BitKeeper can be found of the
-[www.bitkeeper.org](https://www.bitkeeper.org) website or using the
-built in [manpages](https://www.bitkeeper.org/man/). Try running
-`bk helptool` for a GUI help browser.
-
-### System Requirements
-
-The source tree has historically supported Linux, FreeBSD, Windows, Solaris
-and other Unix systems. Current build CI covers Linux AMD64 and ARM64,
-FreeBSD 15.0 and 15.1, and Tcl/Tk 8.6 and 9.1 configurations. Other platforms
-and older legacy build targets are not validated by this CI matrix. See
-[the portability notes](doc/build-portability.md) for precise coverage.
-
-### Getting Sources for Bitkeeper
-
-### Building BitKeeper
-
-BitKeeper builds with a C compiler, GNU make, GNU bison, lex, and Tcl 8.6
-or later. The build uses GNU groff 1.23 or later for the manual pages and GNU gperf for
-the command tables. On Debian, install these packages:
-
-```sh
-sudo apt-get install build-essential pkg-config gperf groff ghostscript bison flex tcl tk \
-    libpcre2-dev libtomcrypt-dev libtommath-dev liblz4-dev zlib1g-dev
-```
-
-On Fedora, use `gcc make pkgconf-pkg-config gperf groff ghostscript bison flex tcl tk
-pcre2-devel libtomcrypt-devel libtommath-devel lz4-devel zlib-devel`.
-
-On FreeBSD, use `gmake gperf groff ghostscript10 bison flex pkgconf tcl86 tk86 pcre2
-libtomcrypt libtommath liblz4`. Run `gmake` on BSD systems. The build,
-installer and tests use POSIX `sh`. On Unix, `BK_SHELL` can select an
-alternate POSIX-compatible runtime shell.
-
-The top-level POSIX-shell configure script selects libraries by compiling and
-linking API probes. The default `auto` mode selects compatible system
-dependencies first; missing dependencies can be built from verified local
-archives. `system` forbids fallback, and `bundled` selects the pinned private
-versions. Tcl/Tk 8.6 or later is supported by design; compatibility with new
-upstream releases must be tested.
-
-```sh
-./configure --with-deps=system
-make -j4
-make install DESTDIR="$PWD/pkgroot"
-```
-
-Use `gmake` on FreeBSD. For a CLI-only package use `--disable-gui`.
-The package controls its directories:
-
-```sh
-./configure --prefix=/usr --libexecdir=/usr/lib/bitkeeper --with-deps=system
-make -j4
-make install DESTDIR="$PWD/pkgroot"
-```
-
-The public command is a relative symlink to the private runtime. GUI, web,
-help and dspec data are installed under `--datadir` (default
-`PREFIX/share/bitkeeper`). Relative compatibility links preserve existing
-BK_BIN lookups, including when a staging tree is relocated. Public manual
-pages and reference documentation have independently configurable paths. The top-level install target does not
-invoke the historical `bk _install` or require an installed BitKeeper.
-
-Standalone builds use explicit upstream archives. Fetch them while online,
-then configure, build and install offline:
-
-```sh
-make fetch-deps
-make check-deps
-./configure --with-deps=bundled
-make -j4
-make install DESTDIR="$PWD/pkgroot"
-```
-
-Network access is only requested by `fetch-deps`. See [vendor/README.md](vendor/README.md)
-and [packaging/README.md](packaging/README.md). `make config-summary` reports
-which providers were selected. `make test-build` tests archive verification
-and staging without requiring external downloads. `make dist-core` exports
-the committed source; `make dist-full` adds verified upstream archives.
-
-### Independent object builds
-
-Use the object-directory frontend to build directly from original Git or
-release sources without writing generated files into the source directory:
-
-```sh
-./configure --objectdir=/tmp/bk-objects --with-deps=system
-make -C /tmp/bk-objects -j4
-make -C /tmp/bk-objects install DESTDIR=/tmp/bk-stage
-```
-
-The object directory must be empty and outside the source tree, with an
-existing parent directory. System and bundled dependencies are supported;
-fetch private archives before making the source tree read-only. Independent
-builds have separate dependency work trees. Use `gmake` on BSD.
-
-Alternatively, `--builddir=/path/to/empty/build` creates and configures a
-separate committed source snapshot from Git; uncommitted edits are excluded.
-Unlike `--objectdir`, this copies the source files. Use fresh build directories
-when changing toolchains or dependency modes. The legacy `make -C src` build
-remains available. `--disable-compat-links` is an opt-in relocatable runtime
-layout; legacy third-party scripts and installer targets are not fully audited.
-
-### Cross compilation and packaging
-
-The validated cross-build workflows use native Tcl generators and compile
-target binaries without executing them during the build. Linux AMD64 to ARM64
-supports system and private C libraries and private Tcl/Tk. Linux to FreeBSD
-15.0 AMD64 uses Clang/LLD, an explicit FreeBSD sysroot, private C libraries and
-system target Tcl/Tk. The FreeBSD artifact is smoke-tested on 15.0 (CLI) and
-15.1 (GUI); other target combinations are not implied. See
-[the portability notes](doc/build-portability.md) for configuration examples.
-
-Run `make package-deb` on Debian or `gmake package-pkg` on FreeBSD to produce
-unsigned local binary packages from a clean committed source archive. See
-[packaging/README.md](packaging/README.md) for prerequisites and release
-metadata limitations. These are not official distribution packages.
-
-For native Windows builds, use the PowerShell entry points in `scripts/`
-and the Windows toolchain workflow. The legacy MSYS bootstrap and installer
-are retired. See [the Windows ZIP preview instructions](doc/windows-native-preview.md).
-
-## Testing BitKeeper
-
-An extensive regression suite is found in `src/t`. Run it from a non-root
-account on a machine with a resolvable, fully qualified hostname and the
-necessary local SSH and networking test prerequisites. The configured
-frontend supports both in-tree and object-tree regression runs:
-
-```sh
-make test-regression REGRESSION_JOBS=2
-# Or, after configuring an independent object directory:
-make -C /tmp/bk-objects test-regression REGRESSION_JOBS=2
-```
-
-The historical harness can also be run directly:
-
-	cd src
-	make p
-	cd t
-	./doit -j12
-
-Look [here](https://users.bitkeeper.org/t/running-regressions-on-a-clean-linux-machine/74)
-for help with getting regressions to pass cleanly.
-
-## Contributing to BitKeeper
-
-See our [community](https://www.bitkeeper.org/community.html) page for
-information on how to contact us with questions or contribute
-improvements.
-
