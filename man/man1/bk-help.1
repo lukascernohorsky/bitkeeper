@@ -3,54 +3,62 @@
 .SH NAME
 bk help \- get help for \*(BK commands
 .SH SYNOPSIS
-.B bk help 
+.B bk help
 .[B] \-akp
 .[OPTreq] \-f filename
-.ARG specific-topic
+.[ARG] topic
 .br
 .B bk help topics
+.br
+.B bk helptopics
 .SH DESCRIPTION
-The 
+Run
 .B bk help
-command displays the online help for the specified command or topic.
-Output gets displayed in the current command shell window.
-See 
-.B bk helptool
-for information about the graphical interface for help.
-.LP
-A quick reference guide can be found in
+without a topic to display this page.
+To read a command's manual in the terminal, give its name without the
+.B bk
+prefix.
+For example:
 .DS
-\`bk bin\`/bk_refcard.pdf
+bk help setup
+bk help status
 .DE
 .LP
-To get a list of all bk help topics use
-.DS
+Use
 .B bk help topics
-.DE
+to browse the generated summary or
+.B bk helptopics
+to list topic names and aliases.
+With Tk and a graphical display, use
+.B bk helptool
+to open the graphical help browser.
+.LP
+Unix builds that include the quick reference card install
+.B bk_refcard.pdf
+in the documentation directory selected by
+.BR "configure \-\-docdir" .
+The default is
+.B share/doc/bitkeeper
+under the installation prefix.
 .SH OPTIONS
 .TP \-f\*<file\*>
 .B \-a
-Just search the docs for the string
-.ARG topic .
-This matches substrings and prints the topic followed by the matching
-line.
+Search for a substring and print matching lines with their topic names.
 .tp
 .OPTreq \-f file
-Use
-.ARG file
-as the helptext file.
+Read help from the specified help text file.
 .tp
 .B \-k
-Similar to
-.QR \-a ,
-but only matches whole words.
+Search for a whole word instead of a substring.
 .tp
 .B \-p
-disable the use of any pager just send the output to stdout.
-.SH "FUTURE DIRECTIONS"
-We will be adding a
-.B bk man
-command to format the man pages on the fly.
+Write directly to standard output without a pager.
+.SH EXAMPLES
+Search for references to changesets and display a page without a pager:
+.DS
+bk help \-a changeset
+bk help \-p commit
+.DE
 .SH "SEE ALSO"
 .SA helptool
 .SH CATEGORY
