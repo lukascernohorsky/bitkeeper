@@ -46,8 +46,8 @@ function Move-BkPortableFolder([string]$From,[string]$To) {
         }
     }
 }
-Move-BkPortableFolder "$first.data" (Join-Path $usb 'Česká cesta.data')
-Move-BkPortableFolder $first (Join-Path $usb 'Česká cesta')
+Move-BkPortableFolder "$first.data" (Join-Path $usb 'Portable.data')
+Move-BkPortableFolder $first (Join-Path $usb 'Portable')
 $drive = 90..69 | ForEach-Object { ([char]$_).ToString() + ':' } |
     Where-Object { [IO.DriveInfo]::GetDrives().Name -notcontains "$_\" } | Select-Object -First 1
 if (!$drive) { throw 'No free test drive letter' }
@@ -55,6 +55,10 @@ $subst = Join-Path $env:SystemRoot 'System32\subst.exe'
 & $subst $drive $usb
 if ($LASTEXITCODE) { throw 'Cannot map portable test drive' }
 try {
+    Invoke-SetupProcess -Executable "$drive\Portable\portable.exe" -Arguments @('--check')
+    Write-Host "BK_WINDOWS_DRIVE_CHANGE_OK arch=$Architecture"
+    Move-BkPortableFolder (Join-Path $usb 'Portable.data') (Join-Path $usb 'Česká cesta.data')
+    Move-BkPortableFolder (Join-Path $usb 'Portable') (Join-Path $usb 'Česká cesta')
     $moved = "$drive\Česká cesta"
     Invoke-SetupProcess -Executable "$moved\portable.exe" -Arguments @('--check')
     if ([IO.File]::ReadAllText("$moved.data\marker.txt") -cne 'persist' -or

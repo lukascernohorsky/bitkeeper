@@ -72,13 +72,13 @@ static int terminal(const wchar_t *cwd, int portable)
         DWORD code = 1;
         wchar_t check[] = L"bk.exe version";
         if (!join_path(exe, root, L"bk.exe") ||
-            !CreateProcessW(exe, check, NULL, NULL, FALSE, CREATE_NO_WINDOW,
-                NULL, cwd, &si, &pi)) return 1;
+            !CreateProcessW(exe, check, NULL, NULL, TRUE, CREATE_NO_WINDOW,
+                NULL, cwd, &si, &pi)) return 11;
         CloseHandle(pi.hThread);
         if (WaitForSingleObject(pi.hProcess, 15000) == WAIT_OBJECT_0)
             GetExitCodeProcess(pi.hProcess, &code);
         CloseHandle(pi.hProcess);
-        return code != 0;
+        return code ? 12 : 0;
     }
     wchar_t cmd[] = L"cmd.exe /D /K echo BitKeeper - type bk help";
     if (!CreateProcessW(exe, cmd, NULL, NULL, FALSE, CREATE_NEW_CONSOLE,

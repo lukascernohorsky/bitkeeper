@@ -3,3 +3,6 @@
 //
 
 bk                      ICON    DISCARDABLE     "win32/data/bk.ico"
+
+// RT_MANIFEST: keep narrow Win32 paths in UTF-8 on supported Windows.
+1 24 "win32/data/bk.manifest"

@@ -46,13 +46,16 @@ function Invoke-SetupProcess {
     foreach ($name in @('TCL_LIBRARY','TK_LIBRARY','TCLLIBPATH','TCL_PACKAGE_PATH','BK_TCLSH','BK_WISH')) {
         $info.Environment[$name] = $poison
     }
+    if ($Arguments[0] -eq '--check') { $info.RedirectStandardError = $true }
     $process = [Diagnostics.Process]::Start($info)
+    if ($info.RedirectStandardError) { $stderr = $process.StandardError.ReadToEndAsync() }
     try {
         if (!$process.WaitForExit(90000)) { throw "Setup diagnostic timed out: $($Arguments -join ' ')" }
         if ($process.ExitCode -ne $ExpectedCode) {
             $details = @(Get-ChildItem -LiteralPath $Work -Recurse -Filter 'result.txt' -File |
                 ForEach-Object { Get-Content -LiteralPath $_.FullName -Raw }) -join [char]10
-            throw "Setup exited $($process.ExitCode), expected $ExpectedCode. $details"
+            if ($info.RedirectStandardError -and $stderr.Wait(2000)) { $details = $stderr.Result }
+            throw "$Executable exited $($process.ExitCode), expected $ExpectedCode. $details"
         }
     } finally {
         if (!$process.HasExited) { $process.Kill($true); $null = $process.WaitForExit(5000) }
