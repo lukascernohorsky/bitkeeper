@@ -45,7 +45,7 @@ function Get-BkGuiImportInventory {
             }
             if ($private.ContainsKey($image.Name)) { throw "Duplicate private GUI DLL name: $($image.Name)" }
             $private[$image.Name] = $rel
-        } elseif ($rel -cnotin @('bk.exe','setup.exe','runtime/bin/tclsh.exe','runtime/bin/wish.exe')) {
+        } elseif ($rel -cnotin @('bk.exe','setup.exe','portable.exe','runtime/bin/tclsh.exe','runtime/bin/wish.exe')) {
             throw "Unexpected GUI executable: $rel"
         }
     }
@@ -61,7 +61,7 @@ function Get-BkGuiImportInventory {
             switch ($provider) {
                 'private' {
                     $target = $private[$name]
-                    if ($rel -cin @('bk.exe','setup.exe')) { throw "Native bootstrap/CLI unexpectedly imports private GUI DLL: $name" }
+                    if ($rel -cin @('bk.exe','setup.exe','portable.exe')) { throw "Native bootstrap/CLI unexpectedly imports private GUI DLL: $name" }
                 }
             }
             if ($provider -eq 'windows-system') {

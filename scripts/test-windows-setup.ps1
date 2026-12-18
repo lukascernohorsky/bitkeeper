@@ -58,6 +58,19 @@ function Invoke-SetupProcess {
         $process.Dispose()
     }
 }
+# Exercise the portable entry point separately from managed installation.
+$portableHome = "$archive.data"
+$userPath = [Environment]::GetEnvironmentVariable('Path','User')
+$integrationKey = 'HKCU:\Software\BitKeeperSetup1'
+$ownedBefore = Test-Path -LiteralPath $integrationKey
+Invoke-SetupProcess -Executable (Join-Path $archive 'portable.exe') -Arguments @('--check')
+if (!(Test-Path -LiteralPath $portableHome -PathType Container) -or
+    $userPath -cne [Environment]::GetEnvironmentVariable('Path','User') -or
+    $ownedBefore -ne (Test-Path -LiteralPath $integrationKey) -or
+    (Test-Path -LiteralPath (Join-Path $archive '.bk-installed.json'))) {
+    throw 'Portable mode changed managed installation state or failed to create portable home'
+}
+Write-Host "BK_WINDOWS_PORTABLE_OK arch=$Architecture"
 # Native trace of the real setup window, before installer operations.
 $runtimeReport = Join-Path $Work 'setup-runtime-modules.tsv'
 $smoke = Join-Path $Work 'result.txt'

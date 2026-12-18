@@ -96,7 +96,7 @@ Copy-Item -LiteralPath $exe,$version -Destination $Output
 $bootstrap = Join-Path $Output 'gui-bootstrap'
 $null = New-Item -ItemType Directory -Path $bootstrap
 $setup = Join-Path $bootstrap 'setup.exe'
-& $compiler -std=c17 -Wall -Wextra -Werror -static -municode -mwindows (Join-Path $PSScriptRoot 'windows-setup.c') -luser32 -lshell32 -lbcrypt -o $setup
+& $compiler -std=c17 -Wall -Wextra -Werror -static -municode -mwindows (Join-Path $PSScriptRoot 'windows-setup.c') -luser32 -lshell32 -lole32 -luuid -lbcrypt -o $setup
 if ($LASTEXITCODE -ne 0) { throw 'Native GUI setup bootstrap build failed' }
 . (Join-Path $PSScriptRoot 'windows-pe-machine.ps1')
 Assert-BkPEMachine -Path $setup -Architecture $Architecture

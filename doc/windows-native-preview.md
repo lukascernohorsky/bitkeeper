@@ -7,6 +7,27 @@ or aarch64 for Windows 11 ARM64. The packaged Tcl/Tk and zlib use a static
 C runtime. No separate Visual C++ Redistributable is required. The native
 launcher and CLI use the Windows 10+ inbox Universal CRT.
 
+## Portable or installed
+
+For portable use, extract the complete ZIP to a writable drive and run
+`portable.exe`. This opens a terminal with a process-local PATH. Run
+`bk helptool` for graphical help. The launcher points HOME, the application
+data directories and temporary files to a sibling folder named after the
+extracted directory with `.data` appended. Move both folders together.
+No installer registration, persistent PATH changes or shortcuts are requested.
+This is environment isolation, not a sandbox for other programs or Windows
+history. A bare `bk.exe` invocation uses the calling shell's environment.
+
+For a managed copy, run `setup.exe`. New GUI installs default to Start menu
+links for Terminal and Help, user PATH, and Installed apps. Desktop Terminal
+and the Explorer folder menu are opt-in. Open a new terminal to use PATH.
+The Explorer verb may be under Show more options on Windows 11.
+Only one managed installation at a time can own the current user's integration.
+Update preserves these selections. Uninstall preserves modified links and
+unrelated PATH entries. Installed apps uses a temporary maintenance copy
+outside the installation, which may remain in the Windows temporary directory.
+The command-line installer defaults to no Windows integration.
+
 From the extracted folder in PowerShell, run `.\bk.exe version` to check the
 CLI and `.\bk.exe helptool` to check Tcl/Tk. Do not copy just `bk.exe` elsewhere.
 
@@ -64,8 +85,7 @@ Double-click `setup.exe` in a trusted, extracted GUI archive or use Command Prom
 ```
 
 The default target is `%LOCALAPPDATA%\BitKeeper`. The installer does not need
-administrator privileges for that directory; it does not change PATH, registry,
-file associations, desktop shortcuts, or system dependencies. A separate local
+administrator privileges for that directory. A separate local
 destination with an existing parent directory can be selected with
 `-Destination C:\test\BitKeeper`. Use the same destination for subsequent
 operations. The native CLI-only ZIP remains portable and is not managed by this
@@ -102,7 +122,7 @@ CI consumer jobs exercise real artifact installation, Tcl startup, CLI
 version, replacement with changed package bytes, uninstall, inventory
 mismatch rejection, architecture mismatch, unmanaged destinations, junctions
 and an existing lock. Clean desktop first-install testing and a signed
-graphical installer / shell integration remain separate release gates.
+graphical installer remain separate release gates.
 
 ## W09b-01: graphical setup with its own Tcl/Tk
 
@@ -127,6 +147,5 @@ Tcl/Tk environment variables and fake external interpreters, reject a launcher
 missing its private runtime, and invoke the real GUI install, duplicate-install
 rejection, update and uninstall buttons in a disposable directory. Static
 import inspection additionally rejects direct private Tcl/Tk or shared VC
-imports by setup.exe itself. Clean desktop first-install with missing
-prerequisites, Start-menu integration and the Windows installed-apps registry
-entry remain separate milestones.
+imports by setup.exe itself. Shell integration tests run against temporary
+registry keys and folders. Clean desktop validation remains a separate gate.

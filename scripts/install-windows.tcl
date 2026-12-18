@@ -4,6 +4,8 @@ namespace eval ::bkinstall {
     variable root [file dirname [file normalize [info script]]]
 }
 
+source [file join $::bkinstall::root installer integration.tcl]
+
 proc ::bkinstall::inventory {dir {mode --inventory}} {
     variable root
     set cmd [list [file join $root setup.exe] $mode [file nativename $dir]]
@@ -119,7 +121,7 @@ proc ::bkinstall::targetPath {path} {
     return $path
 }
 
-proc ::bkinstall::applyPackage {action destination} {
+proc ::bkinstall::applyPackage {action destination {features {}}} {
     variable root
     if {$action ni {Install Update Uninstall}} {error "Invalid installation action"}
     set target [targetPath $destination]
@@ -174,9 +176,27 @@ proc ::bkinstall::applyPackage {action destination} {
             try {
                 if {[file exists $target]} {error "Destination appeared during installation"}
                 file rename $new $target
+                if {$action eq "Install" && [llength $features]} {
+                    try {
+                        addIntegration $target $features
+                    } on error {why details} {
+                        file rename $target $new
+                        return -options $details $why
+                    }
+                }
                 set staged 0
             } on error {msg opts} {
                 if {$moved && ([file exists $target] || [catch {file rename $old $target}])} {
+                    error "$msg. Restore previous installation from $old manually."
+                }
+                return -options $opts $msg
+            }
+        }
+        if {$action eq "Uninstall"} {
+            try {
+                set warning [removeIntegration $target]
+            } on error {msg opts} {
+                if {[file exists $target] || [catch {file rename $old $target}]} {
                     error "$msg. Restore previous installation from $old manually."
                 }
                 return -options $opts $msg
@@ -188,7 +208,7 @@ proc ::bkinstall::applyPackage {action destination} {
             }
             file delete -force -- $old
         } why]} {
-            set warning "\nInspect previous installation at $old before removal: $why"
+            append warning "\nInspect previous installation at $old before removal: $why"
         }
     } finally {
         try {

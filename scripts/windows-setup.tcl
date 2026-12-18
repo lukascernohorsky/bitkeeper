@@ -7,6 +7,8 @@ namespace eval ::bksetup {
     variable status "Ready"
     variable busy 0
     variable testing 0
+    variable options
+    array set options {start 1 desktop 0 path 1 explorer 0 apps 1}
     variable lastCode 0
     variable lastOutput ""
 }
@@ -74,7 +76,8 @@ proc ::bksetup::chooseParent {} {
 proc ::bksetup::controls {enabled} {
     set state [expr {$enabled ? "!disabled" : "disabled"}]
     foreach control {.paths.target .paths.parent
-                     .actions.install .actions.update .actions.uninstall .actions.close} {
+                     .actions.install .actions.update .actions.uninstall .actions.close .actions.portable
+                     .features.start .features.desktop .features.path .features.explorer .features.apps} {
         $control state $state
     }
 }
@@ -82,6 +85,15 @@ proc ::bksetup::controls {enabled} {
 proc ::bksetup::closeWindow {} {
     variable busy
     if {!$busy} {exit 0}
+}
+
+proc ::bksetup::portable {} {
+    variable root
+    if {[catch {exec -- [file join $root setup.exe] --portable} msg]} {
+        log "Cannot open the portable terminal. Check write access beside the archive. $msg"
+    } else {
+        log "Portable terminal opened. Run bk help or bk helptool. Data: $root.data"
+    }
 }
 
 proc ::bksetup::operation {action} {
@@ -119,7 +131,14 @@ proc ::bksetup::operation {action} {
     log "$action: $target"
     update idletasks
     try {
-        set lastCode [catch {::bkinstall::applyPackage $action $destination} lastOutput]
+        variable options
+        set features {}
+        if {$action eq "Install"} {
+            foreach key {start desktop path explorer apps} {
+                if {$options($key)} {lappend features $key}
+            }
+        }
+        set lastCode [catch {::bkinstall::applyPackage $action $destination $features} lastOutput]
         log $lastOutput
         if {$lastCode} {
             set status "$action failed. See the details below."
@@ -155,11 +174,22 @@ proc ::bksetup::buildWindow {version} {
     grid .paths.parent -row 0 -column 2 -padx {8 0}
     grid columnconfigure .paths 1 -weight 1
     pack .paths -fill x
+    ttk::labelframe .features -text "New installation only · current user" -padding 8
+    set i 0
+    foreach {id label} {start {Start menu} desktop {Desktop shortcut} path {Add to user PATH}
+                        explorer {Explorer folder menu} apps {Register in Installed apps}} {
+        ttk::checkbutton .features.$id -text $label -variable ::bksetup::options($id)
+        grid .features.$id -row [expr {$i / 3}] -column [expr {$i % 3}] -sticky w -padx 8 -pady 2
+        incr i
+    }
+    pack .features -fill x -padx 18 -pady 6
     ttk::frame .actions -padding {18 6}
     foreach {id label action} {install Install Install update Update Update uninstall Uninstall Uninstall} {
         ttk::button .actions.$id -text $label -command [list ::bksetup::operation $action]
         pack .actions.$id -side left -padx {0 8}
     }
+    ttk::button .actions.portable -text "Portable terminal" -command ::bksetup::portable
+    pack .actions.portable -side left -padx 8
     ttk::button .actions.close -text Close -command ::bksetup::closeWindow
     pack .actions.close -side right
     pack .actions -fill x
@@ -194,6 +224,10 @@ proc ::bksetup::selfTest {work} {
     variable lastOutput
     variable testing
     set testing 1
+    # Shell writes are tested separately against disposable keys and folders.
+    variable options
+    foreach key [array names options] {set options($key) 0}
+    if {![winfo exists .actions.portable]} {error "Missing portable option"}
     if {![file isdirectory $work]} {error "Missing diagnostic work directory"}
     set destination [file normalize [file join $work {GUI installed BitKeeper}]]
     if {[file exists $destination]} {error "Diagnostic destination already exists"}
@@ -225,6 +259,41 @@ proc ::bksetup::main {args} {
     variable destination
     package require Tk 8.6-
     set version [privateRuntime]
+    if {[lindex $args 0] in {--remove --finish-remove}} {
+        wm withdraw .
+        variable root
+        if {[catch {
+            if {[lindex $args 0] eq "--remove"} {
+                # Move execution outside the tree before attempting to rename it.
+                set pkg [::bkinstall::verify $root 1]
+                set ch [file tempfile tmp]
+                ::close $ch
+                file delete -- $tmp
+                set tmp "$tmp.bk-maintenance"
+                if {[file exists $tmp] || [inside $root $tmp]} {error "Invalid maintenance directory"}
+                file mkdir $tmp
+                foreach dir [dict get $pkg dirs] {file mkdir [file join $tmp $dir]}
+                foreach name [dict get $pkg files] {
+                    file copy [file join $root $name] [file join $tmp $name]
+                }
+                if {[dict get [::bkinstall::verify $tmp 0] digest] ne [dict get $pkg digest]} {
+                    error "Invalid temporary maintenance copy"
+                }
+                exec -- [file join $tmp setup.exe] --finish-remove $root &
+            } else {
+                set target [lindex $args 1]
+                if {[tk_messageBox -type yesno -default no -icon warning -title "Remove BitKeeper" \
+                    -message "Remove this managed installation and its Windows integration?\n$target"] eq "yes"} {
+                    set result [::bkinstall::applyPackage Uninstall $target]
+                    tk_messageBox -title "BitKeeper" -message "Removal complete.\n$result"
+                }
+            }
+        } why]} {
+            tk_messageBox -icon error -title "BitKeeper" -message $why
+            exit 1
+        }
+        exit 0
+    }
     set local [envValue LOCALAPPDATA]
     if {$local ne ""} {set destination [file join $local BitKeeper]}
     buildWindow $version

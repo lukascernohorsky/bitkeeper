@@ -32,6 +32,8 @@ static int join_path(wchar_t *out, const wchar_t *base, const wchar_t *tail)
     return 1;
 }
 
+#include "windows-shell.h"
+
 static int put(wchar_t ch)
 {
     if (used >= CAP - 1) return 0;
@@ -97,22 +99,49 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, wchar_t *ignored,
         LocalFree(argv);
         return rc;
     }
-    diagnostic = argc > 1 && (!wcscmp(argv[1], L"--smoke") ||
-                              !wcscmp(argv[1], L"--self-test"));
-    if ((argc != 1) &&
-        !(argc == 3 && !wcscmp(argv[1], L"--smoke")) &&
-        !(argc == 3 && !wcscmp(argv[1], L"--self-test"))) {
-        rc = fail(L"Invalid setup arguments. Open setup.exe without arguments.", 2);
-        goto done;
-    }
     length = GetModuleFileNameW(NULL, root, CAP);
     if (!length || length >= CAP || !(last = wcsrchr(root, L'\\'))) {
         rc = fail(L"Cannot locate the extracted BitKeeper package.", 2);
         goto done;
     }
+    int portable_entry = !_wcsicmp(last + 1, L"portable.exe");
     /* Preserve C:\ when the executable is at a drive root. */
     if (last == root + 2 && root[1] == L':') last[1] = L'\0';
     else *last = L'\0';
+    if (portable_entry) {
+        int test = argc == 2 && !wcscmp(argv[1], L"--check");
+        rc = (argc == 1 || test) ? terminal(NULL, test ? 2 : 1) : 1;
+        LocalFree(argv);
+        if (rc && !test) return fail(L"Cannot open portable mode. Extract the complete GUI "
+            L"archive to a writable folder without a semicolon.", 1);
+        return rc;
+    }
+    if (argc == 5 && !wcscmp(argv[1], L"--shortcut")) {
+        rc = shortcut(argv[2], argv[3], argv[4]);
+        LocalFree(argv);
+        return rc;
+    }
+    if (argc == 2 && (!wcscmp(argv[1], L"--programs") || !wcscmp(argv[1], L"--desktop"))) {
+        rc = user_folder(!wcscmp(argv[1], L"--desktop"));
+        LocalFree(argv);
+        return rc;
+    }
+    if ((argc == 2 && !wcscmp(argv[1], L"--portable")) ||
+        ((argc == 2 || argc == 3) && !wcscmp(argv[1], L"--terminal"))) {
+        rc = terminal(argc == 3 ? argv[2] : NULL, !wcscmp(argv[1], L"--portable"));
+        LocalFree(argv);
+        return rc;
+    }
+    diagnostic = argc > 1 && (!wcscmp(argv[1], L"--smoke") ||
+                              !wcscmp(argv[1], L"--self-test"));
+    if ((argc != 1) &&
+        !(argc == 2 && !wcscmp(argv[1], L"--remove")) &&
+        !(argc == 3 && !wcscmp(argv[1], L"--finish-remove")) &&
+        !(argc == 3 && !wcscmp(argv[1], L"--smoke")) &&
+        !(argc == 3 && !wcscmp(argv[1], L"--self-test"))) {
+        rc = fail(L"Invalid setup arguments. Open setup.exe without arguments.", 2);
+        goto done;
+    }
     if (!join_path(wish, root, L"runtime\\bin\\wish.exe") ||
         !join_path(script, root, L"installer\\setup.tcl") ||
         !regular_file(wish) || !regular_file(script)) {

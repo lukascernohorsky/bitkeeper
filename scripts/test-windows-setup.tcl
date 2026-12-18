@@ -65,7 +65,7 @@ proc ::bksetup::controls {enabled} {set ::enabled $enabled}
 proc ::bksetup::log {message} {set ::logged $message}
 rename ::bkinstall::applyPackage ::bkinstall::savedApply
 try {
-    proc ::bkinstall::applyPackage {action path} {
+    proc ::bkinstall::applyPackage {action path features} {
         if {$action eq "Update"} {error "BK_WINDOWS_INSTALL_OK action=Update"}
         return ""
     }
@@ -82,3 +82,60 @@ try {
     rename ::bkinstall::savedApply ::bkinstall::applyPackage
 }
 puts BK_SETUP_DIRECT_TCL_OK
+
+# Use disposable registry keys, never the real shell settings of the runner.
+if {$::tcl_platform(platform) eq "windows"} {
+    set tempChannel [file tempfile work]
+    ::close $tempChannel
+    file delete -- $work
+    file mkdir $work
+    set base "HKEY_CURRENT_USER\\Software\\BKSetupTest-[pid]-[clock clicks]"
+    if {[::bkinstall::hasKey $base]} {error "Registry fixture collision"}
+    set ::bkinstall::owner "$base\\owner"
+    set ::bkinstall::environment "$base\\environment"
+    set ::bkinstall::apps "$base\\apps"
+    set ::bkinstall::context "$base\\context"
+    set reg ::tcl::registry
+    $reg set $base
+    try {
+        foreach which {desktop programs} {
+            ::bkinstall::folder $which
+            file mkdir [file join $work $which]
+        }
+        proc ::bkinstall::folder {which} {return [file join $::work $which]}
+        set opts {start desktop apps path explorer}
+        set native [file nativename $originalRoot]
+        $reg set $::bkinstall::environment Path {C:\original} expand_sz
+        ::bkinstall::addIntegration $originalRoot {}
+        assertEqual [::bkinstall::hasKey $::bkinstall::owner] 0 "No shell changes requested"
+        ::bkinstall::addIntegration $originalRoot $opts
+        set links [::bkinstall::shortcuts $opts]
+        dict for {id path} $links {
+            if {![file isfile $path] || ![file size $path]} {error "Missing $id shortcut"}
+        }
+        assertEqual [$reg get $::bkinstall::apps UninstallString] "\"$native\\setup.exe\" --remove" "Uninstall command"
+        assertEqual [$reg get "$::bkinstall::context\\command" ""] "\"$native\\setup.exe\" --terminal \"%1\"" "Folder verb"
+        assertEqual [$reg get $::bkinstall::environment Path] "C:\\original;$native" "User PATH"
+        $reg set $::bkinstall::environment Path "C:\\original;$native;C:\\later" expand_sz
+        set modified [dict get $links Desktop]
+        set ch [open $modified w]
+        puts $ch "user replacement"
+        ::close $ch
+        ::bkinstall::removeIntegration $originalRoot
+        assertEqual [$reg get $::bkinstall::environment Path] {C:\original;C:\later} "Retain PATH edits"
+        assertEqual [file exists $modified] 1 "Retain replacement shortcut"
+        assertEqual [file exists [dict get $links Help]] 0 "Remove help shortcut"
+        foreach key {owner apps context} {
+            assertEqual [::bkinstall::hasKey [set ::bkinstall::$key]] 0 "Remove $key"
+        }
+        assertEqual [catch {::bkinstall::addIntegration $originalRoot $opts}] 1 "Shortcut collision"
+        $reg set $::bkinstall::environment Path $native sz
+        ::bkinstall::addIntegration $originalRoot {path}
+        ::bkinstall::removeIntegration $originalRoot
+        assertEqual [$reg get $::bkinstall::environment Path] $native "Do not remove existing PATH"
+    } finally {
+        $reg delete $base
+        file delete -force -- $work
+    }
+    puts BK_WINDOWS_SHELL_INTEGRATION_OK
+}

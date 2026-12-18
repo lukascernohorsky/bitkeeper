@@ -36,6 +36,7 @@ foreach ($name in @('bk.exe','version','imports.txt')) {
     Copy-RequiredFile (Join-Path $Cli $name) (Join-Path $Output $name)
 }
 Copy-RequiredFile (Join-Path $Cli 'gui-bootstrap/setup.exe') (Join-Path $Output 'setup.exe')
+Copy-RequiredFile (Join-Path $Cli 'gui-bootstrap/setup.exe') (Join-Path $Output 'portable.exe')
 Copy-RequiredFile $HelpFile (Join-Path $Output 'bkhelp.txt')
 Copy-RequiredFile (Join-Path $root 'src\bkmsg.doc') (Join-Path $Output 'bkmsg.txt')
 foreach ($name in @('dspec-changes','dspec-changes-3.2','dspec-changes-4.0','dspec-changes-h',
@@ -103,6 +104,7 @@ Copy-RequiredFile (Join-Path $PSScriptRoot 'install-windows.tcl') (Join-Path $Ou
 $installerDir = Join-Path $Output 'installer'
 $null = New-Item -ItemType Directory -Path $installerDir
 Copy-RequiredFile (Join-Path $PSScriptRoot 'windows-setup.tcl') (Join-Path $installerDir 'setup.tcl')
+Copy-RequiredFile (Join-Path $PSScriptRoot 'windows-integration.tcl') (Join-Path $installerDir 'integration.tcl')
 # Test the staged script using the very same private Tcl before packaging.
 & (Join-Path $bin 'tclsh.exe') (Join-Path $PSScriptRoot 'test-windows-setup.tcl') (Join-Path $installerDir 'setup.tcl')
 if ($LASTEXITCODE -ne 0) { throw 'Native setup Tcl regression failed' }
