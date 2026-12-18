@@ -104,6 +104,9 @@ Copy-RequiredFile (Join-Path $PSScriptRoot 'install-windows.ps1') (Join-Path $Ou
 $installerDir = Join-Path $Output 'installer'
 $null = New-Item -ItemType Directory -Path $installerDir
 Copy-RequiredFile (Join-Path $PSScriptRoot 'windows-setup.tcl') (Join-Path $installerDir 'setup.tcl')
+# Test the staged script using the very same private Tcl before packaging.
+& (Join-Path $bin 'tclsh.exe') (Join-Path $PSScriptRoot 'test-windows-setup.tcl') (Join-Path $installerDir 'setup.tcl')
+if ($LASTEXITCODE -ne 0) { throw 'Native setup Tcl regression failed' }
 foreach ($helper in @('windows-payload.ps1','windows-prerequisite.ps1','windows-pe-machine.ps1')) {
     Copy-RequiredFile (Join-Path $PSScriptRoot $helper) (Join-Path $installerDir $helper)
 }

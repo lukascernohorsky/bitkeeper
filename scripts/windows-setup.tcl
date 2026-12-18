@@ -39,14 +39,24 @@ proc ::bksetup::inside {base path} {
                   [string first "[string trimright $base /]/" $path] == 0}]
 }
 
+# Read the staged release marker without requiring Tk or opening a window.
+proc ::bksetup::readRuntimeVersion {} {
+    variable root
+    set f [open [file join $root runtime version.txt] r]
+    try {
+        return [string trim [read $f]]
+    } finally {
+        ::close $f
+    }
+}
+
 proc ::bksetup::privateRuntime {} {
     variable root
     set expected [file normalize [file join $root runtime bin wish.exe]]
     if {![string equal -nocase $expected [file normalize [info nameofexecutable]]]} {
         error "Use setup.exe from the extracted GUI archive."
     }
-    set f [open [file join $root runtime version.txt] r]
-    try {set version [string trim [read $f]]} finally {close $f}
+    set version [readRuntimeVersion]
     if {[info patchlevel] ne $version || $::tk_patchLevel ne $version} {
         error "The bundled Tcl/Tk versions do not match the archive."
     }
@@ -88,7 +98,7 @@ proc ::bksetup::controls {enabled} {
     }
 }
 
-proc ::bksetup::close {} {
+proc ::bksetup::closeWindow {} {
     variable busy
     if {!$busy} {exit 0}
 }
@@ -166,7 +176,7 @@ proc ::bksetup::buildWindow {version} {
     variable status
     wm title . "BitKeeper Setup"
     wm minsize . 650 420
-    wm protocol . WM_DELETE_WINDOW ::bksetup::close
+    wm protocol . WM_DELETE_WINDOW ::bksetup::closeWindow
     ttk::frame .header -padding {18 16 18 6}
     ttk::label .header.title -text "BitKeeper Setup" -font TkHeadingFont
     ttk::label .header.description -text "Install, update or remove BitKeeper for the current Windows user."
@@ -195,7 +205,7 @@ proc ::bksetup::buildWindow {version} {
         ttk::button .actions.$id -text $label -command [list ::bksetup::operation $action]
         pack .actions.$id -side left -padx {0 8}
     }
-    ttk::button .actions.close -text Close -command ::bksetup::close
+    ttk::button .actions.close -text Close -command ::bksetup::closeWindow
     pack .actions.close -side right
     pack .actions -fill x
     ttk::label .status -textvariable ::bksetup::status -padding {18 8}
@@ -259,7 +269,7 @@ proc ::bksetup::selfTest {work nativePwsh} {
 
 proc ::bksetup::report {path message} {
     set f [open $path {WRONLY CREAT EXCL}]
-    try {puts $f $message} finally {close $f}
+    try {puts $f $message} finally {::close $f}
 }
 
 proc ::bksetup::main {args} {
