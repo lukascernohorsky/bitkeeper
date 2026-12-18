@@ -1594,7 +1594,9 @@ perl -ne '
     my $frames = s/\r *\[(?:takepatch|pull|check)\] +[0-9]+% \|[= ]*\|\r//g;
     s/\r\n$/\n/;
     next if $frames && $_ eq "\n";
-    s/^\r(?=pull +[0-9]+ changesets?, +[0-9]+ merges? +in +[0-9]+ files?\n$)//;
+    # progress_end(PROGRESS_SUM) intentionally starts the summary with CR.
+    # A zero merge count is written as "no merges", not "0 merges".
+    s/^\r(?=pull +[0-9]+ changesets?, +(?:[0-9]+ merges?|no merges) +in +[0-9]+ files?\n$)//;
     s/\.regression /reg/;s/[^ ]*\/sandbox\///; print;
     ' pull.out > GOT || fail -f pull.out
 cat <<EOF > WANT
