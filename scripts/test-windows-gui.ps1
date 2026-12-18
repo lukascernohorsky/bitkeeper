@@ -199,14 +199,14 @@ function Invoke-GuiRepoBk {
     return $out
 }
 function Invoke-GuiRepoDriver {
-    param([string]$Tool,[string]$Marker)
+    param([string]$Tool,[string]$Marker,[string]$Driver = 'test-gui-repository.tcl')
     $info = [Diagnostics.ProcessStartInfo]::new()
     $info.FileName = $Tracer
     $info.WorkingDirectory = $repo
     $info.UseShellExecute = $false
     $info.RedirectStandardOutput = $true
     $info.RedirectStandardError = $true
-    foreach ($arg in @($runtimeReport,$bk,'tclsh',(Join-Path $PSScriptRoot 'test-gui-repository.tcl'),$Tool,$file,$before,$after)) {
+    foreach ($arg in @($runtimeReport,$bk,'tclsh',(Join-Path $PSScriptRoot $Driver),$Tool,$file,$before,$after)) {
         $info.ArgumentList.Add($arg)
     }
     $process = [Diagnostics.Process]::Start($info)
@@ -296,6 +296,29 @@ try {
             $comment -cne 'native GUI changeset' -or $fileComment -cne 'native GUI file revision' -or $contents -cne $after) {
             throw 'Check In Tool did not create the expected changeset and file revision'
         }
+        # Classify every staged GUI entry point. A new tool needs an explicit test.
+        $interactive = @('msgtool','helptool','difftool','citool')
+        $functional = @('outputtool','revtool','csettool')
+        $loadOnly = @('bugform','supportform','fmtool','fm3tool','renametool','setuptool','installtool')
+        $tools = @(Get-ChildItem -LiteralPath (Join-Path $relocated 'gui/lib') -File |
+            Where-Object Name -cne 'registry.tcl' | ForEach-Object Name)
+        $delta = Compare-Object -ReferenceObject ($interactive + $functional + $loadOnly) -DifferenceObject $tools -CaseSensitive
+        if ($delta) { throw "GUI tool classification mismatch: $delta" }
+        $failedTools = @()
+        foreach ($tool in ($functional + $loadOnly)) {
+            try {
+                Invoke-GuiRepoDriver -Tool $tool -Marker "BK_GUI_TOOL_OK $tool" -Driver 'test-windows-tools.tcl'
+            } catch {
+                $failedTools += $tool
+                Write-Warning "$tool failed: $_"
+            }
+        }
+        if ($failedTools) { throw "Failed GUI tools: $failedTools" }
+        $tip = (Invoke-GuiRepoBk @('prs','-hd:KEY:','-r+','ChangeSet')) -join ''
+        if ($tip -cne $newKey) {
+            throw 'GUI inspection changed the repository tip'
+        }
+        Write-Host "BK_WINDOWS_GUI_COVERAGE_OK arch=$Architecture windows=7 load_only=7"
         $null = Invoke-GuiRepoBk @('check')
         Write-Host 'BK_WINDOWS_GUI_REPO_OK'
         Write-Host "BK_WINDOWS_GUI_ARCH_OK arch=$Architecture tcltk=$tclVersion os=$os"

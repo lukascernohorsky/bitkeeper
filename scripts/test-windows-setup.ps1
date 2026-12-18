@@ -46,7 +46,7 @@ function Invoke-SetupProcess {
     foreach ($name in @('TCL_LIBRARY','TK_LIBRARY','TCLLIBPATH','TCL_PACKAGE_PATH','BK_TCLSH','BK_WISH')) {
         $info.Environment[$name] = $poison
     }
-    if ($Arguments[0] -eq '--check') { $info.RedirectStandardError = $true }
+    if ($Arguments[0] -eq '--check' -or $Arguments -contains '--hosted') { $info.RedirectStandardError = $true }
     $process = [Diagnostics.Process]::Start($info)
     if ($info.RedirectStandardError) { $stderr = $process.StandardError.ReadToEndAsync() }
     try {

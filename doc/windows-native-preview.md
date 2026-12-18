@@ -65,6 +65,36 @@ This check requires the target runtime DLL to remain absent through installation
 update, removal and GUI testing. Hosted runs with a preinstalled runtime cannot
 certify this clean-host scenario. Never remove a shared runtime to run the test.
 
+### Clean desktop test with the two release packages
+
+On a disposable Windows desktop, extract the portable ZIP to C:\test\portable.
+Place the matching standalone EXE and scripts/test-windows-clean.tcl in C:\test.
+From Command Prompt, run the following for x64. Adjust the EXE name for x86 or ARM64.
+
+~~~bat
+cd /d C:\test
+mkdir trial
+portable\runtime\bin\tclsh.exe test-windows-clean.tcl BitKeeper-Setup-x86_64.exe trial
+~~~
+
+Use a fresh empty trial directory. The script runs with the portable Tcl, checks
+for versioned compiler runtime DLLs in the process's Windows system directory
+before and after the test, limits PATH to Windows, loads Tk, runs the portable
+version check and exercises the standalone installer with shell options disabled.
+Success prints BK_WINDOWS_DISTRIBUTION_TEST_OK with strict=1. The hosted CI mode
+records preinstalled runtimes and reports strict=0. Only use the strict result
+on a known clean machine. The system directory check alone cannot certify the
+entire machine.
+
+### GUI checks
+
+CI opens msgtool and helptool, exercises difftool and citool on a temporary
+repository, verifies revtool's revision graph and csettool's latest file list,
+and checks the outputtool widget after a real child process finishes.
+It loads the definitions and Tk resources for bugform, supportform, fmtool,
+fm3tool, renametool, setuptool and installtool without running their entry
+procedures. These checks do not cover interactive merge or submission flows.
+
 ## W08: retire the bundled Windows MSYS runtime
 
 The earlier native ZIP artifacts already built without MSYS. The old Windows

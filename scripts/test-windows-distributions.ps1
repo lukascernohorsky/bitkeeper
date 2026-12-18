@@ -15,17 +15,18 @@ try {
 } finally { $file.Dispose() }
 Invoke-SetupProcess -Executable $bad -Arguments @('--self-test',$trial) -ExpectedCode 7
 if (Test-Path -LiteralPath (Join-Path $trial 'result.txt')) { throw 'Damaged setup executed' }
-Invoke-SetupProcess -Executable $standalone -Arguments @('--self-test',$trial)
-if ([IO.File]::ReadAllText("$trial\result.txt").Trim() -cne 'BK_SETUP_GUI_LIFECYCLE_OK') {
-    throw 'Single-file GUI lifecycle failed'
-}
-Write-Host "BK_WINDOWS_STANDALONE_OK arch=$Architecture"
-
 $usb = (New-Item -ItemType Directory -Path (Join-Path $Work 'USB')).FullName
 $first = Join-Path $Work 'First location'
 [IO.Compression.ZipFile]::ExtractToDirectory($zip,$first)
 $original = Assert-BkPayloadLedger -Root $first -Portable
 if ($original.Architecture -cne $Architecture) { throw 'Wrong portable architecture' }
+$testScript = Join-Path $PSScriptRoot 'test-windows-clean.tcl'
+Invoke-SetupProcess -Executable (Join-Path $first 'runtime\bin\tclsh.exe') -Arguments @($testScript,$standalone,$trial,'--hosted')
+if ([IO.File]::ReadAllText("$trial\result.txt").Trim() -cne 'BK_SETUP_GUI_LIFECYCLE_OK') {
+    throw 'Single-file GUI lifecycle failed'
+}
+Write-Host "BK_WINDOWS_STANDALONE_OK arch=$Architecture"
+
 Invoke-SetupProcess -Executable (Join-Path $first 'portable.exe') -Arguments @('--check')
 [IO.File]::WriteAllText("$first.data\marker.txt",'persist')
 # A child can still be releasing directory handles after the launcher
