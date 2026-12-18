@@ -21,6 +21,9 @@ if (!(Test-Path -LiteralPath (Join-Path $Stage 'WINDOWS.md') -PathType Leaf)) {
     throw 'The preview must include Windows prerequisite instructions.'
 }
 if (!(Test-Path -LiteralPath $Tracer -PathType Leaf)) { throw 'Missing runtime collector' }
+. (Join-Path $PSScriptRoot 'windows-payload.ps1')
+$payload = Assert-BkPayloadLedger -Root $Stage
+if ($payload.Architecture -cne $Architecture) { throw 'Wrong consumer payload architecture' }
 . (Join-Path $PSScriptRoot 'windows-native-layout.ps1')
 Assert-BkNativeWindowsLayout -Stage $Stage
 . (Join-Path $PSScriptRoot 'windows-notices.ps1')
@@ -61,5 +64,7 @@ $probe = Invoke-BkWindowsTclPrerequisiteProbe -Stage $Stage -Architecture $Archi
 if (!$probe.Ready) { throw "Staged Tcl prerequisite probe failed: exit=$($probe.ExitCode) $($probe.ErrorOutput)" }
 Write-Host "BK_WINDOWS_CONSUMER_RUNTIME arch=$Architecture version=$($state.Version) first_install=$([bool]$RequireMissingRuntime)"
 Write-Host "BK_WINDOWS_PREREQUISITE_OK arch=$Architecture"
+# Verify the delivered archive's complete managed install, update and removal.
+& (Join-Path $PSScriptRoot 'test-windows-install.ps1') -Stage $Stage -Work ($Work + '-install') -Architecture $Architecture
 & (Join-Path $PSScriptRoot 'test-windows-gui.ps1') -Stage $Stage -Tracer $Tracer -Work $Work -Architecture $Architecture
 Write-Host "BK_WINDOWS_CONSUMER_OK arch=$Architecture first_install=$([bool]$RequireMissingRuntime)"

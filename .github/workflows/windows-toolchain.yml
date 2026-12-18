@@ -456,6 +456,7 @@ jobs:
           name: windows-amd64-gui-preview
           path: ${{ runner.temp }}/bk-native-gui/
           if-no-files-found: error
+          include-hidden-files: true
   native-repository:
     needs: native-cli
     runs-on: windows-2022
@@ -760,6 +761,7 @@ jobs:
           name: windows-${{ matrix.arch }}-gui-preview
           path: ${{ runner.temp }}/bk-native-gui/
           if-no-files-found: error
+          include-hidden-files: true
 
   gui-consumer:
     needs: [native-gui, multiarch-gui, native-cli, multiarch-cli]

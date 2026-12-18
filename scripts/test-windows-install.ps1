@@ -1,0 +1,145 @@
+# SPDX-License-Identifier: Apache-2.0
+# Independent lifecycle test against the actual downloaded GUI archive.
+param(
+    [Parameter(Mandatory=$true)][string]$Stage,
+    [Parameter(Mandatory=$true)][string]$Work,
+    [ValidateSet('x86_64','i686','aarch64')][string]$Architecture
+)
+$ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'windows-payload.ps1')
+$Stage = Get-BkSafeDirectory $Stage
+$Work = [IO.Path]::GetFullPath($Work)
+if (Test-Path -LiteralPath $Work) { throw 'Installer test workspace already exists' }
+$null = New-Item -ItemType Directory -Path $Work
+$original = Assert-BkPayloadLedger -Root $Stage
+if ($original.Architecture -cne $Architecture) { throw 'Wrong architecture in downloaded payload' }
+$installer = Join-Path $Stage 'install.ps1'
+$destination = Join-Path $Work 'installed BitKeeper'
+$oldPath = $env:PATH
+function Assert-Rejected {
+    param([scriptblock]$Operation,[string]$Expected)
+    try { & $Operation } catch {
+        if ($_.Exception.Message -notlike $Expected) { throw }
+        return
+    }
+    throw "Installer accepted an invalid operation: $Expected"
+}
+function Assert-Installation {
+    param([string]$Digest)
+    $state = Assert-BkPayloadLedger -Root $destination -Installed
+    if ($state.Sha256 -cne $Digest -or $state.Architecture -cne $Architecture) {
+        throw 'Installed payload does not match expected package'
+    }
+}
+# Existing unmanaged destination must never be treated as ours.
+$null = New-Item -ItemType Directory -Path $destination
+$sentinel = Join-Path $destination 'user.txt'
+[IO.File]::WriteAllText($sentinel,'user-owned')
+Assert-Rejected { & $installer -Destination $destination } 'Destination already exists*'
+Assert-Rejected { & $installer -Action Uninstall -Destination $destination } '*payload.tsv*'
+if ([IO.File]::ReadAllText($sentinel) -cne 'user-owned') { throw 'Unmanaged data was changed' }
+Remove-Item -LiteralPath $sentinel
+Remove-Item -LiteralPath $destination
+
+& $installer -Destination $destination
+Assert-Installation $original.Sha256
+$bk = Join-Path $destination 'bk.exe'
+Push-Location $Work
+try {
+    $version = @(& $bk version)
+    if ($LASTEXITCODE -ne 0 -or !$version.Count) { throw 'Installed bk version failed' }
+} finally { Pop-Location }
+
+# Model a second release with different package bytes and a newly generated
+# ledger (never change the original downloaded artifact).
+$update = Join-Path $Work 'update source'
+Copy-Item -LiteralPath $Stage -Destination $update -Recurse -Force
+$updateInstaller = Join-Path $update 'install.ps1'
+$note = Join-Path $update 'WINDOWS.md'
+[IO.File]::AppendAllText($note,"`r`nInstaller update regression fixture.`r`n")
+Assert-Rejected { & $updateInstaller -Action Update -Destination $destination } 'Payload inventory differs*'
+Assert-Installation $original.Sha256
+Remove-Item -LiteralPath (Join-Path $update 'payload.tsv')
+Write-BkPayloadLedger -Root $update -Architecture $Architecture
+$replacement = Assert-BkPayloadLedger -Root $update
+if ($replacement.Sha256 -ceq $original.Sha256) { throw 'Update fixture did not change the payload' }
+# A different architecture cannot be installed over the managed package.
+$ledger = Join-Path $update 'payload.tsv'
+$ledgerBytes = [IO.File]::ReadAllBytes($ledger)
+$other = if ($Architecture -eq 'i686') { 'x86_64' } else { 'i686' }
+try {
+    $lines = [IO.File]::ReadAllLines($ledger)
+    $lines[0] = "BK-WINDOWS-PAYLOAD`t1`t$other"
+    [IO.File]::WriteAllLines($ledger,$lines,[Text.UTF8Encoding]::new($false))
+    Assert-Rejected { & $updateInstaller -Action Update -Destination $destination } 'Architecture changes require*'
+} finally { [IO.File]::WriteAllBytes($ledger,$ledgerBytes) }
+Assert-Installation $original.Sha256
+
+
+# Extra and modified files must block both update and uninstall.
+[IO.File]::WriteAllText($sentinel,'keep this')
+Assert-Rejected { & $updateInstaller -Action Update -Destination $destination } 'Payload inventory differs*'
+Assert-Rejected { & $installer -Action Uninstall -Destination $destination } 'Payload inventory differs*'
+if ([IO.File]::ReadAllText($sentinel) -cne 'keep this') { throw 'User-added file was changed' }
+Remove-Item -LiteralPath $sentinel
+$extraDir = Join-Path $destination 'personal empty directory'
+$null = New-Item -ItemType Directory -Path $extraDir
+try {
+    Assert-Rejected { & $installer -Action Uninstall -Destination $destination } 'Payload inventory differs*'
+} finally { Remove-Item -LiteralPath $extraDir }
+$installedNote = Join-Path $destination 'WINDOWS.md'
+$bytes = [IO.File]::ReadAllBytes($installedNote)
+try {
+    [IO.File]::AppendAllText($installedNote,'user modification')
+    Assert-Rejected { & $updateInstaller -Action Update -Destination $destination } 'Payload inventory differs*'
+    Assert-Rejected { & $installer -Action Uninstall -Destination $destination } 'Payload inventory differs*'
+    if (![IO.File]::ReadAllText($installedNote).EndsWith('user modification')) { throw 'Modified file overwritten' }
+} finally { [IO.File]::WriteAllBytes($installedNote,$bytes) }
+Assert-Installation $original.Sha256
+try {
+    Remove-Item -LiteralPath $installedNote
+    Assert-Rejected { & $installer -Action Uninstall -Destination $destination } 'Payload inventory differs*'
+} finally { [IO.File]::WriteAllBytes($installedNote,$bytes) }
+$receipt = Join-Path $destination '.bk-installed.json'
+$receiptBytes = [IO.File]::ReadAllBytes($receipt)
+try {
+    [IO.File]::WriteAllText($receipt,'{}')
+    Assert-Rejected { & $installer -Action Uninstall -Destination $destination } 'Installation receipt does not match*'
+} finally { [IO.File]::WriteAllBytes($receipt,$receiptBytes) }
+Assert-Installation $original.Sha256
+
+# A junction inside the installed tree is not traversed or removed.
+$outside = Join-Path $Work 'outside'
+$null = New-Item -ItemType Directory -Path $outside
+$outsideFile = Join-Path $outside 'preserve.txt'
+[IO.File]::WriteAllText($outsideFile,'outside')
+$junction = Join-Path $destination 'foreign-junction'
+$null = New-Item -ItemType Junction -Path $junction -Target $outside
+try {
+    Assert-Rejected { & $installer -Action Uninstall -Destination $destination } 'Reparse point is not supported*'
+    if ([IO.File]::ReadAllText($outsideFile) -cne 'outside') { throw 'Junction target was changed' }
+} finally { [IO.Directory]::Delete($junction) }
+
+# A lock owned by another operation must not be deleted or bypassed.
+$lockPath = $destination + '.bk-install.lock'
+[IO.File]::WriteAllText($lockPath,'foreign lock')
+try {
+    $rejected = $false
+    try { & $updateInstaller -Action Update -Destination $destination } catch { $rejected = $true }
+    if (!$rejected -or [IO.File]::ReadAllText($lockPath) -cne 'foreign lock') {
+        throw 'Concurrent-operation lock was not respected'
+    }
+} finally { Remove-Item -LiteralPath $lockPath }
+Assert-Installation $original.Sha256
+
+& $updateInstaller -Action Update -Destination $destination
+Assert-Installation $replacement.Sha256
+& $installer -Action Uninstall -Destination $destination
+if (Test-Path -LiteralPath $destination) { throw 'Managed installation was not removed' }
+if (Get-ChildItem -LiteralPath $Work -Force | Where-Object { $_.Name -like 'installed BitKeeper.bk-*' }) {
+    throw 'Installer left transaction files after successful operations'
+}
+if ($env:PATH -cne $oldPath) { throw 'Installer changed PATH' }
+$checkSource = Assert-BkPayloadLedger -Root $Stage
+if ($checkSource.Sha256 -cne $original.Sha256) { throw 'Source package changed' }
+Write-Host "BK_WINDOWS_INSTALL_LIFECYCLE_OK arch=$Architecture files=$($original.FileCount)"

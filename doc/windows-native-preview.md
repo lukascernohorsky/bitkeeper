@@ -56,3 +56,57 @@ by this pass.
 ## GUI PE import inventory
 
 `gui-imports.tsv` records the direct and delay imports of every delivered EXE and DLL (including Tcl extensions). The provider column distinguishes private libraries, Windows inbox DLL names, API-set contracts, and the Microsoft Visual C++ v14 prerequisite. The staging and relocated consumer tests independently regenerate and compare the inventory, reject forbidden runtimes and missing required imports, and report installed prerequisite DLL versions. These are runner observations, not a minimum supported redistributable version. On ARM64 the native loader regression also covers system hybrid images; the inventory does not claim to resolve API-set hosts or every transitive system dependency. The prerequisite is installed separately using the official Microsoft package, not copied into the archive. First-install validation on clean client desktops remains open.
+
+## W09a: managed per-user installation (PowerShell 7 preview)
+
+From a fresh, trusted extracted GUI archive, in native PowerShell 7 on the
+matching host architecture:
+
+```powershell
+.\install.ps1
+& "$env:LOCALAPPDATA\BitKeeper\bk.exe" version
+& "$env:LOCALAPPDATA\BitKeeper\bk.exe" helptool
+```
+
+The default target is `%LOCALAPPDATA%\BitKeeper`. The installer does not need
+administrator privileges for that directory; it does not change PATH, registry,
+file associations, desktop shortcuts, or system dependencies. A separate local
+destination with an existing parent directory can be selected with
+`-Destination C:\test\BitKeeper`. Use the same destination for subsequent
+operations. The native CLI-only ZIP remains portable and is not managed by this
+GUI installer. If the matching Microsoft VC v14 runtime is missing, install
+the official redistributable separately and repeat; the script never downloads
+or installs it.
+
+Close BitKeeper tools before updating or removing them. Run these commands
+from the **new** extracted archive (update) or an extracted archive (uninstall),
+not with the working directory inside the installation:
+
+```powershell
+.\install.ps1 -Action Update
+.\install.ps1 -Action Uninstall
+```
+
+Update and uninstall require a matching installation receipt and exact
+SHA-256 inventory (`payload.tsv`), including regular directory entries.
+Modified or extra files, unknown destinations, and reparse points (including
+junctions) are refused. Keep repositories and personal files outside the
+installation directory. The inventory detects accidental changes; it is not
+a digital signature, and does not attest file ACLs or NTFS alternate streams.
+Only execute packages obtained from a trusted source.
+
+The update validates a separate sibling staging directory and probes Tcl
+before moving the old tree aside and publishing the new one. On a publication
+failure it attempts to restore the previous directory. A lock serializes
+installer operations. This is not a crash-proof or malicious-concurrent-writer
+transaction: after an interruption, inspect any `.bk-install.lock`,
+`.bk-new-*` or `.bk-old-*` sibling before recovery. Never delete an old tree
+without checking its contents. When cleanup cannot safely finish, the script
+reports the retained path. No access to other user profiles or to uninstall
+the shared Microsoft runtime is provided.
+
+CI consumer jobs exercise real artifact installation, Tcl startup, CLI
+version, replacement with changed package bytes, uninstall, inventory
+mismatch rejection, architecture mismatch, unmanaged destinations, junctions
+and an existing lock. Clean desktop first-install testing and a signed
+graphical installer / shell integration remain separate release gates.
