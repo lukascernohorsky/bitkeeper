@@ -21,13 +21,11 @@ extracted copy.
 .LP
 .B bk uninstall
 removes the current \*[BK] installation from the host computer.
-On non-Windows platforms,
-.B bk uninstall
-attempts to remove any symbolic links that refer to the removed
-installation (see
-.B bk help links
-for information about installing symlinks pointing to installation
-images).
+Move repositories and personal files out of the installation directory
+before removal.
+On Unix, the uninstaller searches the original command path for
+symbolic links to the removed installation and attempts to remove
+matching links for bk and its compatibility commands.
 For legacy Windows installations,
 .B bk uninstall
 removes \*[BK] entries from the registry.
