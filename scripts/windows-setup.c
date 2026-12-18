@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0
  * Native bootstrap for the private Tcl/Tk setup UI. No system Tcl or
  * PowerShell is needed to install; Windows inbox UCRT is sufficient
- * for this launcher. Wish itself retains the documented VC prerequisite.
+ * for this launcher. The packaged Tcl/Tk DLLs use a static CRT.
  */
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -14,14 +14,6 @@ static wchar_t root[CAP], wish[CAP], script[CAP], command[CAP];
 static wchar_t systemdir[CAP], windowsdir[CAP], path[CAP];
 static size_t used;
 static int diagnostic;
-
-#if defined(__i386__)
-#define VC_URL L"https://aka.ms/vc14/vc_redist.x86.exe"
-#elif defined(__aarch64__)
-#define VC_URL L"https://aka.ms/vc14/vc_redist.arm64.exe"
-#else
-#define VC_URL L"https://aka.ms/vc14/vc_redist.x64.exe"
-#endif
 
 static int fail(const wchar_t *message, int code)
 {
@@ -155,9 +147,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, wchar_t *ignored,
                         NULL, systemdir, &si, &pi)) {
         DWORD error = GetLastError();
         if (error == ERROR_MOD_NOT_FOUND || error == ERROR_DLL_NOT_FOUND)
-            rc = fail(L"The bundled Tcl/Tk loader is missing a DLL. "
-                      L"Install the matching Microsoft Visual C++ v14 runtime from:\n\n"
-                      VC_URL, 5);
+            rc = fail(L"Missing Tcl/Tk DLL. Extract the complete GUI archive again.", 5);
         else
             rc = fail(L"Cannot start BitKeeper's bundled Tcl/Tk executable. "
                       L"Check that the archive matches your Windows architecture.", 4);
@@ -169,13 +159,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, wchar_t *ignored,
     CloseHandle(pi.hProcess);
     if (code == 0) rc = 0;
     else if (code == 0xC0000135UL) {
-        rc = fail(L"The bundled Tcl/Tk Windows loader is missing a DLL. "
-                  L"No separate Tcl/Tk installation is needed. Install the "
-                  L"matching Microsoft Visual C++ v14 Redistributable from:\n\n"
-                  VC_URL L"\n\nThen reopen setup.exe.", 5);
+        rc = fail(L"A DLL is missing. Extract the complete GUI archive again.", 5);
     } else {
         rc = fail(L"BitKeeper Setup could not finish. Verify the archive and "
-                  L"the documented Microsoft runtime prerequisite.", 6);
+                  L"your Windows architecture.", 6);
     }
 done:
     LocalFree(argv);

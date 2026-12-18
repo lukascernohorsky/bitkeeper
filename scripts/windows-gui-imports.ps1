@@ -7,11 +7,7 @@
 function Get-BkGuiImportProvider {
     param([string]$Name,[hashtable]$Private)
     Assert-ImportName $Name
-    # The v14 redistributable is a separate, Microsoft-provided prerequisite.
-    # Do not silently classify a compiler runtime as an inbox Windows DLL.
-    if ($Name -match '^(?:vcruntime140(?:_[0-9]+)?|msvcp140(?:_[a-z0-9]+)*|concrt140|vccorlib140|vcamp140|vcomp140)\.dll$') {
-        return 'vc-redist-v14'
-    }
+    # Reject shared compiler runtimes even when installed on the build host.
     if ($Name -match '^(msys|cygwin|libgcc|libstdc\+\+|libwinpthread|libclang_rt|clang_rt|libc\+\+|libunwind|(?:lib)?(?:tomcrypt|pcre2|lz4)|vcruntime|msvcp[0-9]|msvcr[0-9]|concrt|vccorlib|vcamp|vcomp)') {
         throw "Unexpected GUI import: $Name"
     }
@@ -53,8 +49,6 @@ function Get-BkGuiImportInventory {
             throw "Unexpected GUI executable: $rel"
         }
     }
-    $required = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
-    $checkedSystem = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
     $rows = [Collections.Generic.List[object]]::new()
     foreach ($image in $images) {
         $rel = [IO.Path]::GetRelativePath($Stage,$image.FullName).Replace('\','/')
@@ -69,20 +63,14 @@ function Get-BkGuiImportInventory {
                     $target = $private[$name]
                     if ($rel -cin @('bk.exe','setup.exe')) { throw "Native bootstrap/CLI unexpectedly imports private GUI DLL: $name" }
                 }
-                'vc-redist-v14' {
-                    if ($rel -cin @('bk.exe','setup.exe')) { throw "Native bootstrap/CLI unexpectedly requires Visual C++ Redistributable: $name" }
-                    if ($edge.Kind -eq 'import') { $null = $required.Add($name) }
-                }
             }
-            if ($provider -in @('windows-system','vc-redist-v14')) {
+            if ($provider -eq 'windows-system') {
                 $path = Join-Path $system $name
                 if (!(Test-Path -LiteralPath $path -PathType Leaf)) {
                     if ($edge.Kind -eq 'import') {
                         throw "Missing required $provider import $name for $rel"
                     }
                     Write-Warning "Unresolved delay import ($provider): $rel -> $name"
-                } elseif ($checkedSystem.Add($path) -and $provider -eq 'vc-redist-v14' -and $Architecture -ne 'aarch64') {
-                    Assert-BkPEMachine -Path $path -Architecture $Architecture
                 }
             }
             $rows.Add([pscustomobject][ordered]@{
@@ -94,16 +82,7 @@ function Get-BkGuiImportInventory {
             })
         }
     }
-    # The current upstream shared Tcl/Tk build uses v14. A change to that
-    # deployment model must be deliberate rather than silently dropping it.
-    if (!$required.Contains('vcruntime140.dll')) {
-        throw 'Expected direct vcruntime140.dll prerequisite was not found'
-    }
-    foreach ($name in ($required | Sort-Object)) {
-        $version = (Get-Item -LiteralPath (Join-Path $system $name)).VersionInfo.FileVersion
-        Write-Host "BK_WINDOWS_GUI_REDIST_REQUIRED arch=$Architecture dll=$name installed_version=$version"
-    }
-    Write-Host "BK_WINDOWS_GUI_IMPORT_INVENTORY arch=$Architecture images=$($images.Count) edges=$($rows.Count) required_redist=$($required.Count)"
+    Write-Host "BK_WINDOWS_GUI_IMPORT_INVENTORY arch=$Architecture images=$($images.Count) edges=$($rows.Count) required_redist=0"
     return @($rows | Sort-Object Module,Kind,Import,PrivateTarget)
 }
 

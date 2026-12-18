@@ -92,6 +92,8 @@ if ($StaticReport) {
 if ($GuiStage) {
     Write-Host "BK_WINDOWS_GUI_PRIVATE_IMAGES: $(($observedPrivate | Sort-Object) -join ', ')"
     $crt = @($loaded | Where-Object { $_ -match '^(vcruntime|msvcp|msvcr|concrt)' } | Sort-Object)
+    $shared = @($loaded | Where-Object { $_ -match '^(vcruntime|msvcp|msvcr|concrt|vcomp|vcamp|vccorlib)\d.*\.dll$' })
+    if ($shared.Count) { throw "Shared compiler runtime loaded: $shared" }
     Write-Host "BK_WINDOWS_GUI_MSVC_RUNTIME: $($crt -join ', ')"
 }
 Write-Host "BK_WINDOWS_RUNTIME_MODULES_OK roots=$roots children=$children dllLoads=$dlls uniqueDllNames=$($loaded.Count)"

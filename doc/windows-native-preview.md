@@ -2,38 +2,31 @@
 
 Extract the complete archive to a local folder. Keep `runtime\` and `gui\`
 beside `bk.exe`. No MSYS2, Visual Studio, or separate Tcl/Tk installation
-is needed for the preview. Use an archive matching your Windows architecture:
-
-| Archive architecture | Microsoft Visual C++ v14 Redistributable |
-| --- | --- |
-| aarch64 (Windows ARM64) | [ARM64](https://aka.ms/vc14/vc_redist.arm64.exe) |
-| AMD64 (Windows x64) | [x64](https://aka.ms/vc14/vc_redist.x64.exe) |
-| i686 (32-bit BitKeeper) | [x86](https://aka.ms/vc14/vc_redist.x86.exe) |
-
-The Tcl/Tk GUI uses Microsoft's shared Visual C++ runtime. If the matching
-runtime is not already installed, install the current supported package from
-[Microsoft](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist/).
-The BitKeeper ZIP does not include that installer or any copied system DLL.
-Do not download individual DLLs from third-party sites.
+is needed for the preview. Choose AMD64 for x64 Windows, i686 for 32-bit BitKeeper on x64,
+or aarch64 for Windows 11 ARM64. The packaged Tcl/Tk and zlib use a static
+C runtime. No separate Visual C++ Redistributable is required. The native
+launcher and CLI use the Windows 10+ inbox Universal CRT.
 
 From the extracted folder in PowerShell, run `.\bk.exe version` to check the
 CLI and `.\bk.exe helptool` to check Tcl/Tk. Do not copy just `bk.exe` elsewhere.
 
 ## Release validation and first installation
 
-Separate hosted consumer jobs download the finished AMD64, i686 and ARM64 GUI archives and the matching CI tracer. They use the Windows system PATH, inspect the target runtime directory (System32 for native packages, SysWOW64 for i686 on x64), execute the actual staged Tcl shell in a bounded loader probe, and run the complete GUI/repository regression without invoking a compiler. An existing VC runtime is not evidence of a first install; the log explicitly reports first_install=False.
-
-For the first-install gate use a disposable clean Windows 10/11 x64 or Windows 11 ARM64 desktop snapshot, native PowerShell 7, no Visual Studio or MSYS2, and no target vcruntime140.dll. For i686 on x64 use native x64 PowerShell and the x86 redistributable. Provide the exact producing commit, matching GUI/CLI artifacts and an explicitly downloaded, Microsoft-signed offline installer. Example ARM64 (use x86_64/x64 or i686/x86 for other packages):
+CI checks every packaged image for direct and delayed compiler runtime
+imports and traces the relocated GUI. For a separate clean-host test use
+a disposable desktop with no target vcruntime140.dll and matching artifacts.
+Run the test harness in host-native PowerShell 7. Example for ARM64
 
 ```powershell
 .\scripts\test-windows-consumer.ps1 `
   -Architecture aarch64 -Stage C:\test\gui `
   -Tracer C:\test\cli\runtime-trace-tools\trace.exe `
-  -Work C:\test\work -RequireMissingRuntime `
-  -Redistributable C:\test\vc_redist.arm64.exe
+  -Work C:\test\work -RequireMissingRuntime
 ```
 
-This explicit test requires a missing target DLL and actual loader failure before installing, validates the Microsoft signature, checks the installed target runtime and actual Tcl startup afterward, then performs full regressions. Use elevated interactive PowerShell on the disposable desktop. It never removes an installed shared runtime and no installation occurs in hosted jobs. A restart request fails the uninterrupted first-install gate; preserve evidence and restore a clean snapshot before repeating. The old ARM64 script remains a wrapper. Native 32-bit Windows and x64 emulation on ARM64 are not covered by this test matrix. The package does not embed the Redistributable. The standalone prerequisite helper is a building block for the future installer, not an installer itself.
+This check requires the target runtime DLL to remain absent through installation,
+update, removal and GUI testing. Hosted runs with a preinstalled runtime cannot
+certify this clean-host scenario. Never remove a shared runtime to run the test.
 
 ## W08: retire the bundled Windows MSYS runtime
 
@@ -55,7 +48,10 @@ by this pass.
 
 ## GUI PE import inventory
 
-`gui-imports.tsv` records the direct and delay imports of every delivered EXE and DLL (including Tcl extensions). The provider column distinguishes private libraries, Windows inbox DLL names, API-set contracts, and the Microsoft Visual C++ v14 prerequisite. The staging and relocated consumer tests independently regenerate and compare the inventory, reject forbidden runtimes and missing required imports, and report installed prerequisite DLL versions. These are runner observations, not a minimum supported redistributable version. On ARM64 the native loader regression also covers system hybrid images; the inventory does not claim to resolve API-set hosts or every transitive system dependency. The prerequisite is installed separately using the official Microsoft package, not copied into the archive. First-install validation on clean client desktops remains open.
+`gui-imports.tsv` records direct and delayed imports for every packaged EXE
+and DLL. Staging and consumer checks reject shared VC runtime imports, private
+copies of system DLLs, and missing required imports. The trace covers the
+exercised code paths. Other Windows components may have their own dependencies.
 
 ## W09a managed per-user installation with bundled Tcl
 
@@ -73,9 +69,7 @@ file associations, desktop shortcuts, or system dependencies. A separate local
 destination with an existing parent directory can be selected with
 `-Destination C:\test\BitKeeper`. Use the same destination for subsequent
 operations. The native CLI-only ZIP remains portable and is not managed by this
-GUI installer. If the matching Microsoft VC v14 runtime is missing, install
-the official redistributable separately and repeat; the script never downloads
-or installs it.
+GUI installer.
 
 Close BitKeeper tools before updating or removing them. Run these commands
 from the **new** extracted archive (update) or an extracted archive (uninstall),
@@ -124,11 +118,6 @@ The bundled launcher checks Windows reparse points and hashes files with
 Windows CNG. The installer needs no PowerShell or system Tcl/Tk. PowerShell
 remains a build and CI tool.
 
-If the matching Microsoft shared VC v14 runtime is absent, setup.exe itself
-can show a native Windows error with the official download address instead of
-depending on Tk to display it. Install that runtime separately, then reopen
-setup.exe. The bundled Tcl/Tk DLLs still use the shared runtime; this is not a
-claim that the Tcl/Tk window runs on a completely dependency-free machine.
 Run setup from an extracted archive outside the managed installation directory,
 particularly when updating or uninstalling, so Wish is not running from the
 tree to be replaced or removed.

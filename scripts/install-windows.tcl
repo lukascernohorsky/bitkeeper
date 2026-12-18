@@ -96,15 +96,6 @@ proc ::bkinstall::probe {dir arch} {
     foreach name {bk.exe setup.exe runtime/bin/tclsh.exe runtime/bin/wish.exe} {
         checkMachine [file join $dir $name] $arch
     }
-    # The bundled process is target-native. WOW64 redirects System32 for i686.
-    set systemRoot ""
-    foreach key [array names ::env] {
-        if {[string equal -nocase $key SystemRoot]} {set systemRoot $::env($key)}
-    }
-    if {$systemRoot eq ""} {error "Missing Windows system directory"}
-    set vc [file join $systemRoot System32 vcruntime140.dll]
-    if {![file isfile $vc]} {error "Install the Microsoft VC v14 runtime for $arch first."}
-    if {$arch ne "aarch64"} {checkMachine $vc $arch}
     set version [string trim [readText [file join $dir runtime version.txt]]]
     set tcl [file join $dir runtime bin tclsh.exe]
     if {![regexp {^[0-9]+\.[0-9]+\.[0-9]+$} $version] ||

@@ -100,6 +100,8 @@ if ([regex]::Matches($makeText,[regex]::Escape($oldBase)).Count -ne 1) {
 $lineEnd = if ($makeText.Contains([string][char]13 + [char]10)) { [string][char]13 + [char]10 } else { [string][char]10 }
 $makeText = '# BitKeeper build compatibility: use linker-selected DLL image base.' + $lineEnd + $makeText.Replace($oldBase,'')
 if ($makeText -match '(?i)[-/]base:') { throw 'Unexpected explicit zlib image base remains' }
+# Build the DLL with its own CRT. Preserve upstream optimization and ABI flags.
+$makeText = $makeText -creplace '(?<!\S)[-/]MD(?=\s|$)', '-MT'
 [IO.File]::WriteAllBytes($zlibMakefile,[Text.Encoding]::ASCII.GetBytes($makeText))
 Write-Host 'BK_WINDOWS_ZLIB_LINKER_BASE_DEFAULT'
 $rebuilt = [ordered]@{
@@ -140,6 +142,8 @@ if ($LASTEXITCODE -ne 0 -or ($probeOut -join [char]10) -cne ('BK_WINDOWS_TCL_TOM
 }
 Write-Host $probeOut
 Copy-Item -LiteralPath $tommathDll -Destination (Join-Path $tommathDest 'libtommath.dll')
+# Keep Tcl/Tk as DLLs. rules.vc selects /MT with MSVCRT=0.
+# Use the same options for release and install to avoid a default /MD rebuild.
 $batch = Join-Path $Work 'build-tcl.cmd'
 @"
 @echo off
@@ -159,9 +163,9 @@ lib /nologo "/machine:$machine" /name:libtommath.dll /def:tommath.def "/out:$tom
 if errorlevel 1 exit /b 1
 cd /d "$source"
 if errorlevel 1 exit /b 1
-nmake /nologo /f makefile.vc "MACHINE=$machine" release "INSTALLDIR=$prefix"
+nmake /nologo /f makefile.vc OPTS=nomsvcrt MSVCRT=0 "MACHINE=$machine" release "INSTALLDIR=$prefix"
 if errorlevel 1 exit /b 1
-nmake /nologo /f makefile.vc "MACHINE=$machine" install "INSTALLDIR=$prefix"
+nmake /nologo /f makefile.vc OPTS=nomsvcrt MSVCRT=0 "MACHINE=$machine" install "INSTALLDIR=$prefix"
 if errorlevel 1 exit /b 1
 "@ | Set-Content -LiteralPath $batch -Encoding ascii
 if ($WithTk) {
@@ -169,9 +173,9 @@ if ($WithTk) {
     @"
 cd /d "$tkSource"
 if errorlevel 1 exit /b 1
-nmake /nologo /f makefile.vc "MACHINE=$machine" release "TCLDIR=$tclRoot" "INSTALLDIR=$prefix"
+nmake /nologo /f makefile.vc OPTS=nomsvcrt MSVCRT=0 "MACHINE=$machine" release "TCLDIR=$tclRoot" "INSTALLDIR=$prefix"
 if errorlevel 1 exit /b 1
-nmake /nologo /f makefile.vc "MACHINE=$machine" install "TCLDIR=$tclRoot" "INSTALLDIR=$prefix"
+nmake /nologo /f makefile.vc OPTS=nomsvcrt MSVCRT=0 "MACHINE=$machine" install "TCLDIR=$tclRoot" "INSTALLDIR=$prefix"
 if errorlevel 1 exit /b 1
 "@ | Add-Content -LiteralPath $batch -Encoding ascii
 }

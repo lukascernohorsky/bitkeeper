@@ -24,11 +24,8 @@ Assert-BkNoticeLedger -Stage $relocated -Gui
 Assert-BkNativeWindowsLayout -Stage $relocated
 . (Join-Path $PSScriptRoot 'windows-gui-imports.ps1')
 Assert-BkGuiImportLedger -Stage $relocated -Architecture $Architecture
-# Classifier fixtures preserve the distinction between the Microsoft
-# prerequisite, inbox runtime/API contracts and forbidden POSIX libraries.
+# Keep Windows inbox libraries distinct from redistributable DLLs.
 foreach ($fixture in @(
-    @{ Name='vcruntime140.dll'; Provider='vc-redist-v14' },
-    @{ Name='msvcp140_1.dll'; Provider='vc-redist-v14' },
     @{ Name='msvcrt.dll'; Provider='windows-system' },
     @{ Name='msvcp_win.dll'; Provider='windows-system' },
     @{ Name='api-ms-win-crt-runtime-l1-1-0.dll'; Provider='api-set-contract' },
@@ -38,7 +35,7 @@ foreach ($fixture in @(
         throw "Wrong GUI import provider for $($fixture.Name)"
     }
 }
-foreach ($name in @('msys-2.0.dll','cygwin1.dll','libgcc_s_seh-1.dll','msvcr120.dll','libtommath.dll')) {
+foreach ($name in @('vcruntime140.dll','vcruntime140_1.dll','msvcp140_1.dll','concrt140.dll','msys-2.0.dll','cygwin1.dll','libgcc_s_seh-1.dll','msvcr120.dll','libtommath.dll')) {
     $rejected = $false
     try { $null = Get-BkGuiImportProvider -Name $name -Private @{} } catch { $rejected = $true }
     if (!$rejected) { throw "Forbidden or missing private import accepted: $name" }
