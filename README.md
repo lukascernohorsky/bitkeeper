@@ -45,7 +45,14 @@ FreeBSD 15.0 and 15.1, and Tcl/Tk 8.6 and 9.1 configurations. Other platforms
 and older legacy build targets are not validated by this CI matrix. See
 [the portability notes](doc/build-portability.md) for precise coverage.
 
-### Getting Sources for Bitkeeper
+### Getting Sources for BitKeeper
+
+```sh
+git clone --branch master https://github.com/lukascernohorsky/bitkeeper.git
+cd bitkeeper
+```
+
+See the [platform installation guide](doc/installation-guide.md) for native builds, local packages, Windows portable previews and platform support boundaries.
 
 ### Building BitKeeper
 
