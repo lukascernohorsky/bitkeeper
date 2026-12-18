@@ -58,3 +58,27 @@ try {
     file delete -force -- $work
 }
 puts "BK_SETUP_TCL_REGRESSION_OK [info patchlevel]"
+
+# Drive the actual button handler without Tk. A successful transaction needs
+# no console output, and a failure cannot be turned into success by its text.
+proc ::bksetup::controls {enabled} {set ::enabled $enabled}
+proc ::bksetup::log {message} {set ::logged $message}
+rename ::bkinstall::applyPackage ::bkinstall::savedApply
+try {
+    proc ::bkinstall::applyPackage {action path} {
+        if {$action eq "Update"} {error "BK_WINDOWS_INSTALL_OK action=Update"}
+        return ""
+    }
+    set ::bksetup::testing 1
+    set ::bksetup::destination [file join [file dirname $originalRoot] {mock destination}]
+    foreach action {Install Update Uninstall} {
+        ::bksetup::operation $action
+        assertEqual $::bksetup::lastCode [expr {$action eq "Update"}] "Wrong GUI result for $action"
+        assertEqual $::bksetup::busy 0 "GUI stayed busy"
+        assertEqual $::enabled 1 "Controls stayed disabled"
+    }
+} finally {
+    rename ::bkinstall::applyPackage {}
+    rename ::bkinstall::savedApply ::bkinstall::applyPackage
+}
+puts BK_SETUP_DIRECT_TCL_OK

@@ -27,8 +27,9 @@ $null = New-Item -ItemType Directory -Path $poison
 foreach ($name in @('wish.exe','tclsh.exe')) {
     Copy-Item -LiteralPath (Join-Path $archive 'bk.exe') -Destination (Join-Path $poison $name)
 }
-$nativePwsh = Join-Path $PSHOME 'pwsh.exe'
-if (!(Test-Path -LiteralPath $nativePwsh -PathType Leaf)) { throw 'Missing native consumer PowerShell' }
+if (Get-ChildItem -LiteralPath $archive -Recurse -Filter '*.ps1') {
+    throw 'PowerShell script found in Tcl installation package'
+}
 
 function Invoke-SetupProcess {
     param([string]$Executable,[string[]]$Arguments,[int]$ExpectedCode = 0)
@@ -57,7 +58,7 @@ function Invoke-SetupProcess {
         $process.Dispose()
     }
 }
-# Native trace of the real setup window, without the PowerShell subprocess.
+# Native trace of the real setup window, before installer operations.
 $runtimeReport = Join-Path $Work 'setup-runtime-modules.tsv'
 $smoke = Join-Path $Work 'result.txt'
 Invoke-SetupProcess -Executable $Tracer -Arguments @($runtimeReport,$setup,'--smoke',$smoke)
@@ -87,10 +88,10 @@ Invoke-SetupProcess -Executable (Join-Path $incomplete 'setup.exe') -Arguments @
 if (Test-Path -LiteralPath $missingReport) { throw 'Missing private runtime was silently bypassed' }
 
 # Exercise the actual Tk buttons against a fresh installation destination.
-# Use the known host-native PowerShell rather than resolving one on PATH.
+# The isolated GUI invokes the transaction in process.
 $lifecycle = Join-Path $Work 'GUI lifecycle'
 $null = New-Item -ItemType Directory -Path $lifecycle
-Invoke-SetupProcess -Executable $setup -Arguments @('--self-test',$lifecycle,$nativePwsh)
+Invoke-SetupProcess -Executable $setup -Arguments @('--self-test',$lifecycle)
 if ((Get-Content -LiteralPath (Join-Path $lifecycle 'result.txt') -Raw).Trim() -cne 'BK_SETUP_GUI_LIFECYCLE_OK') {
     throw 'Setup GUI lifecycle did not complete'
 }

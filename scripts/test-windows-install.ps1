@@ -13,9 +13,20 @@ if (Test-Path -LiteralPath $Work) { throw 'Installer test workspace already exis
 $null = New-Item -ItemType Directory -Path $Work
 $original = Assert-BkPayloadLedger -Root $Stage
 if ($original.Architecture -cne $Architecture) { throw 'Wrong architecture in downloaded payload' }
-$installer = Join-Path $Stage 'install.ps1'
+$installer = Join-Path $Stage 'install.tcl'
 $destination = Join-Path $Work 'installed BitKeeper'
 $oldPath = $env:PATH
+function Invoke-TclInstall {
+    param([string]$Script,[string]$Action = 'Install',[string]$Destination)
+    $shell = Join-Path (Split-Path -Parent $Script) 'runtime/bin/tclsh.exe'
+    $result = @(& $shell $Script -Action $Action -Destination $Destination 2>&1)
+    $code = $LASTEXITCODE
+    if ($code -ne 0) { throw ($result -join [Environment]::NewLine) }
+    if (!$result.Count -or $result[0] -cne "BK_WINDOWS_INSTALL_OK action=$Action destination=$($Destination.Replace('\','/'))") {
+        throw "Incorrect Tcl transaction result: $result"
+    }
+    Write-Host ($result[0])
+}
 function Assert-Rejected {
     param([scriptblock]$Operation,[string]$Expected)
     try { & $Operation } catch {
@@ -35,13 +46,13 @@ function Assert-Installation {
 $null = New-Item -ItemType Directory -Path $destination
 $sentinel = Join-Path $destination 'user.txt'
 [IO.File]::WriteAllText($sentinel,'user-owned')
-Assert-Rejected { & $installer -Destination $destination } 'Destination already exists*'
-Assert-Rejected { & $installer -Action Uninstall -Destination $destination } '*payload.tsv*'
+Assert-Rejected { Invoke-TclInstall $installer -Destination $destination } 'Destination already exists*'
+Assert-Rejected { Invoke-TclInstall $installer -Action Uninstall -Destination $destination } '*payload.tsv*'
 if ([IO.File]::ReadAllText($sentinel) -cne 'user-owned') { throw 'Unmanaged data was changed' }
 Remove-Item -LiteralPath $sentinel
 Remove-Item -LiteralPath $destination
 
-& $installer -Destination $destination
+Invoke-TclInstall $installer -Destination $destination
 Assert-Installation $original.Sha256
 $bk = Join-Path $destination 'bk.exe'
 Push-Location $Work
@@ -54,10 +65,10 @@ try {
 # ledger (never change the original downloaded artifact).
 $update = Join-Path $Work 'update source'
 Copy-Item -LiteralPath $Stage -Destination $update -Recurse -Force
-$updateInstaller = Join-Path $update 'install.ps1'
+$updateInstaller = Join-Path $update 'install.tcl'
 $note = Join-Path $update 'WINDOWS.md'
 [IO.File]::AppendAllText($note,"`r`nInstaller update regression fixture.`r`n")
-Assert-Rejected { & $updateInstaller -Action Update -Destination $destination } 'Payload inventory differs*'
+Assert-Rejected { Invoke-TclInstall $updateInstaller -Action Update -Destination $destination } 'Payload inventory differs*'
 Assert-Installation $original.Sha256
 Remove-Item -LiteralPath (Join-Path $update 'payload.tsv')
 Write-BkPayloadLedger -Root $update -Architecture $Architecture
@@ -71,40 +82,40 @@ try {
     $lines = [IO.File]::ReadAllLines($ledger)
     $lines[0] = "BK-WINDOWS-PAYLOAD`t1`t$other"
     [IO.File]::WriteAllLines($ledger,$lines,[Text.UTF8Encoding]::new($false))
-    Assert-Rejected { & $updateInstaller -Action Update -Destination $destination } 'Architecture changes require*'
+    Assert-Rejected { Invoke-TclInstall $updateInstaller -Action Update -Destination $destination } 'Architecture changes require*'
 } finally { [IO.File]::WriteAllBytes($ledger,$ledgerBytes) }
 Assert-Installation $original.Sha256
 
 
 # Extra and modified files must block both update and uninstall.
 [IO.File]::WriteAllText($sentinel,'keep this')
-Assert-Rejected { & $updateInstaller -Action Update -Destination $destination } 'Payload inventory differs*'
-Assert-Rejected { & $installer -Action Uninstall -Destination $destination } 'Payload inventory differs*'
+Assert-Rejected { Invoke-TclInstall $updateInstaller -Action Update -Destination $destination } 'Payload inventory differs*'
+Assert-Rejected { Invoke-TclInstall $installer -Action Uninstall -Destination $destination } 'Payload inventory differs*'
 if ([IO.File]::ReadAllText($sentinel) -cne 'keep this') { throw 'User-added file was changed' }
 Remove-Item -LiteralPath $sentinel
 $extraDir = Join-Path $destination 'personal empty directory'
 $null = New-Item -ItemType Directory -Path $extraDir
 try {
-    Assert-Rejected { & $installer -Action Uninstall -Destination $destination } 'Payload inventory differs*'
+    Assert-Rejected { Invoke-TclInstall $installer -Action Uninstall -Destination $destination } 'Payload inventory differs*'
 } finally { Remove-Item -LiteralPath $extraDir }
 $installedNote = Join-Path $destination 'WINDOWS.md'
 $bytes = [IO.File]::ReadAllBytes($installedNote)
 try {
     [IO.File]::AppendAllText($installedNote,'user modification')
-    Assert-Rejected { & $updateInstaller -Action Update -Destination $destination } 'Payload inventory differs*'
-    Assert-Rejected { & $installer -Action Uninstall -Destination $destination } 'Payload inventory differs*'
+    Assert-Rejected { Invoke-TclInstall $updateInstaller -Action Update -Destination $destination } 'Payload inventory differs*'
+    Assert-Rejected { Invoke-TclInstall $installer -Action Uninstall -Destination $destination } 'Payload inventory differs*'
     if (![IO.File]::ReadAllText($installedNote).EndsWith('user modification')) { throw 'Modified file overwritten' }
 } finally { [IO.File]::WriteAllBytes($installedNote,$bytes) }
 Assert-Installation $original.Sha256
 try {
     Remove-Item -LiteralPath $installedNote
-    Assert-Rejected { & $installer -Action Uninstall -Destination $destination } 'Payload inventory differs*'
+    Assert-Rejected { Invoke-TclInstall $installer -Action Uninstall -Destination $destination } 'Payload inventory differs*'
 } finally { [IO.File]::WriteAllBytes($installedNote,$bytes) }
 $receipt = Join-Path $destination '.bk-installed.json'
 $receiptBytes = [IO.File]::ReadAllBytes($receipt)
 try {
     [IO.File]::WriteAllText($receipt,'{}')
-    Assert-Rejected { & $installer -Action Uninstall -Destination $destination } 'Installation receipt does not match*'
+    Assert-Rejected { Invoke-TclInstall $installer -Action Uninstall -Destination $destination } 'Installation receipt does not match*'
 } finally { [IO.File]::WriteAllBytes($receipt,$receiptBytes) }
 Assert-Installation $original.Sha256
 
@@ -116,7 +127,7 @@ $outsideFile = Join-Path $outside 'preserve.txt'
 $junction = Join-Path $destination 'foreign-junction'
 $null = New-Item -ItemType Junction -Path $junction -Target $outside
 try {
-    Assert-Rejected { & $installer -Action Uninstall -Destination $destination } 'Reparse point is not supported*'
+    Assert-Rejected { Invoke-TclInstall $installer -Action Uninstall -Destination $destination } 'Reparse point is not supported*'
     if ([IO.File]::ReadAllText($outsideFile) -cne 'outside') { throw 'Junction target was changed' }
 } finally { [IO.Directory]::Delete($junction) }
 
@@ -125,16 +136,16 @@ $lockPath = $destination + '.bk-install.lock'
 [IO.File]::WriteAllText($lockPath,'foreign lock')
 try {
     $rejected = $false
-    try { & $updateInstaller -Action Update -Destination $destination } catch { $rejected = $true }
+    try { Invoke-TclInstall $updateInstaller -Action Update -Destination $destination } catch { $rejected = $true }
     if (!$rejected -or [IO.File]::ReadAllText($lockPath) -cne 'foreign lock') {
         throw 'Concurrent-operation lock was not respected'
     }
 } finally { Remove-Item -LiteralPath $lockPath }
 Assert-Installation $original.Sha256
 
-& $updateInstaller -Action Update -Destination $destination
+Invoke-TclInstall $updateInstaller -Action Update -Destination $destination
 Assert-Installation $replacement.Sha256
-& $installer -Action Uninstall -Destination $destination
+Invoke-TclInstall $installer -Action Uninstall -Destination $destination
 if (Test-Path -LiteralPath $destination) { throw 'Managed installation was not removed' }
 if (Get-ChildItem -LiteralPath $Work -Force | Where-Object { $_.Name -like 'installed BitKeeper.bk-*' }) {
     throw 'Installer left transaction files after successful operations'

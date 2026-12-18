@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0
  * Native bootstrap for the private Tcl/Tk setup UI. No system Tcl or
- * PowerShell is needed to open the GUI; Windows inbox UCRT is sufficient
+ * PowerShell is needed to install; Windows inbox UCRT is sufficient
  * for this launcher. Wish itself retains the documented VC prerequisite.
  */
 #define WIN32_LEAN_AND_MEAN
@@ -9,6 +9,7 @@
 #include <wchar.h>
 
 #define CAP 32768
+#include "windows-inventory.h"
 static wchar_t root[CAP], wish[CAP], script[CAP], command[CAP];
 static wchar_t systemdir[CAP], windowsdir[CAP], path[CAP];
 static size_t used;
@@ -98,11 +99,17 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, wchar_t *ignored,
     (void)ignored;
     (void)show;
     if (!argv) return fail(L"Cannot read setup arguments.", 2);
+    if (argc == 3 && (!wcscmp(argv[1], L"--inventory") ||
+                      !wcscmp(argv[1], L"--check-directory"))) {
+        rc = inventory(argv[2], !wcscmp(argv[1], L"--check-directory"));
+        LocalFree(argv);
+        return rc;
+    }
     diagnostic = argc > 1 && (!wcscmp(argv[1], L"--smoke") ||
                               !wcscmp(argv[1], L"--self-test"));
     if ((argc != 1) &&
         !(argc == 3 && !wcscmp(argv[1], L"--smoke")) &&
-        !(argc == 4 && !wcscmp(argv[1], L"--self-test"))) {
+        !(argc == 3 && !wcscmp(argv[1], L"--self-test"))) {
         rc = fail(L"Invalid setup arguments. Open setup.exe without arguments.", 2);
         goto done;
     }

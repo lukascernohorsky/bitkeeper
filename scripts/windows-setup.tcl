@@ -1,10 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
-# Native Tk front end for the existing verified PowerShell installer.
+# Native Tk front end for the shared Tcl installer.
 # This script is launched by setup.exe using the private Wish, never PATH.
 namespace eval ::bksetup {
     variable root [file normalize [file join [file dirname [info script]] ..]]
     variable destination ""
-    variable pwsh ""
     variable status "Ready"
     variable busy 0
     variable testing 0
@@ -19,18 +18,7 @@ proc ::bksetup::envValue {name} {
     return ""
 }
 
-proc ::bksetup::defaultPwsh {} {
-    # Under WOW64 ProgramFiles denotes x86; the transaction needs host-native
-    # PowerShell even when the package is i686.
-    foreach name {ProgramW6432 ProgramFiles} {
-        set prefix [envValue $name]
-        if {$prefix ne ""} {
-            set candidate [file join $prefix PowerShell 7 pwsh.exe]
-            if {[file isfile $candidate]} {return [file normalize $candidate]}
-        }
-    }
-    return ""
-}
+source [file join $::bksetup::root install.tcl]
 
 proc ::bksetup::inside {base path} {
     set base [string tolower [file normalize $base]]
@@ -83,16 +71,9 @@ proc ::bksetup::chooseParent {} {
     if {$parent ne ""} {set destination [file join $parent BitKeeper]}
 }
 
-proc ::bksetup::choosePwsh {} {
-    variable pwsh
-    set exe [tk_getOpenFile -title "Select native PowerShell 7 (pwsh.exe)" \
-        -filetypes {{{Executables} {.exe}} {{All files} *}}]
-    if {$exe ne ""} {set pwsh [file normalize $exe]}
-}
-
 proc ::bksetup::controls {enabled} {
     set state [expr {$enabled ? "!disabled" : "disabled"}]
-    foreach control {.paths.target .paths.parent .paths.pwsh .paths.pick
+    foreach control {.paths.target .paths.parent
                      .actions.install .actions.update .actions.uninstall .actions.close} {
         $control state $state
     }
@@ -106,7 +87,6 @@ proc ::bksetup::closeWindow {} {
 proc ::bksetup::operation {action} {
     variable root
     variable destination
-    variable pwsh
     variable status
     variable busy
     variable testing
@@ -115,13 +95,6 @@ proc ::bksetup::operation {action} {
     if {$busy} {return}
     set lastCode 1
     set lastOutput ""
-    if {$pwsh eq "" || ![file isfile $pwsh] ||
-        ![string equal -nocase [file tail $pwsh] pwsh.exe]} {
-        set status "Select native PowerShell 7 (pwsh.exe)."
-        set lastOutput $status
-        log $status
-        return
-    }
     if {$destination eq "" || [catch {file normalize $destination} target]} {
         set status "Enter an installation directory."
         set lastOutput $status
@@ -146,31 +119,7 @@ proc ::bksetup::operation {action} {
     log "$action: $target"
     update idletasks
     try {
-        # File arguments, not a constructed PowerShell command or cmd.exe.
-        # Bypass is process-scoped for this trusted extracted archive only;
-        # machine/group policy still takes precedence.
-        set args [list [file normalize $pwsh] -NoLogo -NoProfile -NonInteractive \
-            -ExecutionPolicy Bypass -File [file join $root install.ps1] \
-            -Action $action -Destination $target]
-        # Wish is a GUI subsystem executable. Capture the child output in an
-        # explicit file rather than relying on inherited console handles.
-        set outputChannel [file tempfile outputPath]
-        try {
-            set lastCode [catch {exec -- {*}$args >@$outputChannel 2>@1} diagnostic]
-            seek $outputChannel 0
-            set lastOutput [read $outputChannel]
-            if {$lastCode && $diagnostic ne ""} {
-                append lastOutput "\n" $diagnostic
-            }
-        } finally {
-            ::close $outputChannel
-            file delete -- $outputPath
-        }
-        if {!$lastCode &&
-            [string first "BK_WINDOWS_INSTALL_OK action=$action" $lastOutput] < 0} {
-            set lastCode 1
-            append lastOutput "\nInstaller did not acknowledge the operation."
-        }
+        set lastCode [catch {::bkinstall::applyPackage $action $destination} lastOutput]
         log $lastOutput
         if {$lastCode} {
             set status "$action failed. See the details below."
@@ -185,7 +134,6 @@ proc ::bksetup::operation {action} {
 
 proc ::bksetup::buildWindow {version} {
     variable destination
-    variable pwsh
     variable status
     wm title . "BitKeeper Setup"
     wm minsize . 650 420
@@ -202,15 +150,9 @@ proc ::bksetup::buildWindow {version} {
     ttk::label .paths.targetLabel -text "Installation directory"
     ttk::entry .paths.target -textvariable ::bksetup::destination -width 56
     ttk::button .paths.parent -text "Choose parent..." -command ::bksetup::chooseParent
-    ttk::label .paths.pwshLabel -text "PowerShell 7"
-    ttk::entry .paths.pwsh -textvariable ::bksetup::pwsh -width 56
-    ttk::button .paths.pick -text "Browse..." -command ::bksetup::choosePwsh
     grid .paths.targetLabel -row 0 -column 0 -sticky w -padx {0 12} -pady 5
     grid .paths.target -row 0 -column 1 -sticky ew -pady 5
     grid .paths.parent -row 0 -column 2 -padx {8 0}
-    grid .paths.pwshLabel -row 1 -column 0 -sticky w -padx {0 12} -pady 5
-    grid .paths.pwsh -row 1 -column 1 -sticky ew -pady 5
-    grid .paths.pick -row 1 -column 2 -sticky ew -padx {8 0}
     grid columnconfigure .paths 1 -weight 1
     pack .paths -fill x
     ttk::frame .actions -padding {18 6}
@@ -228,10 +170,6 @@ proc ::bksetup::buildWindow {version} {
     ttk::scrollbar .scroll -orient vertical -command {.log yview}
     pack .scroll -side right -fill y -padx {0 18} -pady {0 16}
     pack .log -side left -fill both -expand 1 -padx {18 0} -pady {0 16}
-    if {$pwsh eq ""} {
-        set status "PowerShell 7 not found. Choose pwsh.exe or install it separately."
-        log "The GUI uses private Tcl/Tk. Only installation operations require native PowerShell 7."
-    }
 }
 
 proc ::bksetup::assertIsolated {} {
@@ -250,9 +188,8 @@ proc ::bksetup::assertIsolated {} {
     }
 }
 
-proc ::bksetup::selfTest {work nativePwsh} {
+proc ::bksetup::selfTest {work} {
     variable destination
-    variable pwsh
     variable lastCode
     variable lastOutput
     variable testing
@@ -260,7 +197,6 @@ proc ::bksetup::selfTest {work nativePwsh} {
     if {![file isdirectory $work]} {error "Missing diagnostic work directory"}
     set destination [file normalize [file join $work {GUI installed BitKeeper}]]
     if {[file exists $destination]} {error "Diagnostic destination already exists"}
-    set pwsh [file normalize $nativePwsh]
     assertIsolated
     .actions.install invoke
     if {$lastCode || ![file isfile [file join $destination bk.exe]]} {
@@ -287,12 +223,10 @@ proc ::bksetup::report {path message} {
 
 proc ::bksetup::main {args} {
     variable destination
-    variable pwsh
     package require Tk 8.6-
     set version [privateRuntime]
     set local [envValue LOCALAPPDATA]
     if {$local ne ""} {set destination [file join $local BitKeeper]}
-    set pwsh [defaultPwsh]
     buildWindow $version
     if {[llength $args] == 0} {return}
     switch -- [lindex $args 0] {
@@ -304,9 +238,9 @@ proc ::bksetup::main {args} {
             exit $code
         }
         --self-test {
-            if {[llength $args] != 3} {error "Invalid setup self-test arguments"}
-            lassign [lrange $args 1 end] work nativePwsh
-            set code [catch {selfTest $work $nativePwsh} message options]
+            if {[llength $args] != 2} {error "Invalid setup self-test arguments"}
+            set work [lindex $args 1]
+            set code [catch {selfTest $work} message options]
             if {$code} {set message [dict get $options -errorinfo]}
             report [file join $work result.txt] [expr {$code ? $message : "BK_SETUP_GUI_LIFECYCLE_OK"}]
             exit $code

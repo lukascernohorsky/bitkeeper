@@ -98,18 +98,14 @@ Assert-BkNativeWindowsLayout -Stage $Output
 . (Join-Path $PSScriptRoot 'windows-gui-imports.ps1')
 Write-BkGuiImportLedger -Stage $Output -Architecture $Architecture
 Assert-BkGuiImportLedger -Stage $Output -Architecture $Architecture
-# Include the independently callable per-user installer and only its
-# runtime prerequisite/inventory helpers. No build or test executables.
-Copy-RequiredFile (Join-Path $PSScriptRoot 'install-windows.ps1') (Join-Path $Output 'install.ps1')
+# Both entry points use the private Tcl runtime.
+Copy-RequiredFile (Join-Path $PSScriptRoot 'install-windows.tcl') (Join-Path $Output 'install.tcl')
 $installerDir = Join-Path $Output 'installer'
 $null = New-Item -ItemType Directory -Path $installerDir
 Copy-RequiredFile (Join-Path $PSScriptRoot 'windows-setup.tcl') (Join-Path $installerDir 'setup.tcl')
 # Test the staged script using the very same private Tcl before packaging.
 & (Join-Path $bin 'tclsh.exe') (Join-Path $PSScriptRoot 'test-windows-setup.tcl') (Join-Path $installerDir 'setup.tcl')
 if ($LASTEXITCODE -ne 0) { throw 'Native setup Tcl regression failed' }
-foreach ($helper in @('windows-payload.ps1','windows-prerequisite.ps1','windows-pe-machine.ps1')) {
-    Copy-RequiredFile (Join-Path $PSScriptRoot $helper) (Join-Path $installerDir $helper)
-}
 . (Join-Path $PSScriptRoot 'windows-payload.ps1')
 # GitHub artifact ZIPs do not store empty directories. Normalize the fresh
 # stage before recording the exact directory/file inventory.

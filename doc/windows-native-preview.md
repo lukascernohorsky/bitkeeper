@@ -57,15 +57,14 @@ by this pass.
 
 `gui-imports.tsv` records the direct and delay imports of every delivered EXE and DLL (including Tcl extensions). The provider column distinguishes private libraries, Windows inbox DLL names, API-set contracts, and the Microsoft Visual C++ v14 prerequisite. The staging and relocated consumer tests independently regenerate and compare the inventory, reject forbidden runtimes and missing required imports, and report installed prerequisite DLL versions. These are runner observations, not a minimum supported redistributable version. On ARM64 the native loader regression also covers system hybrid images; the inventory does not claim to resolve API-set hosts or every transitive system dependency. The prerequisite is installed separately using the official Microsoft package, not copied into the archive. First-install validation on clean client desktops remains open.
 
-## W09a: managed per-user installation (PowerShell 7 preview)
+## W09a managed per-user installation with bundled Tcl
 
-From a fresh, trusted extracted GUI archive, in native PowerShell 7 on the
-matching host architecture:
+Double-click `setup.exe` in a trusted, extracted GUI archive or use Command Prompt.
 
-```powershell
-.\install.ps1
-& "$env:LOCALAPPDATA\BitKeeper\bk.exe" version
-& "$env:LOCALAPPDATA\BitKeeper\bk.exe" helptool
+```bat
+.\runtime\bin\tclsh.exe .\install.tcl
+"%LOCALAPPDATA%\BitKeeper\bk.exe" version
+"%LOCALAPPDATA%\BitKeeper\bk.exe" helptool
 ```
 
 The default target is `%LOCALAPPDATA%\BitKeeper`. The installer does not need
@@ -82,9 +81,9 @@ Close BitKeeper tools before updating or removing them. Run these commands
 from the **new** extracted archive (update) or an extracted archive (uninstall),
 not with the working directory inside the installation:
 
-```powershell
-.\install.ps1 -Action Update
-.\install.ps1 -Action Uninstall
+```bat
+.\runtime\bin\tclsh.exe .\install.tcl -Action Update
+.\runtime\bin\tclsh.exe .\install.tcl -Action Uninstall
 ```
 
 Update and uninstall require a matching installation receipt and exact
@@ -120,13 +119,10 @@ Windows inbox runtime and starts the bundled `runtime\bin\wish.exe` by
 absolute path with a Windows-only PATH and no inherited Tcl library overrides.
 Do not copy just setup.exe away from the extracted archive.
 
-The graphical window offers Install, Update and Uninstall; these invoke the
-same verified W09a transaction engine. It locates native PowerShell 7 in the
-standard installation directory, or allows selecting its pwsh.exe. The window
-can open before PowerShell is installed, but system changes require native
-PowerShell 7. Its child process uses process-scoped execution policy only; no
-system execution policy is changed. The launcher and GUI do not download
-or silently install anything.
+Install, Update and Uninstall call the same Tcl procedures as the command line.
+The bundled launcher checks Windows reparse points and hashes files with
+Windows CNG. The installer needs no PowerShell or system Tcl/Tk. PowerShell
+remains a build and CI tool.
 
 If the matching Microsoft shared VC v14 runtime is absent, setup.exe itself
 can show a native Windows error with the official download address instead of

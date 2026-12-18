@@ -89,7 +89,7 @@ function Assert-BkPayloadLedger {
         throw "Payload inventory differs from delivered files: $Root"
     }
     foreach ($required in @('bk.exe','runtime/bin/tclsh.exe','runtime/bin/wish.exe',
-        'runtime/version.txt','gui/lib/helptool','install.ps1','installer/windows-payload.ps1')) {
+        'runtime/version.txt','gui/lib/helptool','install.tcl','installer/setup.tcl','setup.exe')) {
         if (!(Test-Path -LiteralPath (Join-Path $Root $required) -PathType Leaf)) {
             throw "Required payload file missing: $required"
         }
