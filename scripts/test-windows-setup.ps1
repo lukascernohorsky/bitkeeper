@@ -44,7 +44,13 @@ function Invoke-SetupProcess {
     # library must not be used by the bootstrap or by its private Wish.
     $info.Environment['PATH'] = $poison
     foreach ($name in @('TCL_LIBRARY','TK_LIBRARY','TCLLIBPATH','TCL_PACKAGE_PATH','BK_TCLSH','BK_WISH')) {
-        $info.Environment[$name] = $poison
+        # Raw tclsh initializes before the clean-test script can sanitize env.
+        # Keep poisoning every actual launcher invocation, not the test driver.
+        if ($Arguments -contains '--hosted' -and [IO.Path]::GetFileName($Executable) -ieq 'tclsh.exe') {
+            $null = $info.Environment.Remove($name)
+        } else {
+            $info.Environment[$name] = $poison
+        }
     }
     if ($Arguments[0] -eq '--check' -or $Arguments -contains '--hosted') { $info.RedirectStandardError = $true }
     $process = [Diagnostics.Process]::Start($info)
