@@ -798,6 +798,13 @@ jobs:
       - name: Verify native package layout rejects obsolete shells
         shell: pwsh
         run: ./scripts/test-windows-native-layout.ps1
+      - name: Verify system Tcl/Tk discovery using an isolated registry fixture
+        shell: pwsh
+        run: |
+          & scripts/test-windows-runtime-selection.ps1 `
+            -Stage (Join-Path $env:RUNNER_TEMP 'bk-release-gui') `
+            -Tester (Join-Path $env:RUNNER_TEMP 'bk-release-cli/runtime-trace-tools/runtime-selection-test.exe') `
+            -Work (Join-Path $env:RUNNER_TEMP 'bk-runtime-selection') -Architecture '${{ matrix.arch }}'
       - name: Assemble portable ZIP and standalone setup
         shell: pwsh
         run: |

@@ -70,10 +70,13 @@ certify this clean-host scenario. Never remove a shared runtime to run the test.
 Setup, portable mode and unpacked previews use the bundled Tcl/Tk 9.1.x.
 The managed installation keeps that copy for recovery. Each time an installed
 tool needs Tcl or Wish, BitKeeper looks for a pair in the same directory.
-It reads absolute local entries from the machine PATH in the registry and
-then checks the machine's Program Files\Tcl\bin. Use unquoted drive paths
-without environment variables. User PATH, the working directory and
-BK_TCLSH/BK_WISH overrides do not select a packaged interpreter.
+It reads absolute local entries from the machine PATH and then the current
+user's PATH in the registry, followed by Program Files\Tcl\bin. Quoted
+entries and environment-variable expansions to a single local drive path
+are supported. Generic and numeric/versioned interpreter names (including
+threaded names such as tclsh86t.exe) are recognized. The inherited process
+PATH, the working directory and BK_TCLSH/BK_WISH overrides do not select a
+packaged interpreter.
 
 Each candidate must match the executable architecture and run the packaged
 probe within four seconds. Both must support Tcl/Tk 8.6 or later with the
@@ -81,6 +84,14 @@ same major and minor version, ttk, zlib and large integers. The probe runs
 before the requested script. No user operation is retried. Elevated sessions
 use the bundled pair. Removing a system installation restores the fallback
 on the next launch. BitKeeper never modifies the system Tcl/Tk installation.
+
+The CI consumer tests exercise the production selector against an isolated
+registry fixture containing a valid external copy of Tcl/Tk, missing pairs,
+non-PE files and executables that ignore the probe. They also cover quoted
+and expanded registry paths and versioned executable names on each target
+architecture. This tests discovery without changing the runner's installed
+PATH; the clean-desktop tests separately exercise the installed and portable
+packages.
 
 ### Clean desktop test with the two release packages
 

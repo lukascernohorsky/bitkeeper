@@ -143,6 +143,8 @@ if ($LASTEXITCODE -ne 0) { throw 'Native module trace build failed' }
 if ($LASTEXITCODE -ne 0) { throw 'Native module trace fixture build failed' }
 & $traceCompiler -std=c17 -Wall -Wextra -Werror -static -shared -DBK_TRACE_FIXTURE_DLL $fixtureSource -o (Join-Path $traceDir 'trace fixture.dll')
 if ($LASTEXITCODE -ne 0) { throw 'Native module trace fixture DLL build failed' }
+& $compiler -std=c17 -Wall -Wextra -Werror -static (Join-Path $PSScriptRoot 'windows-runtime-selection-test.c') -ladvapi32 -o (Join-Path $traceDir 'runtime-selection-test.exe')
+if ($LASTEXITCODE -ne 0) { throw 'Target runtime selection test build failed' }
 if ($CrossOnly) {
     Write-Host "BK_WINDOWS_CROSS_CLI_OK arch=$Architecture (PE inspected; not executed)"
     exit 0
