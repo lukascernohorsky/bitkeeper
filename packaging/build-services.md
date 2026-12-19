@@ -4,7 +4,7 @@ This maintainer guide complements the [local packaging instructions](README.md).
 The first intended publication target is **Debian 13 (trixie) and newer**;
 start with Debian 13 amd64 and arm64. Add a newer Debian release only when its
 repository and dependencies are available and it passes installation tests.
-Other distributions below are prospective targets, not released packages.
+Other distributions below are prospective targets, not released packages. The Debian 13 minimum applies to Debian only; RPM and other Linux recipes belong to the later distribution packaging phase, after the Windows installer and portable work.
 
 No remote project, account, package upload or publication is required just to
 prepare this guide. Do not publish until the source license inventory,
@@ -31,10 +31,11 @@ cd bitkeeper
 git checkout --detach 74f05bd83ff89b6ccce2108f8ba225bad934917a
 git rev-parse HEAD
 git status --short
+test -z "$(git status --porcelain)"
 ```
 
 The SHA is an example of the stable documentation baseline. Replace it with
-the intended release commit. Keep the checkout clean. The current
+the intended release commit. Keep the checkout clean. Choose a source/work path without spaces or other special characters; the Unix configure frontend rejects unsupported path components. The current
 `make package-deb` runs a binary-only build; it does not produce the source
 package required by a remote service. Use the existing committed core archive
 and Debian recipe instead. Unlike a full archive, the core archive does not add
@@ -44,12 +45,13 @@ In a POSIX shell in the source checkout:
 
 ```sh
 set -eu
+FULLREV=$(git rev-parse HEAD)
 REV=$(git rev-parse --short=12 HEAD)
 EPOCH=$(git show -s --format=%ct HEAD)
 STAMP=$(date -u -d "@$EPOCH" +%Y%m%d%H%M%S)
 UPSTREAM="7.3.3+git$STAMP.$REV"
 VERSION="$UPSTREAM-1"
-WORK=$(mktemp -d "$HOME/bitkeeper-deb.XXXXXX")
+WORK=$(mktemp -d /tmp/bitkeeper-deb.XXXXXX)
 ARCHIVE=$(sh scripts/dist.sh core)
 cp "$ARCHIVE" "$WORK/bitkeeper_$UPSTREAM.orig.tar.gz"
 tar -xzf "$WORK/bitkeeper_$UPSTREAM.orig.tar.gz" -C "$WORK"
@@ -57,7 +59,11 @@ mv "$WORK/bitkeeper-$REV" "$WORK/bitkeeper-$UPSTREAM"
 TREE="$WORK/bitkeeper-$UPSTREAM"
 cp -R "$TREE/packaging/debian" "$TREE/debian"
 printf 'Source workspace: %s\n' "$WORK"
+printf 'WORK=%s\nUPSTREAM=%s\nVERSION=%s\nREV=%s\nFULLREV=%s\nEPOCH=%s\n' \
+    "$WORK" "$UPSTREAM" "$VERSION" "$REV" "$FULLREV" "$EPOCH"
 ```
+
+Record the printed workspace and revision values outside the source archive; restore them explicitly if resuming in a new shell. Keep the temporary workspace until testing and upload are complete, or copy all three verified source package files together to a persistent directory and update WORK.
 
 Use the reviewed upstream release version instead of the example 7.3.3
 when versioning a new release. Preserve the same orig archive for a packaging-only
@@ -97,8 +103,8 @@ cd "$WORK"
 export SOURCE_DATE_EPOCH="$EPOCH"
 dpkg-source -Zxz -b "bitkeeper-$UPSTREAM"
 dpkg-source -x "bitkeeper_$VERSION.dsc" verify-source
-test -s verify-source/.bk-source-revision
-test -s verify-source/.bk-source-epoch
+test "$(cat verify-source/.bk-source-revision)" = "$FULLREV"
+test "$(cat verify-source/.bk-source-epoch)" = "$EPOCH"
 sha256sum "bitkeeper_$VERSION.dsc" \
     "bitkeeper_$UPSTREAM.orig.tar.gz" \
     "bitkeeper_$VERSION.debian.tar.xz"
@@ -175,9 +181,11 @@ osc repos
 
 Set package title and description in the package metadata editor.
 For the first upload, copy only the verified Debian source package files
-from section 1 (restore WORK, UPSTREAM and VERSION if using a new shell).
+from section 1. If using a new shell, restore the actual printed WORK, UPSTREAM, VERSION, REV, FULLREV and EPOCH values from section 1 and ACCOUNT, PROJECT and REPO from this section. Before continuing, check the selected directory and source files:
 
 ```sh
+test -n "$REV"
+test -f "$WORK/bitkeeper_$VERSION.dsc"
 cp "$WORK/bitkeeper_$VERSION.dsc" .
 cp "$WORK/bitkeeper_$UPSTREAM.orig.tar.gz" .
 cp "$WORK/bitkeeper_$VERSION.debian.tar.xz" .
@@ -192,6 +200,7 @@ Optional: on a supported Linux build host, with OBS build tools installed,
 build locally before committing:
 
 ```sh
+sudo apt install obs-build
 osc build --clean "$REPO" x86_64 "bitkeeper_$VERSION.dsc"
 ```
 
@@ -237,6 +246,8 @@ On an appropriate clean Debian 13 test VM, select the exact main .deb
 (not the debug package) for that architecture:
 
 ```sh
+sudo apt update
+sudo apt install lintian
 DEB='/absolute/path/to/the-built-bitkeeper.deb'
 dpkg-deb --info "$DEB"
 dpkg-deb --contents "$DEB"
@@ -259,6 +270,9 @@ For illustration, the public project above normally uses this flat Debian
 APT repository path (check it before installation):
 
 ```sh
+sudo apt update
+sudo apt install curl gnupg
+ACCOUNT='your-obs-username' # Replace with the actual publishing account.
 URL="https://download.opensuse.org/repositories/home:/$ACCOUNT:/bitkeeper/Debian_13/"
 curl -fL "${URL}Release.key" -o obs-release.key
 gpg --show-keys --with-fingerprint obs-release.key
@@ -276,7 +290,6 @@ sudo apt update
 sudo apt install bitkeeper
 ```
 
-The consumer needs curl and gpg (install them with APT if missing).
 Do not bypass APT signature verification. A personal OBS repository is not an
 official Debian archive; document its provenance and support status.
 
@@ -305,7 +318,9 @@ After creating and testing that recipe on Fedora:
 ```sh
 sudo dnf install rpm-build copr-cli
 RPMTOP="$HOME/rpmbuild"
-mkdir -p "$RPMTOP"/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
+for subdir in BUILD RPMS SOURCES SPECS SRPMS; do
+    mkdir -p "$RPMTOP/$subdir"
+done
 # Copy the reviewed bitkeeper.spec to SPECS and its declared Source files to SOURCES.
 rpmbuild -bs --define "_topdir $RPMTOP" "$RPMTOP/SPECS/bitkeeper.spec"
 ```
@@ -413,4 +428,4 @@ signed package-manager repository.
 - Retain per-architecture logs, package hashes and exact source provenance.
 - Test fresh install, upgrade, CLI, GUI, and uninstall in disposable systems.
 - Publish with an appropriate repository signing key, never disable verification.
-- Expand beyond Debian 13+ only after approval and platform validation.
+- Expand the Debian rollout to other distribution families only in the later packaging phase, after approval and platform validation.
