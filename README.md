@@ -186,6 +186,8 @@ for help with getting regressions to pass cleanly.
 
 ## Contributing to BitKeeper
 
+See the [development guide](doc/development-guide.md) for build architecture, dependency policy, cross compilation, regression testing and CI review.
+
 See our [community](https://www.bitkeeper.org/community.html) page for
 information on how to contact us with questions or contribute
 improvements.
