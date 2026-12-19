@@ -1,5 +1,9 @@
 # Dependency license audit
 
+The entries below are chronological evidence, not a current release approval.
+See the [stable snapshot review](#stable-snapshot-review-doc-04) at the end for
+current scope, historical MSYS removal and the remaining distribution gates.
+
 Scope: vendor/sources.lock at f3e8c6bb9060a6ad09b8dbb429348c07bfab3943 (blob 50129f487ec0c2c8f3afda4fe71d821aed334e9e).
 The following records primary license files read from version-specific upstream repository refs, not a file-level audit of the release archives.
 
@@ -157,3 +161,87 @@ The Windows Tcl build removes the single historical explicit image-base option f
 ## Windows GUI redistributable prerequisite inventory
 
 The GUI distribution carries a direct/delay PE import ledger identifying the separate Microsoft Visual C++ v14 prerequisite. No Microsoft DLL or redistributable installer is added to the archive. The existing official Microsoft prerequisite links and first-install gate remain in doc/windows-native-preview.md. This records deployment requirements, not Microsoft redistribution permission or a complete license clearance. Source-built Tcl/Tk, zlib and LibTomMath notices remain unchanged; static compiler runtime licensing review is open.
+
+
+## Stable snapshot review (DOC-04)
+
+Reviewed stable commit `74f05bd83ff89b6ccce2108f8ba225bad934917a` (2026-12-19 review).
+The pinned `vendor/sources.lock` blob is still `50129f487ec0c2c8f3afda4fe71d821aed334e9e`.
+The seven primary license files linked in the opening table were re-read at
+those version-specific upstream refs; the table still matches that evidence.
+The previously inconsistent abbreviated license names in vendor/README.md have
+been corrected. No license grant, copyright attribution, patches, or source
+manifest has been changed. Upstream Git license files are not proof that all
+files in the pinned archives have been audited.
+
+### Historical MSYS and remaining Windows binaries
+
+The complete Git tree at the stable commit was enumerated (2,090 file entries,
+100 directories; not truncated). No tracked `.../msys/...` path or MSYS EXE/DLL
+from the retired runtime remains in this snapshot. Only the historical MSYS
+notes remain by name. This supersedes historical descriptions of the 61 MSYS
+binaries for the current snapshot; it does not clear historical releases or
+copies outside this tree. The stable Windows Makefile and native preview
+instructions no longer stage the bundled MSYS runtime.
+
+The following tracked files with `.exe` or `.dll` extensions remain. They
+are not established as redistributable merely because they are present in Git:
+
+| Tracked file | Bytes | Review status |
+| --- | ---: | --- |
+| `src/win32/dll/scc/lib/bkscc.dll` | 73728 | Source/provenance and artifact inclusion unresolved |
+| `src/win32/dll/shellx/lib/BkShellX.dll` | 452608 | Source/provenance and artifact inclusion unresolved |
+| `src/win32/dll/shellx/lib/BkShellX64.dll` | 509952 | Source/provenance and artifact inclusion unresolved |
+| `src/win32/dll/shellx/src/zip.exe` | 135168 | Identify exact origin, version, source and terms |
+
+This is an extension-based tracked-file inventory, not a binary format scan
+or a list of binaries delivered by CI. Review extensionless files and actual
+artifact inventories separately. `scripts/dist.sh core` exports the committed
+tree, so exclusions or corresponding-source obligations must be resolved even
+for a source release; copying less into the binary installer is not enough.
+Do not reintroduce the old MSYS runtime or certify these remaining binaries
+without review.
+
+### Release evidence still required
+
+| Scope | Existing evidence | Outstanding review |
+| --- | --- | --- |
+| Project files | Root LICENSE/NOTICE; Apache-2.0 project headers | File-level attribution and exceptions (including imported code; do not assume one license across the tree) |
+| GNU diffutils and patch | GPL-2.0-or-later in inspected entry-point headers; separate COPYING files | Complete file-level inventory and corresponding build/source evidence |
+| WinCtl | `src/win32/pub/winctl/LICENSE` (GPL-2.0-or-later) | Check file exceptions and delivery scope |
+| Blat | `src/win32/pub/blat/Readme.txt` with additional conditions and third-party acknowledgments | Resolve redistribution conditions and actual delivered files; do not label it unconditional public domain |
+| Seven pinned archives | Primary/named nested notice validation and previous fixture/CI evidence | Inspect exact SHA-256-verified release archives and packaged notices; check exceptions and source distribution obligations |
+| Windows toolchain/runtime | Native preview notice manifest and separate Microsoft redistributable prerequisite | Review compiler/runtime terms and actual static/dynamic imports; no Microsoft runtime redistribution assumed |
+| Debian and FreeBSD | Reference recipes and generated local package metadata | Complete copyright/maintainer/release metadata, distribution policy review and installation tests |
+
+The current `scripts/build-deps.sh` validates named primary/nested notice
+paths before its completion stamps and compares copied notices. The Unix
+install script checks and preserves project LICENSE/NOTICE and tracked GNU
+COPYING texts. Native Windows notice code records required paths and hashes.
+These checks validate presence/propagation, not completeness. The original
+file-level audit and distribution checks remain open.
+
+### Debian DEP-5 worklist (not an installable copyright file)
+
+Use the official [machine-readable copyright format 1.0](https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/).
+At the reviewed revision, `packaging/debian/copyright` and the release
+changelog are absent and `debian/control` has a placeholder maintainer.
+The local package script's generated copyright fallback is provisional;
+it must not be used as evidence of distribution readiness.
+
+1. Enumerate files of the exact source archive to be uploaded, including
+   tracked third-party code and binaries. Review actual headers, license and
+   notice files, and patch provenance; inventory any different terms separately
+   (including MPL-covered files if identified, not presumed).
+2. Record matching paths, actual holders/years, license terms and evidence
+   location. Group only files with the same verified terms. Record any
+   exclusions, corresponding source and provenance decisions.
+3. Prepare the real `packaging/debian/copyright` with reviewed Files,
+   Copyright and License stanzas and required license texts or appropriate
+   policy-compliant references; validate coverage of the exact source tree.
+4. Replace placeholder maintainer and add approved release changelog, run
+   lintian on source/binary packages, inspect installed notices and record
+   clean-platform installation/upgrade/removal results.
+5. Approve metadata and exact source/binary content before enabling OBS or
+   other public distribution. A successful build, a passing notice fixture,
+   or this documentary review is not sufficient release approval.

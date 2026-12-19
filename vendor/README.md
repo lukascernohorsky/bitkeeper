@@ -3,10 +3,14 @@
 The `vendor/sources.lock` file is pipe-separated: component, upstream release, archive basename,
 SHA-256, HTTPS download URL. No archive or extracted source is tracked by Git.
 The source archive itself carries its upstream license and notices, which must
-be retained when redistributing it. LibTomMath: MIT; LibTomCrypt: public-domain
-upstream terms (see LICENSE); PCRE2: BSD-style; LZ4: BSD-2-Clause library and
-GPL-2.0 CLI; zlib: Zlib; Tcl/Tk: Tcl license (additional bundled components
-have their own notices).
+be retained when redistributing it. The pinned primary license evidence is
+summarized in [LICENSES.md](LICENSES.md): LibTomMath 1.3.0 uses Unlicense;
+LibTomCrypt 1.18.2 offers public-domain dedication or WTFPL-2.0; PCRE2 10.49
+uses BSD-3-Clause WITH PCRE2-exception for its primary code and distinct JIT
+and SLJIT terms; LZ4 1.11.1 uses BSD-2-Clause for lib/ and GPL-2.0-or-later
+elsewhere unless stated otherwise; zlib uses Zlib; Tcl/Tk use Tcl terms
+with file-specific exceptions. This summary does not replace the original
+license files or establish complete release clearance.
 
 Run `sh scripts/vendor.sh fetch` to acquire archives explicitly, then
 `sh scripts/vendor.sh extract` to extract verified archives offline.

@@ -1,6 +1,11 @@
 Improving the Windows Installer
 ===============================
 
+[NOTE]
+====
+Historical reference only. This describes the old installer proposal, not the modern native graphical installer or portable package. The old Windows installer entry points are retired; current portable preview and first-install limits are documented in ../../doc/windows-native-preview.md.
+====
+
 .tl;dr Proposing that we build both a console (text)
 and a GUI installer on Windows.
 

@@ -9,6 +9,14 @@ bk upgrade \- upgrade to, or check for, new versions of BitKeeper
 .[ARG] srcurl
 .SH DESCRIPTION
 .LP
+This is the historical installer-based upgrade command.
+Its original HTTP update service and installer images are not validated
+for the modernized source tree or native Windows ZIP preview.
+Do not use the historical public update service for this fork.
+For a system package, use its package manager to upgrade; for a manual
+source or portable installation, obtain and verify the intended new build
+and preserve repository data and user configuration before replacing it.
+.LP
 The
 .B bk upgrade
 command contacts \*[BM]'s servers using HTTP to see if new versions
@@ -50,7 +58,9 @@ option allow the user to force the new version to be used.
 .B \-q
 This causes the upgrade program to suppress extra output when running.
 .SH EXAMPLES
-To check for new upgrades:
+These examples describe the original installer protocol only, not a
+recommended upgrade procedure for the modernized build.
+To check a reviewed legacy update service for new upgrades:
 .DS
 bk upgrade -c
 .DE
@@ -80,17 +90,11 @@ version of \*[BK] that has not been certified locally. Usually an
 internal URL will be put in a config file in the \*[BK] install
 directory.
 .LP
-To populate the local copy of the binaries you will need to 
-.B wget 
-the directory of binaries from bitkeeper.com; the images
-are encrypted and 
-.B bk upgrade
-expects that and will not work with un-encrypted images.
-.LP
-To download the images run
-.DS
-wget -r http://upgrades.bitkeeper.com/upgrades
-.DE
+The legacy command expects the historical installer image format, not a
+modern DEB, PKG, or ZIP artifact. The original update URL is retained in
+the source for compatibility; neither its availability nor the suitability
+of its contents for this fork is established. Do not mirror or install
+unverified images from it.
 .SH EXIT STATUS
 .TP
 0

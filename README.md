@@ -25,17 +25,20 @@ moving to Git because BitKeeper wasn't open source.
 
 ## License
 
-BitKeeper is now distributed under the
-[Apache 2.0](http://www.apache.org/licenses/LICENSE-2.0)
-license. It is free to use and free to modify.
-There are some open source components and they have their own licenses.
+The BitKeeper project is distributed under the [Apache License 2.0](LICENSE).
+Preserve the project [NOTICE](NOTICE) and the separate notices and license texts
+for third-party components. See the [dependency license inventory](vendor/LICENSES.md)
+for recorded evidence and unresolved distribution review; the project-level
+license does not describe every file or artifact.
 
 ## Getting Started
 
-Information on using BitKeeper can be found of the
-[www.bitkeeper.org](https://www.bitkeeper.org) website or using the
-built in [manpages](https://www.bitkeeper.org/man/). Try running
-`bk helptool` for a GUI help browser.
+Use the in-tree [manual pages](man/man1) or `bk help <topic>` for command
+reference. Try `bk helptool` for a GUI help browser. See the
+[documentation map](doc/documentation-status.md) for current build and packaging
+references, historical material and retired installation paths. Original
+BitKeeper websites and forum URLs are historical references; their availability
+or applicability to this fork is not guaranteed.
 
 ### System Requirements
 
@@ -174,12 +177,16 @@ The historical harness can also be run directly:
 	cd t
 	./doit -j12
 
-Look [here](https://users.bitkeeper.org/t/running-regressions-on-a-clean-linux-machine/74)
-for help with getting regressions to pass cleanly.
+For historical CI scope and regression prerequisites, see the
+[build portability notes](doc/build-portability.md). The old forum discussion
+`users.bitkeeper.org/t/running-regressions-on-a-clean-linux-machine/74` is a
+historical reference, not a current CI specification.
 
 ## Contributing to BitKeeper
 
-See our [community](https://www.bitkeeper.org/community.html) page for
-information on how to contact us with questions or contribute
-improvements.
+Use the current repository's [issues](https://github.com/lukascernohorsky/bitkeeper/issues)
+and [pull requests](https://github.com/lukascernohorsky/bitkeeper/pulls) for
+questions, failures and proposed improvements. Include the revision, operating
+system, architecture, build configuration and relevant logs. The original
+community page is a historical reference.
 

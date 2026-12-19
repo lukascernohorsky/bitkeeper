@@ -1,6 +1,11 @@
 How to build dll for msys
 =========================
 
+[NOTE]
+====
+Historical reference only. The bundled MSYS build/runtime is retired in the current native Windows path. Do not fetch these old toolchains or run the destructive setup commands below. Refer to ../../doc/windows-native-preview.md and ../../.github/workflows/windows-toolchain.yml.
+====
+
 Building msys DLL:
 
    1) delete c:\msys
