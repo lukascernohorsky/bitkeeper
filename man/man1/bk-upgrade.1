@@ -8,99 +8,79 @@ bk upgrade \- upgrade to, or check for, new versions of BitKeeper
 .[OPTopt] \-a arch
 .[ARG] srcurl
 .SH DESCRIPTION
+This command reads a legacy BitKeeper release index.
+By default it downloads and runs an installer for the current platform
+if an eligible update is available.
+Use
+.B \-c
+to check without running an installer.
 .LP
-The
-.B bk upgrade
-command contacts \*[BM]'s servers using HTTP to see if new versions
-of \*[BK] are available for download.  If a new version is found
-for this platform, then the image is downloaded and installed,
-unless instructed otherwise with the options below.
+For a Debian or FreeBSD package, update the package through the package
+manager that installed it.
+For a native Windows preview ZIP, extract a replacement archive into
+a separate directory and check its version before switching copies.
+Neither distribution format is a legacy release index.
+.SH SOURCE
+The optional
+.ARG srcurl
+overrides the
+.B upgrade_url
+configuration setting.
+If neither is supplied, the compiled default is
+.BR http://www.bitkeeper.org/downloads/latest .
+This historical address does not track the stable branch of this fork.
+.LP
+Use a trusted local directory containing a compatible INDEX and the
+installer files it names.
+The fetch routine recognizes only the http:// prefix as a network source.
+It treats other values, including https:// URLs, as file paths.
+Checksums detect mismatches but do not authenticate the publisher.
 .SH OPTIONS
 .TP "\-a [\*<arch\*>] "
 .OPTopt \-a arch
-Requests an installer image for another architecture and reports the newest
-available version.
-Usually used with
-.Q \-d
-to download a \*[BK] installer for another platform.
-If
-.Q \-d
-is not set then 
-.Q \-c
-is implied.
-Omit the architecture to request a list of all supported platforms.
+Without an architecture, list the platforms in the index.
+Attach a platform name directly to the option to select it.
+For another platform, also specify
+.B \-c
+to check or
+.B \-d
+to download.
+Selecting a platform by name does not disable installation.
 .tp
 .B \-c
-Just check to see if a new version \*[BK] is available for this platform
-but do not download and install it.
+Read the index without downloading the installer.
 .tp
 .B \-d
-Download the installer for a new version of \*[BK], but do not
-install it.
+Download the installer into the current directory without running it.
+Use an empty working directory separate from the source directory.
+An existing file with the same name can be replaced.
 .tp
 .B \-f
-If the
-.B bk upgrade
-command is unable to determine if the currently installed version of
-\*[BK] has been replaced by a newly released version, then an
-warning message is printed and the upgrade is aborted.  The
-.Q \-f
-option allow the user to force the new version to be used.
+Allow the operation even if the index does not mark the running
+version as obsolete.
+This option does not bypass checksum checks.
 .tp
 .B \-q
-This causes the upgrade program to suppress extra output when running.
+Reduce progress output.
 .SH EXAMPLES
-To check for new upgrades:
+Given a trusted local release directory, list its platforms and check
+the current platform without installing anything.
 .DS
-bk upgrade -c
-.DE
-To install a new version of bk:
-.DS
-bk upgrade
-.DE
-To upgrade a given installation of bk on this machine:
-.DS
-/home/user/bitkeeper/bk upgrade
-.DE
-To download the latest installer regardless of what you have installed:
-.DS
-bk upgrade -df
-.DE
-To download the latest installer for Windows:
-.DS
-bk upgrade -df -ax86-win32
-.DE
-.SH NOTES
-The default URL that \*[BK] uses to search for new updates can be
-overridden with the
-.Q upgrade_url
-config option.  This will usually be
-used in a corporate environment to prevent users from using a new
-version of \*[BK] that has not been certified locally. Usually an
-internal URL will be put in a config file in the \*[BK] install
-directory.
-.LP
-To populate the local copy of the binaries you will need to 
-.B wget 
-the directory of binaries from bitkeeper.com; the images
-are encrypted and 
-.B bk upgrade
-expects that and will not work with un-encrypted images.
-.LP
-To download the images run
-.DS
-wget -r http://upgrades.bitkeeper.com/upgrades
+bk upgrade \-a /srv/bk/releases
+bk upgrade \-c /srv/bk/releases
 .DE
 .SH EXIT STATUS
 .TP
 0
-if a new version of \*[BK] is found
+The requested operation succeeded.
+For a check, an eligible update is available.
 .tp
 1
-if no updates are available
+No update is available or the installer is unsuitable for the current bundle.
 .tp
 2
-if errors occurred downloading new updates
+The operation failed, for example because the index could not be read,
+the platform was missing, or the update was refused.
 .SH "SEE ALSO"
 .SA config-etc
 .SH CATEGORY
