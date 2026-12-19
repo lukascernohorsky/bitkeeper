@@ -54,9 +54,9 @@ function Test-BkPortableRepository {
     $data = "$Root.data"
     $repo = Join-Path $data 'repository'
     $file = 'portable.txt'
-    $home = @(Invoke-BkPortableCli $Root $data @('dotbk'))
-    if ($home.Count -ne 1 -or [IO.Path]::GetFullPath($home[0]) -ine (Join-Path $data '_bk')) {
-        throw "$Phase portable bk used non-portable state: $home"
+    $portableDotBk = @(Invoke-BkPortableCli $Root $data @('dotbk'))
+    if ($portableDotBk.Count -ne 1 -or [IO.Path]::GetFullPath($portableDotBk[0]) -ine (Join-Path $data '_bk')) {
+        throw "$Phase portable bk used non-portable state: $portableDotBk"
     }
     if ($Phase -ne 'Create') {
         $content = @(Invoke-BkPortableCli $Root $repo @('get','-p',$file))
