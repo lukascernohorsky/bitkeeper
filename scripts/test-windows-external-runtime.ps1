@@ -51,6 +51,7 @@ $bk = Join-Path $app 'bk.exe'
 $report = Join-Path $Work 'version probe.tcl'
 @'
 package require Tk 8.6-
+package require registry
 wm withdraw .
 puts [info nameofexecutable]
 puts [info patchlevel]

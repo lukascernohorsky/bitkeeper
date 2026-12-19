@@ -97,9 +97,10 @@ packages.
 
 A separate hosted CI matrix builds Tcl/Tk 8.6.18 and 9.0.4 from checksum-pinned
 upstream sources for x86, x64 and ARM64. These are test fixtures only (the
-usual upstream Windows build and its source-archive dependencies), never
-release dependencies. Each lane exercises the same registry selector and
-runs real BitKeeper Tcl and GUI commands through development-only overrides
+upstream Tcl/Tk core, registry/DDE and source-archive dependencies), never
+release dependencies. Optional Tcl extensions such as SQLite, Thread and
+TDBC are not required by BitKeeper and are not built for these fixtures.
+Each lane exercises the same registry selector and runs real BitKeeper Tcl and GUI commands through development-only overrides
 in a disposable copy. The release tree remains unchanged: it contains only
 the audited private Tcl/Tk 9.1.x. A passing fixture does not establish that
 an unelevated managed installation on a real desktop found the system Tcl.

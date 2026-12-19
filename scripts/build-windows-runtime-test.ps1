@@ -51,6 +51,13 @@ $machine = @{ x86_64 = 'AMD64'; i686 = 'IX86'; aarch64 = 'ARM64' }[$Architecture
 $tclRoot = Join-Path $Work "tcl$Version"
 $tkRoot = Join-Path $Work "tk$Version"
 $prefix = Join-Path $Work 'install'
+# The verified source archives also contain optional extensions (SQLite,
+# Thread, TDBC, etc.). Their older rules-ext.vc invokes nmakehlp from
+# child directories, where AMD64/ARM64 builds cannot find it. The
+# compatibility gate needs the actual Tcl/Tk core, not these extensions.
+# Use the upstream release prerequisites except pkgs and install only
+# binaries and libraries (including registry/DDE). Tcl 9 needs libtclzip.
+$tclTargets = if ($Version.StartsWith('9.')) { 'setup libtclzip core dlls shell' } else { 'setup core shell dlls' }
 $batch = Join-Path $Work 'build-external.cmd'
 @"
 @echo off
@@ -58,10 +65,11 @@ call "$vcvars" $vcTarget
 if errorlevel 1 exit /b 1
 cd /d "$tclRoot\win"
 if errorlevel 1 exit /b 1
-nmake /nologo /f makefile.vc "MACHINE=$machine" "INSTALLDIR=$prefix" release
+nmake /nologo /f makefile.vc "MACHINE=$machine" "INSTALLDIR=$prefix" $tclTargets
 if errorlevel 1 exit /b 1
-nmake /nologo /f makefile.vc "MACHINE=$machine" "INSTALLDIR=$prefix" install
+nmake /nologo /f makefile.vc "MACHINE=$machine" "INSTALLDIR=$prefix" install-binaries install-libraries
 if errorlevel 1 exit /b 1
+echo BK_WINDOWS_EXTERNAL_TCL_CORE_INSTALLED version=$Version arch=$Architecture
 cd /d "$tkRoot\win"
 if errorlevel 1 exit /b 1
 nmake /nologo /f makefile.vc "MACHINE=$machine" "TCLDIR=$tclRoot" "INSTALLDIR=$prefix" release
