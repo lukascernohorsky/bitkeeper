@@ -129,6 +129,16 @@ Record the OS version, architecture and test markers separately for Windows
 
 ### Clean desktop test with the two release packages
 
+For CI builds publishing `BitKeeper-Desktop-Validation-<arch>`, download
+that validation kit and the matching standalone EXE and portable ZIP from the
+same run. Follow its README; the wrapper uses inbox Windows PowerShell 5.1,
+validates the SHA-256 and size of both packages before starting them, and writes
+`desktop-result.json` and `desktop-test.log`. Use a known clean, non-elevated
+Windows 10/11 desktop. The manifest ties the result to the commit and package
+bytes; it does not authenticate the publisher. A hosted `strict=0` report is
+not a clean-host result.
+
+The original direct Tcl procedure is still available without the wrapper.
 On a disposable Windows desktop, extract the portable ZIP to C:\test\portable.
 Place the matching standalone EXE and scripts/test-windows-clean.tcl in C:\test.
 From Command Prompt, run the following for x64. Adjust the EXE name for x86 or ARM64.

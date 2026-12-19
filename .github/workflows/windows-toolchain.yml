@@ -820,6 +820,62 @@ jobs:
             -Tracer (Join-Path $env:RUNNER_TEMP 'bk-release-cli\runtime-trace-tools\trace.exe') `
             -Distribution (Join-Path $env:RUNNER_TEMP 'bk-dist') `
             -Work (Join-Path $env:RUNNER_TEMP 'bk-release-test') -Architecture '${{ matrix.arch }}'
+      - name: Prepare desktop validation kit for the tested release files
+        shell: pwsh
+        run: |
+          $params = @{
+            Distribution = (Join-Path $env:RUNNER_TEMP 'bk-dist')
+            Stage = (Join-Path $env:RUNNER_TEMP 'bk-release-gui')
+            Output = (Join-Path $env:RUNNER_TEMP 'bk-desktop-kit')
+            Architecture = '${{ matrix.arch }}'
+            Commit = $env:GITHUB_SHA
+            RunId = $env:GITHUB_RUN_ID
+            RunAttempt = $env:GITHUB_RUN_ATTEMPT
+          }
+          & scripts/write-windows-desktop-kit.ps1 @params
+      - name: Test desktop validation kit with inbox Windows PowerShell
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $false
+          $shell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+          $kit = Join-Path $env:RUNNER_TEMP 'bk-desktop-kit'
+          $dist = Join-Path $env:RUNNER_TEMP 'bk-dist'
+          $work = Join-Path $env:RUNNER_TEMP 'bk-desktop-hosted-test'
+          & $shell -NoLogo -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit 'test-windows-desktop.ps1') -PackageDirectory $dist -Work $work -Hosted
+          if ($LASTEXITCODE -ne 0) { throw 'Desktop validation kit hosted test failed' }
+          $result = Get-Content -Raw -LiteralPath (Join-Path $work 'desktop-result.json') | ConvertFrom-Json
+          if ($result.status -cne 'success' -or $result.strict -ne $false -or
+              $result.commit -cne $env:GITHUB_SHA -or $result.runId -ne $env:GITHUB_RUN_ID -or
+              @($result.packages).Count -ne 2) { throw 'Incorrect hosted desktop validation report' }
+          # Reject mismatched package hashes before extracting or executing.
+          $badKit = Join-Path $env:RUNNER_TEMP 'bk-desktop-kit-mismatch'
+          $badWork = Join-Path $env:RUNNER_TEMP 'bk-desktop-mismatch-test'
+          Copy-Item -LiteralPath $kit -Destination $badKit -Recurse
+          $manifestPath = Join-Path $badKit 'desktop-validation.json'
+          $manifest = Get-Content -Raw -LiteralPath $manifestPath | ConvertFrom-Json
+          $manifest.packages[0].sha256 = '0' * 64
+          $manifest | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $manifestPath -Encoding utf8
+          & $shell -NoLogo -NoProfile -ExecutionPolicy Bypass -File (Join-Path $badKit 'test-windows-desktop.ps1') -PackageDirectory $dist -Work $badWork -Hosted
+          if ($LASTEXITCODE -eq 0) { throw 'Desktop kit accepted an incorrect package hash' }
+          $rejected = Get-Content -Raw -LiteralPath (Join-Path $badWork 'desktop-result.json') | ConvertFrom-Json
+          if ($rejected.status -cne 'failed' -or $rejected.error -cnotlike 'SHA-256 mismatch:*' -or
+              (Test-Path -LiteralPath (Join-Path $badWork 'portable'))) { throw 'Incorrect desktop kit negative test' }
+          Write-Host "BK_WINDOWS_DESKTOP_KIT_HOSTED_OK arch=${{ matrix.arch }}"
+          exit 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BitKeeper-Desktop-Validation-${{ matrix.arch }}
+          path: ${{ runner.temp }}/bk-desktop-kit/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-${{ matrix.arch }}-desktop-validation-report
+          path: |
+            ${{ runner.temp }}/bk-desktop-hosted-test/desktop-result.json
+            ${{ runner.temp }}/bk-desktop-hosted-test/desktop-test.log
+            ${{ runner.temp }}/bk-desktop-mismatch-test/desktop-result.json
+          if-no-files-found: warn
       - uses: actions/upload-artifact@v4
         with:
           name: BitKeeper-Portable-${{ matrix.arch }}
