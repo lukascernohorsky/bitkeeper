@@ -48,13 +48,15 @@ if ($LASTEXITCODE -ne 0 -or !$vs) { throw "Missing MSVC component $component" }
 $vcvars = Join-Path $vs 'VC/Auxiliary/Build/vcvarsall.bat'
 $vcTarget = @{ x86_64 = 'amd64'; i686 = 'x86'; aarch64 = 'arm64' }[$Architecture]
 $machine = @{ x86_64 = 'AMD64'; i686 = 'IX86'; aarch64 = 'ARM64' }[$Architecture]
+# rules-ext.vc in Tcl/Tk 8.6 and 9.0 checks NATIVE_ARCH before
+# rules.vc detects it. Supply the verified host architecture explicitly.
+$nativeMachine = if ($expectedOS -eq 'Arm64') { 'ARM64' } else { 'AMD64' }
 $tclRoot = Join-Path $Work "tcl$Version"
 $tkRoot = Join-Path $Work "tk$Version"
 $prefix = Join-Path $Work 'install'
 # The verified source archives also contain optional extensions (SQLite,
-# Thread, TDBC, etc.). Their older rules-ext.vc invokes nmakehlp from
-# child directories, where AMD64/ARM64 builds cannot find it. The
-# compatibility gate needs the actual Tcl/Tk core, not these extensions.
+# Thread, TDBC, etc.). The compatibility gate needs the actual Tcl/Tk
+# core, not these extensions.
 # Use the upstream release prerequisites except pkgs and install only
 # binaries and libraries (including registry/DDE). Tcl 9 needs libtclzip.
 $tclTargets = if ($Version.StartsWith('9.')) { 'setup libtclzip core dlls shell' } else { 'setup core shell dlls' }
@@ -70,11 +72,20 @@ if errorlevel 1 exit /b 1
 nmake /nologo /f makefile.vc "MACHINE=$machine" "INSTALLDIR=$prefix" install-binaries install-libraries
 if errorlevel 1 exit /b 1
 echo BK_WINDOWS_EXTERNAL_TCL_CORE_INSTALLED version=$Version arch=$Architecture
+rem Reuse the helper built from the verified Tcl sources if the extension
+rem bootstrap needs it before building its own local copy.
+if not exist "$tclRoot\win\nmakehlp.exe" exit /b 1
+set "PATH=$tclRoot\win;%PATH%"
 cd /d "$tkRoot\win"
 if errorlevel 1 exit /b 1
-nmake /nologo /f makefile.vc "MACHINE=$machine" "TCLDIR=$tclRoot" "INSTALLDIR=$prefix" release
+where nmakehlp.exe
 if errorlevel 1 exit /b 1
-nmake /nologo /f makefile.vc "MACHINE=$machine" "TCLDIR=$tclRoot" "INSTALLDIR=$prefix" install
+nmakehlp.exe -V "$tclRoot\win\rules.vc" RULES_VERSION_MAJOR
+if errorlevel 1 exit /b 1
+echo BK_WINDOWS_EXTERNAL_NMAKEHLP_OK version=$Version arch=$Architecture
+nmake /nologo /f makefile.vc "MACHINE=$machine" "NATIVE_ARCH=$nativeMachine" "TCLDIR=$tclRoot" "INSTALLDIR=$prefix" release
+if errorlevel 1 exit /b 1
+nmake /nologo /f makefile.vc "MACHINE=$machine" "NATIVE_ARCH=$nativeMachine" "TCLDIR=$tclRoot" "INSTALLDIR=$prefix" install
 if errorlevel 1 exit /b 1
 "@ | Set-Content -LiteralPath $batch -Encoding ascii
 Push-Location $Work
