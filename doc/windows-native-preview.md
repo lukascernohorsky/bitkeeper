@@ -93,6 +93,39 @@ architecture. This tests discovery without changing the runner's installed
 PATH; the clean-desktop tests separately exercise the installed and portable
 packages.
 
+### External Tcl/Tk compatibility and desktop gate
+
+A separate hosted CI matrix builds Tcl/Tk 8.6.18 and 9.0.4 from checksum-pinned
+upstream sources for x86, x64 and ARM64. These are test fixtures only (the
+usual upstream Windows build and its source-archive dependencies), never
+release dependencies. Each lane exercises the same registry selector and
+runs real BitKeeper Tcl and GUI commands through development-only overrides
+in a disposable copy. The release tree remains unchanged: it contains only
+the audited private Tcl/Tk 9.1.x. A passing fixture does not establish that
+an unelevated managed installation on a real desktop found the system Tcl.
+
+For that separate desktop gate, install the actual setup package, add a
+matching external Tcl/Tk through its normal Windows installation, and open
+a **non-elevated** PowerShell 7 terminal. Run for each installed runtime;
+replace the paths and version with the real executable names:
+
+~~~powershell
+.\scripts\test-windows-managed-runtime.ps1 `
+  -InstalledRoot C:\test\BitKeeper `
+  -ExpectedTcl C:\Tcl86\bin\tclsh86t.exe `
+  -ExpectedWish C:\Tcl86\bin\wish86t.exe -ExpectedVersion 8.6.18
+~~~
+
+Both the actual Tcl executable and the Wish window's process image must match
+the expected system installation. A second check forces the private pair
+through the portable policy. On a clean desktop with no compatible external
+runtime (or in an elevated terminal), omit the three expectation parameters
+to assert that the managed installation uses the bundled runtime. The script
+does not edit PATH, the registry or the installed tree. Test the actual
+portable ZIP and standalone setup using the clean-desktop procedure below.
+Record the OS version, architecture and test markers separately for Windows
+10 and Windows 11; hosted CI alone is not that evidence.
+
 ### Clean desktop test with the two release packages
 
 On a disposable Windows desktop, extract the portable ZIP to C:\test\portable.

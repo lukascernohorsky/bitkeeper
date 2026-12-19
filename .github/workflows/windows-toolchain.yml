@@ -840,6 +840,54 @@ jobs:
             ${{ runner.temp }}/bk-release-test-setup/setup-runtime-modules.tsv
           if-no-files-found: warn
 
+  external-tcl-compat:
+    # Separate from release assembly: these versions are never packaged.
+    needs: [native-gui, multiarch-gui, native-cli, multiarch-cli]
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ['8.6.18', '9.0.4']
+        arch: [x86_64, i686, aarch64]
+        include:
+          - arch: x86_64
+            runner: windows-2022
+            gui: windows-amd64-gui-preview
+            cli: windows-native-amd64-cli
+          - arch: i686
+            runner: windows-2022
+            gui: windows-i686-gui-preview
+            cli: windows-i686-cli
+          - arch: aarch64
+            runner: windows-11-arm
+            gui: windows-aarch64-gui-preview
+            cli: windows-aarch64-cli
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.gui }}
+          path: ${{ runner.temp }}/bk-external-gui
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.cli }}
+          path: ${{ runner.temp }}/bk-external-cli
+      - name: Build verified external Tcl/Tk test release
+        shell: pwsh
+        run: |
+          & scripts/build-windows-runtime-test.ps1 -Work (Join-Path $env:RUNNER_TEMP 'bk-external-tcl') -Version '${{ matrix.version }}' -Architecture '${{ matrix.arch }}'
+      - name: Test production discovery and actual GUI with external runtime
+        shell: pwsh
+        run: |
+          & scripts/test-windows-external-runtime.ps1 `
+            -Stage (Join-Path $env:RUNNER_TEMP 'bk-external-gui') `
+            -Tester (Join-Path $env:RUNNER_TEMP 'bk-external-cli/runtime-trace-tools/runtime-selection-test.exe') `
+            -ExternalWork (Join-Path $env:RUNNER_TEMP 'bk-external-tcl') `
+            -Work (Join-Path $env:RUNNER_TEMP 'bk-external-test') -Version '${{ matrix.version }}' -Architecture '${{ matrix.arch }}'
+
   tcl-tommath-cross:
     if: github.ref == 'refs/heads/build/deps'
     strategy:
