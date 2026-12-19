@@ -45,16 +45,24 @@ FreeBSD 15.0 and 15.1, and Tcl/Tk 8.6 and 9.1 configurations. Other platforms
 and older legacy build targets are not validated by this CI matrix. See
 [the portability notes](doc/build-portability.md) for precise coverage.
 
-### Getting Sources for Bitkeeper
+### Getting Sources for BitKeeper
+
+```sh
+git clone --branch master https://github.com/lukascernohorsky/bitkeeper.git
+cd bitkeeper
+```
+
+See the [platform installation guide](doc/installation-guide.md) for native builds, local packages, Windows portable previews and platform support boundaries.
 
 ### Building BitKeeper
 
 BitKeeper builds with a C compiler, GNU make, GNU bison, lex, and Tcl 8.6
 or later. The build uses GNU groff 1.23 or later for the manual pages and GNU gperf for
-the command tables. On Debian, install these packages:
+the command tables. For Debian 13 and newer (validate each release), install these packages:
 
 ```sh
-sudo apt-get install build-essential pkg-config gperf groff ghostscript bison flex tcl tk \
+sudo apt update
+sudo apt-get install build-essential pkgconf file perl gperf groff ghostscript bison flex tcl tk \
     libpcre2-dev libtomcrypt-dev libtommath-dev liblz4-dev zlib1g-dev
 ```
 
@@ -70,7 +78,7 @@ The top-level POSIX-shell configure script selects libraries by compiling and
 linking API probes. The default `auto` mode selects compatible system
 dependencies first; missing dependencies can be built from verified local
 archives. `system` forbids fallback, and `bundled` selects the pinned private
-versions. Tcl/Tk 8.6 or later is supported by design; compatibility with new
+versions (including Tcl/Tk 9.1.0). Tcl/Tk 8.6 or later is supported by design; compatibility with new
 upstream releases must be tested.
 
 ```sh
@@ -79,7 +87,7 @@ make -j4
 make install DESTDIR="$PWD/pkgroot"
 ```
 
-Use `gmake` on FreeBSD. For a CLI-only package use `--disable-gui`.
+Use `gmake` on FreeBSD. `DESTDIR` stages files for inspection; it is not a live system installation. For a CLI-only package use `--disable-gui`.
 The package controls its directories:
 
 ```sh
@@ -95,8 +103,7 @@ BK_BIN lookups, including when a staging tree is relocated. Public manual
 pages and reference documentation have independently configurable paths. The top-level install target does not
 invoke the historical `bk _install` or require an installed BitKeeper.
 
-Standalone builds use explicit upstream archives. Fetch them while online,
-then configure, build and install offline:
+Standalone builds use explicit upstream archives. Private Tk 9.1 on X11 needs X11/Xft and HarfBuzz development headers; see the platform installation guide for packages. Fetch archives while online, then configure, build and stage offline:
 
 ```sh
 make fetch-deps
