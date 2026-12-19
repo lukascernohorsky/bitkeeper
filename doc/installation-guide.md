@@ -1,6 +1,6 @@
 # Installing and building BitKeeper
 
-This guide describes the stable source snapshot. See [build portability](build-portability.md) for historical CI evidence and limitations. A documented command is not a certification of every OS release.
+This guide describes the stable source snapshot. See [build portability](build-portability.md) for historical CI evidence and limitations. A documented command is not certification of every OS release.
 
 ## Obtain the source
 
@@ -10,11 +10,32 @@ cd bitkeeper
 git rev-parse HEAD
 ```
 
-Record the revision when reporting build failures. Use a clean checkout for packaging.
+Record the revision when reporting build failures. Use a clean checkout for packaging. On Unix, choose absolute source, object and install paths without spaces or other special characters (configure accepts letters, digits, underscores, dots, slashes, plus and minus; avoid `..` path components).
+
+## Choose Tcl/Tk and dependency providers
+
+BitKeeper prefers compatible system Tcl/Tk 8.6 or later. Native configuration tests Tcl startup, version and autoloading, and looks for a version-matched Wish before trying generic `wish`. The Wish executable check alone does not establish GUI compatibility: select a matching Tcl/Tk pair and run the installed GUI test. The pinned private pair in [vendor/sources.lock](../vendor/sources.lock) is Tcl/Tk 9.1.0, not 8.5.
+
+| Configure mode | Behavior |
+| --- | --- |
+| `--with-deps=auto` (default) | Prefer compatible system providers; use verified local archives for missing dependencies. |
+| `--with-deps=system` | Require system providers; no automatic private fallback. |
+| `--with-deps=bundled` | Build pinned private providers from verified local archives. |
+
+To let configure choose, prepare the required archives while online if fallback must be available:
+
+```sh
+make fetch-deps
+make check-deps
+./configure --with-deps=auto
+make config-summary
+```
+
+Use `gmake` on FreeBSD. For a known installed pair, set `TCLSH` and `WISH` to the actual versioned executables when running native `configure --with-deps=system`. Do not leave those overrides set when selecting a private runtime. Use a fresh build directory when changing providers. Tcl/Tk selection here is at build time; it does not describe the future Windows installer runtime selection.
 
 ## FreeBSD
 
-The documented native matrix covers FreeBSD 15.0 and 15.1, with GUI coverage subject to the portability notes. Install build prerequisites as an administrator:
+The documented native matrix covers FreeBSD 15.0 and 15.1, with GUI coverage subject to the portability notes. Install build prerequisites as administrator (example with Tcl/Tk 8.6):
 
 ```sh
 pkg install git gmake gperf groff ghostscript10 bison flex pkgconf tcl86 tk86 pcre2 libtomcrypt libtommath liblz4
@@ -23,50 +44,128 @@ pkg install git gmake gperf groff ghostscript10 bison flex pkgconf tcl86 tk86 pc
 As an ordinary user:
 
 ```sh
-./configure --prefix=/usr/local --libexecdir=/usr/local/libexec/bitkeeper --with-deps=system
+TCLSH=/usr/local/bin/tclsh8.6 WISH=/usr/local/bin/wish8.6 \
+    ./configure --prefix=/usr/local --libexecdir=/usr/local/libexec/bitkeeper --with-deps=system
 gmake -j4
 gmake install DESTDIR="$PWD/pkgroot"
 sh scripts/smoke-installed.sh "$PWD/pkgroot/usr/local/bin/bk" cli
 ```
 
-For a managed installation, use a clean checkout and run `gmake package-pkg`. Inspect the unsigned package in build/packages, then install the selected file with `pkg add /path/to/package.pkg` as administrator. These are local reference packages, not official FreeBSD packages.
-
-## Debian and Ubuntu
-
-Use a distribution providing GNU groff 1.23 or newer. Debian AMD64 and ARM64 have documented CI coverage; Ubuntu is a candidate, not independently certified here.
+For the Tcl/Tk 9.1 packages, verify that `tcl` and `tk` provide the matching versioned executables before using them:
 
 ```sh
-sudo apt-get install git build-essential pkg-config gperf groff ghostscript bison flex tcl tk libpcre2-dev libtomcrypt-dev libtommath-dev liblz4-dev zlib1g-dev
+# Administrator: pkg install tcl tk
+pkg info tcl tk
+TCLSH=/usr/local/bin/tclsh9.1 WISH=/usr/local/bin/wish9.1 \
+    ./configure --prefix=/usr/local --libexecdir=/usr/local/libexec/bitkeeper --with-deps=system
+gmake -j4
+gmake install DESTDIR="$PWD/pkgroot"
+sh scripts/smoke-installed.sh "$PWD/pkgroot/usr/local/bin/bk" cli
+```
+
+For a managed installation, use a clean checkout and run `gmake package-pkg` (default package dependencies: `tcl86`, `tk86`). With FreeBSD's 9.1 `tcl`/`tk` packages installed, use instead:
+
+```sh
+TCL_PACKAGE=tcl TK_PACKAGE=tk gmake package-pkg
+```
+
+Inspect the unsigned package in `build/packages`, then install the selected file with `pkg add /path/to/package.pkg` as administrator. These are local reference packages, not official FreeBSD packages. See [packaging](../packaging/README.md) for metadata limitations.
+
+## Debian 13 and newer
+
+The intended Debian package baseline is Debian 13 (trixie) and newer; validate each newer release separately. GNU groff 1.23 or newer is required. Debian amd64 and arm64 have documented CI coverage.
+
+```sh
+sudo apt update
+sudo apt install git build-essential pkgconf file perl gperf groff ghostscript bison flex tcl tk \
+    libpcre2-dev libtomcrypt-dev libtommath-dev liblz4-dev zlib1g-dev
 ./configure --prefix=/usr --libexecdir=/usr/lib/bitkeeper --with-deps=system
 make -j4
 make install DESTDIR="$PWD/pkgroot"
 sh scripts/smoke-installed.sh "$PWD/pkgroot/usr/bin/bk" cli
 ```
 
-For a local Debian package, also install dpkg-dev and the Build-Depends in [debian/control](../packaging/debian/control), then run `make package-deb` from a clean checkout. Inspect the package in build/packages and install the selected file with `sudo apt install /absolute/path/to/package.deb`.
+For a local Debian package, also install dpkg-dev and the Build-Depends in [debian/control](../packaging/debian/control), then run `make package-deb` from a clean checkout. Inspect the package in `build/packages` and install the selected file with `sudo apt install /absolute/path/to/package.deb`. Remote publication is a later release step; local binary packaging does not establish distribution-ready metadata.
 
-## Fedora and other Linux distributions
+## Ubuntu, Fedora and other Linux distributions (experimental)
 
-The equivalent Fedora dependency names are gcc, make, pkgconf-pkg-config, gperf, groff, ghostscript, bison, flex, tcl, tk, pcre2-devel, libtomcrypt-devel, libtommath-devel, lz4-devel and zlib-devel. Use the same configure/build/staging sequence as Debian. No RPM recipe or Fedora-specific CI certification is claimed here.
+Ubuntu can use the Debian commands after verifying package availability and GNU groff version for the selected Ubuntu release. Debian's minimum release does not define the minimum for other distributions.
 
-## Windows
+On Fedora, a candidate native build is:
 
-Use a native ZIP preview matching AMD64, i686 or ARM64. Extract the entire archive, retaining runtime and gui directories beside bk.exe. No MSYS2 or separate Tcl/Tk installation is required. Install the matching Microsoft Visual C++ v14 Redistributable if absent; see [Windows preview](windows-native-preview.md) for official links and limitations.
+```sh
+sudo dnf install git gcc make pkgconf-pkg-config file perl gperf groff ghostscript bison flex tcl tk \
+    pcre2-devel libtomcrypt-devel libtommath-devel lz4-devel zlib-devel
+./configure --prefix=/usr/local --with-deps=system
+make -j4
+make install DESTDIR="$PWD/pkgroot"
+sh scripts/smoke-installed.sh "$PWD/pkgroot/usr/local/bin/bk" cli
+```
+
+Verify package names and compatible versions for the chosen Fedora release. No RPM recipe, Ubuntu/Fedora-specific certification or published package is claimed here. Other distro packaging is planned separately after the current Windows work.
+
+## Windows (native portable ZIP preview)
+
+Use the native ZIP preview matching AMD64, i686 or ARM64. Extract the entire archive, retaining runtime and gui directories beside bk.exe. No MSYS2 or separate Tcl/Tk installation is required. Install the matching Microsoft Visual C++ v14 Redistributable if absent; see [Windows preview](windows-native-preview.md) for official links and limitations.
 
 ```powershell
 .\bk.exe version
 .\bk.exe helptool
 ```
 
-Keep the complete directory when moving the portable installation. Native build entry points are PowerShell scripts under scripts/ and the Windows toolchain workflow. Do not use the retired MSYS bootstrap. A graphical installer and clean-desktop first-install certification are not assumed by this guide.
+Keep the complete directory when moving the portable installation. i686 is exercised on x64 Windows; native 32-bit Windows and x64 emulation on ARM64 are not certified. A graphical installer and clean-desktop first-install certification are not assumed by this guide.
 
-## macOS
+### Native development build (Windows)
 
-macOS is not certified by the documented current CI matrix. For an experimental source build, provide a C compiler, GNU make, GNU groff >= 1.23, gperf, bison, flex, pkg-config, Ghostscript, Tcl/Tk and the five C libraries listed above. Use GNU make (often gmake) and the system dependency configure mode. Do not install into system directories before a successful staged build and smoke test. No signed macOS package is claimed.
+The [Windows toolchain workflow](../.github/workflows/windows-toolchain.yml) is the authoritative end-to-end recipe: prepare the hash-verified toolchain, GNU make, Tcl and target C-library inputs exactly as it specifies, including native Visual Studio tools for Tcl/Tk. Do not use the retired MSYS bootstrap. The following AMD64 example invokes the same scripts from the checkout using PowerShell 7, after preparing the named input directories and the generated helptxt file as in the workflow. Choose a fresh work directory; replace the example paths with your verified inputs.
+
+```powershell
+$work = 'C:\bk-work'
+& scripts/build-windows-tcl.ps1 -Work "$work\tcl-native" -TomMathInput "$work\tcl-tommath"
+& scripts/build-windows-cli.ps1 `
+  -ToolchainBin "$work\llvm-mingw\bin" -Make "$work\make\make.exe" `
+  -Tcl "$work\tcl-native\install\bin\tclsh91.exe" `
+  -Deps "$work\windows-deps" -Output "$work\cli"
+& scripts/build-windows-tcl.ps1 -WithTk -Work "$work\tcltk" -TomMathInput "$work\gui-deps"
+& scripts/stage-windows-gui.ps1 -TclTkWork "$work\tcltk" -Output "$work\gui" `
+  -Cli "$work\cli" -HelpFile "$work\gui-help\helptxt"
+& scripts/test-windows-gui.ps1 -Stage "$work\gui" `
+  -Tracer "$work\cli\runtime-trace-tools\trace.exe" -Work "$work\gui-test"
+```
+
+These are build entry points, not a standalone dependency bootstrap or a finished installer. For i686 and ARM64 follow the architecture-specific workflow arguments (including cross-only compilation where used) and test the resulting artifact on the matching target. The preview uses its staged private runtime.
+
+## macOS (experimental)
+
+macOS is not certified by the current CI matrix. With Apple's command line developer tools and [Homebrew](https://brew.sh/) already installed, try the following native system-library build. Verify formula availability and compatible versions on the chosen macOS and architecture. The `tcl-tk` formula provides Tcl/Tk 9; use the actual matching versioned executables (example 9.1).
+
+```sh
+brew install make groff gperf ghostscript bison flex pkgconf tcl-tk pcre2 libtomcrypt libtommath lz4 zlib
+export PATH="$(brew --prefix bison)/bin:$(brew --prefix flex)/bin:$PATH"
+export PKG_CONFIG_PATH="$(brew --prefix zlib)/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+TCLSH="$(brew --prefix tcl-tk)/bin/tclsh9.1" WISH="$(brew --prefix tcl-tk)/bin/wish9.1" \
+    ./configure --prefix=/usr/local --with-deps=system
+gmake -j4
+gmake install DESTDIR="$PWD/pkgroot"
+sh scripts/smoke-installed.sh "$PWD/pkgroot/usr/local/bin/bk" cli
+```
+
+Check [Homebrew Tcl/Tk](https://formulae.brew.sh/formula/tcl-tk) for the actual series. This recipe is a starting point for testing, not a validated macOS build or signed package. Do not install into system directories before a successful staged build and GUI test.
 
 ## Offline and CLI-only builds
 
-On Unix, fetch pinned archives explicitly while online:
+On Unix, fetch the pinned archives explicitly while online. A core source archive does not include them; a full source archive (`make dist-full`) includes the verified archives. Offline does not remove compiler or platform prerequisites. In addition to the native build tools above, private Tk 9.1 on X11 requires X11/Xft and HarfBuzz development headers. Install them before disconnecting.
+
+```sh
+# Debian 13 (X11 private GUI prerequisites)
+sudo apt install libx11-dev libxft-dev libharfbuzz-dev
+# Fedora equivalent (on Fedora only)
+# sudo dnf install libX11-devel libXft-devel harfbuzz-devel
+# FreeBSD equivalent (as administrator, on FreeBSD only)
+# pkg install libX11 libXft harfbuzz
+```
+
+Use the platform's additional X11 prerequisites if requested by Tk's configure. Fetch and check while online, then build with no network access:
 
 ```sh
 make fetch-deps
@@ -74,13 +173,26 @@ make check-deps
 ./configure --with-deps=bundled
 make -j4
 make install DESTDIR="$PWD/pkgroot"
+sh scripts/smoke-installed.sh "$PWD/pkgroot/usr/local/bin/bk" cli
 ```
 
-Substitute gmake on FreeBSD. Use --disable-gui at configure time for a CLI-only build; native Tcl generators remain necessary. Bundled does not imply a fully static executable or absence of platform runtime dependencies. See [vendor instructions](../vendor/README.md).
+Substitute `gmake` on FreeBSD. The default prefix here is `/usr/local`. Use `--disable-gui` at configure time for a CLI-only build; native Tcl generators remain necessary, but GUI libraries are not required for that configuration. Bundled does not imply a fully static executable or absence of platform runtime dependencies. See [vendor instructions](../vendor/README.md).
 
-## Verify and troubleshoot
+## Verify and install
 
-Run bk version and, for GUI installations, bk helptool from the installed runtime. Use make config-summary to inspect dependency providers and make test-build for offline build checks. Run make test-regression REGRESSION_JOBS=2 as a non-root user with resolvable hostname and local SSH/network prerequisites. Use gmake on FreeBSD.
+`DESTDIR` creates a staged filesystem tree; it does not install BitKeeper in the running system. On Unix, test that staged CLI and GUI before installation. In a working graphical session run the GUI test directly; for an X11 headless environment use Xvfb (on Debian install `xvfb` and `xauth`). Adjust the path to the configured prefix.
+
+```sh
+BK="$PWD/pkgroot/usr/local/bin/bk"
+sh scripts/smoke-installed.sh "$BK" cli
+xvfb-run -a sh scripts/smoke-installed.sh "$BK" gui
+```
+
+The GUI smoke checks Tcl/Tk and executes GUI repository tests. On native macOS/other graphical desktops, use `sh scripts/smoke-installed.sh "$BK" gui` instead of Xvfb where appropriate. Skip the GUI test only for an explicitly CLI-only build and record that limitation.
+
+Prefer a managed package on FreeBSD or Debian. For a manual Unix installation, build and test using a dedicated `/usr/local` prefix first; then, if no package manager owns those paths, run `sudo make install` (FreeBSD: `gmake install` as administrator). Do not use this command on a build configured for `/usr` to overwrite distribution-managed paths. Verify with `command -v bk`, `bk version` and `bk helptool` in a graphical session.
+
+Use `make config-summary` to inspect dependency providers and `make test-build` for offline build checks. Run `make test-regression REGRESSION_JOBS=2` as a non-root user with resolvable hostname and local SSH/network prerequisites. Use `gmake` on FreeBSD.
 
 If configure fails, check dependency versions and compiler diagnostics rather than forcing incompatible libraries. If a staged executable cannot find data, retain the private runtime and relative compatibility links. Report the revision, OS, architecture, configure arguments and complete failing command.
 
