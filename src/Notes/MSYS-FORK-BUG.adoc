@@ -1,6 +1,11 @@
 Document sh.exe dump core seen on windows
 =========================================
 
+[NOTE]
+====
+Historical reference only. This records a historical MSYS failure. The modern native Windows preview does not use this bundled runtime. Refer to ../../doc/windows-native-preview.md.
+====
+
 We've had some problems where users were seeing sh.exe core dump on Windows.
 
 See http://db.bitkeeper.com/cgi-bin/view.cgi?id=2006-08-30-001
