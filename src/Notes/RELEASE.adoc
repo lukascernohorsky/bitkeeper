@@ -1,6 +1,11 @@
 Outline of release process - also see GATEKEEPER-3.1.x
 ======================================================
 
+[NOTE]
+====
+Historical reference only. This is the original release process, not the stable configured build/release procedure. Do not use the historical build hosts or installer images for the modernized fork. See ../../doc/build-portability.md and ../../packaging/README.md.
+====
+
 Release Process
 
 Possible preparation

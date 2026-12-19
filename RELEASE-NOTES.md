@@ -1,3 +1,8 @@
+> **Historical upstream releases:** this file records releases through the
+> original BitKeeper 7.3.3 release. It is not a changelog for the modernized
+> fork and does not establish current platform support. For the stable build
+> and CI history, see [doc/build-portability.md](doc/build-portability.md).
+
 # BitKeeper version 7.3.3 released Dec 29 2018
 
 A bugfix release, but fixes build issues on current systems

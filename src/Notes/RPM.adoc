@@ -1,6 +1,11 @@
 Proposal for rpm support in bk-2.2
 ==================================
 
+[NOTE]
+====
+Historical reference only. This is a proposal for BitKeeper 2.2, not an available RPM recipe or current dependency policy. RPM packaging is a later planned distribution phase; see ../../packaging/README.md.
+====
+
 RPM requirements for 2.2 stable
 
 RPMs will be available for Linux platforms that support RPMs.
