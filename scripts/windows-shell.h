@@ -48,6 +48,13 @@ static int terminal(const wchar_t *cwd, int portable)
     if (wcschr(root, L';')) return 1;
     if (portable) {
         if (!SetEnvironmentVariableW(L"BK_PORTABLE", L"1")) return 1;
+        /* These overrides take precedence over BK_TEST_HOME in bk itself.
+         * Never inherit another installation's per-user or uniq database. */
+        const wchar_t *overrides[] = {L"BK_DOTBK", L"_BK_UNIQ_DIR"};
+        for (size_t i = 0; i < sizeof(overrides)/sizeof(overrides[0]); ++i) {
+            if (!SetEnvironmentVariableW(overrides[i], NULL) &&
+                GetLastError() != ERROR_ENVVAR_NOT_FOUND) return 1;
+        }
         if (!join_path(buf, root, L"bk.exe") || GetFileAttributesW(buf) == INVALID_FILE_ATTRIBUTES)
             return 1;
         const wchar_t *names[] = {L"HOME", L"USERPROFILE", L"APPDATA",
@@ -70,16 +77,29 @@ static int terminal(const wchar_t *cwd, int portable)
     if (!SetEnvironmentVariableW(L"PATH", path)) return 1;
     si.cb = sizeof(si);
     if (portable == 2) {
-        DWORD code = 1;
-        wchar_t check[] = L"bk.exe version";
-        if (!join_path(exe, root, L"bk.exe") ||
-            !CreateProcessW(exe, check, NULL, NULL, TRUE, CREATE_NO_WINDOW,
-                NULL, cwd, &si, &pi)) return 11;
-        CloseHandle(pi.hThread);
-        if (WaitForSingleObject(pi.hProcess, 15000) == WAIT_OBJECT_0)
-            GetExitCodeProcess(pi.hProcess, &code);
-        CloseHandle(pi.hProcess);
-        return code ? 12 : 0;
+        wchar_t checks[][24] = {L"bk.exe version", L"bk.exe dotbk"};
+        if (!join_path(exe, root, L"bk.exe")) return 11;
+        for (size_t i = 0; i < sizeof(checks)/sizeof(checks[0]); ++i) {
+            DWORD code = 1;
+            if (!CreateProcessW(exe, checks[i], NULL, NULL, TRUE, CREATE_NO_WINDOW,
+                    NULL, cwd, &si, &pi)) return 11;
+            CloseHandle(pi.hThread);
+            if (WaitForSingleObject(pi.hProcess, 15000) == WAIT_OBJECT_0) {
+                GetExitCodeProcess(pi.hProcess, &code);
+            } else {
+                TerminateProcess(pi.hProcess, 12);
+                WaitForSingleObject(pi.hProcess, 5000);
+            }
+            CloseHandle(pi.hProcess);
+            if (code) return 12;
+        }
+        /* dotbk must actually initialize the portable data directory. */
+        if (!join_path(buf, data, L"_bk")) return 12;
+        DWORD attr = GetFileAttributesW(buf);
+        if (attr == INVALID_FILE_ATTRIBUTES ||
+            !(attr & FILE_ATTRIBUTE_DIRECTORY) ||
+            (attr & FILE_ATTRIBUTE_REPARSE_POINT)) return 12;
+        return 0;
     }
     wchar_t cmd[] = L"cmd.exe /D /K echo BitKeeper - type bk help";
     if (!CreateProcessW(exe, cmd, NULL, NULL, FALSE, CREATE_NEW_CONSOLE,

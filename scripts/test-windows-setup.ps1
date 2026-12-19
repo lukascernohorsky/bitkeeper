@@ -52,6 +52,11 @@ function Invoke-SetupProcess {
             $info.Environment[$name] = $poison
         }
     }
+    if ($Arguments[0] -eq '--check') {
+        # The real portable launcher must ignore another installation's state.
+        $info.Environment['BK_DOTBK'] = Join-Path $Work 'must-not-use-dotbk'
+        $info.Environment['_BK_UNIQ_DIR'] = Join-Path $Work 'must-not-use-uniqdb'
+    }
     if ($Arguments[0] -eq '--check' -or $Arguments -contains '--hosted') { $info.RedirectStandardError = $true }
     $process = [Diagnostics.Process]::Start($info)
     if ($info.RedirectStandardError) { $stderr = $process.StandardError.ReadToEndAsync() }
@@ -74,7 +79,9 @@ $userPath = [Environment]::GetEnvironmentVariable('Path','User')
 $integrationKey = 'HKCU:\Software\BitKeeperSetup1'
 $ownedBefore = Test-Path -LiteralPath $integrationKey
 Invoke-SetupProcess -Executable (Join-Path $archive 'portable.exe') -Arguments @('--check')
-if (!(Test-Path -LiteralPath $portableHome -PathType Container) -or
+if (!(Test-Path -LiteralPath (Join-Path $portableHome '_bk') -PathType Container) -or
+    (Test-Path -LiteralPath (Join-Path $Work 'must-not-use-dotbk')) -or
+    (Test-Path -LiteralPath (Join-Path $Work 'must-not-use-uniqdb')) -or
     $userPath -cne [Environment]::GetEnvironmentVariable('Path','User') -or
     $ownedBefore -ne (Test-Path -LiteralPath $integrationKey) -or
     (Test-Path -LiteralPath (Join-Path $archive '.bk-installed.json'))) {

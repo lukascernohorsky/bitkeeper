@@ -28,6 +28,8 @@ if ([IO.File]::ReadAllText("$trial\result.txt").Trim() -cne 'BK_SETUP_GUI_LIFECY
 Write-Host "BK_WINDOWS_STANDALONE_OK arch=$Architecture"
 
 Invoke-SetupProcess -Executable (Join-Path $first 'portable.exe') -Arguments @('--check')
+. (Join-Path $PSScriptRoot 'test-windows-portable-repository.ps1')
+Test-BkPortableRepository -Root $first -Phase Create
 [IO.File]::WriteAllText("$first.data\marker.txt",'persist')
 # A child can still be releasing directory handles after the launcher
 # signals exit. Retry only Win32 sharing violations, never skip the move.
@@ -57,11 +59,13 @@ $subst = Join-Path $env:SystemRoot 'System32\subst.exe'
 if ($LASTEXITCODE) { throw 'Cannot map portable test drive' }
 try {
     Invoke-SetupProcess -Executable "$drive\Portable\portable.exe" -Arguments @('--check')
+    Test-BkPortableRepository -Root "$drive\Portable" -Phase Update
     Write-Host "BK_WINDOWS_DRIVE_CHANGE_OK arch=$Architecture"
     Move-BkPortableFolder (Join-Path $usb 'Portable.data') (Join-Path $usb 'Česká cesta.data')
     Move-BkPortableFolder (Join-Path $usb 'Portable') (Join-Path $usb 'Česká cesta')
     $moved = "$drive\Česká cesta"
     Invoke-SetupProcess -Executable "$moved\portable.exe" -Arguments @('--check')
+    Test-BkPortableRepository -Root $moved -Phase Verify
     if ([IO.File]::ReadAllText("$moved.data\marker.txt") -cne 'persist' -or
         [IO.Directory]::Exists("$first.data") -or
         $userPath -cne [Environment]::GetEnvironmentVariable('Path','User') -or
