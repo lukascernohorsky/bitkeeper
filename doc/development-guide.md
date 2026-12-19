@@ -37,7 +37,15 @@ make -C /tmp/bk-dev-objects install DESTDIR=/tmp/bk-dev-stage
 
 Use a fresh object directory when changing compiler, target or dependency mode. The alternative --builddir option copies committed Git sources into a separate directory; it deliberately excludes uncommitted changes. Packaging likewise builds committed sources, so do not use package output to validate uncommitted patches.
 
-The configured frontend separates the native generators from target compilation. BUILD_CC and BUILD_TCLSH run on the build machine; target executables must not run during cross configuration or compilation. The native-tools target generates command tables, version, help and GUI scripts without linking or executing target bk.
+The configured frontend separates the native generators from target compilation. BUILD_CC and BUILD_TCLSH run on the build machine; target executables must not run during cross configuration or compilation. The `native-tools` target generates command tables, version, help and GUI scripts without linking or executing target bk. After configuring the build, run:
+
+```sh
+make native-tools
+# Or, for an already configured object directory:
+make -C /tmp/bk-dev-objects native-tools
+```
+
+This is a generator-stage check, not a complete target build.
 
 ## Dependencies
 
@@ -47,7 +55,7 @@ Prefer system libraries with distribution security updates. The configure modes 
 - system: require compatible system providers.
 - bundled: use pinned private providers.
 
-Use make config-summary to record selected providers. Tcl/Tk private runtimes must use a matching series. A CLI-only build disables GUI with --disable-gui but still needs native Tcl generators.
+Use `make config-summary` to record selected providers. Tcl/Tk 8.6+ is accepted by the native Tcl startup probe; private Tcl/Tk uses the pinned matching 9.1.0 pair. Native configure prefers a series-matched Wish, then generic Wish, but does not execute its GUI during the probe. For a known system pair, set `TCLSH` and `WISH` to the actual versioned executables when running `./configure --with-deps=system`; do not retain explicit overrides for private Tcl/Tk. Always run the GUI test. A CLI-only build disables GUI with `--disable-gui` but still needs native Tcl generators. On X11, install the platform X11/Xft and HarfBuzz development prerequisites described in the installation guide before building private Tk.
 
 ```sh
 make fetch-deps
@@ -85,13 +93,29 @@ make test-regression REGRESSION_JOBS=2
 make -C /tmp/bk-dev-objects test-regression REGRESSION_JOBS=2
 ```
 
-The regression frontend accepts TESTS to restrict scenarios. Use exact scenario names accepted by src/t/doit; omit TESTS for the complete suite. The in-tree frontend writes results under build/regression-full. Preserve BAD.t.* artifacts and the full log on failure. Do not remove assertions, skip failing tests or treat infrastructure failures as passes. Compare with a baseline using the same OS, toolchain and test prerequisites.
+The regression frontend accepts `TESTS` to restrict scenarios, passing the named files to `src/t/doit`. For example, `t.triggers` exists in the stable tree:
 
-For installation changes, stage into DESTDIR and run scripts/smoke-installed.sh against the staged public bk path with the cli argument. GUI changes also require execution of the actual Tcl/Tk tools. Windows consumer validation is described in [Windows preview](windows-native-preview.md).
+```sh
+make test-regression TESTS=t.triggers REGRESSION_JOBS=2
+```
+
+Omit `TESTS` for the complete suite. `test-build` checks build infrastructure; it is not a substitute for the regression suite. The in-tree frontend writes results under build/regression-full. Preserve BAD.t.* artifacts and the full log on failure. Do not remove assertions, skip failing tests or treat infrastructure failures as passes. Compare with a baseline using the same OS, toolchain and test prerequisites.
+
+For installation changes, stage into a fresh DESTDIR and run `scripts/smoke-installed.sh` against the staged public bk path. Example for the default `/usr/local` prefix:
+
+```sh
+make install DESTDIR="$PWD/pkgroot"
+BK="$PWD/pkgroot/usr/local/bin/bk"
+sh scripts/smoke-installed.sh "$BK" cli
+# On X11 with Xvfb and xauth installed:
+xvfb-run -a sh scripts/smoke-installed.sh "$BK" gui
+```
+
+For another configured prefix adjust the staged path. On a working graphical desktop, run the GUI test directly without Xvfb. The GUI test starts the actual Tcl/Tk runtime and exercises GUI repository operations; use it for GUI changes, not for explicit CLI-only builds. For cross builds, execute installed tests on the target architecture in a suitable VM or native system, not on the build host. Windows consumer validation is described in [Windows preview](windows-native-preview.md).
 
 ## CI and release review
 
-Review the workflow definitions under .github/workflows and the [Actions results](https://github.com/lukascernohorsky/bitkeeper/actions) for the exact revision being reviewed. Historical green runs in the portability audit are evidence for their recorded commits only.
+Review the [Windows toolchain workflow](../.github/workflows/windows-toolchain.yml), other workflow definitions under [`.github/workflows`](../.github/workflows) and the [Actions results](https://github.com/lukascernohorsky/bitkeeper/actions) for the exact revision being reviewed. Historical green runs in the portability audit are evidence for their recorded commits only.
 
 For a build-related change, record the revision, OS, architecture, compiler, dependency mode, Tcl/Tk series, configure arguments, failing or passing tests and relevant CI links. Select the affected native, cross, packaging, reproducibility and regression jobs. Do not claim untested platforms as supported.
 
