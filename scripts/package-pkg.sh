@@ -6,8 +6,8 @@ export LC_ALL=C TZ=UTC
 [ "$(uname -s)" = FreeBSD ] || { echo "Run on FreeBSD." >&2; exit 2; }
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$root"
-rev=$(git rev-parse --short=12 HEAD)
-version=${PACKAGE_VERSION:-7.3.3.g$rev}
+. ./scripts/snapshot-version.sh
+version=${PACKAGE_VERSION:-$base_version.g$stamp.$rev}
 maintainer=${PACKAGE_MAINTAINER:-maintainer@example.invalid}
 tclpkg=${TCL_PACKAGE:-tcl86}
 tkpkg=${TK_PACKAGE:-tk86}

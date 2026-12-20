@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Generated from a committed snapshot by scripts/package-arch.sh.
 pkgname=bitkeeper
-pkgver=7.3.3+git@STAMP@.@REV@
+pkgver=@BASE_VERSION@+git@STAMP@.@REV@
 pkgrel=1
 pkgdesc='Distributed source control system with Tcl/Tk graphical tools'
 arch=('x86_64')

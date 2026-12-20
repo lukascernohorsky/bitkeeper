@@ -6,8 +6,8 @@ export LC_ALL=C TZ=UTC
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$root"
 command -v dpkg-buildpackage >/dev/null 2>&1 || { echo "Install dpkg-dev and the debian/control build dependencies." >&2; exit 1; }
-rev=$(git rev-parse --short=12 HEAD)
-version=${PACKAGE_VERSION:-7.3.3+git$rev-1}
+. ./scripts/snapshot-version.sh
+version=${PACKAGE_VERSION:-$snapshot-1}
 maintainer=${PACKAGE_MAINTAINER:-Local BitKeeper build <maintainer@example.invalid>}
 case "$version" in ''|*[!0-9A-Za-z.+:~-]*) echo "Invalid Debian version" >&2; exit 2;; esac
 case "$maintainer" in *'

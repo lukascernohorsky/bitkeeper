@@ -5,11 +5,9 @@ set -eu
 umask 022
 export LC_ALL=C TZ=UTC
 cd "$(dirname "$0")/.."
-commit=$(git rev-parse --verify HEAD)
-rev=$(git rev-parse --short=12 "$commit")
-epoch=$(git show -s --format=%ct "$commit")
+. ./scripts/snapshot-version.sh
 export SOURCE_DATE_EPOCH="$epoch"
-upstream="7.3.3+git$(date -u -d "@$epoch" +%Y%m%d%H%M%S).$rev"
+upstream=$snapshot
 version="$upstream-1"
 out="$PWD/build/debian-source/$commit"
 mkdir -p build/debian-source

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 Name:           bitkeeper
-Version:        7.3.3.git@STAMP@.@REV@
+Version:        @BASE_VERSION@.git@STAMP@.@REV@
 Release:        1%{?dist}
 Summary:        Distributed source control system with Tcl/Tk graphical tools
 License:        Apache-2.0
