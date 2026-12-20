@@ -37,3 +37,7 @@ pkg delete -y bitkeeper
 
 CI also runs the CLI, Tk and repository checks as an unprivileged user
 under Xvfb. No permanent repository configuration is installed.
+
+## FreeBSD reference port
+
+Copy Makefile to a local ports overlay. Set an approved release tag/commit and maintainer, run `make makesum`, then `make stage`, `make makeplist`, `make stage-qa` and `make package`. Review the generated plist and license metadata before distribution. The pinned development snapshot is an example, not a released version.
