@@ -102,6 +102,12 @@ try {
                 }
                 $sums = Get-Content -LiteralPath (Join-Path $dist 'SHA256SUMS')
                 if (Compare-Object $expected $sums -CaseSensitive) { throw 'Incorrect release checksums' }
+                try {
+                    & (Join-Path $PSScriptRoot 'verify-windows-release.ps1') -Directory $dist -Architecture $Architecture -Thumbprint $cert.Thumbprint
+                    throw 'Production verification accepted a test-only package'
+                } catch {
+                    if ($_.Exception.Message -notlike 'Missing trusted timestamp on *') { throw }
+                }
                 Write-Host "BK_SIGNING_POLICY_OK arch=$Architecture"
 
                 Copy-Item -LiteralPath $setup -Destination $bad

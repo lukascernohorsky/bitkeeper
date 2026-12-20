@@ -293,6 +293,69 @@ artifacts remain unsigned. Use the separate manual procedure below for release c
 
 ## Manual release signing (W05)
 
+### Default signing with osslsigncode
+
+Use a dedicated FreeBSD, Linux or Windows workstation with Python 3.9+
+and a current [osslsigncode](https://github.com/mtrojnar/osslsigncode)
+build supporting OpenSSL 3 providers, PKCS#11 and RFC 3161. On FreeBSD,
+start with `pkg install osslsigncode python3`. Install the appropriate
+OpenSSL provider and the hardware token vendor's PKCS#11 module separately.
+Confirm the installed signing tool supports -provider and -pkcs11module.
+The release host needs neither a Windows SDK nor Java.
+
+Use the matching unsigned BitKeeper-Setup-ARCH.exe and
+BitKeeper-Portable-ARCH.zip from one reviewed Windows run, without the
+outer GitHub download wrappers. Check both SHA-256 values against the
+reviewed desktop kit manifest obtained through a trusted channel. Confirm
+the publisher certificate's SHA-256 fingerprint independently (64 hex
+digits without separators). Use a public PEM certificate chain, signer
+and timestamp trust anchors and a provider-backed non-exportable key.
+Configure the provider's secure PIN prompt. Never include a PIN in the
+URI, arguments, logs or environment. Keep real provider settings and
+token identifiers off GitHub.
+
+Example in a local POSIX shell with site-specific paths and public
+parameters supplied locally. On Windows use the same Python arguments
+with native paths. The working directory and output parent must be private.
+
+```sh
+python3 scripts/sign_windows.py --arch x86_64 --input unsigned --output candidate-x64 \
+  --setup-hash "$SETUP_SHA256" --zip-hash "$ZIP_SHA256" \
+  --provider "$PKCS11_PROVIDER" --module "$TOKEN_MODULE" \
+  --key "$TOKEN_URI" --certs "$PUBLIC_CHAIN" --leaf "$LEAF_SHA256" \
+  --ca "$CODE_ROOTS" --tsa-ca "$TSA_ROOTS" --timestamp "$HTTPS_TSA"
+```
+
+The signer checks the BKS1 payload and both inventories, signs each PE
+once, rebuilds both inventories and signs the finished installer. It
+requires successful signature verification for the specified leaf and
+explicit confirmation of timestamp verification. Unrecognized verification
+output stops the release. Move only the three candidate files to Windows.
+Keep the unsigned artifacts separate.
+
+### Independent Windows check for both signing methods
+
+Use a reviewed checkout on a Windows machine with PowerShell 7.2+. Supply
+the expected Windows certificate thumbprint independently (40 hex digits).
+Verify the candidate hashes against the trusted signing host's record as
+well. SHA256SUMS by itself cannot authenticate the ZIP or its scripts.
+
+```powershell
+.\scripts\verify-windows-release.ps1 -Directory .\candidate-x64 -Architecture x86_64 -Thumbprint $expectedThumbprint
+```
+
+This checks local hashes, the outer installer signature, the portable
+inventory and each portable EXE/DLL through Windows Authenticode with
+mandatory timestamps. It does not execute the files or require SignTool.
+Run clean desktop validation separately before distributing any candidate.
+
+Linux CI uses an ephemeral in-memory key with real osslsigncode against
+all three preview architectures. No test-signed output is published.
+The Windows negative test rejects untimestamped test candidates.
+Live hardware, trusted timestamps and FreeBSD remain manual checks.
+
+### Optional Microsoft SignTool backend
+
 Run on a dedicated Windows signing workstation with PowerShell 7.2 or
 newer and Microsoft Windows SDK SignTool. Use a reviewed checkout and
 a Windows user certificate in CurrentUser\My with code-signing EKU,

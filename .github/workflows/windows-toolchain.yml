@@ -7,6 +7,8 @@ on:
     branches: [build/deps, windows/authenticode-preview]
     paths:
       - 'scripts/windows-sfx.c'
+      - 'scripts/*sign_windows.py'
+      - 'scripts/verify-windows-release.ps1'
       - 'scripts/*windows*sign*.ps1'
       - 'scripts/test-windows-distributions.ps1'
       - 'scripts/windows-test-fileops.ps1'
@@ -16,6 +18,34 @@ on:
 permissions:
   contents: read
 jobs:
+  osslsigncode:
+    needs: gui-consumer
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86_64, i686, aarch64]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: BitKeeper-Portable-${{ matrix.arch }}
+          path: unsigned
+      - uses: actions/download-artifact@v4
+        with:
+          name: BitKeeper-Setup-${{ matrix.arch }}
+          path: unsigned
+      - name: Exercise cross-platform repacking and disposable Authenticode signing
+        run: |
+          set -eu
+          python3 scripts/test_sign_windows.py
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends osslsigncode
+          python3 scripts/test_sign_windows.py '${{ matrix.arch }}' unsigned
+
   native:
     if: github.ref == 'refs/heads/build/deps' || github.event_name == 'pull_request'
     runs-on: windows-2022
