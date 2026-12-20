@@ -1,0 +1,96 @@
+name: RPM packages
+on:
+  pull_request:
+    paths:
+      - 'packaging/rpm/**'
+      - 'scripts/package-rpm.sh'
+      - 'scripts/dist.sh'
+      - 'scripts/install.sh'
+      - '.github/workflows/rpm-packages.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rpm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: fedora-44
+            image: registry.fedoraproject.org/fedora:44
+          - target: opensuse-tumbleweed
+            image: registry.opensuse.org/opensuse/tumbleweed:latest
+    container: ${{ matrix.image }}
+    steps:
+      - name: Install build and smoke test tools
+        shell: bash
+        run: |
+          set -eu
+          packages=(rpm-build gcc make git gperf bison flex file perl tar gzip
+                    libtommath-devel libtomcrypt-devel tcl tk diffutils patch
+                    'pkgconfig(libpcre2-8)' 'pkgconfig(liblz4)' 'pkgconfig(zlib)'
+                    xorg-x11-server-Xvfb util-linux which findutils)
+          if command -v dnf >/dev/null; then
+            dnf install -y "${packages[@]}" shadow-utils pkgconf-pkg-config groff ghostscript \
+              redhat-rpm-config perl-core dejavu-sans-fonts
+          else
+            zypper --non-interactive refresh
+            zypper --non-interactive install "${packages[@]}" shadow pkg-config groff-full ghostscript dejavu-fonts
+          fi
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build source RPM and rebuild the binary outside Git
+        shell: bash
+        run: |
+          set -eu
+          useradd -m -s /bin/bash bkci
+          chown -R bkci:bkci .
+          runuser -u bkci -- env HOME=/home/bkci BK_NONET=YES bash -eu <<'BUILD'
+          top=$(sh scripts/package-rpm.sh)
+          test "$top" = "$PWD/build/rpm/$(git rev-parse HEAD)"
+          spec="$top/SPECS/bitkeeper.spec"
+          rpmbuild --define "_topdir $top" -bs "$spec"
+          set -- "$top"/SRPMS/bitkeeper-*.src.rpm
+          test "$#" -eq 1
+          test -s "$1"
+          mkdir "$top/export"
+          cp "$1" "$top/export/"
+          cd /home/bkci
+          rpmbuild --define "_topdir /home/bkci/rebuild" --rebuild "$1"
+          set -- /home/bkci/rebuild/RPMS/x86_64/bitkeeper-[0-9]*.x86_64.rpm
+          test "$#" -eq 1
+          test "$(rpm -qp --qf '%{NAME}' "$1")" = bitkeeper
+          cp "$1" "$top/export/"
+          BUILD
+      - name: Install the package and test the CLI and GUI
+        shell: bash
+        run: |
+          set -eu
+          set -- build/rpm/*/export/bitkeeper-*.x86_64.rpm
+          test "$#" -eq 1
+          rpm -qpR "$1"
+          rpm -ivh "$1"
+          rpm -V bitkeeper
+          runuser -u bkci -- env HOME=/home/bkci BK_NONET=YES bash -eu <<'SMOKE'
+          display=$(mktemp)
+          Xvfb -displayfd 3 -screen 0 1280x1024x24 -nolisten tcp 3>"$display" &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true; rm -f "$display"' EXIT
+          for i in {1..100}; do
+            test ! -s "$display" || break
+            sleep 0.1
+          done
+          test -s "$display"
+          DISPLAY=":$(cat "$display")" sh scripts/smoke-installed.sh /usr/bin/bk gui
+          SMOKE
+          rpm -e bitkeeper
+          test ! -e /usr/bin/bk
+          test ! -L /usr/bin/bk
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: bitkeeper-${{ matrix.target }}-x86_64-testing
+          path: build/rpm/*/export/*.rpm
+          if-no-files-found: error
