@@ -23,6 +23,26 @@ a chance on early BK. A couple years later Linus moved to it and most of
 the developers followed.  They stayed in it for three more years before
 moving to Git because BitKeeper wasn't open source.
 
+## Start here
+
+| I want to… | Read or run |
+| --- | --- |
+| Install BitKeeper or build a local package | [Platform installation guide](doc/installation-guide.md) |
+| Try a native Windows build without the legacy MSYS installer | [Windows ZIP preview](doc/windows-native-preview.md); do not treat a portable preview as proof of clean-machine installer support |
+| Check whether a platform or dependency combination has been tested | [Build portability and CI evidence](doc/build-portability.md) |
+| Use an existing installation | Run `bk version`, then `bk help topics` |
+| Build or change the source | See [Building BitKeeper](#building-bitkeeper) and the [development guide](doc/development-guide.md) |
+
+The Git clone below fetches **this fork's source code**. It is not a BitKeeper
+repository and does not replace [`bk clone`](man/man1/bk-clone.1) for existing
+BitKeeper history. A project's BitKeeper clones exchange changesets, not just
+copies of current files; see [`bk changes`](man/man1/bk-changes.1) and
+[`bk pull`](man/man1/bk-pull.1).
+
+This repository distinguishes historical ports, platforms validated in CI, and
+work in development. A build or preview linked from this README is not by
+itself a release or a supported distribution package.
+
 ## License
 
 The BitKeeper project is distributed under the [Apache License 2.0](LICENSE).
@@ -188,6 +208,17 @@ For historical CI scope and regression prerequisites, see the
 [build portability notes](doc/build-portability.md). The old forum discussion
 `users.bitkeeper.org/t/running-regressions-on-a-clean-linux-machine/74` is a
 historical reference, not a current CI specification.
+
+### Continuity with BitKeeper 7.3.3
+
+The [7.3.3 source README](https://github.com/lukascernohorsky/bitkeeper/blob/0524ffb3f6f15ae8d3922b28da581f334475fe61/README.md)
+is the historical reference. The distributed clone/changeset model and the
+local manual entry points are preserved in this overview. The clone source and
+the clone/pull manuals are unchanged between that baseline and `a53249c9`;
+the pull source differs, so this is not a claim of runtime or wire-level
+equivalence. The project license and notice are unchanged. Git-based source
+acquisition and the modern build/package paths describe this fork's current
+workflow, not changes to BitKeeper repository semantics.
 
 ## Contributing to BitKeeper
 
