@@ -289,5 +289,62 @@ certificate is temporarily trusted in the machine root store during
 verification. Cleanup removes trust and deletes the key before launching
 the packages. No test certificate, key or test-signed build is uploaded.
 Look for BK_WINDOWS_SIGNING_OK in each consumer log. The ordinary preview
-artifacts remain unsigned. Production signing and trusted timestamping
-are separate release work.
+artifacts remain unsigned. Use the separate manual procedure below for release candidates.
+
+## Manual release signing (W05)
+
+Run on a dedicated Windows signing workstation with PowerShell 7.2 or
+newer and Microsoft Windows SDK SignTool. Use a reviewed checkout and
+a Windows user certificate in CurrentUser\My with code-signing EKU,
+a valid CA chain and a provider-backed private key. Use a non-exportable
+key. No PFX, password or key material belongs in the checkout, workflow,
+release directory or command line. The script does not import certificates,
+alter trust, run the signed applications or upload anything.
+
+Select one tested architecture and matching GUI stage (the directory with
+payload.tsv) and CLI artifact (gui-bootstrap/sfx.bin) from the same
+reviewed revision. Verify their provenance separately. Obtain the expected
+SHA-256 digests of payload.tsv and sfx.bin from the trusted build record
+or an independently reviewed build. Computing both values from an
+unverified download cannot establish its origin. Extract both inputs
+to a private local working directory and keep it unchanged during signing.
+
+Example for x64. Set the PowerShell variables on the workstation. Supply
+a trusted absolute SDK executable path, a certificate thumbprint without
+spaces and your provider's public HTTPS RFC 3161 endpoint without query
+parameters or credentials. Select an existing parent and a fresh output
+directory outside the stage.
+
+```powershell
+$params = @{
+    Stage = 'C:\release\gui'
+    Stub = 'C:\release\cli\gui-bootstrap\sfx.bin'
+    Architecture = 'x86_64'
+    LedgerSha256 = $reviewedLedgerHash
+    StubSha256 = $reviewedStubHash
+    Thumbprint = $signingCertificateThumbprint
+    TimestampUrl = $timestampService
+    SignTool = $sdkSignToolPath
+    Output = 'C:\release\candidate-x64'
+}
+.\scripts\sign-windows-release.ps1 @params
+```
+
+SignTool uses /sha1 only to select the certificate. File and RFC 3161
+timestamp digests use SHA-256. See the [SignTool reference](https://learn.microsoft.com/windows/win32/seccrypto/signtool).
+Verification requires the selected signer, a valid timestamp and successful
+SignTool verification without warnings. If signing fails, resolve the
+reported problem before retrying. Never distribute temporary files.
+
+The candidate directory contains the signed setup EXE, portable ZIP with
+signed EXEs and DLLs, and SHA256SUMS for both final files. Checksums alone
+do not establish publisher identity. Repeat for i686 and aarch64 with
+matching inputs and separate output folders. Validate the final files on
+clean desktops, including install, upgrade, removal and portable relocation.
+Preview validation kits contain different hashes and cannot certify signed
+candidates. Publication remains a separate manual decision.
+
+CI tests the shared packaging logic using disposable certificates. It
+rejects input hash mismatches, a wrong signer and a missing timestamp. It checks both
+output hashes. BK_SIGNING_POLICY_OK records these checks. CI does not
+exercise a production provider or the live timestamp service.

@@ -9,28 +9,10 @@ $ErrorActionPreference = 'Stop'
 if (!$IsWindows -or $env:BK_RUNNER_KIND -ne 'github-hosted' -or !$env:RUNNER_TEMP) {
     throw 'Signing tests require a disposable GitHub-hosted Windows runner'
 }
-. (Join-Path $PSScriptRoot 'windows-payload.ps1')
+. (Join-Path $PSScriptRoot 'windows-signing.ps1')
 . (Join-Path $PSScriptRoot 'windows-test-fileops.ps1')
 $original = Assert-BkPayloadLedger -Root $Stage
 if ($original.Architecture -cne $Architecture) { throw 'Incorrect signing input' }
-
-function Assert-TestSignature([string]$Path) {
-    $sig = Get-AuthenticodeSignature -LiteralPath $Path
-    if ($sig.Status -ne 'Valid' -or $sig.SignatureType -ne 'Authenticode' -or
-        $sig.SignerCertificate.Thumbprint -ne $cert.Thumbprint) {
-        throw "Unexpected signature on $Path ($($sig.Status))"
-    }
-}
-
-function Get-TestImages([string]$Root) {
-    $files = @(Get-BkPayloadEntries $Root | Where-Object {
-        !$_.PSIsContainer -and $_.Extension -in '.exe','.dll'
-    })
-    foreach ($ext in '.exe','.dll') {
-        if ($files.Extension -notcontains $ext) { throw "Missing $ext in $Root" }
-    }
-    $files
-}
 
 function Invoke-TestImage([string]$Path, [string[]]$Arguments, [int]$Expected) {
     $info = [Diagnostics.ProcessStartInfo]::new($Path)
@@ -47,15 +29,11 @@ function Invoke-TestImage([string]$Path, [string[]]$Arguments, [int]$Expected) {
 }
 
 $work = (New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'bk-sign-test')).FullName
-$copy = Join-Path $work 'stage'
 $dist = Join-Path $work 'dist'
 $portable = Join-Path $work 'portable'
 $setup = Join-Path $dist "BitKeeper-Setup-$Architecture.exe"
 $bad = Join-Path $work 'damaged.exe'
 try {
-    Copy-Item -LiteralPath $Stage -Destination $copy -Recurse
-    $null = Assert-BkPayloadLedger -Root $copy
-    Remove-Item -LiteralPath (Join-Path $copy 'payload.tsv')
     $params = @{
         Type = 'CodeSigningCert'
         Subject = "CN=BitKeeper CI only $([guid]::NewGuid())"
@@ -74,19 +52,57 @@ try {
             $public = [Security.Cryptography.X509Certificates.X509Certificate2]::new($cert.RawData)
             $root.Add($public)
             try {
-                foreach ($image in Get-TestImages $copy) {
-                    $null = Set-AuthenticodeSignature -LiteralPath $image.FullName -Certificate $cert -HashAlgorithm SHA256
-                    Assert-TestSignature $image.FullName
+                $build = @{
+                    Stage = $Stage
+                    Stub = $Stub
+                    Architecture = $Architecture
+                    Work = $work
+                    LedgerSha256 = $original.Sha256
+                    StubSha256 = (Get-FileHash -LiteralPath $Stub -Algorithm SHA256).Hash
+                    SignImage = {
+                        param($File)
+                        $null = Set-AuthenticodeSignature -LiteralPath $File -Certificate $cert -HashAlgorithm SHA256
+                    }
+                    VerifyImage = {
+                        param($File)
+                        Assert-BkSigner -Path $File -Thumbprint $cert.Thumbprint
+                    }
                 }
-                Write-BkPayloadLedger -Root $copy -Architecture $Architecture
-                & (Join-Path $PSScriptRoot 'package-windows.ps1') -Stage $copy -Stub $Stub -Output $dist -Architecture $Architecture
-                $length = (Get-Item -LiteralPath $setup).Length
-                $null = Set-AuthenticodeSignature -LiteralPath $setup -Certificate $cert -HashAlgorithm SHA256
-                Assert-TestSignature $setup
-                $zip = Join-Path $dist "BitKeeper-Portable-$Architecture.zip"
-                [IO.Compression.ZipFile]::ExtractToDirectory($zip,$portable)
-                $null = Assert-BkPayloadLedger -Root $portable -Portable
-                foreach ($image in Get-TestImages $portable) { Assert-TestSignature $image.FullName }
+                foreach ($field in 'LedgerSha256','StubSha256') {
+                    $invalid = $build.Clone()
+                    $invalid[$field] = '0' * 64
+                    $invalid.Work = (New-Item -ItemType Directory -Path (Join-Path $work $field)).FullName
+                    $invalid.SignImage = { throw 'Signing started before input validation' }
+                    $expectedError = if ($field -eq 'LedgerSha256') {
+                        'Unexpected Windows stage or architecture'
+                    } else { 'Unexpected Windows setup stub' }
+                    try {
+                        $null = New-BkSignedDistribution @invalid
+                        throw "Accepted incorrect $field"
+                    } catch {
+                        if ($_.Exception.Message -cne $expectedError) { throw }
+                    }
+                }
+                $length = New-BkSignedDistribution @build
+                try {
+                    Assert-BkSigner -Path $setup -Thumbprint $cert.Thumbprint -RequireTimestamp
+                    throw 'Accepted an untimestamped setup'
+                } catch {
+                    if ($_.Exception.Message -notlike 'Missing trusted timestamp on *') { throw }
+                }
+                try {
+                    Assert-BkSigner -Path $setup -Thumbprint ('0' * 40)
+                    throw 'Accepted the wrong signer'
+                } catch {
+                    if ($_.Exception.Message -notlike 'Unexpected signature on *') { throw }
+                }
+                $expected = foreach ($name in "BitKeeper-Setup-$Architecture.exe","BitKeeper-Portable-$Architecture.zip") {
+                    $hash = (Get-FileHash -LiteralPath (Join-Path $dist $name) -Algorithm SHA256).Hash.ToLowerInvariant()
+                    "$hash  $name"
+                }
+                $sums = Get-Content -LiteralPath (Join-Path $dist 'SHA256SUMS')
+                if (Compare-Object $expected $sums -CaseSensitive) { throw 'Incorrect release checksums' }
+                Write-Host "BK_SIGNING_POLICY_OK arch=$Architecture"
 
                 Copy-Item -LiteralPath $setup -Destination $bad
                 $file = [IO.File]::Open($bad,'Open','ReadWrite','None')

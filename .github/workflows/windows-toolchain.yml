@@ -4,7 +4,7 @@ on:
     branches:
       - build/deps
   pull_request:
-    branches: [build/deps]
+    branches: [build/deps, windows/authenticode-preview]
     paths:
       - 'scripts/windows-sfx.c'
       - 'scripts/*windows*sign*.ps1'
@@ -850,6 +850,10 @@ jobs:
             -Tracer (Join-Path $env:RUNNER_TEMP 'bk-release-cli\runtime-trace-tools\trace.exe') `
             -Distribution (Join-Path $env:RUNNER_TEMP 'bk-dist') `
             -Work (Join-Path $env:RUNNER_TEMP 'bk-release-test') -Architecture '${{ matrix.arch }}'
+      - name: Validate manual signing script syntax without running it
+        shell: pwsh
+        run: |
+          $null = [scriptblock]::Create((Get-Content -Raw -LiteralPath scripts/sign-windows-release.ps1))
       - name: Test disposable Authenticode packages
         if: ${{ !cancelled() && steps.assemble.outcome == 'success' }}
         env:
