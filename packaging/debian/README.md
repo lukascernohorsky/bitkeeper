@@ -1,3 +1,54 @@
-# Debian reference recipe
+# Debian 13+ testing packages
 
-Copy this directory to `debian/` in a clean source checkout. Replace the placeholder maintainer, add a release changelog and complete machine-readable copyright metadata, then run `dpkg-buildpackage -b -us -uc`. Validate with lintian and test installation/removal in a clean Debian container. This reference builds the GUI-inclusive package using system dependencies only.
+Run these commands from a reviewed Git revision on Debian 13 with Git,
+GNU Make, dpkg-dev, gzip and xz-utils installed. The binary build also
+needs the Build-Depends from `packaging/debian/control`.
+
+## Prepare unsigned sources for OBS
+
+```sh
+make package-deb-source
+commit=$(git rev-parse HEAD)
+sources="$PWD/build/debian-source/$commit"
+ls -l "$sources"
+sha256sum "$sources"/*
+```
+
+The target uses the committed core archive and the existing quilt recipe.
+It creates a .dsc, an .orig.tar.gz and a .debian.tar.xz. The version
+contains the commit time in UTC and the abbreviated Git revision.
+The output directory must be new. Move the previous result aside before
+rebuilding the same commit. The script checks the embedded Git revision
+and epoch, unpacks the .dsc and compares the Debian metadata.
+
+To rebuild from those three files outside the checkout, run as a regular
+user in the same shell with the build dependencies installed.
+
+```sh
+(
+    set -eu
+    work=$(mktemp -d)
+    cd "$work"
+    dpkg-source -x "$sources"/bitkeeper_*.dsc bitkeeper
+    cd bitkeeper
+    test "$(cat .bk-source-revision)" = "$commit"
+    BK_NONET=YES dpkg-buildpackage -b -us -uc
+    dpkg-deb -I ../bitkeeper_*.deb
+    printf 'Local build directory %s\n' "$work"
+)
+```
+
+The existing `make package-deb` remains available for a direct binary
+build. CI also rebuilds the .dsc in a temporary directory on Debian 13.
+
+## Review before transfer
+
+This is an UNRELEASED testing snapshot. It uses the public placeholder
+from the committed control file. Complete the copyright inventory and
+review the maintainer identity before release. Inspect the archive and
+the .dsc before any public upload. Only the .dsc and the two referenced
+source archives belong in a fresh OBS testing package checkout. Keep
+client settings, logs, signing material, .changes and .buildinfo outside it.
+No OBS credentials or signing keys are required for local preparation.
+The target performs no upload. A successful local rebuild still requires
+separate validation against the configured OBS repositories.
