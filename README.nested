@@ -1,3 +1,8 @@
+Historical design note (2016): this describes the original BitKeeper-managed
+source repository, not the current Git checkout. The guidance on putting
+components in a product remains a reference; the example is not a build or
+installation procedure for this fork. See doc/documentation-status.md.
+
 This repository uses the BitKeeper nested feature, but was setup
 during development before we developed a set of best practices for
 nested repositories.  It shouldn't be considered a good example of a

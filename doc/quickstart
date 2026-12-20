@@ -3,6 +3,10 @@ The quickstart guide is used as a cookbook and contains very little
 explanation.  More detailed information can be found in the help
 topics by reading topics such as 'bk help edit'.
 
+These are historical repository workflow examples, not current installation
+instructions. Use the actual installed command help and test on disposable
+repositories before applying examples to valuable data.
+
 The order in which you read the topics should be as follows:
 
 	qs_setup
@@ -41,10 +45,15 @@ read-write modes. We show how to export all repositories on a system
 in both read-write and read-only mode and we show how to export only
 a specific repository in read-write and read-only mode.
 
-    # Configure bitkeeper deamon for read-only access for all repositories
+These daemon examples are historical. Run them only in an isolated test
+network with disposable repositories. A service that permits push may allow
+remote changes; disabling push is not a substitute for authentication,
+network access controls, or a separately reviewed deployment.
+
+    # Configure BitKeeper daemon with push disabled for exported repositories
     bk bkd -d -xpush
 
-    # Configure bitkeeper deamon for read-only access for all repositories
+    # Configure BitKeeper daemon without disabling push (may allow writes)
     bk bkd -d
 
     # Access a specific repository when multiple ones are being exported

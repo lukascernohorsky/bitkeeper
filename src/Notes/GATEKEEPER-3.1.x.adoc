@@ -1,6 +1,11 @@
 Rick's crappy notes about some release process
 ==============================================
 
+[NOTE]
+====
+Historical reference only. These steps refer to historical release infrastructure and private paths. Do not run them against the modern Git checkout. See ../../doc/build-portability.md.
+====
+
 on some machine (work, disks)
 ___ move approved changes from /home/bk/bk-3.1.x-queue/ready to .../processing
 

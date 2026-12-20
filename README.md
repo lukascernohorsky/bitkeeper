@@ -22,6 +22,10 @@ contains ongoing development.
 See the [installation overview](doc/installation.md) for snapshot selection
 and a CLI test without system changes. Unix CI packages are unsigned.
 
+For a comparison of native packages, Windows previews and support limits,
+see the [platform installation guide](doc/installation-guide.md). The
+platform pages above describe the stable snapshot identified in each guide.
+
 ## First steps
 
 After installation, run these commands from a terminal. In the Windows
@@ -47,6 +51,9 @@ display available, `bk helptool` opens the help browser.
 
 ## Documentation and development
 
+- [Documentation map](doc/documentation-status.md) distinguishes current instructions from historical material.
+- [User guide](doc/user-guide.md), [server administration](doc/server-administration.md) and [backup and recovery](doc/backup-recovery.md) cover daily tasks.
+- [Development guide](doc/development-guide.md) covers build architecture, dependency policy and CI review.
 - [Build from source and run regressions](doc/building.md) covers dependency selection, independent builds and tests.
 - [Package recipes](packaging/README.md) describe staging, package metadata and reproducibility.
 - [External sources](vendor/README.md) explains how to verify archives for offline builds.
@@ -62,7 +69,9 @@ how you tested them and which platforms remain untested.
 ## License
 
 See the [Apache 2.0 license](LICENSE), [notices](NOTICE) and
-[third-party license inventory](vendor/LICENSES.md).
+[third-party license inventory](vendor/LICENSES.md). Preserve the project
+NOTICE and the separate notices and license texts for bundled components.
+Review unresolved distribution questions in the inventory before release.
 
 ## Project history
 
