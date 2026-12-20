@@ -201,6 +201,26 @@ jobs:
           useradd -m -s /bin/sh bkci
           chown -R bkci:bkci .
           runuser -u bkci -- env BK_NONET=YES make package-deb
+      - name: Rebuild the unsigned Debian source package outside Git
+        run: |
+          set -eu
+          runuser -u bkci -- env BK_NONET=YES make package-deb-source
+          runuser -u bkci -- env BK_NONET=YES sh -eu <<'DEBIAN_SOURCE'
+          commit=$(git rev-parse HEAD)
+          set -- "$PWD/build/debian-source/$commit"/bitkeeper_*.dsc
+          test "$#" -eq 1
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          cd "$work"
+          dpkg-source -x "$1" bitkeeper
+          cd bitkeeper
+          test "$(cat .bk-source-revision)" = "$commit"
+          dpkg-buildpackage -b -us -uc
+          set -- ../bitkeeper_*.deb
+          test "$#" -eq 1
+          test "$(dpkg-deb -f "$1" Package)" = bitkeeper
+          test "$(dpkg-deb -f "$1" Version)" = "$(dpkg-parsechangelog -S Version)"
+          DEBIAN_SOURCE
       - name: Install and verify actual package
         run: |
           set -eu
