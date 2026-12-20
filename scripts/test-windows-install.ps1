@@ -174,6 +174,38 @@ try {
 } finally { Remove-Item -LiteralPath $lockPath }
 Assert-Installation $original.Sha256
 
+# Exercise failures after the staged update has reached the real path.
+$rollback = Join-Path $PSScriptRoot 'test-windows-rollback.tcl'
+$runtime = Join-Path $update 'runtime/bin/tclsh.exe'
+foreach ($mode in 'activation','changed-backup') {
+    $result = @(& $runtime $rollback $updateInstaller $destination $mode)
+    if ($LASTEXITCODE -ne 0 -or $result -cnotcontains "BK_WINDOWS_ROLLBACK_OK mode=$mode") {
+        throw "Rollback fixture failed: $mode"
+    }
+    Write-Host "BK_WINDOWS_ROLLBACK_OK mode=$mode arch=$Architecture"
+    $failed = @(Get-ChildItem -LiteralPath $Work -Directory -Filter 'installed BitKeeper.bk-failed-*')
+    $old = @(Get-ChildItem -LiteralPath $Work -Directory -Filter 'installed BitKeeper.bk-old-*')
+    if ($mode -eq 'activation') {
+        Assert-Installation $original.Sha256
+        if ($failed.Count -ne 1 -or $old.Count -or
+            (Assert-BkPayloadLedger -Root $failed[0].FullName -Installed).Sha256 -cne $replacement.Sha256) {
+            throw 'Unexpected failed update inventory'
+        }
+        Remove-Item -LiteralPath $failed[0].FullName -Recurse -Force
+    } else {
+        Assert-Installation $replacement.Sha256
+        if ($old.Count -ne 1 -or $failed.Count) { throw 'Expected a retained backup' }
+        # Remove only the injected fixture, then validate both trees before resetting.
+        Remove-Item -LiteralPath (Join-Path $old[0].FullName 'preserve.txt')
+        if ((Assert-BkPayloadLedger -Root $old[0].FullName -Installed).Sha256 -cne $original.Sha256) {
+            throw 'Previous installation changed'
+        }
+        Remove-Item -LiteralPath $destination -Recurse -Force
+        [IO.Directory]::Move($old[0].FullName,$destination)
+        Assert-Installation $original.Sha256
+    }
+}
+
 Invoke-TclInstall $updateInstaller -Action Update -Destination $destination
 Assert-Installation $replacement.Sha256
 Invoke-TclInstall $installer -Action Uninstall -Destination $destination

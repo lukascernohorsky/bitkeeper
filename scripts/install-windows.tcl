@@ -121,6 +121,24 @@ proc ::bkinstall::targetPath {path} {
     return $path
 }
 
+# Never discard the failed tree or publish a changed backup during recovery.
+# The caller holds the installation lock throughout this operation.
+proc ::bkinstall::restorePrevious {target old prior activated failed} {
+    set expected [dict get $prior digest]
+    if {[dict get [verify $old 1] digest] ne $expected} {
+        error "Backup contents changed"
+    }
+    if {$activated} {
+        if {[file exists $failed]} {error "Recovery directory already exists"}
+        file rename $target $failed
+    }
+    if {[file exists $target]} {error "Destination occupied during recovery"}
+    file rename $old $target
+    if {[dict get [verify $target 1] digest] ne $expected} {
+        error "Restored installation failed verification"
+    }
+}
+
 proc ::bkinstall::applyPackage {action destination {features {}}} {
     variable root
     if {$action ni {Install Update Uninstall}} {error "Invalid installation action"}
@@ -135,6 +153,8 @@ proc ::bkinstall::applyPackage {action destination {features {}}} {
     set suffix [pid]-[clock clicks]
     set new $target.bk-new-$suffix
     set old $target.bk-old-$suffix
+    set failed $target.bk-failed-$suffix
+    set activated 0
     set staged 0
     set moved 0
     set warning ""
@@ -176,6 +196,14 @@ proc ::bkinstall::applyPackage {action destination {features {}}} {
             try {
                 if {[file exists $target]} {error "Destination appeared during installation"}
                 file rename $new $target
+                if {$action eq "Update"} {
+                    set staged 0
+                    set activated 1
+                    if {[dict get [verify $target 1] digest] ne $digest} {
+                        error "Activated package changed"
+                    }
+                    probe $target $arch
+                }
                 if {$action eq "Install" && [llength $features]} {
                     try {
                         addIntegration $target $features
@@ -186,8 +214,12 @@ proc ::bkinstall::applyPackage {action destination {features {}}} {
                 }
                 set staged 0
             } on error {msg opts} {
-                if {$moved && ([file exists $target] || [catch {file rename $old $target}])} {
-                    error "$msg. Restore previous installation from $old manually."
+                if {$moved} {
+                    if {[catch {restorePrevious $target $old $prior $activated $failed} why]} {
+                        error "$msg. Recovery failed ($why). Inspect $target and $old before retrying. Failed package path: $failed"
+                    }
+                    append msg ". Previous installation restored."
+                    if {$activated} {append msg " Inspect failed package at $failed"}
                 }
                 return -options $opts $msg
             }

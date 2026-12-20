@@ -4,8 +4,11 @@ on:
     branches:
       - build/deps
   pull_request:
-    branches: [build/deps, windows/authenticode-preview]
+    branches: [build/deps, windows/authenticode-preview, windows/release-signing]
     paths:
+      - 'scripts/install-windows.tcl'
+      - 'scripts/test-windows-install.ps1'
+      - 'scripts/test-windows-rollback.tcl'
       - 'scripts/windows-sfx.c'
       - 'scripts/*sign_windows.py'
       - 'scripts/verify-windows-release.ps1'

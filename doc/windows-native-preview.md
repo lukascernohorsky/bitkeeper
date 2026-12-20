@@ -227,19 +227,31 @@ a digital signature, and does not attest file ACLs or NTFS alternate streams.
 Only execute packages obtained from a trusted source.
 
 The update validates a separate sibling staging directory and probes Tcl
-before moving the old tree aside and publishing the new one. On a publication
-failure it attempts to restore the previous directory. A lock serializes
-installer operations. This is not a crash-proof or malicious-concurrent-writer
-transaction: after an interruption, inspect any `.bk-install.lock`,
-`.bk-new-*` or `.bk-old-*` sibling before recovery. Never delete an old tree
-without checking its contents. When cleanup cannot safely finish, the script
-reports the retained path. No access to other user profiles or to uninstall
-the shared Microsoft runtime is provided.
+before moving the old tree aside. With the installation lock still held,
+it verifies the receipt and file inventory at the final path and starts the
+bundled Tcl interpreter there. Only a successful activation allows cleanup
+of the previous installation.
+
+If publication or activation fails, the installer checks the backup against
+the original receipt and inventory. It moves a failed replacement to a
+`.bk-failed-*` sibling, restores the previous tree and checks it again.
+An update that rolls back still reports failure. After a successful rollback,
+confirm `bk version` in the restored directory and inspect the retained
+replacement before removing it.
+
+If the backup changed, a destination became occupied or recovery failed,
+stop and inspect the reported paths. Preserve both copies and personal
+files. Do not start an unverified replacement. The lock serializes installer
+operations but cannot protect against power loss or unrelated writers.
+After an interruption, check for a running installer before touching any
+`.bk-install.lock`, `.bk-new-*`, `.bk-old-*` or `.bk-failed-*` sibling.
+Keep untouched copies until you have checked their inventories and receipts.
+The installer does not manage other profiles or remove shared runtimes.
 
 CI consumer jobs exercise real artifact installation, Tcl startup, CLI
 version, replacement with changed package bytes, uninstall, inventory
 mismatch rejection, architecture mismatch, unmanaged destinations, junctions
-and an existing lock. Clean desktop first-install testing and a signed
+an existing lock, failed activation and a changed backup. Clean desktop first-install testing and a signed
 graphical installer remain separate release gates.
 
 ## W09b-01: graphical setup with its own Tcl/Tk
