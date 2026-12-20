@@ -10,6 +10,7 @@ if (!$IsWindows -or $env:BK_RUNNER_KIND -ne 'github-hosted' -or !$env:RUNNER_TEM
     throw 'Signing tests require a disposable GitHub-hosted Windows runner'
 }
 . (Join-Path $PSScriptRoot 'windows-payload.ps1')
+. (Join-Path $PSScriptRoot 'windows-test-fileops.ps1')
 $original = Assert-BkPayloadLedger -Root $Stage
 if ($original.Architecture -cne $Architecture) { throw 'Incorrect signing input' }
 
@@ -108,15 +109,21 @@ try {
     Invoke-TestImage $bad @('--self-test',$trial) 7
     $result = Join-Path $trial 'result.txt'
     if (Test-Path -LiteralPath $result) { throw 'Damaged setup executed' }
-    Invoke-TestImage $setup @('--self-test',$trial) 0
+    # Reuse the unsigned test's isolated PATH, exact private Tcl/Tk check,
+    # portable launch and install/update/removal checks on the signed copy.
+    $tcl = Join-Path $portable 'runtime/bin/tclsh.exe'
+    $test = Join-Path $PSScriptRoot 'test-windows-clean.tcl'
+    Invoke-TestImage $tcl @($test,$setup,$trial,'--hosted') 0
     if ([IO.File]::ReadAllText($result).Trim() -cne 'BK_SETUP_GUI_LIFECYCLE_OK') {
         throw 'Signed setup did not complete the GUI lifecycle'
     }
-    Invoke-TestImage (Join-Path $portable 'portable.exe') @('--check') 0
+    $null = Assert-BkPayloadLedger -Root $portable -Portable
     if ((Assert-BkPayloadLedger -Root $Stage).Sha256 -cne $original.Sha256) {
         throw 'Signing changed the preview stage'
     }
-    Write-Host "BK_WINDOWS_SIGNING_OK arch=$Architecture"
 } finally {
-    Remove-Item -LiteralPath $work -Recurse -Force
+    Invoke-BkTestFileOperation -Source $work -Operation {
+        Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction Stop
+    }
 }
+Write-Host "BK_WINDOWS_SIGNING_OK arch=$Architecture"

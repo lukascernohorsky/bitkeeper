@@ -8,6 +8,8 @@ on:
     paths:
       - 'scripts/windows-sfx.c'
       - 'scripts/*windows*sign*.ps1'
+      - 'scripts/test-windows-distributions.ps1'
+      - 'scripts/windows-test-fileops.ps1'
       - 'scripts/package-windows.ps1'
       - '.github/workflows/windows-toolchain.yml'
   workflow_dispatch:
@@ -812,7 +814,28 @@ jobs:
             -Stage (Join-Path $env:RUNNER_TEMP 'bk-release-gui') `
             -Tester (Join-Path $env:RUNNER_TEMP 'bk-release-cli/runtime-trace-tools/runtime-selection-test.exe') `
             -Work (Join-Path $env:RUNNER_TEMP 'bk-runtime-selection') -Architecture '${{ matrix.arch }}'
+      - name: Check portable file operation retries
+        shell: pwsh
+        run: |
+          . ./scripts/windows-test-fileops.ps1
+          $state = @{ attempts = 0 }
+          Invoke-BkTestFileOperation -Source $env:RUNNER_TEMP -Operation {
+            $state.attempts++
+            if ($state.attempts -eq 1) { throw [UnauthorizedAccessException]::new() }
+          }
+          if ($state.attempts -ne 2) { throw 'Access-denied retry did not run' }
+          $state.attempts = 0
+          try {
+            Invoke-BkTestFileOperation -Source $env:RUNNER_TEMP -Destination $env:RUNNER_TEMP -Operation {
+              $state.attempts++
+              throw [UnauthorizedAccessException]::new()
+            }
+            throw 'Unexpected success with an occupied destination'
+          } catch [UnauthorizedAccessException] {
+            if ($state.attempts -ne 1) { throw 'Retried with an occupied destination' }
+          }
       - name: Assemble portable ZIP and standalone setup
+        id: assemble
         shell: pwsh
         run: |
           & scripts/package-windows.ps1 `
@@ -828,6 +851,7 @@ jobs:
             -Distribution (Join-Path $env:RUNNER_TEMP 'bk-dist') `
             -Work (Join-Path $env:RUNNER_TEMP 'bk-release-test') -Architecture '${{ matrix.arch }}'
       - name: Test disposable Authenticode packages
+        if: ${{ !cancelled() && steps.assemble.outcome == 'success' }}
         env:
           BK_RUNNER_KIND: ${{ runner.environment }}
         shell: pwsh

@@ -31,22 +31,10 @@ Invoke-SetupProcess -Executable (Join-Path $first 'portable.exe') -Arguments @('
 . (Join-Path $PSScriptRoot 'test-windows-portable-repository.ps1')
 Test-BkPortableRepository -Root $first -Phase Create
 [IO.File]::WriteAllText("$first.data\marker.txt",'persist')
-# A child can still be releasing directory handles after the launcher
-# signals exit. Retry only Win32 sharing violations, never skip the move.
+. (Join-Path $PSScriptRoot 'windows-test-fileops.ps1')
 function Move-BkPortableFolder([string]$From,[string]$To) {
-    $timer = [Diagnostics.Stopwatch]::StartNew()
-    while ($true) {
-        try {
-            [IO.Directory]::Move($From,$To)
-            Write-Host "Portable move completed after $($timer.ElapsedMilliseconds) ms"
-            return
-        } catch {
-            $cause = $_.Exception.GetBaseException()
-            if (($cause.HResult -band 0xffff) -ne 32 -or $timer.Elapsed.TotalSeconds -ge 15) {
-                throw
-            }
-            Start-Sleep -Milliseconds 200
-        }
+    Invoke-BkTestFileOperation -Source $From -Destination $To -Operation {
+        [IO.Directory]::Move($From,$To)
     }
 }
 Move-BkPortableFolder "$first.data" (Join-Path $usb 'Portable.data')
