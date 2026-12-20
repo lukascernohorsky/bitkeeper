@@ -267,3 +267,27 @@ rejection, update and uninstall buttons in a disposable directory. Static
 import inspection additionally rejects direct private Tcl/Tk or shared VC
 imports by setup.exe itself. Shell integration tests run against temporary
 registry keys and folders. Clean desktop validation remains a separate gate.
+
+## Authenticode test builds (W01–W04)
+
+The Windows consumer job tests a separate copy on hosted x86_64, i686
+and aarch64 jobs. It signs staged EXEs and DLLs before rebuilding the
+payload inventory, packages the copy, then signs the finished standalone
+installer. The portable ZIP carries signed binaries inside it. The job
+checks Windows signature status and the expected signer, verifies the
+extracted portable inventory and exercises both launchers. A one-byte
+change must cause a signature hash mismatch and setup exit code 7.
+
+The self-extractor reads the PE security directory to locate the end of
+the payload before any certificate table and alignment padding. Its own
+digest checks corruption. Verify the publisher separately before running
+downloaded files.
+
+Only use disposable hosted runners for this test. A non-exportable
+one-hour test key is created in the runner's user store. The public
+certificate is temporarily trusted in the machine root store during
+verification. Cleanup removes trust and deletes the key before launching
+the packages. No test certificate, key or test-signed build is uploaded.
+Look for BK_WINDOWS_SIGNING_OK in each consumer log. The ordinary preview
+artifacts remain unsigned. Production signing and trusted timestamping
+are separate release work.

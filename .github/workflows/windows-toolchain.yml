@@ -3,12 +3,19 @@ on:
   push:
     branches:
       - build/deps
+  pull_request:
+    branches: [build/deps]
+    paths:
+      - 'scripts/windows-sfx.c'
+      - 'scripts/*windows*sign*.ps1'
+      - 'scripts/package-windows.ps1'
+      - '.github/workflows/windows-toolchain.yml'
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   native:
-    if: github.ref == 'refs/heads/build/deps'
+    if: github.ref == 'refs/heads/build/deps' || github.event_name == 'pull_request'
     runs-on: windows-2022
     timeout-minutes: 20
     steps:
@@ -103,7 +110,7 @@ jobs:
           path: ${{ runner.temp }}/bk-native-probe/probe.exe
           if-no-files-found: error
   cross:
-    if: github.ref == 'refs/heads/build/deps'
+    if: github.ref == 'refs/heads/build/deps' || github.event_name == 'pull_request'
     needs: native
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -253,7 +260,7 @@ jobs:
           & .\bk-linked-lfs.exe
           if ($LASTEXITCODE -ne 0) { throw 'Linked LFS regression failed' }
   dependency-cross:
-    if: github.ref == 'refs/heads/build/deps'
+    if: github.ref == 'refs/heads/build/deps' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -501,7 +508,7 @@ jobs:
       fail-fast: false
       matrix:
         arch: [i686, aarch64]
-    if: github.ref == 'refs/heads/build/deps'
+    if: github.ref == 'refs/heads/build/deps' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -782,7 +789,7 @@ jobs:
             gui: windows-aarch64-gui-preview
             cli: windows-aarch64-cli
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -820,6 +827,15 @@ jobs:
             -Tracer (Join-Path $env:RUNNER_TEMP 'bk-release-cli\runtime-trace-tools\trace.exe') `
             -Distribution (Join-Path $env:RUNNER_TEMP 'bk-dist') `
             -Work (Join-Path $env:RUNNER_TEMP 'bk-release-test') -Architecture '${{ matrix.arch }}'
+      - name: Test disposable Authenticode packages
+        env:
+          BK_RUNNER_KIND: ${{ runner.environment }}
+        shell: pwsh
+        run: |
+          & scripts/test-windows-signing.ps1 `
+            -Stage (Join-Path $env:RUNNER_TEMP 'bk-release-gui') `
+            -Stub (Join-Path $env:RUNNER_TEMP 'bk-release-cli/gui-bootstrap/sfx.bin') `
+            -Architecture '${{ matrix.arch }}'
       - name: Prepare desktop validation kit for the tested release files
         shell: pwsh
         run: |
@@ -945,7 +961,7 @@ jobs:
             -Work (Join-Path $env:RUNNER_TEMP 'bk-external-test') -Version '${{ matrix.version }}' -Architecture '${{ matrix.arch }}'
 
   tcl-tommath-cross:
-    if: github.ref == 'refs/heads/build/deps'
+    if: github.ref == 'refs/heads/build/deps' || github.event_name == 'pull_request'
     strategy:
       fail-fast: false
       matrix:

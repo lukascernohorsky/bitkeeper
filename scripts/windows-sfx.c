@@ -101,6 +101,36 @@ static DWORD run(const wchar_t *dir, const wchar_t *test)
     return code;
 }
 
+/* The security directory uses a file offset, not an RVA. The file is
+ * our own executable, so IMAGE_NT_HEADERS matches its PE32/PE32+ ABI.
+ * Locate the overlay boundary only. Windows verifies publisher trust. */
+static DWORD overlay_end(const BYTE *image, DWORD size)
+{
+    IMAGE_DOS_HEADER dos;
+    IMAGE_NT_HEADERS nt;
+    if (size < sizeof(dos)) return 0;
+    memcpy(&dos, image, sizeof(dos));
+    DWORD pe = (DWORD)dos.e_lfanew;
+    if (dos.e_magic != IMAGE_DOS_SIGNATURE || pe < sizeof(dos) ||
+        pe > size || size - pe < sizeof(nt)) return 0;
+    memcpy(&nt, image + pe, sizeof(nt));
+    if (nt.Signature != IMAGE_NT_SIGNATURE ||
+        nt.FileHeader.SizeOfOptionalHeader < sizeof(nt.OptionalHeader) ||
+        nt.OptionalHeader.Magic != IMAGE_NT_OPTIONAL_HDR_MAGIC ||
+        nt.OptionalHeader.NumberOfRvaAndSizes <= IMAGE_DIRECTORY_ENTRY_SECURITY)
+        return 0;
+    IMAGE_DATA_DIRECTORY cert =
+        nt.OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_SECURITY];
+    DWORD end = cert.VirtualAddress;
+    if (!end && !cert.Size) return size;
+    if (end < pe + sizeof(nt) || (end & 7) || end > size ||
+        cert.Size < 8 || cert.Size != size - end) return 0;
+    /* Only the zero alignment bytes immediately before the table may
+     * separate it from BKS1. Never search the payload for a marker. */
+    for (unsigned i = 0; i < 7 && !image[end - 1]; ++i) --end;
+    return end;
+}
+
 static DWORD install(BYTE *image, DWORD size, const wchar_t *test)
 {
     BYTE digest[32], random[16];
@@ -108,6 +138,7 @@ static DWORD install(BYTE *image, DWORD size, const wchar_t *test)
     wchar_t dir[MAX_PATH];
     entry *list = NULL;
     DWORD rc = 7;
+    size = overlay_end(image, size);
     if (size < 40 || memcmp(image + size - 4, "BKS1", 4)) return rc;
     DWORD offset = read32(image + size - 8);
     if (!offset || offset >= size - 40 ||
