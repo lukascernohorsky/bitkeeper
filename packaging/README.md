@@ -1,5 +1,7 @@
 # Distribution packaging
 
+For remote source builds and publication, see the [build services guide](build-services.md) covering OBS, Fedora Copr, Launchpad and self-hosted builders.
+
 The package manager owns installation, upgrades, uninstallation and system
 dependencies. Always configure with `--with-deps=system` when building a
 native package. No vendor archives are required in that mode. Package builders

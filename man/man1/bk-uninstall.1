@@ -6,7 +6,9 @@ bk uninstall \- uninstall BitKeeper
 .B bk uninstall
 .[B] \-f
 .SH DESCRIPTION
-Use this command only for a legacy installation.
+Use this command only for an installation managed by the historical
+BitKeeper installer.
+Do not run it against a staged DESTDIR tree.
 For a package installed by a package manager, remove the package with
 that manager so its file list and package database stay consistent.
 For example, use
@@ -16,7 +18,7 @@ on FreeBSD or
 on Debian.
 .LP
 For the native Windows ZIP preview, close BitKeeper, move any repositories
-and personal files out of the extracted directory, then remove the
+and personal configuration and data out of the extracted directory, then remove the
 extracted copy.
 .LP
 .B bk uninstall

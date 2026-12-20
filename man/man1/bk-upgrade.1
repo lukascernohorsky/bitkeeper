@@ -8,6 +8,10 @@ bk upgrade \- upgrade to, or check for, new versions of BitKeeper
 .[OPTopt] \-a arch
 .[ARG] srcurl
 .SH DESCRIPTION
+Do not use the historical public update service for this fork.
+Preserve repositories and user configuration before replacing a manual
+installation with a verified build.
+.LP
 This command reads a legacy BitKeeper release index.
 By default it downloads and runs an installer for the current platform
 if an eligible update is available.
@@ -17,7 +21,7 @@ to check without running an installer.
 .LP
 For a Debian or FreeBSD package, update the package through the package
 manager that installed it.
-For a native Windows preview ZIP, extract a replacement archive into
+For a native Windows preview ZIP, verify and extract a replacement archive into
 a separate directory and check its version before switching copies.
 Neither distribution format is a legacy release index.
 .SH SOURCE

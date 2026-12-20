@@ -1,6 +1,11 @@
 Special Treatment for Windows Executables
 =========================================
 
+[NOTE]
+====
+Historical reference only. This is an original design note. The old L-based generator and certificate path are not present in the stable source tree; do not treat the historical signing credentials or commands as available. Native release signing needs separate review. See ../../doc/windows-native-preview.md.
+====
+
 Background
 ----------
 
