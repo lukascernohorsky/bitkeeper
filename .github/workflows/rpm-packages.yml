@@ -37,7 +37,7 @@ jobs:
                     'pkgconfig(libpcre2-8)' 'pkgconfig(liblz4)' 'pkgconfig(zlib)'
                     util-linux which findutils)
           if [ -f /etc/almalinux-release ]; then
-            dnf install -y epel-release
+            dnf install -y epel-release almalinux-release-devel
             dnf --enablerepo=crb install -y "${packages[@]}" \
               shadow-utils pkgconf-pkg-config groff ghostscript redhat-rpm-config perl-core dejavu-sans-fonts
             # The virtual display is a test dependency only.
@@ -70,16 +70,23 @@ jobs:
           cp "$1" "$top/export/"
           cd /home/bkci
           rpmbuild --define "_topdir /home/bkci/rebuild" --rebuild "$1"
-          set -- /home/bkci/rebuild/RPMS/x86_64/bitkeeper-[0-9]*.x86_64.rpm
+          arch=$(rpm --eval '%{_target_cpu}')
+          case "$arch" in x86_64|x86_64_v2) ;; *) echo "Unexpected architecture $arch"; exit 1 ;; esac
+          set -- /home/bkci/rebuild/RPMS/"$arch"/bitkeeper-[0-9]*."$arch".rpm
+          test -f "$1"
+          test "$(rpm -qp --qf '%{ARCH}' "$1")" = "$arch"
           test "$#" -eq 1
           test "$(rpm -qp --qf '%{NAME}' "$1")" = bitkeeper
           cp "$1" "$top/export/"
           BUILD
       - name: Install the package and test the CLI and GUI
+        id: smoke
         shell: bash
         run: |
           set -eu
-          set -- build/rpm/*/export/bitkeeper-*.x86_64.rpm
+          arch=$(rpm --eval '%{_target_cpu}')
+          set -- build/rpm/*/export/bitkeeper-*."$arch".rpm
+          echo "rpm_arch=$arch" >> "$GITHUB_OUTPUT"
           test "$#" -eq 1
           rpm -qpR "$1"
           rpm -ivh "$1"
@@ -101,6 +108,6 @@ jobs:
           test ! -L /usr/bin/bk
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: bitkeeper-${{ matrix.target }}-x86_64-testing
+          name: bitkeeper-${{ matrix.target }}-${{ steps.smoke.outputs.rpm_arch }}-testing
           path: build/rpm/*/export/*.rpm
           if-no-files-found: error

@@ -17,7 +17,7 @@ common=(rpm-build gcc make git gperf bison flex file perl tar gzip
         'pkgconfig(libpcre2-8)' 'pkgconfig(liblz4)' 'pkgconfig(zlib)'
         util-linux which findutils)
 if [ -f /etc/almalinux-release ]; then
-    dnf install -y epel-release
+    dnf install -y epel-release almalinux-release-devel
     dnf --enablerepo=crb install -y "${common[@]}" shadow-utils pkgconf-pkg-config \
         groff ghostscript redhat-rpm-config perl-core dejavu-sans-fonts
     dnf --enablerepo=crb --enablerepo=devel install -y xorg-x11-server-Xvfb
@@ -31,6 +31,7 @@ fi
 ```
 
 On AlmaLinux 10 the disposable build container uses EPEL and CRB.
+The almalinux-release-devel package supplies the repository definition.
 The additional devel repository is enabled only for installing Xvfb for
 the smoke test. Keep that transaction separate from the build dependencies.
 Treat the result as specific to AlmaLinux 10. Other Enterprise Linux variants
@@ -51,7 +52,8 @@ set -- "$top"/SRPMS/bitkeeper-*.src.rpm
 test "$#" -eq 1
 rebuild=$(mktemp -d)
 (cd "$rebuild" && rpmbuild --define "_topdir $rebuild" --rebuild "$1")
-set -- "$rebuild"/RPMS/x86_64/bitkeeper-[0-9]*.x86_64.rpm
+arch=$(rpm --eval '%{_target_cpu}')
+set -- "$rebuild"/RPMS/"$arch"/bitkeeper-[0-9]*."$arch".rpm
 test "$#" -eq 1
 rpm -qpi "$1"
 rpm -qpR "$1"
