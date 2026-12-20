@@ -37,7 +37,7 @@ jobs:
       - name: Install build tools
         run: |
           apt-get update
-          apt-get install -y build-essential pkgconf gperf groff ghostscript bison flex \
+          apt-get install -y python3 build-essential pkgconf gperf groff ghostscript bison flex \
             tcl tk libtommath-dev libtomcrypt-dev libpcre2-dev liblz4-dev zlib1g-dev \
             git curl xz-utils ca-certificates file perl xvfb xauth libx11-dev libxext-dev \
             libxrender-dev libxft-dev libxss-dev libfontconfig1-dev libharfbuzz-dev
@@ -52,6 +52,8 @@ jobs:
           runuser -u bkci -- env MODE="$MODE" GUI="$GUI" BK_NONET=YES sh -ec '
             make test-build
             if [ "$MODE" = bundled ]; then
+              python3 scripts/test-notice-audit.py
+              report="$PWD/build/bundled-notices.json"
               make fetch-deps
               make dist-full
               archive=$(find build/dist -name "*-full.tar.gz" -print)
@@ -92,6 +94,7 @@ jobs:
             test -f build/stage/usr/share/bitkeeper/bkhelp.txt
             if [ "$MODE" = bundled ]; then
               test -x build/stage/usr/lib/bitkeeper/runtime/bin/bk-tclsh
+              python3 scripts/audit-notices.py --unix-stage build/stage > "$report"
             else
               test ! -e vendor/archives
               test ! -e build/stage/usr/lib/bitkeeper/runtime
@@ -131,6 +134,12 @@ jobs:
               rm build/first-core.tar.gz
             fi
           '
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: matrix.mode == 'bundled'
+        with:
+          name: bundled-notice-inventory
+          path: build/bundled-notices.json
+          if-no-files-found: error
   freebsd:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
