@@ -1,0 +1,56 @@
+# SPDX-License-Identifier: Apache-2.0
+Name:           bitkeeper
+Version:        7.3.3.git@STAMP@.@REV@
+Release:        1%{?dist}
+Summary:        Distributed source control system with Tcl/Tk graphical tools
+License:        Apache-2.0
+URL:            https://github.com/lukascernohorsky/bitkeeper
+Source0:        bitkeeper-@REV@-core.tar.gz
+
+BuildRequires:  gcc make git gperf bison flex file perl
+BuildRequires:  libtommath-devel libtomcrypt-devel
+BuildRequires:  pkgconfig(libpcre2-8) pkgconfig(liblz4) pkgconfig(zlib)
+BuildRequires:  tcl >= 8.6
+BuildRequires:  tk >= 8.6
+BuildRequires:  /usr/bin/gs
+BuildRequires:  /usr/bin/groff
+BuildRequires:  /usr/bin/pkg-config
+BuildRequires:  diffutils patch gzip tar
+Requires:       tcl >= 8.6
+Requires:       tk >= 8.6
+Requires:       diffutils patch gzip
+
+%description
+BitKeeper provides distributed version control with command-line and
+graphical tools for reviewing history, comparing files and committing changes.
+
+%prep
+echo '@SHA256@  %{SOURCE0}' | sha256sum -c -
+%setup -q -n bitkeeper-@REV@
+test "$(cat .bk-source-revision)" = '@COMMIT@'
+test "$(cat .bk-source-epoch)" = '@EPOCH@'
+
+%build
+export BK_NONET=YES SOURCE_DATE_EPOCH=@EPOCH@
+./configure --prefix=%{_prefix} --bindir=%{_bindir} \
+    --libexecdir=%{_libexecdir}/bitkeeper --datadir=%{_datadir}/bitkeeper \
+    --mandir=%{_mandir} --docdir=%{_docdir}/bitkeeper --with-deps=system
+make %{?_smp_mflags}
+
+%install
+export BK_NONET=YES SOURCE_DATE_EPOCH=@EPOCH@
+make install DESTDIR="%{buildroot}"
+
+%check
+export BK_NONET=YES SOURCE_DATE_EPOCH=@EPOCH@
+make test-build
+test -x "%{buildroot}%{_bindir}/bk"
+test -s "%{buildroot}%{_datadir}/bitkeeper/bkhelp.txt"
+
+%files
+%license LICENSE NOTICE
+%{_bindir}/bk
+%{_libexecdir}/bitkeeper
+%{_datadir}/bitkeeper
+%{_docdir}/bitkeeper
+%{_mandir}/man1/bk*.1*
