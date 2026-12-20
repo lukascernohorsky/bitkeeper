@@ -287,7 +287,17 @@ jobs:
             set -- build/packages/bitkeeper-*.pkg
             test "$#" -eq 1
             pkg info -F "$1"
-            pkg add "$1"
+            sh scripts/freebsd-repo.sh "$1" '${{ matrix.series }}' build/pkg-repo
+            conf=$(mktemp -d)
+            printf 'bk_local: { url: "file://%s/build/pkg-repo", enabled: yes }\n' "$PWD" > "$conf/bk_local.conf"
+            pkg -R "$conf" update -f -r bk_local
+            test "$(pkg -R "$conf" rquery -r bk_local '%v' bitkeeper)" = "$(pkg query -F "$1" '%v')"
+            pkg -R "$conf" install -y -r bk_local bitkeeper
+            pkg check -s bitkeeper
+            pkg check -d bitkeeper
+            test "$(pkg which -qo /usr/local/bin/bk)" = devel/bitkeeper
+            test -s /usr/local/share/licenses/bitkeeper/LICENSE
+            test -s /usr/local/share/licenses/bitkeeper/NOTICE
             Xvfb :99 -screen 0 1024x768x24 &
             xpid=$!
             trap 'kill "$xpid" 2>/dev/null || :' 0
@@ -300,6 +310,11 @@ jobs:
         with:
           name: bitkeeper-freebsd-tcl${{ matrix.series }}
           path: build/packages/*.pkg
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: bitkeeper-local-repo-freebsd-tcl${{ matrix.series }}
+          path: build/pkg-repo/
           if-no-files-found: error
 
   object-private:
