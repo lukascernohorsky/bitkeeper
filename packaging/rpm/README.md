@@ -1,6 +1,6 @@
 # Testing RPM snapshots on x86_64
 
-Build independently on Fedora 44 and openSUSE Tumbleweed. Use an isolated
+Build independently on Fedora 44, openSUSE Tumbleweed, openSUSE Leap 16.0 and AlmaLinux 10. Use an isolated
 container or VM with a clean build account and no previous BitKeeper install.
 The generator uses the committed core archive and spec template. It needs
 Git, GNU tar, gzip, GNU coreutils and a writable build directory.
@@ -15,15 +15,27 @@ the disposable environment, choosing the matching package manager.
 common=(rpm-build gcc make git gperf bison flex file perl tar gzip
         libtommath-devel libtomcrypt-devel tcl tk diffutils patch
         'pkgconfig(libpcre2-8)' 'pkgconfig(liblz4)' 'pkgconfig(zlib)'
-        xorg-x11-server-Xvfb util-linux which findutils)
-if command -v dnf >/dev/null; then
-    dnf install -y "${common[@]}" shadow-utils pkgconf-pkg-config groff ghostscript \
+        util-linux which findutils)
+if [ -f /etc/almalinux-release ]; then
+    dnf install -y epel-release
+    dnf --enablerepo=crb install -y "${common[@]}" shadow-utils pkgconf-pkg-config \
+        groff ghostscript redhat-rpm-config perl-core dejavu-sans-fonts
+    dnf --enablerepo=crb --enablerepo=devel install -y xorg-x11-server-Xvfb
+elif command -v dnf >/dev/null; then
+    dnf install -y "${common[@]}" xorg-x11-server-Xvfb shadow-utils pkgconf-pkg-config groff ghostscript \
         redhat-rpm-config perl-core dejavu-sans-fonts
 else
     zypper --non-interactive refresh
-    zypper --non-interactive install "${common[@]}" shadow pkg-config groff-full ghostscript dejavu-fonts
+    zypper --non-interactive install "${common[@]}" xorg-x11-server-Xvfb shadow pkg-config groff-full ghostscript dejavu-fonts
 fi
 ```
+
+On AlmaLinux 10 the disposable build container uses EPEL and CRB.
+The additional devel repository is enabled only for installing Xvfb for
+the smoke test. Keep that transaction separate from the build dependencies.
+Treat the result as specific to AlmaLinux 10. Other Enterprise Linux variants
+need separate validation. Preserve the target name in artifact storage,
+especially when different distributions produce identical RPM filenames.
 
 ## Source and binary builds
 

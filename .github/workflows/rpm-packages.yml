@@ -22,6 +22,10 @@ jobs:
             image: registry.fedoraproject.org/fedora:44
           - target: opensuse-tumbleweed
             image: registry.opensuse.org/opensuse/tumbleweed:latest
+          - target: opensuse-leap-16.0
+            image: registry.opensuse.org/opensuse/leap:16.0
+          - target: almalinux-10
+            image: quay.io/almalinuxorg/almalinux:10
     container: ${{ matrix.image }}
     steps:
       - name: Install build and smoke test tools
@@ -31,13 +35,19 @@ jobs:
           packages=(rpm-build gcc make git gperf bison flex file perl tar gzip
                     libtommath-devel libtomcrypt-devel tcl tk diffutils patch
                     'pkgconfig(libpcre2-8)' 'pkgconfig(liblz4)' 'pkgconfig(zlib)'
-                    xorg-x11-server-Xvfb util-linux which findutils)
-          if command -v dnf >/dev/null; then
-            dnf install -y "${packages[@]}" shadow-utils pkgconf-pkg-config groff ghostscript \
+                    util-linux which findutils)
+          if [ -f /etc/almalinux-release ]; then
+            dnf install -y epel-release
+            dnf --enablerepo=crb install -y "${packages[@]}" \
+              shadow-utils pkgconf-pkg-config groff ghostscript redhat-rpm-config perl-core dejavu-sans-fonts
+            # The virtual display is a test dependency only.
+            dnf --enablerepo=crb --enablerepo=devel install -y xorg-x11-server-Xvfb
+          elif command -v dnf >/dev/null; then
+            dnf install -y "${packages[@]}" xorg-x11-server-Xvfb shadow-utils pkgconf-pkg-config groff ghostscript \
               redhat-rpm-config perl-core dejavu-sans-fonts
           else
             zypper --non-interactive refresh
-            zypper --non-interactive install "${packages[@]}" shadow pkg-config groff-full ghostscript dejavu-fonts
+            zypper --non-interactive install "${packages[@]}" xorg-x11-server-Xvfb shadow pkg-config groff-full ghostscript dejavu-fonts
           fi
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
