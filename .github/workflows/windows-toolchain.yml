@@ -4,8 +4,10 @@ on:
     branches:
       - build/deps
   pull_request:
-    branches: [build/deps, windows/authenticode-preview, windows/release-signing]
+    branches: [build/deps, windows/authenticode-preview, windows/release-signing, windows/update-recovery]
     paths:
+      - 'scripts/windows-integration.tcl'
+      - 'scripts/test-windows-path.tcl'
       - 'scripts/install-windows.tcl'
       - 'scripts/test-windows-install.ps1'
       - 'scripts/test-windows-rollback.tcl'

@@ -42,6 +42,12 @@ function Assert-Installation {
         throw 'Installed payload does not match expected package'
     }
 }
+# Exercise PATH ownership without changing the user profile.
+$pathHarness = Join-Path $PSScriptRoot 'test-windows-path.tcl'
+$integrationScript = Join-Path $Stage 'installer/integration.tcl'
+& (Join-Path $Stage 'runtime/bin/tclsh.exe') $pathHarness $integrationScript
+if ($LASTEXITCODE -ne 0) { throw 'Windows integration ownership test failed' }
+
 # Existing unmanaged destination must never be treated as ours.
 $null = New-Item -ItemType Directory -Path $destination
 $sentinel = Join-Path $destination 'user.txt'

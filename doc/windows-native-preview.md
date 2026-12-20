@@ -40,7 +40,12 @@ and the Explorer folder menu are opt-in. Open a new terminal to use PATH.
 The Explorer verb may be under Show more options on Windows 11.
 Only one managed installation at a time can own the current user's integration.
 Update preserves these selections. Uninstall preserves modified links and
-unrelated PATH entries. Installed apps uses a temporary maintenance copy
+unrelated PATH entries. If the user changes the registry value type,
+edits the spelling of the managed entry or adds a duplicate, removal
+leaves the ambiguous PATH value intact and reports it for review. Check
+the user environment settings before deleting any remaining entry.
+An existing equivalent path is never claimed by setup. Installed apps
+uses a temporary maintenance copy
 outside the installation, which may remain in the Windows temporary directory.
 The command-line installer defaults to no Windows integration.
 
