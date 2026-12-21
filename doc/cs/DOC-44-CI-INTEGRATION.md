@@ -14,6 +14,10 @@ Při změně v C spusťte cílený test a podle dopadu širší sadu; podle př�
 
 Úlohy pro cizí PR držte bez produkčních tajemství, s omezenými oprávněními a izolovaným pracovním prostředím. Výsledky a artefakty spojte s přesnou revizí, nikoli s proměnlivým názvem větve. Diagnostiku před publikováním zbavte citlivých údajů. Produkční podpis nebo distribuce nesmí být následkem neověřeného artefaktu; obecná pravidla platformy viz [bezpečné použití GitHub Actions](https://docs.github.com/en/actions/reference/security/secure-use).
 
+## Příklad ověřeného běhu
+
+Při začlenění záchytného bodu přes [PR #207](https://github.com/lukascernohorsky/bitkeeper/pull/207) prošlo pro commit `57904f16f162a0f6e83ceea7ae18d4e1fe6c76e1` všech 11 workflow (64 úloh). [Windows smoke](https://github.com/lukascernohorsky/bitkeeper/actions/runs/50816893974) zahrnul CLI a GUI pro x86, x64 a ARM64; [úplné historické regrese](https://github.com/lukascernohorsky/bitkeeper/actions/runs/50816894043) běžely v pracovním i odděleném objektovém stromu. Zkoušky na CI runnerech samy nedokládají instalaci na čistá Windows bez předinstalovaných závislostí ani vydání podepsaných balíčků.
+
 ## Kontinuita s 7.3.3
 
 - **Zachováno:** [historický `src/t/Makefile`](https://github.com/lukascernohorsky/bitkeeper/blob/0524ffb3f6f15ae8d3922b28da581f334475fe61/src/t/Makefile) i [aktuální pravidla](../../src/t/Makefile) udržují sériové výjimky vedle paralelní sady. Při rozdělení CI tyto hranice nepřepisujte bez ověření.
