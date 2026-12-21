@@ -13,7 +13,8 @@ historical references. It is not an announcement of a new release.
 | Windows native portable preview and first-install limitations | [Windows preview](windows-native-preview.md), [native workflow](../.github/workflows/windows-toolchain.yml) |
 | System library selection, offline build inputs | [Vendor instructions](../vendor/README.md), [pinned sources](../vendor/sources.lock) |
 | Local Debian and FreeBSD packages | [Packaging](../packaging/README.md), [Debian recipe](../packaging/debian/README.md), [FreeBSD recipe](../packaging/freebsd/README.md) |
-| Command syntax and GUI help | [In-tree manuals](../man/man1), `bk help <topic>`, `bk helptool` |
+| Getting started without the historical Test Drive | [Local exercises (Czech)](cs/DOC-79-TUTORIALS.md), [main `bk` manual](../man/man1/bk-bk.1) |
+| Command syntax and GUI help | [In-tree manuals](../man/man1), [help manual](../man/man1/bk-help.1), `bk help <topic>`, `bk helptopics`, `bk helptool` |
 | License and source-distribution review | [Project license](../LICENSE), [NOTICE](../NOTICE), [dependency license audit](../vendor/LICENSES.md) |
 
 Use the documentation and workflows from the revision that produced the
@@ -38,7 +39,7 @@ not every command synopsis, embedded image or technical design note.
 | [Source development notes](../src/Notes/README.md), [SCCS API synopsis](synopsis) | Historical implementation context. Current code is authoritative; old C signatures and private hosts are not API/support guarantees. |
 | [Quickstart](quickstart), [airgap](airgap/airgap.ms), [BAM](bam/bam.ms), [tracking](tracking/track.ms), [tags](tags/tags.ms), [protocols](protocols/bkd_protocols.txt) | Functional/reference documents; command behavior and deployment examples need current tests. Do not run legacy network examples on public or production systems without review. |
 | [Reference card source](bk_refcard.tr), [manual sources](../man/man1) | Active generated help/reference input; do not relocate/delete during cleanup. `doc/Makefile` and `man/man2help/Makefile` build these. |
-| [Historical upgrade](../man/man1/bk-upgrade.1), [uninstall](../man/man1/bk-uninstall.1) | Legacy commands remain documented. Use the system package manager or reviewed manual/portable replacement instead for modern distribution artifacts. |
+| [Historical upgrade](../man/man1/bk-upgrade.1), [`upgrade_url`](../man/man1/bk-config-etc.1), [`bk latest`](../man/man1/bk-latest.1), [uninstall](../man/man1/bk-uninstall.1) | These describe the legacy installer and its release index. Use the system package manager or a verified manual/portable replacement for current artifacts. The historical public update service is not an update source for this fork. |
 | [Old Windows installer](../src/Notes/WINDOWS_INSTALL.adoc), [MSYS](../src/Notes/MSYS.adoc), [MSYS fork issue](../src/Notes/MSYS-FORK-BUG.adoc), [manifest/signing](../src/Notes/WINDOWS_MANIFEST.adoc) | Historical only. No MSYS bootstrap, legacy installer or historical signing certificate is assumed available. |
 | [Old release process](../src/Notes/RELEASE.adoc), [gatekeeper](../src/Notes/GATEKEEPER-3.1.x.adoc), [RPM proposal](../src/Notes/RPM.adoc) | Retired operational instructions, retained as historical design records. |
 
