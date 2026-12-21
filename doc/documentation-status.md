@@ -1,18 +1,18 @@
 # Documentation map and historical material
 
-Review baseline: stable commit `74f05bd83ff89b6ccce2108f8ba225bad934917a`,
-reviewed 2026-12-19. This index distinguishes operational documentation and
-historical references. It is not an announcement of a new release.
+Historical inventory baseline: `74f05bd83ff89b6ccce2108f8ba225bad934917a` (2026-12-19). Updated 2026-12-21 to include the documentation set and the tested checkpoint [PR #207](https://github.com/lukascernohorsky/bitkeeper/pull/207), commit [`57904f16f162a0f6e83ceea7ae18d4e1fe6c76e1`](https://github.com/lukascernohorsky/bitkeeper/commit/57904f16f162a0f6e83ceea7ae18d4e1fe6c76e1) (11 workflows, 64 jobs, all successful). A documentation review is not an announcement of a new release.
 
 ## Current starting points
 
 | Topic | Reference |
 | --- | --- |
 | Source checkout, build and test overview | [README](../README.md) |
+| Full Czech documentation (80 topics) | [DOC-01–DOC-80 index](cs/README.md), [source registry](cs/BITKEEPER-DOCUMENTATION-SOURCES.md) |
+| Practical English guides | [User guide](user-guide.md), [server administration](server-administration.md), [nested repositories](nested-repositories.md), [backup and recovery](backup-recovery.md) |
 | Platform validation, configured frontend, CI and historical evidence | [Build portability](build-portability.md) |
 | Windows native portable preview and first-install limitations | [Windows preview](windows-native-preview.md), [native workflow](../.github/workflows/windows-toolchain.yml) |
 | System library selection, offline build inputs | [Vendor instructions](../vendor/README.md), [pinned sources](../vendor/sources.lock) |
-| Local Debian and FreeBSD packages | [Packaging](../packaging/README.md), [Debian recipe](../packaging/debian/README.md), [FreeBSD recipe](../packaging/freebsd/README.md) |
+| Native and distribution testing packages | [Packaging](../packaging/README.md), [CI package validation](bitkeeper-linux-ci-package-validation.md), [snapshot manifest](../packaging/release-manifest.md) |
 | Getting started without the historical Test Drive | [Local exercises (Czech)](cs/DOC-79-TUTORIALS.md), [main `bk` manual](../man/man1/bk-bk.1) |
 | Command syntax and GUI help | [In-tree manuals](../man/man1), [help manual](../man/man1/bk-help.1), `bk help <topic>`, `bk helptopics`, `bk helptool` |
 | License and source-distribution review | [Project license](../LICENSE), [NOTICE](../NOTICE), [dependency license audit](../vendor/LICENSES.md) |
@@ -20,13 +20,11 @@ historical references. It is not an announcement of a new release.
 Use the documentation and workflows from the revision that produced the
 binary. Historical passing CI jobs validate their recorded revisions, not
 every platform or later revision. Debian publication is intended for Debian
-13 and newer; RPM and other distributions are planned separately. The Windows
-native preview is not a completed graphical installer or clean-desktop
-first-install certification.
+13 and newer; additional native recipes have passed the documented testing checkpoint (see [support matrix](cs/DOC-55-SUPPORT-MATRIX.md)). OBS publication remains separate. The Windows native preview is not clean-desktop first-install certification.
 
 ## Historical and operational classification
 
-The stable tree contains 2,090 file entries and 100 directories. The inventory
+The 2026-12-19 historical inventory recorded 2,090 file entries and 100 directories; those counts are not the current tree. The inventory
 includes 64 files under `doc/` (including graphics and build helpers), 195
 under `man/man1/` and 105 under `src/Notes/`. This is a path-level inventory;
 selected operational and licensing-sensitive texts were inspected in full,

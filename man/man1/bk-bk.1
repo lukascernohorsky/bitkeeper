@@ -24,8 +24,14 @@ commands in a disposable local repository:
 bk help setup
 bk help status
 .DE
-These help commands do not require a repository or a connection to the
-historical BitKeeper service.
+The help texts are installed locally and do not require a repository.
+The legacy upgrade notifier may attempt a background network check.
+For offline help, set the environment variable
+.B BK_NEVER_NAG=1
+before running the client, or set
+.B upgrade_nonag:yes
+in its configuration.
+For a strictly offline test, also isolate the network.
 .SH OPTIONS
 Only the global options are documented here.
 To see command specific options consult the documentation for the command

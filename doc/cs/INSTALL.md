@@ -1,6 +1,6 @@
 # Instalace BitKeeperu
 
-Stav dokumentace: 19. 12. 2026. Podklad: větev master; nejde o nové ověření sestavením.
+Původní podklad: 19. 12. 2026. Pro aktuální rozsah podpory viz [anglická instalační příručka](../installation-guide.md) a [matice platformní podpory](DOC-55-SUPPORT-MATRIX.md).
 
 ## Zdrojové kódy
 
@@ -17,7 +17,7 @@ Pro reprodukovatelné sestavení zaznamenejte konkrétní commit.
 
 ```sh
 sudo apt-get update
-sudo apt-get install build-essential pkg-config gperf groff ghostscript bison flex tcl tk libpcre2-dev libtomcrypt-dev libtommath-dev liblz4-dev zlib1g-dev dpkg-dev
+sudo apt-get install git build-essential pkgconf file perl gperf groff ghostscript bison flex tcl tk libpcre2-dev libtomcrypt-dev libtommath-dev liblz4-dev zlib1g-dev dpkg-dev
 ./configure --prefix=/usr --libexecdir=/usr/lib/bitkeeper --with-deps=system
 make -j4
 make install DESTDIR="$PWD/pkgroot"
@@ -47,7 +47,7 @@ make -j4
 make install DESTDIR="$PWD/pkgroot"
 ```
 
-Nejde o potvrzení podpory konkrétního vydání Fedory ani hotový RPM balíček.
+Jde o sestavení ze zdrojů, nikoli o instalaci RPM. Pro testovací balíčky použijte samostatné [RPM recepty](../../packaging/rpm/README.md). Další návody: [Ubuntu LTS](../../packaging/ubuntu/README.md), [Arch](../../packaging/arch/README.md), [Alpine](../../packaging/alpine/README.md), [Gentoo](../../packaging/gentoo/README.md). Rozsah validace je v [matici](DOC-55-SUPPORT-MATRIX.md).
 
 ## Windows
 

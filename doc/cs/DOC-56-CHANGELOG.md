@@ -12,6 +12,10 @@ Toto je přehled modernizovaného zdrojového snímku `a53249c9`, nikoli poznám
 
 Změny v jiných větvích ani výsledky PR se do tohoto přehledu nepočítají jako součást vybraného snímku. U nového milníku přidejte konkrétní commit, případné porušení kompatibility, postup migrace a odkaz na výsledek pro stejnou verzi.
 
+## Checkpoint 21. 12. 2026
+
+[PR #207](https://github.com/lukascernohorsky/bitkeeper/pull/207), commit [`57904f16f162a0f6e83ceea7ae18d4e1fe6c76e1`](https://github.com/lukascernohorsky/bitkeeper/commit/57904f16f162a0f6e83ceea7ae18d4e1fe6c76e1) začlenil další ověřené distribuční recepty a snapshot manifest. Výsledek 11 workflow / 64 úloh je doložen v [matici](DOC-55-SUPPORT-MATRIX.md). Alpine a Gentoo mají nativní CLI zkoušky; Windows má vícearchitekturní a externí Tcl testy. Vydání, podpis produkčních artefaktů ani publikace nejsou těmito údaji potvrzeny.
+
 ## Kontinuita s 7.3.3
 
 - **Zachováno:** [historické release notes](https://github.com/lukascernohorsky/bitkeeper/blob/0524ffb3f6f15ae8d3922b28da581f334475fe61/RELEASE-NOTES.md) zůstávají zdrojem historie; dnešní soubor přidává označení jejich rozsahu. Manuál commit a zdroj klonování jsou mezi kontrolovanými revizemi shodné, takže přehled nezaměňuje změnu balení za nahrazení changesetů či klonů.

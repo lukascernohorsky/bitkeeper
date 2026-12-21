@@ -1,7 +1,7 @@
 # DOC-06 — BitKeeper pro Windows
 
 **Podklad:** master, revize `a53249c945e8eaef36de2e6226aea58e9b6fb6b5`. Kontrola 20. 12. 2026.  
-**Stav:** nativní CLI a přemístitelné GUI ZIP mají doložené dřívější CI testy. Dokončený instalační balíček, podpis a první instalace na čistém klientském Windows nejsou v této revizi potvrzeny. Tento návod nevyhodnocuje rozpracované větve.
+**Stav:** nativní CLI a přemístitelné GUI ZIP mají doložené dřívější CI testy. Dokončený instalační balíček, podpis a první instalace na čistém klientském Windows nejsou v této revizi potvrzeny. Tento návod nevyhodnocuje rozpracované větve. Novější checkpoint a hranice Windows testů (včetně externího Tcl a testu osslsigncode) uvádí [DOC-55](DOC-55-SUPPORT-MATRIX.md).
 
 ## 1. Který balíček vybrat
 
