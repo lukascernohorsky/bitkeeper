@@ -4,9 +4,10 @@
 bk push \- send local changes to parent repository
 .SH SYNOPSIS
 .B bk push
-.[B] \-aqT
+.[B] \-aqTv
 .[OPTequal] \-E env var
 .[OPTreq] \-c n
+.[OPTreq] \-r rev
 .[ARG] parent \ \.\|.\|.
 .SH DESCRIPTION
 .B bk push
@@ -20,8 +21,9 @@ merge those changes, and retry the push.
 The reason is that the parent is typically a shared
 resource and should not be locked for merging.
 .LP
-If there is no new work in the parent, then all changes in the child
-will be sent to the parent and auto-applied.
+If there is no new work in the parent, then committed changes in the
+child will be sent to the parent and auto-applied, subject to any
+revision limit and component scope.
 .LP
 To see what would be pushed run
 .DS
@@ -48,6 +50,14 @@ times before giving up (default forever).
 .tp
 .OPTequal \-E env val
 Export environment variable to remote site.
+The variable name must start with BKU_.
+.tp
+.OPTreq \-r rev
+Limit the push to the specified changeset revision, tag or key
+rather than the current tip.
+.tp
+.B \-v
+Show verbose progress.
 .tp
 .B \-q
 Run quietly.

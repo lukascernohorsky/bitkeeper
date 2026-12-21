@@ -6,8 +6,11 @@ bk undo \- Undo a changeset or set of changesets
 .SH SYNOPSIS
 .B bk undo
 .[B] \-fqSsv
-.[OPTreq] \-a rev
-.[OPTreq] \-r rev
+.OPTreq \-a rev
+.br
+.B bk undo
+.[B] \-fqSsv
+.OPTreq \-r rev
 .SH DESCRIPTION
 The
 .B bk undo
@@ -16,6 +19,10 @@ changesets.   There are options to select specific changesets or all
 changesets after some point (which is what
 .Q "bk clone \-r"
 uses).
+Specify one selection mode: an explicit list of changesets or
+all changesets after a revision.
+The operation is refused in a gate and for a product in a portal;
+standalone mode is not permitted for a product repository.
 .LP
 To undo a
 .B bk pull
@@ -36,21 +43,24 @@ saves a normal \*[BK] patch in
 .nh
 .BR BitKeeper/tmp/undo.patch .
 .hy
-Only the most recent undo is saved there, i.e., the patch is overwritten
-each time 
-.B bk undo
-is run.
+A later undo that saves a patch can overwrite this file.  Preserve any
+needed patch outside the repository before repeating the operation.
 To restore the patch try this:
 .DS
 bk takepatch -vvvaf BitKeeper/tmp/undo.patch
 .DE
-There is a a shorthand,
+There is a shorthand,
 .BR "bk repatch" ,
 which is an alias for the above command.
 The
 .B bk repatch
 command can take an optional argument which specifies an alternate
 patch to reapply.
+If the patch is absent, repatch reports that there is nothing to apply
+and can return success without restoring anything.  Verify the restored
+history and file contents.
+Keep an independent backup outside the repository; the temporary patch
+is not a complete backup of the repository or working data.
 .SH OPTIONS
 .TP "\\fB\\-\\-force\\-unpopulate \\fP"
 .OPTreq \-a rev

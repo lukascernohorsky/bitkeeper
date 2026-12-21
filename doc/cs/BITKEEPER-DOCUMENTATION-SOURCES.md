@@ -225,3 +225,5 @@ Všechny tyto položky: **zdokumentován návrh, čteny manuály a vybrané čá
 ## D82 – revize původních manuálů (21. 12. 2026)
 
 Výchozí commit: [69a43352e8046356f8740fe4d48440852e405037](https://github.com/lukascernohorsky/bitkeeper/commit/69a43352e8046356f8740fe4d48440852e405037). Důkazní podklady a rozsah statické kontroly: [protokol D82](DOC-82-MANUAL-AUDIT.md). Zdrojové odkazy v protokolu směřují na aktuální soubory v repozitáři; pro reprodukci původního zjištění použijte uvedený SHA.
+
+D82.2 – historie, slučování a přenos changesetů: výchozí commit [ca418793f1e8181b33708fa4899928357bfb3bae](https://github.com/lukascernohorsky/bitkeeper/commit/ca418793f1e8181b33708fa4899928357bfb3bae). Evidence jednotlivých příkazů a kandidát na opravu `stripdel -c` jsou v [protokolu D82](DOC-82-MANUAL-AUDIT.md). Jde o statickou revizi, nikoli výsledek běhu BitKeeperu.

@@ -95,7 +95,16 @@ Připravte zdrojový lokální repozitář a jeho testovací klon. Na zdroji com
 - [ ] Nezůstaly neočekávané zámky a RESYNC.
 - [ ] Pro produkční použití existuje explicitně schválený migrační/recovery plán a kontrola ostatních klonů.
 
-## 8. Regresní testy
+## 8. Další nástroje přepisující historii – statická revize D82
+
+- [stripdel](../../man/man1/bk-stripdel.1): nízkoúrovňový nástroj. Volba `-b` je odmítaná. Pozor: `-c` **není bezpečně read-only** – v [stripdel.c](../../src/stripdel.c) je volání `sccs_clean` před větví check-only a bez příznaku CLEAN_CHECKONLY; v [slib.c](../../src/slib.c) může tato funkce odstranit čistý pracovní soubor nebo zámek editace. U MONOTONIC souboru se také mění dangling flags a přepočítává checksum před návratem. Na originálu tuto volbu nepoužívejte k pouhému náhledu; jde o staticky zjištěný kandidát na opravu implementace, dosud bez regresního ověření.
+- [collapse](../../man/man1/bk-collapse.1): `-e` je povinné, `-a REV` a `-@URL` se nekombinují; bez URL musí existovat právě jeden příchozí rodič. Nový collapse může odstranit předchozí dočasný záložní patch. Používejte pouze u nepublikované historie.
+- [newroot](../../man/man1/bk-newroot.1): změna identity není povolena pro komponenty; před změnou může být nutné stáhnout BAM objekty. Běžné `-k` dovoluje nejvýše 16 malých hexadecimálních číslic, nikoli přesně 16.
+- [renumber](../../man/man1/bk-renumber.1): výchozí režim je tichý, `-v` umožňuje podrobnější výpis; `-n` nepřepisuje historii.
+
+Opravené manuály popisují současný stav; v této etapě se neměnil kód příkazů.
+
+## 9. Regresní testy
 
 - [t.undo](https://github.com/lukascernohorsky/bitkeeper/blob/a53249c945e8eaef36de2e6226aea58e9b6fb6b5/src/t/t.undo): scénář s přejmenováním a odstraněním konkrétního changesetu, testy nad známou historií.
 - [t.unpull](https://github.com/lukascernohorsky/bitkeeper/blob/a53249c945e8eaef36de2e6226aea58e9b6fb6b5/src/t/t.unpull): úvodní komentář a část skriptu popisují změny po pullu, merge-change a odmítnutí při dalším lokálním changesetu.
@@ -103,7 +112,7 @@ Připravte zdrojový lokální repozitář a jeho testovací klon. Na zdroji com
 
 Doplnit kvalifikaci neexistující revize, ztracené komponenty, pokusu v gate/portal, zachování tagů, archivace patchů a opakovaného klonování. Tyto testy nebyly při tvorbě příručky spuštěny.
 
-## 9. Zdroje
+## 10. Zdroje
 
 - [bk-undo.1](https://github.com/lukascernohorsky/bitkeeper/blob/a53249c945e8eaef36de2e6226aea58e9b6fb6b5/man/man1/bk-undo.1), [bk-unpull.1](https://github.com/lukascernohorsky/bitkeeper/blob/a53249c945e8eaef36de2e6226aea58e9b6fb6b5/man/man1/bk-unpull.1), [bk-undos.1](https://github.com/lukascernohorsky/bitkeeper/blob/a53249c945e8eaef36de2e6226aea58e9b6fb6b5/man/man1/bk-undos.1).
 - [undo.c – volby a ochrany](https://github.com/lukascernohorsky/bitkeeper/blob/a53249c945e8eaef36de2e6226aea58e9b6fb6b5/src/undo.c#L79-L128), [unpull.c – scope a ochrany](https://github.com/lukascernohorsky/bitkeeper/blob/a53249c945e8eaef36de2e6226aea58e9b6fb6b5/src/unpull.c#L23-L57), [unpull.c – návaznost na undo](https://github.com/lukascernohorsky/bitkeeper/blob/a53249c945e8eaef36de2e6226aea58e9b6fb6b5/src/unpull.c#L145-L160).

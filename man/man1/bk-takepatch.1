@@ -5,8 +5,9 @@
 bk takepatch \- apply a \*(BK patch
 .SH SYNOPSIS
 .B bk takepatch
-.[B] \-aciStv
+.[B] \-aciSTv
 .[OPTreq] \-f file
+.[OPTreq] \-j N
 .SH DESCRIPTION
 .LP
 The takepatch command is used to apply a \*(BK patch.  \*(BK patches
@@ -17,6 +18,10 @@ Users do not normally invoke this command, it is called directly by
 .BR bk\ push ,
 or
 .BR bk\ receive .
+By default, the patch is read from standard input.
+Use -f to read a named patch file.
+In an empty directory outside a repository, takepatch can initialize
+a new repository even without -i.
 .SH OPTIONS
 .TP \-\-no\-automerge
 .B \-a
@@ -29,13 +34,16 @@ Do not accept conflicts with this patch.
 .OPTreq \-f file
 Take the patch from 
 .ARG file
-and do not save it.
+instead of reading from standard input.
+A named input is not copied into the incoming PENDING file.
 .tp
 .B \-i
 Initial patch, create a new repository.
 .tp
 .OPTreq \-j N
 Unpack the patch using N parallel sub-processes.
+Values at or below 1 disable parallel unpacking; the implementation
+caps larger values at its maximum.
 .tp
 .B \-\-no\-automerge
 Takepatch will try to automerge the file as part of taking the patch.

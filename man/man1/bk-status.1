@@ -5,20 +5,29 @@
 bk status \- show repository status
 .SH SYNOPSIS
 .B bk status
-.[OPT] \-\-compat
+.[B] \-v
 .[ARG] repository
 .SH DESCRIPTION
 .LP
 The
 .B bk status
 command gives a quick overview of the current (or specified) repository.
+It queries configured parents to determine incoming and outgoing
+changesets; this may involve network access.
+Parent errors can appear in the report without a nonzero exit status.
+For an offline check of local files, see
+.BR "bk gfiles" .
+.SH OPTIONS
+.TP
+.B \-v
+Accepted for compatibility; does not change the report.
 .SH OUTPUT
 The default output looks something like:
 .DS
 Repo: hobbes.bitkeeper.com:/home/lm/bk/dev
-Nested: 22/22 components present
+Nested repo: 22/22 components present
 Push/pull parent: bk://work.bitkeeper.com/dev
-	13 csets to be pulled
+	13 csets can be pulled
 4 locally modified files
 Repo attributes: level=3, GATE, PORTAL
 BK version: bk-7.0.1 (repository requires bk-7.0 or later)

@@ -21,3 +21,8 @@ Pokud push hlásí změny v rodiči, nejprve je převezměte a vyřešte místn�
 - **Zachováno:** [historický `bk resolve`](https://github.com/lukascernohorsky/bitkeeper/blob/0524ffb3f6f15ae8d3922b28da581f334475fe61/man/man1/bk-resolve.1), [aktuální manuál](../../man/man1/bk-resolve.1) i `src/resolve.c` jsou na `7.3.3-source` a `a53249c9` shodné. Po vyřešení konfliktů se merge změny seskupí do changesetu; dočasný stav není totéž co hotová integrace.
 - **Zachováno v manuálech:** [`bk push`](../../man/man1/bk-push.1) nechává řešení divergence běžně na místním klonu. Příručka zachovává rozdíl mezi automatickým použitím čistého přenosu a ručním dořešením konfliktu.
 - **Neověřeno za běhu:** `src/pull.c` i testy [`t.resolve`](../../src/t/t.resolve) a [`t.merge`](../../src/t/t.merge) se liší. Pro posouzení kompatibility je potřeba spustit případy nekolizní změny, kolize obsahu, přejmenování a přerušeného řešení; tato příručka žádný takový nový běh nedokládá.
+
+### Poznámka k nízkoúrovňovému merge (revize D82)
+
+U [bk merge](../../man/man1/bk-merge.1) je cílový soubor ve čtyřargumentové formě samostatný výstup, nikoli jeden ze vstupů. Volba `-s` podle [merge.c](../../src/merge.c) porovnává tři množiny (local, ancestor, remote), ne pouze sjednocení dvou stran: novou položku přidá, pokud je alespoň na jedné straně, ale položku, kterou obsahoval společný předek, ponechá jen pokud je na obou stranách. Konfliktní značky v tomto režimu nevznikají. To není náhrada kontroly správnosti výsledku.
+

@@ -6,8 +6,6 @@ bk newroot \- change the identity of a repository
 .B bk newroot
 .[OPTreq] \-k randombits
 .[OPTreq] \-y comment
-.br
-.B bk newroot
 .SH DESCRIPTION
 .LP
 .B bk newroot
@@ -16,13 +14,19 @@ is an administrative command used to generate a new
 for a repository.  It is typically used only after having repaired a
 repository.  After running
 .B bk newroot
-that repository will not be able to push to or pull from it's parent or
-any other related repository.
+that repository will no longer have its former identity for normal
+push and pull operations with related repositories.
+The command refuses component repositories.  When BAM data is present,
+it first attempts to make the data local; if that step fails, the
+operation fails.
+Keep an independent backup and confirm that all BAM data are available
+before changing repository identity.
 .SH OPTIONS
 .TP \-K\*<bits\*>
 .OPTreq \-k bits
 Specify the string of random bits used as part of the repository identity.
-The string must be 16 hex digits.
+For ordinary random bits the string must contain at most 16 lowercase
+hexadecimal digits.  If omitted, new random bits are generated.
 .TP \-y\*<comment\*>
 .OPTreq \-y comment
 Specify a comment to be used for why the rootkey was changed.

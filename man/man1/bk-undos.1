@@ -9,19 +9,19 @@ bk undos \- convert DOS files to UNIX files
 .SH DESCRIPTION
 The
 .B bk undos
-command reads the specified file and translates each 
-.Q \er\en
-into 
-.QR \en .
-A trailing
-.Q \en
-will also be added to the file if it doesn't have one already.
+command reads the specified files, or standard input when no file
+operand is supplied.  It writes converted data to standard output;
+the input files are not changed in place.
+It converts CRLF to LF, normally turns lone CR into LF, and in
+the forward direction treats Ctrl-Z as a DOS end-of-file marker.
+A trailing LF is added when missing unless -n is used.
+Do not redirect output to the same file as the input.
 .SH OPTIONS
 .TP
 .B \-n
-Prevents adding a missing trailing
-.Q \en
-to the file.
+Prevents adding a missing trailing newline.
+In forward mode it also preserves a lone CR rather than converting it
+to LF.
 .tp
 .B \-r
 Reverses the process and converts a UNIX file to DOS line endings.
