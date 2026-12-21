@@ -26,6 +26,11 @@ jobs:
             tcl tk libtommath-dev libtomcrypt-dev libpcre2-dev liblz4-dev zlib1g-dev \
             git file perl rcs openssh-client netcat-openbsd net-tools openssh-server tini gdb diffutils patch gzip
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Check documentation and checker regression cases
+        if: matrix.layout == 'in-tree'
+        run: |
+          tclsh scripts/test-check-documentation.tcl
+          tclsh scripts/check-documentation.tcl
       - name: Run full CLI suite
         run: |
           useradd -m -s /bin/sh bkci

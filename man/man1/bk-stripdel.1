@@ -46,12 +46,12 @@ Do not respect cset boundaries, used by
 .tp
 .B \-c
 Check whether the specified revisions can be stripped.
-.B Caution:
-the current implementation calls working-file cleanup before the
-check-only return, which can remove a clean working file or stale
-edit lock.  For MONOTONIC files it can also update dangling flags
-and the checksum.  Do not assume this option is a read-only dry run;
-test on a disposable copy.
+Preserve the working file, edit lock and revision history.
+For a MONOTONIC file without
+.Q \-d
+this also skips marking deltas as dangling.
+Older versions could modify files even with
+.BR \-c .
 .tp
 .B \-d
 Strip deltas which are part of a
