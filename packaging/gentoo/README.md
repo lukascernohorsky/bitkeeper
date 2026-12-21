@@ -30,5 +30,11 @@ bk help bk
 emerge --unmerge dev-vcs/bitkeeper
 ```
 
-The CI job checks generation, syntax, hashes and overwrite protection.
-Native Portage resolution, package tests and GUI validation remain separate.
+## Native CI
+
+The native job mounts an official Gentoo Portage snapshot alongside
+the stage3 amd64 OpenRC environment. Dependencies may use binary packages.
+BitKeeper itself is built from the generated overlay with tests enabled,
+installed from the locally created binary package, exercised as a normal
+user and removed. The job checks CLI, Tcl and local repository history.
+It exports only the test gpkg and SHA256SUMS. GUI testing remains separate.

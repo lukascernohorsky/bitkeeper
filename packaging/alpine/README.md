@@ -19,7 +19,16 @@ This experimental recipe overrides the system-library policy for the two
 Tom libraries to avoid assuming Alpine has matching binary packages. Both
 archives are checked against the committed SHA-256 lock before generating
 abuild SHA-512 entries. Their notices are included. Tcl/Tk, PCRE2, LZ4
-and zlib use system packages. The job verifies recipe inputs only.
-Before release, build on musl, inspect the APK contents and dependencies,
-then test installation, CLI, GUI under Xvfb and removal in a clean jail
-or container. Do not infer native compatibility from the recipe check.
+and zlib use system packages.
+
+## Native CI
+
+The native job runs the generated prepare, build, check and package
+functions on Alpine 3.23 x86_64 under an unprivileged user. No patches
+are needed. CI assembles the staged files with apk mkpkg as one unsigned
+test APK including documentation. This does not exercise abuild's normal
+subpackage split or key management. Only the local APK is installed with
+--allow-untrusted and networking disabled in the disposable container.
+The test checks the CLI, Tcl, repository history and removal. The artifact
+and SHA256SUMS are for testing only. Check the normal abuild output and GUI
+separately before release.
