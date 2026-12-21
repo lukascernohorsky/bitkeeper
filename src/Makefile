@@ -470,6 +470,8 @@ conf.mk: mkconf.sh $(wildcard conf.mk.local ../build/config.env)
 	sh mkconf.sh > $@ || { $(RM) $@; false; }
 endif
 
+tclsh.o: windows-runtime-select.h
+
 %.o: %.c
 	$(if $(Q),@echo CC $<,)
 	$(Q)$(CC) $(CFLAGS) $(CPPFLAGS) -c $< -o $@

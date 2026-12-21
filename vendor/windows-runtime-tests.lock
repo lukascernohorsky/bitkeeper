@@ -1,0 +1,8 @@
+# Test-only upstream source archives, never included in the release payload.
+# SHA256 values checked against FreeBSD ports lang/tcl86, x11-toolkits/tk86,
+# and the historical lang/tcl90 and x11-toolkits/tk90 distinfo files.
+# name|version|archive|sha256|url
+tcl|8.6.18|tcl8.6.18-src.tar.gz|14f9af32b1767ff718477a8f974ad03c34341097e6b43f4ce54644ee974e268e|https://downloads.sourceforge.net/project/tcl/Tcl/8.6.18/tcl8.6.18-src.tar.gz
+tk|8.6.18|tk8.6.18-src.tar.gz|95cd528a80f5e4bdb557af9b14a7197d6860793a3894e25e7c9fad2ed05d4c3c|https://downloads.sourceforge.net/project/tcl/Tcl/8.6.18/tk8.6.18-src.tar.gz
+tcl|9.0.4|tcl9.0.4-src.tar.gz|d0aed49230bc02a65c1e0229e65f34590a4b037ec40d546f32573b467f7551ea|https://downloads.sourceforge.net/project/tcl/Tcl/9.0.4/tcl9.0.4-src.tar.gz
+tk|9.0.4|tk9.0.4-src.tar.gz|d7a146d2917eb8b5cc95276dbf0e3d03c7464d2b19c1675357857c989301dbb4|https://downloads.sourceforge.net/project/tcl/Tcl/9.0.4/tk9.0.4-src.tar.gz

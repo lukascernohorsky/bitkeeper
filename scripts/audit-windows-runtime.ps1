@@ -19,7 +19,8 @@ $privateChildren = [System.Collections.Generic.HashSet[string]]::new([StringComp
 $privateCryptoCompression = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
 if ($GuiStage) {
     $GuiStage = [IO.Path]::GetFullPath($GuiStage)
-    if ($executablePath -ine (Join-Path $GuiStage 'bk.exe')) { throw 'GUI stage does not match traced executable' }
+    if ($executablePath -ine (Join-Path $GuiStage 'bk.exe') -and
+        $executablePath -ine (Join-Path $GuiStage 'setup.exe')) { throw 'GUI stage does not match traced executable' }
     $runtime = Join-Path $GuiStage 'runtime'
     foreach ($name in @('tclsh.exe','wish.exe')) {
         $path = Join-Path $runtime "bin\$name"
@@ -91,6 +92,8 @@ if ($StaticReport) {
 if ($GuiStage) {
     Write-Host "BK_WINDOWS_GUI_PRIVATE_IMAGES: $(($observedPrivate | Sort-Object) -join ', ')"
     $crt = @($loaded | Where-Object { $_ -match '^(vcruntime|msvcp|msvcr|concrt)' } | Sort-Object)
+    $shared = @($loaded | Where-Object { $_ -match '^(vcruntime|msvcp|msvcr|concrt|vcomp|vcamp|vccorlib)\d.*\.dll$' })
+    if ($shared.Count) { throw "Shared compiler runtime loaded: $shared" }
     Write-Host "BK_WINDOWS_GUI_MSVC_RUNTIME: $($crt -join ', ')"
 }
 Write-Host "BK_WINDOWS_RUNTIME_MODULES_OK roots=$roots children=$children dllLoads=$dlls uniqueDllNames=$($loaded.Count)"

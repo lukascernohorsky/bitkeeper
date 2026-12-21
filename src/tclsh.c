@@ -31,21 +31,52 @@
 #define BK_WISH_DEFAULT "wish"
 #endif
 
-/* Return an owned interpreter path. The explicit environment override wins. */
+#ifdef WIN32
+#include "windows-runtime-select.h"
+
+static char *
+windowsRuntime(int gui)
+{
+	char *receipt = aprintf("%s/.bk-installed.json", bin);
+	char *script = aprintf("%s/installer/runtime-probe.tcl", bin);
+	char *found = 0;
+
+	putenv("TCL_LIBRARY=");
+	putenv("TK_LIBRARY=");
+	putenv("TCLLIBPATH=");
+	putenv("TCL_PACKAGE_PATH=");
+	putenv("BK_TCLSH=");
+	putenv("BK_WISH=");
+	if (exists(receipt) && exists(script) && !getenv("BK_PORTABLE")) {
+		found = systemRuntime(script, gui);
+	}
+	free(receipt);
+	free(script);
+	if (found) return (found);
+	found = aprintf("%s/runtime/bin/%s.exe", bin, gui ? "wish" : "tclsh");
+	if (executable(found)) return (found);
+	free(found);
+	return (0);
+}
+#endif
+
+/* Packaged Windows builds have a private fallback. Keep CLI-only
+ * and Unix interpreter overrides for development builds. */
 char *
 bk_findInterpreter(int gui)
 {
 	char	*path, *env;
 
-	env = getenv(gui ? "BK_WISH" : "BK_TCLSH");
-	if (env && *env) return (strdup(env));
 #ifdef WIN32
-	/* A Windows GUI preview can ship Wish/Tcl alongside the same CLI.
-	 * Keep the override and historical system fallback for CLI-only builds. */
-	path = aprintf("%s/runtime/bin/%s.exe", bin, gui ? "wish" : "tclsh");
-	if (executable(path)) return (path);
+	path = aprintf("%s/runtime/version.txt", bin);
+	if (exists(path)) {
+		free(path);
+		return (windowsRuntime(gui));
+	}
 	free(path);
 #endif
+	env = getenv(gui ? "BK_WISH" : "BK_TCLSH");
+	if (env && *env) return (strdup(env));
 #ifdef BK_PRIVATE_TCL
 	path = aprintf("%s/runtime/bin/bk-%s", bin, gui ? "wish" : "tclsh");
 	if (access(path, X_OK) == 0) return (path);

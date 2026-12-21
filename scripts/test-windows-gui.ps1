@@ -24,11 +24,8 @@ Assert-BkNoticeLedger -Stage $relocated -Gui
 Assert-BkNativeWindowsLayout -Stage $relocated
 . (Join-Path $PSScriptRoot 'windows-gui-imports.ps1')
 Assert-BkGuiImportLedger -Stage $relocated -Architecture $Architecture
-# Classifier fixtures preserve the distinction between the Microsoft
-# prerequisite, inbox runtime/API contracts and forbidden POSIX libraries.
+# Keep Windows inbox libraries distinct from redistributable DLLs.
 foreach ($fixture in @(
-    @{ Name='vcruntime140.dll'; Provider='vc-redist-v14' },
-    @{ Name='msvcp140_1.dll'; Provider='vc-redist-v14' },
     @{ Name='msvcrt.dll'; Provider='windows-system' },
     @{ Name='msvcp_win.dll'; Provider='windows-system' },
     @{ Name='api-ms-win-crt-runtime-l1-1-0.dll'; Provider='api-set-contract' },
@@ -38,7 +35,7 @@ foreach ($fixture in @(
         throw "Wrong GUI import provider for $($fixture.Name)"
     }
 }
-foreach ($name in @('msys-2.0.dll','cygwin1.dll','libgcc_s_seh-1.dll','msvcr120.dll','libtommath.dll')) {
+foreach ($name in @('vcruntime140.dll','vcruntime140_1.dll','msvcp140_1.dll','concrt140.dll','msys-2.0.dll','cygwin1.dll','libgcc_s_seh-1.dll','msvcr120.dll','libtommath.dll')) {
     $rejected = $false
     try { $null = Get-BkGuiImportProvider -Name $name -Private @{} } catch { $rejected = $true }
     if (!$rejected) { throw "Forbidden or missing private import accepted: $name" }
@@ -126,7 +123,12 @@ puts $tcl_platform(pointerSize)
 wm withdraw .
 exit 0
 '@ | Set-Content -LiteralPath $tclProbe -Encoding ascii
-$tclOut = @(& $Tracer $runtimeReport $bk tclsh $tclProbe)
+# An unpacked package must ignore external interpreter overrides.
+$savedOverride = $env:BK_TCLSH
+try {
+    $env:BK_TCLSH = Join-Path $Work 'missing external Tcl.exe'
+    $tclOut = @(& $Tracer $runtimeReport $bk tclsh $tclProbe)
+} finally { $env:BK_TCLSH = $savedOverride }
 if ($LASTEXITCODE -ne 0 -or $tclOut.Count -ne 4 -or $tclOut[0] -cne $tclVersion -or $tclOut[2] -cne $tclVersion -or
     $tclOut[3] -cne $(if ($Architecture -eq 'i686') { '4' } else { '8' }) -or
     [IO.Path]::GetFullPath($tclOut[1]) -ine $tclPath) {
@@ -202,14 +204,14 @@ function Invoke-GuiRepoBk {
     return $out
 }
 function Invoke-GuiRepoDriver {
-    param([string]$Tool,[string]$Marker)
+    param([string]$Tool,[string]$Marker,[string]$Driver = 'test-gui-repository.tcl')
     $info = [Diagnostics.ProcessStartInfo]::new()
     $info.FileName = $Tracer
     $info.WorkingDirectory = $repo
     $info.UseShellExecute = $false
     $info.RedirectStandardOutput = $true
     $info.RedirectStandardError = $true
-    foreach ($arg in @($runtimeReport,$bk,'tclsh',(Join-Path $PSScriptRoot 'test-gui-repository.tcl'),$Tool,$file,$before,$after)) {
+    foreach ($arg in @($runtimeReport,$bk,'tclsh',(Join-Path $PSScriptRoot $Driver),$Tool,$file,$before,$after)) {
         $info.ArgumentList.Add($arg)
     }
     $process = [Diagnostics.Process]::Start($info)
@@ -299,6 +301,29 @@ try {
             $comment -cne 'native GUI changeset' -or $fileComment -cne 'native GUI file revision' -or $contents -cne $after) {
             throw 'Check In Tool did not create the expected changeset and file revision'
         }
+        # Classify every staged GUI entry point. A new tool needs an explicit test.
+        $interactive = @('msgtool','helptool','difftool','citool')
+        $functional = @('outputtool','revtool','csettool')
+        $loadOnly = @('bugform','supportform','fmtool','fm3tool','renametool','setuptool','installtool')
+        $tools = @(Get-ChildItem -LiteralPath (Join-Path $relocated 'gui/lib') -File |
+            Where-Object Name -cne 'registry.tcl' | ForEach-Object Name)
+        $delta = Compare-Object -ReferenceObject ($interactive + $functional + $loadOnly) -DifferenceObject $tools -CaseSensitive
+        if ($delta) { throw "GUI tool classification mismatch: $delta" }
+        $failedTools = @()
+        foreach ($tool in ($functional + $loadOnly)) {
+            try {
+                Invoke-GuiRepoDriver -Tool $tool -Marker "BK_GUI_TOOL_OK $tool" -Driver 'test-windows-tools.tcl'
+            } catch {
+                $failedTools += $tool
+                Write-Warning "$tool failed: $_"
+            }
+        }
+        if ($failedTools) { throw "Failed GUI tools: $failedTools" }
+        $tip = (Invoke-GuiRepoBk @('prs','-hd:KEY:','-r+','ChangeSet')) -join ''
+        if ($tip -cne $newKey) {
+            throw 'GUI inspection changed the repository tip'
+        }
+        Write-Host "BK_WINDOWS_GUI_COVERAGE_OK arch=$Architecture windows=7 load_only=7"
         $null = Invoke-GuiRepoBk @('check')
         Write-Host 'BK_WINDOWS_GUI_REPO_OK'
         Write-Host "BK_WINDOWS_GUI_ARCH_OK arch=$Architecture tcltk=$tclVersion os=$os"

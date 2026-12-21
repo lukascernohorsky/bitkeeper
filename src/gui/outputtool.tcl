@@ -45,6 +45,8 @@ proc quit {wait} {
 }
 
 proc main {argv} {
+    # The asynchronous reader and close handler outlive this procedure.
+    global fp
     set wait 0
     set title ""
     set cmd {}

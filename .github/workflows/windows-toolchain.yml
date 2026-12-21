@@ -3,12 +3,56 @@ on:
   push:
     branches:
       - build/deps
+  pull_request:
+    branches: [master, build/deps, windows/authenticode-preview, windows/release-signing, windows/update-recovery]
+    paths:
+      - 'scripts/windows-integration.tcl'
+      - 'scripts/test-windows-path.tcl'
+      - 'scripts/install-windows.tcl'
+      - 'scripts/test-windows-install.ps1'
+      - 'scripts/test-windows-rollback.tcl'
+      - 'scripts/windows-sfx.c'
+      - 'scripts/*sign_windows.py'
+      - 'scripts/verify-windows-release.ps1'
+      - 'scripts/*windows*sign*.ps1'
+      - 'scripts/test-windows-distributions.ps1'
+      - 'scripts/windows-test-fileops.ps1'
+      - 'scripts/package-windows.ps1'
+      - '.github/workflows/windows-toolchain.yml'
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
+  osslsigncode:
+    needs: gui-consumer
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86_64, i686, aarch64]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: BitKeeper-Portable-${{ matrix.arch }}
+          path: unsigned
+      - uses: actions/download-artifact@v4
+        with:
+          name: BitKeeper-Setup-${{ matrix.arch }}
+          path: unsigned
+      - name: Exercise cross-platform repacking and disposable Authenticode signing
+        run: |
+          set -eu
+          python3 scripts/test_sign_windows.py
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends osslsigncode
+          python3 scripts/test_sign_windows.py '${{ matrix.arch }}' unsigned
+
   native:
-    if: github.ref == 'refs/heads/build/deps'
+    if: github.ref == 'refs/heads/build/deps' || github.event_name == 'pull_request'
     runs-on: windows-2022
     timeout-minutes: 20
     steps:
@@ -103,7 +147,7 @@ jobs:
           path: ${{ runner.temp }}/bk-native-probe/probe.exe
           if-no-files-found: error
   cross:
-    if: github.ref == 'refs/heads/build/deps'
+    if: github.ref == 'refs/heads/build/deps' || github.event_name == 'pull_request'
     needs: native
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -253,7 +297,7 @@ jobs:
           & .\bk-linked-lfs.exe
           if ($LASTEXITCODE -ne 0) { throw 'Linked LFS regression failed' }
   dependency-cross:
-    if: github.ref == 'refs/heads/build/deps'
+    if: github.ref == 'refs/heads/build/deps' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -456,6 +500,7 @@ jobs:
           name: windows-amd64-gui-preview
           path: ${{ runner.temp }}/bk-native-gui/
           if-no-files-found: error
+          include-hidden-files: true
   native-repository:
     needs: native-cli
     runs-on: windows-2022
@@ -500,7 +545,7 @@ jobs:
       fail-fast: false
       matrix:
         arch: [i686, aarch64]
-    if: github.ref == 'refs/heads/build/deps'
+    if: github.ref == 'refs/heads/build/deps' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -760,6 +805,7 @@ jobs:
           name: windows-${{ matrix.arch }}-gui-preview
           path: ${{ runner.temp }}/bk-native-gui/
           if-no-files-found: error
+          include-hidden-files: true
 
   gui-consumer:
     needs: [native-gui, multiarch-gui, native-cli, multiarch-cli]
@@ -780,7 +826,7 @@ jobs:
             gui: windows-aarch64-gui-preview
             cli: windows-aarch64-cli
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -796,13 +842,129 @@ jobs:
       - name: Verify native package layout rejects obsolete shells
         shell: pwsh
         run: ./scripts/test-windows-native-layout.ps1
+      - name: Verify system Tcl/Tk discovery using an isolated registry fixture
+        shell: pwsh
+        run: |
+          & scripts/test-windows-runtime-selection.ps1 `
+            -Stage (Join-Path $env:RUNNER_TEMP 'bk-release-gui') `
+            -Tester (Join-Path $env:RUNNER_TEMP 'bk-release-cli/runtime-trace-tools/runtime-selection-test.exe') `
+            -Work (Join-Path $env:RUNNER_TEMP 'bk-runtime-selection') -Architecture '${{ matrix.arch }}'
+      - name: Check portable file operation retries
+        shell: pwsh
+        run: |
+          . ./scripts/windows-test-fileops.ps1
+          $state = @{ attempts = 0 }
+          Invoke-BkTestFileOperation -Source $env:RUNNER_TEMP -Operation {
+            $state.attempts++
+            if ($state.attempts -eq 1) { throw [UnauthorizedAccessException]::new() }
+          }
+          if ($state.attempts -ne 2) { throw 'Access-denied retry did not run' }
+          $state.attempts = 0
+          try {
+            Invoke-BkTestFileOperation -Source $env:RUNNER_TEMP -Destination $env:RUNNER_TEMP -Operation {
+              $state.attempts++
+              throw [UnauthorizedAccessException]::new()
+            }
+            throw 'Unexpected success with an occupied destination'
+          } catch [UnauthorizedAccessException] {
+            if ($state.attempts -ne 1) { throw 'Retried with an occupied destination' }
+          }
+      - name: Assemble portable ZIP and standalone setup
+        id: assemble
+        shell: pwsh
+        run: |
+          & scripts/package-windows.ps1 `
+            -Stage (Join-Path $env:RUNNER_TEMP 'bk-release-gui') `
+            -Stub (Join-Path $env:RUNNER_TEMP 'bk-release-cli/gui-bootstrap/sfx.bin') `
+            -Output (Join-Path $env:RUNNER_TEMP 'bk-dist') -Architecture '${{ matrix.arch }}'
       - name: Test release archive without invoking a compiler
         shell: pwsh
         run: |
           & scripts/test-windows-consumer.ps1 `
             -Stage (Join-Path $env:RUNNER_TEMP 'bk-release-gui') `
             -Tracer (Join-Path $env:RUNNER_TEMP 'bk-release-cli\runtime-trace-tools\trace.exe') `
+            -Distribution (Join-Path $env:RUNNER_TEMP 'bk-dist') `
             -Work (Join-Path $env:RUNNER_TEMP 'bk-release-test') -Architecture '${{ matrix.arch }}'
+      - name: Validate manual signing script syntax without running it
+        shell: pwsh
+        run: |
+          $null = [scriptblock]::Create((Get-Content -Raw -LiteralPath scripts/sign-windows-release.ps1))
+      - name: Test disposable Authenticode packages
+        if: ${{ !cancelled() && steps.assemble.outcome == 'success' }}
+        env:
+          BK_RUNNER_KIND: ${{ runner.environment }}
+        shell: pwsh
+        run: |
+          & scripts/test-windows-signing.ps1 `
+            -Stage (Join-Path $env:RUNNER_TEMP 'bk-release-gui') `
+            -Stub (Join-Path $env:RUNNER_TEMP 'bk-release-cli/gui-bootstrap/sfx.bin') `
+            -Architecture '${{ matrix.arch }}'
+      - name: Prepare desktop validation kit for the tested release files
+        shell: pwsh
+        run: |
+          $params = @{
+            Distribution = (Join-Path $env:RUNNER_TEMP 'bk-dist')
+            Stage = (Join-Path $env:RUNNER_TEMP 'bk-release-gui')
+            Output = (Join-Path $env:RUNNER_TEMP 'bk-desktop-kit')
+            Architecture = '${{ matrix.arch }}'
+            Commit = $env:GITHUB_SHA
+            RunId = $env:GITHUB_RUN_ID
+            RunAttempt = $env:GITHUB_RUN_ATTEMPT
+          }
+          & scripts/write-windows-desktop-kit.ps1 @params
+      - name: Test desktop validation kit with inbox Windows PowerShell
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $false
+          $shell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+          $kit = Join-Path $env:RUNNER_TEMP 'bk-desktop-kit'
+          $dist = Join-Path $env:RUNNER_TEMP 'bk-dist'
+          $work = Join-Path $env:RUNNER_TEMP 'bk-desktop-hosted-test'
+          & $shell -NoLogo -NoProfile -ExecutionPolicy Bypass -File (Join-Path $kit 'test-windows-desktop.ps1') -PackageDirectory $dist -Work $work -Hosted
+          if ($LASTEXITCODE -ne 0) { throw 'Desktop validation kit hosted test failed' }
+          $result = Get-Content -Raw -LiteralPath (Join-Path $work 'desktop-result.json') | ConvertFrom-Json
+          if ($result.status -cne 'success' -or $result.strict -ne $false -or
+              $result.commit -cne $env:GITHUB_SHA -or $result.runId -ne $env:GITHUB_RUN_ID -or
+              @($result.packages).Count -ne 2) { throw 'Incorrect hosted desktop validation report' }
+          # Reject mismatched package hashes before extracting or executing.
+          $badKit = Join-Path $env:RUNNER_TEMP 'bk-desktop-kit-mismatch'
+          $badWork = Join-Path $env:RUNNER_TEMP 'bk-desktop-mismatch-test'
+          Copy-Item -LiteralPath $kit -Destination $badKit -Recurse
+          $manifestPath = Join-Path $badKit 'desktop-validation.json'
+          $manifest = Get-Content -Raw -LiteralPath $manifestPath | ConvertFrom-Json
+          $manifest.packages[0].sha256 = '0' * 64
+          $manifest | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $manifestPath -Encoding utf8
+          & $shell -NoLogo -NoProfile -ExecutionPolicy Bypass -File (Join-Path $badKit 'test-windows-desktop.ps1') -PackageDirectory $dist -Work $badWork -Hosted
+          if ($LASTEXITCODE -eq 0) { throw 'Desktop kit accepted an incorrect package hash' }
+          $rejected = Get-Content -Raw -LiteralPath (Join-Path $badWork 'desktop-result.json') | ConvertFrom-Json
+          if ($rejected.status -cne 'failed' -or $rejected.error -cnotlike 'SHA-256 mismatch:*' -or
+              (Test-Path -LiteralPath (Join-Path $badWork 'portable'))) { throw 'Incorrect desktop kit negative test' }
+          Write-Host "BK_WINDOWS_DESKTOP_KIT_HOSTED_OK arch=${{ matrix.arch }}"
+          exit 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BitKeeper-Desktop-Validation-${{ matrix.arch }}
+          path: ${{ runner.temp }}/bk-desktop-kit/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-${{ matrix.arch }}-desktop-validation-report
+          path: |
+            ${{ runner.temp }}/bk-desktop-hosted-test/desktop-result.json
+            ${{ runner.temp }}/bk-desktop-hosted-test/desktop-test.log
+            ${{ runner.temp }}/bk-desktop-mismatch-test/desktop-result.json
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BitKeeper-Portable-${{ matrix.arch }}
+          path: ${{ runner.temp }}/bk-dist/BitKeeper-Portable-${{ matrix.arch }}.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BitKeeper-Setup-${{ matrix.arch }}
+          path: ${{ runner.temp }}/bk-dist/BitKeeper-Setup-${{ matrix.arch }}.exe
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -810,10 +972,59 @@ jobs:
           path: |
             ${{ runner.temp }}/bk-release-test/gui-runtime-modules.tsv
             ${{ runner.temp }}/bk-release-test/gui-uniq-server.tsv
+            ${{ runner.temp }}/bk-release-test-setup/setup-runtime-modules.tsv
           if-no-files-found: warn
 
+  external-tcl-compat:
+    # Separate from release assembly: these versions are never packaged.
+    needs: [native-gui, multiarch-gui, native-cli, multiarch-cli]
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ['8.6.18', '9.0.4']
+        arch: [x86_64, i686, aarch64]
+        include:
+          - arch: x86_64
+            runner: windows-2022
+            gui: windows-amd64-gui-preview
+            cli: windows-native-amd64-cli
+          - arch: i686
+            runner: windows-2022
+            gui: windows-i686-gui-preview
+            cli: windows-i686-cli
+          - arch: aarch64
+            runner: windows-11-arm
+            gui: windows-aarch64-gui-preview
+            cli: windows-aarch64-cli
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.gui }}
+          path: ${{ runner.temp }}/bk-external-gui
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.cli }}
+          path: ${{ runner.temp }}/bk-external-cli
+      - name: Build verified external Tcl/Tk test release
+        shell: pwsh
+        run: |
+          & scripts/build-windows-runtime-test.ps1 -Work (Join-Path $env:RUNNER_TEMP 'bk-external-tcl') -Version '${{ matrix.version }}' -Architecture '${{ matrix.arch }}'
+      - name: Test production discovery and actual GUI with external runtime
+        shell: pwsh
+        run: |
+          & scripts/test-windows-external-runtime.ps1 `
+            -Stage (Join-Path $env:RUNNER_TEMP 'bk-external-gui') `
+            -Tester (Join-Path $env:RUNNER_TEMP 'bk-external-cli/runtime-trace-tools/runtime-selection-test.exe') `
+            -ExternalWork (Join-Path $env:RUNNER_TEMP 'bk-external-tcl') `
+            -Work (Join-Path $env:RUNNER_TEMP 'bk-external-test') -Version '${{ matrix.version }}' -Architecture '${{ matrix.arch }}'
+
   tcl-tommath-cross:
-    if: github.ref == 'refs/heads/build/deps'
+    if: github.ref == 'refs/heads/build/deps' || github.event_name == 'pull_request'
     strategy:
       fail-fast: false
       matrix:

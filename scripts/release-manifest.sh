@@ -1,0 +1,32 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Emit to stdout only after validating every explicitly selected artifact.
+set -eu
+export LC_ALL=C TZ=UTC
+[ "$#" -gt 0 ] || { echo "usage: sh scripts/release-manifest.sh FILE ..." >&2; exit 2; }
+. ./scripts/snapshot-version.sh
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' 0
+trap 'exit 1' HUP INT TERM
+for file do
+    name=${file##*/}
+    case "$name" in ''|.*|*[!A-Za-z0-9.+_~-]*) exit 2;; esac
+    case "$name" in
+        bitkeeper*.tar.gz|bitkeeper*.tar.xz|bitkeeper*.tar.zst|bitkeeper*.pkg|bitkeeper*.rpm|bitkeeper*.deb|bitkeeper*.dsc|bitkeeper*.apk|bitkeeper*.gpkg.tar|BitKeeper-Setup-*.exe|BitKeeper-Portable-*.zip) ;;
+        *) echo "Unsupported release artifact" >&2; exit 2;;
+    esac
+    [ -f "$file" ] && [ -s "$file" ] && [ ! -L "$file" ] || exit 2
+    if command -v sha256sum >/dev/null 2>&1; then
+        hash=$(sha256sum < "$file")
+        hash=${hash%% *}
+    else
+        hash=$(sha256 -q < "$file")
+    fi
+    size=$(wc -c < "$file" | tr -d '[:space:]')
+    printf '%s\t%s\t%s\n' "$name" "$size" "$hash" >> "$tmp/rows"
+done
+sort "$tmp/rows" > "$tmp/sorted"
+awk -F '\t' 'seen[$1]++ {exit 1}' "$tmp/sorted" || { echo 'Duplicate artifact basename' >&2; exit 2; }
+printf 'BK-RELEASE\t1\nrevision\t%s\nepoch\t%s\nversion\t%s\n' "$commit" "$epoch" "$snapshot"
+printf 'file\tbytes\tsha256\n'
+cat "$tmp/sorted"

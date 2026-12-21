@@ -1,0 +1,77 @@
+name: Ubuntu LTS packages
+on:
+  pull_request:
+    paths:
+      - 'packaging/debian/**'
+      - 'packaging/ubuntu/**'
+      - 'scripts/package-deb-source.sh'
+      - 'scripts/dist.sh'
+      - 'scripts/install.sh'
+      - '.github/workflows/ubuntu-packages.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ubuntu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        release: ['24.04', '26.04']
+    container: public.ecr.aws/docker/library/ubuntu:${{ matrix.release }}
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: Install build tools and virtual display
+        run: |
+          set -eu
+          apt-get update
+          apt-get install -y build-essential dpkg-dev debhelper pkgconf gperf groff \
+            ghostscript bison flex tcl tk libtommath-dev libtomcrypt-dev \
+            libpcre2-dev liblz4-dev zlib1g-dev git file perl xvfb xauth fonts-dejavu-core
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build from the Debian source package outside Git
+        run: |
+          set -eu
+          useradd -m -s /bin/sh bkci
+          chown -R bkci:bkci .
+          runuser -u bkci -- env HOME=/home/bkci BK_NONET=YES sh -eu <<'BUILD'
+          make package-deb-source
+          commit=$(git rev-parse HEAD)
+          out="$PWD/build/ubuntu"
+          mkdir "$out"
+          set -- "$PWD/build/debian-source/$commit"/bitkeeper_*.dsc
+          test "$#" -eq 1
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          cd "$work"
+          dpkg-source -x "$1" bitkeeper
+          cd bitkeeper
+          test "$(cat .bk-source-revision)" = "$commit"
+          dpkg-checkbuilddeps
+          dpkg-buildpackage -b -us -uc
+          set -- ../bitkeeper_*.deb
+          test "$#" -eq 1
+          test "$(dpkg-deb -f "$1" Package)" = bitkeeper
+          test "$(dpkg-deb -f "$1" Architecture)" = amd64
+          test "$(dpkg-deb -f "$1" Version)" = "$(dpkg-parsechangelog -S Version)"
+          cp "$1" "$out/"
+          BUILD
+      - name: Test installed CLI, Tcl/Tk and repository operations
+        run: |
+          set -eu
+          set -- build/ubuntu/bitkeeper_*.deb
+          test "$#" -eq 1
+          dpkg -i "$1"
+          runuser -u bkci -- env HOME=/home/bkci BK_NONET=YES xvfb-run -a sh scripts/smoke-installed.sh /usr/bin/bk gui
+          dpkg -r bitkeeper
+          test ! -e /usr/bin/bk
+          test ! -L /usr/bin/bk
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: bitkeeper-ubuntu-${{ matrix.release }}-amd64-testing
+          path: build/ubuntu/bitkeeper_*.deb
+          if-no-files-found: error

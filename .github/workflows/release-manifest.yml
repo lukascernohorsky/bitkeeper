@@ -1,0 +1,28 @@
+name: Snapshot manifest
+on:
+  pull_request:
+    paths: ['packaging/VERSION', 'scripts/*manifest.sh', 'scripts/snapshot-version.sh', 'scripts/package-*.sh', '.github/workflows/release-manifest.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  manifest:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: |
+          set -eu
+          sh scripts/test-release-manifest.sh
+          file=$(sh scripts/dist.sh core)
+          sh scripts/release-manifest.sh "$file" > build/release.tsv
+          sh scripts/release-manifest.sh "$file" | cmp build/release.tsv -
+          sha256sum "$file" | cut -d' ' -f1 | grep -Ff - build/release.tsv
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: bitkeeper-core-snapshot
+          path: |
+            build/release.tsv
+            build/dist/*-core.tar.gz
+          if-no-files-found: error

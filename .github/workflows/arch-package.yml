@@ -1,0 +1,66 @@
+name: Arch Linux package
+on:
+  pull_request:
+    paths:
+      - 'packaging/arch/**'
+      - 'scripts/package-arch.sh'
+      - 'scripts/dist.sh'
+      - 'scripts/install.sh'
+      - '.github/workflows/arch-package.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  arch-x86_64:
+    runs-on: ubuntu-24.04
+    container: archlinux:base
+    timeout-minutes: 35
+    steps:
+      - name: Install native build and test dependencies
+        run: |
+          pacman -Syu --needed --noconfirm base-devel git gperf groff ghostscript perl \
+            libtommath libtomcrypt pcre2 lz4 zlib tcl tk diffutils patch gzip \
+            xorg-server-xvfb xorg-xauth ttf-dejavu
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Prepare and build as an unprivileged user
+        run: |
+          set -eu
+          useradd -m -s /bin/bash bkci
+          chown -R bkci:bkci .
+          runuser -u bkci -- env HOME=/home/bkci BK_NONET=YES bash -eu <<'BUILD'
+          input=$(sh scripts/package-arch.sh)
+          test "$input" = "build/arch/$(git rev-parse HEAD)"
+          if sh scripts/package-arch.sh; then exit 1; fi
+          cd "$input"
+          makepkg --printsrcinfo > .SRCINFO
+          grep -q 'pkgbase = bitkeeper$' .SRCINFO
+          makepkg --verifysource
+          mkdir mismatch
+          cp PKGBUILD bitkeeper-*-core.tar.gz mismatch/
+          (
+            cd mismatch
+            printf x >> bitkeeper-*-core.tar.gz
+            if makepkg --verifysource; then exit 1; fi
+          )
+          makepkg --cleanbuild --clean --noconfirm --nosign
+          BUILD
+      - name: Install, exercise CLI and GUI, then remove
+        run: |
+          set -eu
+          set -- build/arch/*/bitkeeper-[0-9]*-x86_64.pkg.tar.zst
+          test "$#" -eq 1
+          test -f "$1"
+          pacman -Qip "$1"
+          pacman -U --noconfirm "$1"
+          pacman -Qk bitkeeper
+          runuser -u bkci -- env HOME=/home/bkci BK_NONET=YES xvfb-run -a sh scripts/smoke-installed.sh /usr/bin/bk gui
+          pacman -R --noconfirm bitkeeper
+          test ! -e /usr/bin/bk
+          test ! -L /usr/bin/bk
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: bitkeeper-arch-x86_64-testing
+          path: build/arch/*/bitkeeper-[0-9]*-x86_64.pkg.tar.zst
+          if-no-files-found: error

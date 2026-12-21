@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: Apache-2.0
+# Generated from a committed snapshot by scripts/package-arch.sh.
+pkgname=bitkeeper
+pkgver=@BASE_VERSION@+git@STAMP@.@REV@
+pkgrel=1
+pkgdesc='Distributed source control system with Tcl/Tk graphical tools'
+arch=('x86_64')
+url='https://github.com/lukascernohorsky/bitkeeper'
+license=('Apache-2.0')
+depends=('glibc' 'libtommath' 'libtomcrypt' 'pcre2' 'lz4' 'zlib'
+         'tcl>=8.6' 'tk>=8.6' 'diffutils' 'patch' 'gzip')
+makedepends=('gperf' 'groff>=1.23' 'ghostscript' 'perl' 'pkgconf' 'bison' 'flex' 'file')
+options=('!lto')
+source=('bitkeeper-@REV@-core.tar.gz')
+sha256sums=('@SHA256@')
+_snapshot='bitkeeper-@REV@'
+
+prepare() {
+    cd "$srcdir/$_snapshot"
+    [[ $(<.bk-source-revision) == '@COMMIT@' ]] || return 1
+    [[ $(<.bk-source-epoch) == '@EPOCH@' ]] || return 1
+}
+
+build() {
+    cd "$srcdir/$_snapshot"
+    export SOURCE_DATE_EPOCH=@EPOCH@ BK_NONET=YES
+    ./configure --prefix=/usr --libexecdir=/usr/lib/bitkeeper --with-deps=system
+    make
+}
+
+check() {
+    cd "$srcdir/$_snapshot"
+    BK_NONET=YES make test-build
+}
+
+package() {
+    cd "$srcdir/$_snapshot"
+    export SOURCE_DATE_EPOCH=@EPOCH@ BK_NONET=YES
+    make install DESTDIR="$pkgdir"
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+    install -Dm644 NOTICE "$pkgdir/usr/share/licenses/$pkgname/NOTICE"
+    test -x "$pkgdir/usr/bin/bk"
+}

@@ -18,6 +18,7 @@ if ($versions.Count -ne 2 -or $versions[0] -cne $versions[1] -or
     $versions[0] -cnotmatch '^\d+\.\d+\.\d+$') { throw 'Expected matching Tcl/Tk releases' }
 $version = $versions[0]
 $dotSeries = ($version -split '\.')[0..1] -join '.'
+if ($dotSeries -ne '9.1') { throw 'Windows distributions require bundled Tcl/Tk 9.1.x' }
 $series = $dotSeries.Replace('.','')
 $tkDll = if ($version.StartsWith('9.')) { "tcl9tk$series.dll" } else { "tk$series.dll" }
 $tclDll = if ($version.StartsWith('8.')) { "tcl${series}t.dll" } else { "tcl$series.dll" }
@@ -35,6 +36,8 @@ function Copy-RequiredFile {
 foreach ($name in @('bk.exe','version','imports.txt')) {
     Copy-RequiredFile (Join-Path $Cli $name) (Join-Path $Output $name)
 }
+Copy-RequiredFile (Join-Path $Cli 'gui-bootstrap/setup.exe') (Join-Path $Output 'setup.exe')
+Copy-RequiredFile (Join-Path $Cli 'gui-bootstrap/setup.exe') (Join-Path $Output 'portable.exe')
 Copy-RequiredFile $HelpFile (Join-Path $Output 'bkhelp.txt')
 Copy-RequiredFile (Join-Path $root 'src\bkmsg.doc') (Join-Path $Output 'bkmsg.txt')
 foreach ($name in @('dspec-changes','dspec-changes-3.2','dspec-changes-4.0','dspec-changes-h',
@@ -97,5 +100,27 @@ Assert-BkNativeWindowsLayout -Stage $Output
 . (Join-Path $PSScriptRoot 'windows-gui-imports.ps1')
 Write-BkGuiImportLedger -Stage $Output -Architecture $Architecture
 Assert-BkGuiImportLedger -Stage $Output -Architecture $Architecture
+# Both entry points use the private Tcl runtime.
+Copy-RequiredFile (Join-Path $PSScriptRoot 'install-windows.tcl') (Join-Path $Output 'install.tcl')
+$installerDir = Join-Path $Output 'installer'
+$null = New-Item -ItemType Directory -Path $installerDir
+Copy-RequiredFile (Join-Path $PSScriptRoot 'windows-setup.tcl') (Join-Path $installerDir 'setup.tcl')
+Copy-RequiredFile (Join-Path $PSScriptRoot 'windows-integration.tcl') (Join-Path $installerDir 'integration.tcl')
+Copy-RequiredFile (Join-Path $PSScriptRoot 'windows-runtime-probe.tcl') (Join-Path $installerDir 'runtime-probe.tcl')
+# Test the staged script using the very same private Tcl before packaging.
+& (Join-Path $bin 'tclsh.exe') (Join-Path $PSScriptRoot 'test-windows-setup.tcl') (Join-Path $installerDir 'setup.tcl')
+if ($LASTEXITCODE -ne 0) { throw 'Native setup Tcl regression failed' }
+. (Join-Path $PSScriptRoot 'windows-payload.ps1')
+# GitHub artifact ZIPs do not store empty directories. Normalize the fresh
+# stage before recording the exact directory/file inventory.
+foreach ($dir in @(Get-BkPayloadEntries $Output | Where-Object PSIsContainer |
+    Sort-Object { $_.FullName.Length } -Descending)) {
+    if (!(Get-ChildItem -LiteralPath $dir.FullName -Force | Select-Object -First 1)) {
+        Remove-Item -LiteralPath $dir.FullName
+    }
+}
+Write-BkPayloadLedger -Root $Output -Architecture $Architecture
+$payload = Assert-BkPayloadLedger -Root $Output
+Write-Host "BK_WINDOWS_PAYLOAD_OK arch=$Architecture files=$($payload.FileCount)"
 Write-Host "BK_WINDOWS_GUI_PE_OK arch=$Architecture images=$($images.Count)"
 Write-Host "BK_WINDOWS_GUI_STAGED tcltk=$version arch=$Architecture"
