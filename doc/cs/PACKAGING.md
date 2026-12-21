@@ -1,10 +1,10 @@
 # Distribuční balíčky BitKeeperu
 
-Podklad: master, 19. 12. 2026. Referenční recepty nejsou oficiální balíčky distribucí.
+Původní podklad: 19. 12. 2026. Aktualizace 21. 12. 2026 podle [matice ověřeného checkpointu](DOC-55-SUPPORT-MATRIX.md). Referenční recepty nejsou oficiální balíčky distribucí.
 
 ## Debian 13+
 
-Nainstalujte Build-Depends z debian/control a dpkg-dev. V čistém commitnutém checkoutu:
+Nainstalujte Build-Depends z [packaging/debian/control](../../packaging/debian/control) a dpkg-dev. V čistém commitnutém checkoutu:
 
 ```sh
 make package-deb
@@ -15,7 +15,7 @@ Výsledný .deb lze po kontrole nainstalovat příkazem `sudo apt install ./cest
 
 ## FreeBSD
 
-Nainstalujte závislosti podle freebsd/Makefile.
+Nainstalujte závislosti podle [packaging/freebsd/Makefile](../../packaging/freebsd/Makefile).
 
 ```sh
 gmake package-pkg
@@ -26,29 +26,20 @@ Výsledný balíček instalujte pomocí `pkg add` se skutečnou cestou k souboru
 
 ## Zásady balení
 
-- Použít --with-deps=system a DESTDIR, nikoli historický bk _install.
+- Použít `--with-deps=system` a `DESTDIR`, nikoli historický `bk _install`; výslovná výjimka pro dvě připnuté Tom knihovny je popsaná v experimentálním Alpine receptu.
 - Zachovat relativní symlinky, runtime data, manuály a licenční oznámení.
 - Ověřit čistou instalaci, upgrade, odinstalaci a základní operace repozitáře.
 - Dokončit inventář autorských práv, zejména Debian DEP-5; Apache-2.0 neplatí automaticky pro každý soubor třetí strany.
 
-## Open Build Service – návrh budoucí integrace
+## Další testovací balíčky a zdrojové archivy
 
-RPM a další distribuce jsou odloženou etapou. Následující příkazy jsou návrh workflow, nikoli ověřený recept tohoto repozitáře. Vyžadují účet OBS, existující projekt a připravená metadata balíčku.
+- Debian: `make package-deb-source` vytváří unsigned zdrojovou sadu pro testy v `build/debian-source/<SHA>`. Není to schválené vydání.
+- [Arch Linux](../../packaging/arch/README.md), [Ubuntu LTS](../../packaging/ubuntu/README.md), [RPM](../../packaging/rpm/README.md), [Alpine](../../packaging/alpine/README.md) a [Gentoo](../../packaging/gentoo/README.md) mají samostatné recepty a testovací postupy.
+- [Manifest](../../packaging/release-manifest.md) spojuje artefakty, revizi a kontrolní součty; samotný hash nepotvrzuje původ vydavatele.
 
-```sh
-osc checkout HOME_PROJECT bitkeeper
-cd HOME_PROJECT/bitkeeper
-# Vložit core tarball a distribuční metadata.
-osc addremove
-osc status
-# Až po schválení publikace:
-# osc commit -m 'Update BitKeeper package'
-# osc results
-```
+## Open Build Service – budoucí integrace
 
-HOME_PROJECT nahraďte skutečným projektem. Pro Debian je nutné připravit zdrojový balíček (.dsc a příslušné archivy) a nastavit Debian 13+ build target. Pro RPM bude nutný samostatný .spec, seznam BuildRequires a ověřené cílové distribuce. Tyto recepty zde nevytváříme ani nepublikujeme.
-
-Alternativy: Debian sbuild/pbuilder, Fedora COPR pro RPM, FreeBSD poudriere pro ports. Jejich integrace není tímto dokumentem ověřena.
+Používejte jediný aktuální [návod pro vzdálené build služby](../../packaging/build-services.md). Před nahráním zdrojů je třeba schválit identitu správce, licence, metadata, cílové repozitáře a instalační testy. Dosud provedené CI neprokazuje veřejnou publikaci ani podpis balíčků. OBS zůstává odděleným krokem.
 
 ## Podklady
 

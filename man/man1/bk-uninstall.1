@@ -9,7 +9,12 @@ bk uninstall \- uninstall BitKeeper
 This command is intended for installations managed by the historical
 BitKeeper installer. Do not use it to remove files owned by a system
 package manager, a staged DESTDIR tree, or a portable Windows ZIP.
-Use the package manager for package removal. For a portable installation,
+Use the package manager for package removal, for example
+.B pkg delete bitkeeper
+on FreeBSD or
+.B apt-get remove bitkeeper
+on Debian, after verifying the installed package name.
+For a portable installation,
 close BitKeeper and remove only its extracted application directory after
 checking that repository data and user configuration are stored separately.
 .LP

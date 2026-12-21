@@ -2,10 +2,19 @@
 
 For remote source builds and publication, see the [build services guide](build-services.md) covering OBS, Fedora Copr, Launchpad and self-hosted builders.
 
-The package manager owns installation, upgrades, uninstallation and system
-dependencies. Always configure with `--with-deps=system` when building a
-native package. No vendor archives are required in that mode. Package builders
-must not invoke the historical BitKeeper installer.
+The package manager owns installation, upgrades, uninstallation and system dependencies. Use `--with-deps=system` for native packages, except for explicit, reviewed recipe exceptions: the experimental Alpine recipe pins the two Tom libraries from verified archives. Package builders must not invoke the historical BitKeeper installer.
+
+| Target | Recipe and scope |
+| --- | --- |
+| Debian 13+ | [Debian](debian/README.md), unsigned local binaries and testing sources via `make package-deb-source` |
+| FreeBSD | [FreeBSD](freebsd/README.md), local PKG |
+| Ubuntu 24.04/26.04 amd64 | [Ubuntu](ubuntu/README.md), testing DEB |
+| Arch x86_64 | [Arch](arch/README.md), testing package; derivatives require separate validation |
+| Fedora 44, AlmaLinux 10, openSUSE Leap 16.0 and Tumbleweed x86_64 | [RPM](rpm/README.md), testing SRPM and RPM |
+| Alpine 3.23 x86_64 | [Alpine](alpine/README.md), experimental local testing APK |
+| Gentoo amd64 | [Gentoo](gentoo/README.md), local overlay and testing binary |
+
+See the [verified checkpoint and scope](../doc/cs/DOC-55-SUPPORT-MATRIX.md), [Linux package validation](../doc/bitkeeper-linux-ci-package-validation.md) and [snapshot identity](release-manifest.md). No external distribution publication is implied.
 
 Debian (GNU make):
 

@@ -3,6 +3,28 @@
 **Podklad:** master `a53249c945e8eaef36de2e6226aea58e9b6fb6b5`; kontrola 20. 12. 2026.  
 **Význam:** historická doložená validace převzatá z build portability auditů, nikoliv nový CI report nebo garance každé kombinace. Stabilní revizi produkčního artefaktu vždy ověřit zvlášť.
 
+## Ověřený checkpoint 21. 12. 2026
+
+[PR #207](https://github.com/lukascernohorsky/bitkeeper/pull/207), commit [`57904f16f162a0f6e83ceea7ae18d4e1fe6c76e1`](https://github.com/lukascernohorsky/bitkeeper/commit/57904f16f162a0f6e83ceea7ae18d4e1fe6c76e1): ověřeny údaje GitHub Actions, všech **11 workflow / 64 úloh** má závěr success. Níže uvedená starší matice zůstává historickým záznamem z 20. 12.; následující tabulka ji pro tento konkrétní checkpoint doplňuje.
+
+| Běh | Počet úloh | Ověřený rozsah / hranice |
+| --- | ---: | --- |
+| [Build and package](https://github.com/lukascernohorsky/bitkeeper/actions/runs/50816893954) | 10 | Debian trixie amd64/arm64; nativní FreeBSD, PKG s Tcl/Tk 8.6 a 9.1; system/auto/bundled a objektový build. |
+| [Reproducible native build](https://github.com/lukascernohorsky/bitkeeper/actions/runs/50816893980) | 4 | Nezávislé buildy, objektový build a opakovatelnost DEB/PKG. |
+| [Linux cross](https://github.com/lukascernohorsky/bitkeeper/actions/runs/50816894459) | 3 | ARM64 Linux, system/bundled/private-runtime. |
+| [FreeBSD cross](https://github.com/lukascernohorsky/bitkeeper/actions/runs/50816893951) | 3 | Cílový FreeBSD 15.0 CLI a 15.1 GUI. |
+| [Full legacy regressions](https://github.com/lukascernohorsky/bitkeeper/actions/runs/50816894043) | 2 | Debian in-tree a object-tree. |
+| [Windows toolchain](https://github.com/lukascernohorsky/bitkeeper/actions/runs/50816893974) | 30 | AMD64, i686 na x64, ARM64; CLI, GUI, repozitářové a consumer testy; externí Tcl 8.6.18 a 9.0.4; test osslsigncode ARM64. Nejde o důkaz produkčního podpisu nebo čisté první instalace. |
+| [Arch Linux](https://github.com/lukascernohorsky/bitkeeper/actions/runs/50816894101) | 1 | Arch x86_64, instalace, CLI/GUI a odstranění; odnože samostatně. |
+| [Ubuntu LTS](https://github.com/lukascernohorsky/bitkeeper/actions/runs/50816894153) | 2 | 24.04 a 26.04 amd64, build ze zdrojového DEB, nainstalovaný CLI/GUI a odstranění. |
+| [RPM packages](https://github.com/lukascernohorsky/bitkeeper/actions/runs/50816893964) | 4 | Fedora 44, AlmaLinux 10, Leap 16.0, Tumbleweed x86_64, instalované CLI/GUI. |
+| [Alpine a Gentoo](https://github.com/lukascernohorsky/bitkeeper/actions/runs/50816893961) | 4 | Alpine 3.23 x86_64 a Gentoo amd64 OpenRC; vstupy i nativní CLI/Tcl/repozitář a odstranění. GUI neověřeno; Alpine test APK není standardní podepsaný distribuční balíček. |
+| [Snapshot manifest](https://github.com/lukascernohorsky/bitkeeper/actions/runs/50816893984) | 1 | Identita revize a deterministický manifest; není publikací nebo podpisem. |
+
+FreeBSD 15.2-STABLE, macOS, Arch odnože, nepokryté architektury a čisté klientské Windows vyžadují vlastní ověření. Publikace do OBS ani distribucí se z výsledků neodvozuje. Příslušné [recepty](../../packaging/README.md) uvádějí podrobné instalační kroky.
+
+## Historická matice 20. 12. 2026
+
 ## Úrovně podpory
 
 - **Doloženo** — dříve prošla konkrétní matice nebo konkrétní smoke/regresní test.
