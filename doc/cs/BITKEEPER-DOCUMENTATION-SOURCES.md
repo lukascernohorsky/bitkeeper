@@ -221,3 +221,7 @@ V této etapě byla na masteru potvrzena revize [a53249c945e8eaef36de2e6226aea58
 | SRC-0005 | 61 | [bam.c](https://github.com/lukascernohorsky/bitkeeper/blob/a53249c945e8eaef36de2e6226aea58e9b6fb6b5/src/bam.c), bk-bam.1, bk-Howto-BAM.1, BAM.adoc, configvars.def, t.bam, t.bam-no-server, t.nested-bam | Doložen dispatcher a vybrané volby; remote check není kontrola integrity obsahu. Čištění neprovádět na serveru. Convert mění identitu repo. |
 
 Všechny tyto položky: **zdokumentován návrh, čteny manuály a vybrané části zdrojů a testů; testovací běh neproveden**. Podrobné fixované permalinky jsou v příslušných DOC souborech. Testy uvedené pouze podle inventáře jsou v příručkách výslovně odlišeny od čtených testů. Případné pozdější začlenění dokumentu není výsledkem této historické rešerše.
+
+## D82 – revize původních manuálů (21. 12. 2026)
+
+Výchozí commit: [69a43352e8046356f8740fe4d48440852e405037](https://github.com/lukascernohorsky/bitkeeper/commit/69a43352e8046356f8740fe4d48440852e405037). Důkazní podklady a rozsah statické kontroly: [protokol D82](DOC-82-MANUAL-AUDIT.md). Zdrojové odkazy v protokolu směřují na aktuální soubory v repozitáři; pro reprodukci původního zjištění použijte uvedený SHA.

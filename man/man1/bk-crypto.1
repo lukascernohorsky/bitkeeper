@@ -1,0 +1,49 @@
+.so ../bk-macros
+.TH "bk crypto" "\*[BKVER]" %E% "\*(BC" "\*(UM"
+.SH NAME
+bk crypto \- compute a legacy MD5 or SHA-1 digest
+.SH SYNOPSIS
+.B bk crypto \-h
+.[B] \-SX
+.ARG data
+.SH DESCRIPTION
+.LP
+Compute a digest of the supplied string.
+Use
+.Q \-
+as the data argument to read bytes from standard input instead.
+An additional key argument is not accepted.
+.LP
+The default digest algorithm is MD5.  Without
+.Q \-X ,
+the result is base64-encoded with slash replaced by dash, plus
+replaced by underscore, and trailing equals signs removed.
+This is the historical BitKeeper encoding, not standard base64url.
+.LP
+MD5 and SHA-1 are retained for compatibility with existing BitKeeper
+workflows.  Neither is appropriate for new security-sensitive
+integrity verification, password storage, or digital signatures.
+This command does not encrypt data or authenticate a message.
+.SH OPTIONS
+.TP
+.B \-h
+Compute a digest.
+.TP
+.B \-S
+Select SHA-1 instead of MD5.
+.TP
+.B \-X
+Print the digest as lowercase hexadecimal.
+.SH EXAMPLES
+.DS
+$ bk crypto -h test
+CY9rzUYh03PK3k6DJie09g
+$ bk crypto -Xh test
+098f6bcd4621d373cade4e832627b4f6
+$ bk crypto -SXh test
+a94a8fe5ccb19ba61c4c0873d391e987982fbbd3
+.DE
+.SH SEE ALSO
+.SA base64
+.SH CATEGORY
+.B Utility

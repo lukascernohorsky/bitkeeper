@@ -5,16 +5,19 @@
 bk unlock \- remove \*(BK repository locks
 .SH SYNOPSIS
 .B bk unlock
-.[B] \-rsw
-.FILES
+.B \-rsw
 .SH DESCRIPTION
 .LP
-The unlock command can be used to remove locks which have been left behind
-for some reason.  In general, you shouldn't need this command, if you do
-it indicates that \*(BK is leaving lock files that it should not.
-In that case, please tell
-.B support@bitkeeper.com
-so we can fix that problem.
+The unlock command removes repository locks.  At least one of the
+options below is required; the command does not accept file operands.
+Ordinarily stale local locks are cleaned up automatically.
+If repeated stale locks indicate a problem, report it at
+.BR https://github.com/lukascernohorsky/bitkeeper/issues .
+.LP
+Before forcibly removing read or write locks, stop all operations
+that may be using the repository, including remote clients.
+Removing an active lock can allow conflicting changes.
+Start with a stale-lock cleanup when possible.
 .LP
 The unlock command can be used to remove repository level locks.  This can
 be necessary if a remote process has left behind a lock (local stale locks

@@ -10,6 +10,10 @@ Původní návrh DOC-01 až DOC-80 vznikl 19.–20. 12. 2026. Aktuální přiřa
 | P1 | Práce s historií, komponenty, server, GUI, vývoj a CI | Aktualizace příručky společně s dotčeným manuálem, zdrojem a testem; ověřené příklady a odkazy. |
 | P2 | Integrace, benchmarky, rozšiřování podpory | Odlišit návrhy od implementace; zveřejnit skutečná měření a samostatná ověření. |
 
+## D82 – revize manuálů a kontrola dokumentace
+
+Podrobnosti, zjištění, zdrojové soubory a způsob opakování kontroly jsou uvedeny v [protokolu D82](DOC-82-MANUAL-AUDIT.md). Statickou kontrolu lze spustit příkazem `tclsh scripts/check-documentation.tcl` z kořene repozitáře. Kontrola generované nápovědy je volitelná a následuje po standardním sestavení.
+
 ## Kontrolní seznam revize
 
 - [ ] Uvést commit, cílový OS/architekturu a rozsah kontroly.

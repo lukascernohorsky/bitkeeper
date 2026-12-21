@@ -1,14 +1,16 @@
 .so ../bk-macros
 .TH "bk sendbug" "\*[BKVER]" %E% "\*(BC" "\*(UM"
 .SH NAME
-bk sendbug \- file a bug report
+bk sendbug \- prepare a legacy bug report
 .SH SYNOPSIS
 .B bk sendbug
 .[B] \-T
 .[ARG] email@host
 .SH DESCRIPTION
 .LP
-File a bug or request for enhancement (RFE) against a project.
+Open the historical bug report or request for enhancement (RFE) form.
+This interface is retained for compatibility; it is not the current
+issue reporting service for this fork.
 .LP
 The default behavior is to display the graphical version of sendbug
 when the
@@ -19,16 +21,21 @@ use a text editor rather than the GUI, use the
 .Q \-T
 option.
 .LP
-If email address is specified, the bug will be sent to that email address.
+The optional email address populates the project email field in the
+graphical form; the text-mode implementation does not use this argument
+to override the recipient.
 .LP
-This command should be used to file a bug report rather then sending
-mail to one of the developers.
+Text mode uses the historical BitMover mail gateway over plain HTTP by
+default.  Its availability and confidentiality are not guaranteed.
+Do not transmit passwords, tokens, private repository data, or sensitive
+diagnostic information using this interface.
 .LP
-The \*(BK bug database is online at
-.BR http://db.bitkeeper.com .
-.LP
-The bug database is also available via email, consult the web page for
-more information.
+For this fork, report issues at
+.BR https://github.com/lukascernohorsky/bitkeeper/issues .
+Include the installed version, operating system, reproduction steps
+and sanitized diagnostics.  In text mode, quit without sending to
+discard the report.  A delivery failure can leave a local report file
+and does not necessarily produce a nonzero exit status.
 .SH OPTIONS
 .TP
 .B \-T
