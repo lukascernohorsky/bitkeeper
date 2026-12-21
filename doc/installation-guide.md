@@ -31,7 +31,7 @@ make check-deps
 make config-summary
 ```
 
-Use `gmake` on FreeBSD. For a known installed pair, set `TCLSH` and `WISH` to the actual versioned executables when running native `configure --with-deps=system`. Do not leave those overrides set when selecting a private runtime. Use a fresh build directory when changing providers. Tcl/Tk selection here is at build time; it does not describe the future Windows installer runtime selection.
+Use `gmake` on FreeBSD. For a known installed pair, set `TCLSH` and `WISH` to the actual versioned executables when running native `configure --with-deps=system`. Do not leave those overrides set when selecting a private runtime. Use a fresh build directory when changing providers. Tcl/Tk selection here is at build time. For installed Windows runtime selection, see the [Windows preview guide](windows-native-preview.md#tcltk-selection-on-windows).
 
 ## FreeBSD
 
@@ -87,11 +87,20 @@ sh scripts/smoke-installed.sh "$PWD/pkgroot/usr/bin/bk" cli
 
 For a local Debian package, also install dpkg-dev and the Build-Depends in [debian/control](../packaging/debian/control), then run `make package-deb` from a clean checkout. Inspect the package in `build/packages` and install the selected file with `sudo apt install /absolute/path/to/package.deb`. Remote publication is a later release step; local binary packaging does not establish distribution-ready metadata.
 
-## Ubuntu, Fedora and other Linux distributions (experimental)
+## Additional Linux package recipes
 
-Ubuntu can use the Debian commands after verifying package availability and GNU groff version for the selected Ubuntu release. Debian's minimum release does not define the minimum for other distributions.
+The following recipe tests passed in [the integration of `57904f16`](https://github.com/lukascernohorsky/bitkeeper/pull/207). They exercise specific CI environments, not every distribution version or derivative. Follow the matching recipe from the revision you intend to build. These are development snapshots and reference recipes, not packages published by the distributions or through OBS.
 
-On Fedora, a candidate native build is:
+| Targets tested | Recipe | CI evidence |
+| --- | --- | --- |
+| Ubuntu 24.04 and 26.04 LTS | [Ubuntu DEB](../packaging/ubuntu/README.md) | [Build and installed smoke checks](https://github.com/lukascernohorsky/bitkeeper/actions/runs/50816894153) |
+| Fedora 44, AlmaLinux 10, openSUSE Leap 16.0 and Tumbleweed | [RPM recipes](../packaging/rpm/README.md) | [Source and binary build, installed smoke checks](https://github.com/lukascernohorsky/bitkeeper/actions/runs/50816893964) |
+| Arch Linux x86_64 | [Arch PKGBUILD](../packaging/arch/README.md) | [Build, installation and removal](https://github.com/lukascernohorsky/bitkeeper/actions/runs/50816894101) |
+| Alpine Linux and Gentoo | [Alpine APKBUILD](../packaging/alpine/README.md), [Gentoo ebuild](../packaging/gentoo/README.md) | [Native build, installation, smoke checks and removal](https://github.com/lukascernohorsky/bitkeeper/actions/runs/50816893961) |
+
+### Manual Fedora build (experimental)
+
+The following source build is separate from the Fedora 44 RPM recipe tested above. Check package availability for your Fedora release.
 
 ```sh
 sudo dnf install git gcc make pkgconf-pkg-config file perl gperf groff ghostscript bison flex tcl tk \
@@ -102,18 +111,14 @@ make install DESTDIR="$PWD/pkgroot"
 sh scripts/smoke-installed.sh "$PWD/pkgroot/usr/local/bin/bk" cli
 ```
 
-Verify package names and compatible versions for the chosen Fedora release. No RPM recipe, Ubuntu/Fedora-specific certification or published package is claimed here. Other distro packaging is planned separately after the current Windows work.
+## Windows (native Setup and Portable previews)
 
-## Windows (native portable ZIP preview)
+Choose x86_64 for x64 Windows, i686 for 32-bit BitKeeper on x64 Windows, or aarch64 for Windows 11 ARM64. The [verified Windows run](https://github.com/lukascernohorsky/bitkeeper/actions/runs/50816893974) produced Setup and Portable previews on all three architectures. GitHub Actions wraps the downloads in an outer ZIP; unpack that first.
 
-Use the native ZIP preview matching AMD64, i686 or ARM64. Extract the entire archive, retaining runtime and gui directories beside bk.exe. No MSYS2 or separate Tcl/Tk installation is required. Install the matching Microsoft Visual C++ v14 Redistributable if absent; see [Windows preview](windows-native-preview.md) for official links and limitations.
+- **Setup:** run `BitKeeper-Setup-<arch>.exe` from a trusted build. After installation, open a new terminal and run `bk version` and `bk helptool`.
+- **Portable:** extract all of `BitKeeper-Portable-<arch>.zip` and start `portable.exe` from the writable directory. Run the same checks in the terminal it opens. Keep the application and its sibling `.data` folder together when moving them.
 
-```powershell
-.\bk.exe version
-.\bk.exe helptool
-```
-
-Keep the complete directory when moving the portable installation. i686 is exercised on x64 Windows; native 32-bit Windows and x64 emulation on ARM64 are not certified. A graphical installer and clean-desktop first-install certification are not assumed by this guide.
+These previews include a private Tcl/Tk runtime: no separate Tcl/Tk, MSYS2 or Visual C++ Redistributable is required for these packages. See [Windows preview](windows-native-preview.md) for precise runtime behavior, installer integration and clean-host checks. Hosted CI does not certify first installation on a clean desktop, native 32-bit Windows or x64 emulation on ARM64. These preview results do not establish production signing.
 
 ### Native development build (Windows)
 
