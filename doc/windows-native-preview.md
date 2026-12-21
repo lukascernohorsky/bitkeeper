@@ -40,7 +40,12 @@ and the Explorer folder menu are opt-in. Open a new terminal to use PATH.
 The Explorer verb may be under Show more options on Windows 11.
 Only one managed installation at a time can own the current user's integration.
 Update preserves these selections. Uninstall preserves modified links and
-unrelated PATH entries. Installed apps uses a temporary maintenance copy
+unrelated PATH entries. If the user changes the registry value type,
+edits the spelling of the managed entry or adds a duplicate, removal
+leaves the ambiguous PATH value intact and reports it for review. Check
+the user environment settings before deleting any remaining entry.
+An existing equivalent path is never claimed by setup. Installed apps
+uses a temporary maintenance copy
 outside the installation, which may remain in the Windows temporary directory.
 The command-line installer defaults to no Windows integration.
 
@@ -227,19 +232,31 @@ a digital signature, and does not attest file ACLs or NTFS alternate streams.
 Only execute packages obtained from a trusted source.
 
 The update validates a separate sibling staging directory and probes Tcl
-before moving the old tree aside and publishing the new one. On a publication
-failure it attempts to restore the previous directory. A lock serializes
-installer operations. This is not a crash-proof or malicious-concurrent-writer
-transaction: after an interruption, inspect any `.bk-install.lock`,
-`.bk-new-*` or `.bk-old-*` sibling before recovery. Never delete an old tree
-without checking its contents. When cleanup cannot safely finish, the script
-reports the retained path. No access to other user profiles or to uninstall
-the shared Microsoft runtime is provided.
+before moving the old tree aside. With the installation lock still held,
+it verifies the receipt and file inventory at the final path and starts the
+bundled Tcl interpreter there. Only a successful activation allows cleanup
+of the previous installation.
+
+If publication or activation fails, the installer checks the backup against
+the original receipt and inventory. It moves a failed replacement to a
+`.bk-failed-*` sibling, restores the previous tree and checks it again.
+An update that rolls back still reports failure. After a successful rollback,
+confirm `bk version` in the restored directory and inspect the retained
+replacement before removing it.
+
+If the backup changed, a destination became occupied or recovery failed,
+stop and inspect the reported paths. Preserve both copies and personal
+files. Do not start an unverified replacement. The lock serializes installer
+operations but cannot protect against power loss or unrelated writers.
+After an interruption, check for a running installer before touching any
+`.bk-install.lock`, `.bk-new-*`, `.bk-old-*` or `.bk-failed-*` sibling.
+Keep untouched copies until you have checked their inventories and receipts.
+The installer does not manage other profiles or remove shared runtimes.
 
 CI consumer jobs exercise real artifact installation, Tcl startup, CLI
 version, replacement with changed package bytes, uninstall, inventory
 mismatch rejection, architecture mismatch, unmanaged destinations, junctions
-and an existing lock. Clean desktop first-install testing and a signed
+an existing lock, failed activation and a changed backup. Clean desktop first-install testing and a signed
 graphical installer remain separate release gates.
 
 ## W09b-01: graphical setup with its own Tcl/Tk
@@ -267,3 +284,147 @@ rejection, update and uninstall buttons in a disposable directory. Static
 import inspection additionally rejects direct private Tcl/Tk or shared VC
 imports by setup.exe itself. Shell integration tests run against temporary
 registry keys and folders. Clean desktop validation remains a separate gate.
+
+## Authenticode test builds (W01–W04)
+
+The Windows consumer job tests a separate copy on hosted x86_64, i686
+and aarch64 jobs. It signs staged EXEs and DLLs before rebuilding the
+payload inventory, packages the copy, then signs the finished standalone
+installer. The portable ZIP carries signed binaries inside it. The job
+checks Windows signature status and the expected signer, verifies the
+extracted portable inventory and exercises both launchers. A one-byte
+change must cause a signature hash mismatch and setup exit code 7.
+
+The self-extractor reads the PE security directory to locate the end of
+the payload before any certificate table and alignment padding. Its own
+digest checks corruption. Verify the publisher separately before running
+downloaded files.
+
+Only use disposable hosted runners for this test. A non-exportable
+one-hour test key is created in the runner's user store. The public
+certificate is temporarily trusted in the machine root store during
+verification. Cleanup removes trust and deletes the key before launching
+the packages. No test certificate, key or test-signed build is uploaded.
+Look for BK_WINDOWS_SIGNING_OK in each consumer log. The ordinary preview
+artifacts remain unsigned. Use the separate manual procedure below for release candidates.
+
+## Manual release signing (W05)
+
+### Default signing with osslsigncode
+
+Use a dedicated FreeBSD, Linux or Windows workstation with Python 3.9+
+and a current [osslsigncode](https://github.com/mtrojnar/osslsigncode)
+build supporting OpenSSL 3 providers, PKCS#11 and RFC 3161. On FreeBSD,
+start with `pkg install osslsigncode python3`. Install the appropriate
+OpenSSL provider and the hardware token vendor's PKCS#11 module separately.
+Confirm the installed signing tool supports -provider and -pkcs11module.
+The release host needs neither a Windows SDK nor Java.
+
+Use the matching unsigned BitKeeper-Setup-ARCH.exe and
+BitKeeper-Portable-ARCH.zip from one reviewed Windows run, without the
+outer GitHub download wrappers. Check both SHA-256 values against the
+reviewed desktop kit manifest obtained through a trusted channel. Confirm
+the publisher certificate's SHA-256 fingerprint independently (64 hex
+digits without separators). Use a public PEM certificate chain, signer
+and timestamp trust anchors and a provider-backed non-exportable key.
+Configure the provider's secure PIN prompt. Never include a PIN in the
+URI, arguments, logs or environment. Keep real provider settings and
+token identifiers off GitHub.
+
+Example in a local POSIX shell with site-specific paths and public
+parameters supplied locally. On Windows use the same Python arguments
+with native paths. The working directory and output parent must be private.
+
+```sh
+python3 scripts/sign_windows.py --arch x86_64 --input unsigned --output candidate-x64 \
+  --setup-hash "$SETUP_SHA256" --zip-hash "$ZIP_SHA256" \
+  --provider "$PKCS11_PROVIDER" --module "$TOKEN_MODULE" \
+  --key "$TOKEN_URI" --certs "$PUBLIC_CHAIN" --leaf "$LEAF_SHA256" \
+  --ca "$CODE_ROOTS" --tsa-ca "$TSA_ROOTS" --timestamp "$HTTPS_TSA"
+```
+
+The signer checks the BKS1 payload and both inventories, signs each PE
+once, rebuilds both inventories and signs the finished installer. It
+requires successful signature verification for the specified leaf and
+explicit confirmation of timestamp verification. Unrecognized verification
+output stops the release. Move only the three candidate files to Windows.
+Keep the unsigned artifacts separate.
+
+### Independent Windows check for both signing methods
+
+Use a reviewed checkout on a Windows machine with PowerShell 7.2+. Supply
+the expected Windows certificate thumbprint independently (40 hex digits).
+Verify the candidate hashes against the trusted signing host's record as
+well. SHA256SUMS by itself cannot authenticate the ZIP or its scripts.
+
+```powershell
+.\scripts\verify-windows-release.ps1 -Directory .\candidate-x64 -Architecture x86_64 -Thumbprint $expectedThumbprint
+```
+
+This checks local hashes, the outer installer signature, the portable
+inventory and each portable EXE/DLL through Windows Authenticode with
+mandatory timestamps. It does not execute the files or require SignTool.
+Run clean desktop validation separately before distributing any candidate.
+
+Linux CI uses an ephemeral in-memory key with real osslsigncode against
+all three preview architectures. No test-signed output is published.
+The Windows negative test rejects untimestamped test candidates.
+Live hardware, trusted timestamps and FreeBSD remain manual checks.
+
+### Optional Microsoft SignTool backend
+
+Run on a dedicated Windows signing workstation with PowerShell 7.2 or
+newer and Microsoft Windows SDK SignTool. Use a reviewed checkout and
+a Windows user certificate in CurrentUser\My with code-signing EKU,
+a valid CA chain and a provider-backed private key. Use a non-exportable
+key. No PFX, password or key material belongs in the checkout, workflow,
+release directory or command line. The script does not import certificates,
+alter trust, run the signed applications or upload anything.
+
+Select one tested architecture and matching GUI stage (the directory with
+payload.tsv) and CLI artifact (gui-bootstrap/sfx.bin) from the same
+reviewed revision. Verify their provenance separately. Obtain the expected
+SHA-256 digests of payload.tsv and sfx.bin from the trusted build record
+or an independently reviewed build. Computing both values from an
+unverified download cannot establish its origin. Extract both inputs
+to a private local working directory and keep it unchanged during signing.
+
+Example for x64. Set the PowerShell variables on the workstation. Supply
+a trusted absolute SDK executable path, a certificate thumbprint without
+spaces and your provider's public HTTPS RFC 3161 endpoint without query
+parameters or credentials. Select an existing parent and a fresh output
+directory outside the stage.
+
+```powershell
+$params = @{
+    Stage = 'C:\release\gui'
+    Stub = 'C:\release\cli\gui-bootstrap\sfx.bin'
+    Architecture = 'x86_64'
+    LedgerSha256 = $reviewedLedgerHash
+    StubSha256 = $reviewedStubHash
+    Thumbprint = $signingCertificateThumbprint
+    TimestampUrl = $timestampService
+    SignTool = $sdkSignToolPath
+    Output = 'C:\release\candidate-x64'
+}
+.\scripts\sign-windows-release.ps1 @params
+```
+
+SignTool uses /sha1 only to select the certificate. File and RFC 3161
+timestamp digests use SHA-256. See the [SignTool reference](https://learn.microsoft.com/windows/win32/seccrypto/signtool).
+Verification requires the selected signer, a valid timestamp and successful
+SignTool verification without warnings. If signing fails, resolve the
+reported problem before retrying. Never distribute temporary files.
+
+The candidate directory contains the signed setup EXE, portable ZIP with
+signed EXEs and DLLs, and SHA256SUMS for both final files. Checksums alone
+do not establish publisher identity. Repeat for i686 and aarch64 with
+matching inputs and separate output folders. Validate the final files on
+clean desktops, including install, upgrade, removal and portable relocation.
+Preview validation kits contain different hashes and cannot certify signed
+candidates. Publication remains a separate manual decision.
+
+CI tests the shared packaging logic using disposable certificates. It
+rejects input hash mismatches, a wrong signer and a missing timestamp. It checks both
+output hashes. BK_SIGNING_POLICY_OK records these checks. CI does not
+exercise a production provider or the live timestamp service.

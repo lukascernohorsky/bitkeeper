@@ -3,12 +3,56 @@ on:
   push:
     branches:
       - build/deps
+  pull_request:
+    branches: [build/deps, windows/authenticode-preview, windows/release-signing, windows/update-recovery]
+    paths:
+      - 'scripts/windows-integration.tcl'
+      - 'scripts/test-windows-path.tcl'
+      - 'scripts/install-windows.tcl'
+      - 'scripts/test-windows-install.ps1'
+      - 'scripts/test-windows-rollback.tcl'
+      - 'scripts/windows-sfx.c'
+      - 'scripts/*sign_windows.py'
+      - 'scripts/verify-windows-release.ps1'
+      - 'scripts/*windows*sign*.ps1'
+      - 'scripts/test-windows-distributions.ps1'
+      - 'scripts/windows-test-fileops.ps1'
+      - 'scripts/package-windows.ps1'
+      - '.github/workflows/windows-toolchain.yml'
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
+  osslsigncode:
+    needs: gui-consumer
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86_64, i686, aarch64]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: BitKeeper-Portable-${{ matrix.arch }}
+          path: unsigned
+      - uses: actions/download-artifact@v4
+        with:
+          name: BitKeeper-Setup-${{ matrix.arch }}
+          path: unsigned
+      - name: Exercise cross-platform repacking and disposable Authenticode signing
+        run: |
+          set -eu
+          python3 scripts/test_sign_windows.py
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends osslsigncode
+          python3 scripts/test_sign_windows.py '${{ matrix.arch }}' unsigned
+
   native:
-    if: github.ref == 'refs/heads/build/deps'
+    if: github.ref == 'refs/heads/build/deps' || github.event_name == 'pull_request'
     runs-on: windows-2022
     timeout-minutes: 20
     steps:
@@ -103,7 +147,7 @@ jobs:
           path: ${{ runner.temp }}/bk-native-probe/probe.exe
           if-no-files-found: error
   cross:
-    if: github.ref == 'refs/heads/build/deps'
+    if: github.ref == 'refs/heads/build/deps' || github.event_name == 'pull_request'
     needs: native
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -253,7 +297,7 @@ jobs:
           & .\bk-linked-lfs.exe
           if ($LASTEXITCODE -ne 0) { throw 'Linked LFS regression failed' }
   dependency-cross:
-    if: github.ref == 'refs/heads/build/deps'
+    if: github.ref == 'refs/heads/build/deps' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -501,7 +545,7 @@ jobs:
       fail-fast: false
       matrix:
         arch: [i686, aarch64]
-    if: github.ref == 'refs/heads/build/deps'
+    if: github.ref == 'refs/heads/build/deps' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -782,7 +826,7 @@ jobs:
             gui: windows-aarch64-gui-preview
             cli: windows-aarch64-cli
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -805,7 +849,28 @@ jobs:
             -Stage (Join-Path $env:RUNNER_TEMP 'bk-release-gui') `
             -Tester (Join-Path $env:RUNNER_TEMP 'bk-release-cli/runtime-trace-tools/runtime-selection-test.exe') `
             -Work (Join-Path $env:RUNNER_TEMP 'bk-runtime-selection') -Architecture '${{ matrix.arch }}'
+      - name: Check portable file operation retries
+        shell: pwsh
+        run: |
+          . ./scripts/windows-test-fileops.ps1
+          $state = @{ attempts = 0 }
+          Invoke-BkTestFileOperation -Source $env:RUNNER_TEMP -Operation {
+            $state.attempts++
+            if ($state.attempts -eq 1) { throw [UnauthorizedAccessException]::new() }
+          }
+          if ($state.attempts -ne 2) { throw 'Access-denied retry did not run' }
+          $state.attempts = 0
+          try {
+            Invoke-BkTestFileOperation -Source $env:RUNNER_TEMP -Destination $env:RUNNER_TEMP -Operation {
+              $state.attempts++
+              throw [UnauthorizedAccessException]::new()
+            }
+            throw 'Unexpected success with an occupied destination'
+          } catch [UnauthorizedAccessException] {
+            if ($state.attempts -ne 1) { throw 'Retried with an occupied destination' }
+          }
       - name: Assemble portable ZIP and standalone setup
+        id: assemble
         shell: pwsh
         run: |
           & scripts/package-windows.ps1 `
@@ -820,6 +885,20 @@ jobs:
             -Tracer (Join-Path $env:RUNNER_TEMP 'bk-release-cli\runtime-trace-tools\trace.exe') `
             -Distribution (Join-Path $env:RUNNER_TEMP 'bk-dist') `
             -Work (Join-Path $env:RUNNER_TEMP 'bk-release-test') -Architecture '${{ matrix.arch }}'
+      - name: Validate manual signing script syntax without running it
+        shell: pwsh
+        run: |
+          $null = [scriptblock]::Create((Get-Content -Raw -LiteralPath scripts/sign-windows-release.ps1))
+      - name: Test disposable Authenticode packages
+        if: ${{ !cancelled() && steps.assemble.outcome == 'success' }}
+        env:
+          BK_RUNNER_KIND: ${{ runner.environment }}
+        shell: pwsh
+        run: |
+          & scripts/test-windows-signing.ps1 `
+            -Stage (Join-Path $env:RUNNER_TEMP 'bk-release-gui') `
+            -Stub (Join-Path $env:RUNNER_TEMP 'bk-release-cli/gui-bootstrap/sfx.bin') `
+            -Architecture '${{ matrix.arch }}'
       - name: Prepare desktop validation kit for the tested release files
         shell: pwsh
         run: |
@@ -945,7 +1024,7 @@ jobs:
             -Work (Join-Path $env:RUNNER_TEMP 'bk-external-test') -Version '${{ matrix.version }}' -Architecture '${{ matrix.arch }}'
 
   tcl-tommath-cross:
-    if: github.ref == 'refs/heads/build/deps'
+    if: github.ref == 'refs/heads/build/deps' || github.event_name == 'pull_request'
     strategy:
       fail-fast: false
       matrix:
