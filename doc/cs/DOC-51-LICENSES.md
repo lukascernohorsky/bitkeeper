@@ -29,10 +29,10 @@ Původní audit odlišuje licence všech sedmi upstream primárních komponent a
 | full source tar.gz | Core + všech sedm přesných archivů a jejich vnořený obsah |
 | Systémový .deb/.pkg | Skutečný staging, runtime závislosti, původní projektové a další povinné notice soubory |
 | Windows CLI ZIP | Staticky linkované vstupy a dodané notices, runtime importy, toolchain provenance |
-| Windows GUI ZIP | CLI + privátní Tcl/Tk a jejich DLL, nested licence, ledger, VC runtime prerequisite |
+| Windows Setup/Portable | CLI + privátní Tcl/Tk a jejich DLL, nested licence, ledger a audit PE importů |
 | Instalační balíček | Vše předešlé + installer engine, signing tooling a přibalené součásti |
 
-System mode snižuje duplicitu privátních knihoven, neodstraňuje povinnost prověřit distribuované soubory projektu. Samostatný Microsoft redistributable je příslušenství poskytované oficiálním odkazem; jeho kopírování do distribuce není tímto auditem schváleno.
+System mode snižuje duplicitu privátních knihoven, neodstraňuje povinnost prověřit distribuované soubory projektu. Aktuální Windows preview nevyžaduje samostatný Microsoft Visual C++ Redistributable. Kontrolujte vložené licenční texty, skutečné importy a původ staticky linkovaných runtime knihoven proti [Windows příručce](../windows-native-preview.md), nikoli staré požadavky na redistributable.
 
 ## 4. Neuzavřené historické komponenty
 

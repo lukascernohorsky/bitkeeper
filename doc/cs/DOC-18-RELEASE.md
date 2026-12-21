@@ -31,9 +31,9 @@ Připravit clean checkout release kandidáta bez lokálních editací. Neodvozov
 | Debian lokální balíček | make package-deb (Debian 13+, ne oficiální distribuce) |
 | FreeBSD lokální balíček | gmake package-pkg |
 | Windows CLI/GUI preview | Nativní workflow, architektury x86_64/i686/aarch64 |
-| Windows plný installer a podpis | Samostatné kvalifikační brány; neoznačovat za hotové v této revizi |
+| Windows Setup/Portable a podpis | Na novějším checkpointu existují oba preview balíčky; čistý desktop a produkční podpis zůstávají samostatné kvalifikační brány |
 | SBOM, kontrolní součty, release notes | Požadovaná release evidence, SBOM automatizace návrh |
-| RPM, Arch a OBS publikace | Pozdější etapa po schválení distribučních receptů |
+| Další distribuční recepty a OBS publikace | [Novější testované recepty](../../packaging/README.md); OBS a publikace zůstávají samostatnou etapou |
 
 ## 3. Sestavení Unix zdrojů a balíčků
 

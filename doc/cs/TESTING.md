@@ -29,7 +29,7 @@ Dokument build-portability.md uvádí 22 úspěšných jobů pro commit c31c009e
 
 ## Windows
 
-Preview ZIP musí být testován po přemístění celého adresáře. Ověřit CLI, GUI, repozitářové operace a nepřítomnost MSYS/Cygwin. Čistou první instalaci testovat na jednorázovém snapshotu bez cílového VC runtime podle doc/windows-native-preview.md. Testovací skript test-windows-consumer.ps1 vyžaduje odpovídající artefakty a oficiální podepsaný redistributable. Přítomnost runtime na CI runneru není důkazem první instalace.
+Testujte Setup a Portable odděleně, včetně přemístění aplikace i `.data`. Ověřte CLI, GUI, repozitářové operace a nepřítomnost MSYS/Cygwin. Pro čistou první instalaci použijte odpovídající validační sadu z téhož CI, na jednorázovém čistém klientu bez cílového sdíleného VC runtime. Runtime musí zůstat nepřítomný; redistributable neinstalujte. Viz [Windows preview](../windows-native-preview.md#clean-desktop-test-with-the-two-release-packages). `strict=0` z hosted CI není clean-desktop důkaz.
 
 ## Navržená release brána
 

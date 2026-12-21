@@ -78,7 +78,7 @@ Použít BUILD_TCLSH jako funkční nativní interpret >= 8.6. Pro linuxový tar
 
 ## Windows
 
-Preview obsahuje Tcl/Tk 9.1.0 v privátním runtime. Není zapotřebí předem instalovat Tcl/Tk, ale GUI může potřebovat oficiální VC v14 runtime. Oddělené DLL Tcl, Tk a jejich privátní zlib/LibTomMath musí odpovídat architektuře a sestavení. Nekombinovat je podle stejného jména souboru. Pravidla budoucího instalátoru (preferovat ověřený systémový Tcl/Tk a jinak privátní 9.1) nejsou chováním současného ZIPu.
+Aktualizace 21. 12. 2026: Setup a portable preview obsahují privátní Tcl/Tk 9.1.x. Samostatný Tcl/Tk ani VC Redistributable není vyžadován. Spravovaná instalace při běžném startu hledá kompatibilní dvojici Tcl/Wish podle určených lokálních cest; nejméně 8.6 se shodnou major/minor verzí a architekturou, s úspěšnou vstupní sondou. Bez kompatibilní dvojice či ve zvýšeném sezení použije privátní runtime. Portable používá privátní dvojici. CI otestovalo externí Tcl/Tk 8.6.18 a 9.0.4 na třech architekturách; skutečný desktopový výběr je samostatná zkouška. Nemíchejte DLL z různých balení. Viz [aktuální výběr Tcl/Tk](../windows-native-preview.md#tcltk-selection-on-windows).
 
 ## Diagnostika
 
@@ -89,7 +89,7 @@ Preview obsahuje Tcl/Tk 9.1.0 v privátním runtime. Není zapotřebí předem i
 | Tk se neotevře | Tk/Tcl odpovídající série, grafické sezení/DISPLAY, X11 závislosti |
 | Nenalezené obrázky/help | Celá runtime/data struktura a relativní odkazy, nikoli jen bk kopírované jinam |
 | Chybná verze po aktualizaci | config-summary, čistý build strom, skutečné verze interpretů |
-| GUI Windows selže při startu | Ověřit správný VC runtime architektury a staged Tcl prerequisite probe |
+| GUI Windows selže při startu | Ověřit úplnost balíčku a architekturu; u spravované instalace ověřit výběr dvojice podle aktuální Windows příručky. Neinstalovat náhodné VC DLL. |
 
 Neřešit nekompatibilitu vynucením TCL_LIBRARY/TK_LIBRARY na náhodně nalezený runtime, ani kopírováním DLL. Zachovat log a exact commit.
 

@@ -51,14 +51,14 @@ Jde o sestavení ze zdrojů, nikoli o instalaci RPM. Pro testovací balíčky po
 
 ## Windows
 
-Použijte nativní ZIP odpovídající architektuře AMD64, i686 nebo ARM64. Rozbalte celý archiv, ponechte adresáře `runtime` a `gui` vedle `bk.exe`. MSYS2 ani samostatný Tcl/Tk nejsou pro preview vyžadovány. Může být nutná instalace odpovídajícího [Microsoft Visual C++ Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist/).
+Vyberte odpovídající `BitKeeper-Setup-<arch>.exe` nebo `BitKeeper-Portable-<arch>.zip` (x86_64, i686, aarch64) podle [DOC-06](DOC-06-WINDOWS.md). Rozbalte vnější CI archiv; Setup spusťte přímo, Portable rozbalte celý a spusťte `portable.exe`. Při přesunu portable zachovejte aplikaci i sourozenecký `.data` adresář.
 
 ```powershell
-.\bk.exe version
-.\bk.exe helptool
+bk version
+bk helptool
 ```
 
-Samostatný EXE nepřesouvejte mimo distribuční adresář. Grafický instalátor a čistá první instalace nejsou v přečteném podkladu potvrzeny jako dokončené.
+Pro současné preview se nevyžaduje MSYS2, samostatný Tcl/Tk ani Microsoft Visual C++ Redistributable. Spravovaný klient může najít kompatibilní systémový Tcl/Tk, jinak použije privátní runtime. První instalace na čisté klientské stanici a produkční podpis jsou samostatné kvalifikační brány.
 
 ## Ověření instalace
 

@@ -14,7 +14,7 @@
 | [Linux cross](https://github.com/lukascernohorsky/bitkeeper/actions/runs/50816894459) | 3 | ARM64 Linux, system/bundled/private-runtime. |
 | [FreeBSD cross](https://github.com/lukascernohorsky/bitkeeper/actions/runs/50816893951) | 3 | Cílový FreeBSD 15.0 CLI a 15.1 GUI. |
 | [Full legacy regressions](https://github.com/lukascernohorsky/bitkeeper/actions/runs/50816894043) | 2 | Debian in-tree a object-tree. |
-| [Windows toolchain](https://github.com/lukascernohorsky/bitkeeper/actions/runs/50816893974) | 30 | AMD64, i686 na x64, ARM64; CLI, GUI, repozitářové a consumer testy; externí Tcl 8.6.18 a 9.0.4; test osslsigncode ARM64. Nejde o důkaz produkčního podpisu nebo čisté první instalace. |
+| [Windows toolchain](https://github.com/lukascernohorsky/bitkeeper/actions/runs/50816893974) | 30 | AMD64, i686 na x64, ARM64; CLI, GUI, repozitářové a consumer testy; prověřena existence Setup, Portable a desktop validační sady pro všechny tři architektury; externí Tcl 8.6.18 a 9.0.4; test osslsigncode ARM64. Nejde o důkaz produkčního podpisu nebo čisté první instalace. |
 | [Arch Linux](https://github.com/lukascernohorsky/bitkeeper/actions/runs/50816894101) | 1 | Arch x86_64, instalace, CLI/GUI a odstranění; odnože samostatně. |
 | [Ubuntu LTS](https://github.com/lukascernohorsky/bitkeeper/actions/runs/50816894153) | 2 | 24.04 a 26.04 amd64, build ze zdrojového DEB, nainstalovaný CLI/GUI a odstranění. |
 | [RPM packages](https://github.com/lukascernohorsky/bitkeeper/actions/runs/50816893964) | 4 | Fedora 44, AlmaLinux 10, Leap 16.0, Tumbleweed x86_64, instalované CLI/GUI. |

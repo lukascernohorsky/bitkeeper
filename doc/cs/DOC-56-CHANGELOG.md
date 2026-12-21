@@ -14,7 +14,7 @@ Změny v jiných větvích ani výsledky PR se do tohoto přehledu nepočítají
 
 ## Checkpoint 21. 12. 2026
 
-[PR #207](https://github.com/lukascernohorsky/bitkeeper/pull/207), commit [`57904f16f162a0f6e83ceea7ae18d4e1fe6c76e1`](https://github.com/lukascernohorsky/bitkeeper/commit/57904f16f162a0f6e83ceea7ae18d4e1fe6c76e1) začlenil další ověřené distribuční recepty a snapshot manifest. Výsledek 11 workflow / 64 úloh je doložen v [matici](DOC-55-SUPPORT-MATRIX.md). Alpine a Gentoo mají nativní CLI zkoušky; Windows má vícearchitekturní a externí Tcl testy. Vydání, podpis produkčních artefaktů ani publikace nejsou těmito údaji potvrzeny.
+[PR #207](https://github.com/lukascernohorsky/bitkeeper/pull/207), commit [`57904f16f162a0f6e83ceea7ae18d4e1fe6c76e1`](https://github.com/lukascernohorsky/bitkeeper/commit/57904f16f162a0f6e83ceea7ae18d4e1fe6c76e1) začlenil další ověřené distribuční recepty a snapshot manifest. Výsledek 11 workflow / 64 úloh je doložen v [matici](DOC-55-SUPPORT-MATRIX.md). Alpine a Gentoo mají nativní CLI zkoušky; Windows nabízí Setup a Portable preview pro tři architektury s privátním Tcl/Tk bez samostatného VC Redistributable a s testy externího Tcl. Vydání, podpis produkčních artefaktů ani publikace nejsou těmito údaji potvrzeny.
 
 ## Kontinuita s 7.3.3
 

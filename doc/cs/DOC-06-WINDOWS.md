@@ -1,101 +1,60 @@
 # DOC-06 — BitKeeper pro Windows
 
-**Podklad:** master, revize `a53249c945e8eaef36de2e6226aea58e9b6fb6b5`. Kontrola 20. 12. 2026.  
-**Stav:** nativní CLI a přemístitelné GUI ZIP mají doložené dřívější CI testy. Dokončený instalační balíček, podpis a první instalace na čistém klientském Windows nejsou v této revizi potvrzeny. Tento návod nevyhodnocuje rozpracované větve. Novější checkpoint a hranice Windows testů (včetně externího Tcl a testu osslsigncode) uvádí [DOC-55](DOC-55-SUPPORT-MATRIX.md).
+**Podklad:** checkpoint [57904f16](https://github.com/lukascernohorsky/bitkeeper/commit/57904f16f162a0f6e83ceea7ae18d4e1fe6c76e1), kontrola 21. 12. 2026. [Windows workflow](https://github.com/lukascernohorsky/bitkeeper/actions/runs/50816893974) prošlo všech 30 úloh. Doloženy jsou Setup a Portable preview na třech architekturách. Produkční podpis a samostatná certifikace prvního spuštění na čistém klientském Windows zůstávají oddělené.
 
-## 1. Který balíček vybrat
+## 1. Výběr artefaktu
 
-| Architektura artefaktu | Běžné označení | Doložený způsob testování | VC v14 pro GUI |
-|---|---|---|---|
-| x86_64 | AMD64, x64 | Nativní x64 Windows runner | [x64](https://aka.ms/vc14/vc_redist.x64.exe) |
-| i686 | x86, 32 bitů | WOW64 na x64 Windows | [x86](https://aka.ms/vc14/vc_redist.x86.exe) |
-| aarch64 | ARM64 | Nativní Windows ARM64 runner | [ARM64](https://aka.ms/vc14/vc_redist.arm64.exe) |
+| Architektura | Setup | Portable | Desktop validation kit |
+| --- | --- | --- | --- |
+| x86_64 (Windows x64) | [Setup](https://github.com/lukascernohorsky/bitkeeper/actions/runs/50816893974/artifacts/17447020558) | [Portable](https://github.com/lukascernohorsky/bitkeeper/actions/runs/50816893974/artifacts/17446119143) | [Validation](https://github.com/lukascernohorsky/bitkeeper/actions/runs/50816893974/artifacts/17446811823) |
+| i686 (32bitový klient na x64) | [Setup](https://github.com/lukascernohorsky/bitkeeper/actions/runs/50816893974/artifacts/17445203657) | [Portable](https://github.com/lukascernohorsky/bitkeeper/actions/runs/50816893974/artifacts/17447250903) | [Validation](https://github.com/lukascernohorsky/bitkeeper/actions/runs/50816893974/artifacts/17447265857) |
+| aarch64 (Windows 11 ARM64) | [Setup](https://github.com/lukascernohorsky/bitkeeper/actions/runs/50816893974/artifacts/17445982425) | [Portable](https://github.com/lukascernohorsky/bitkeeper/actions/runs/50816893974/artifacts/17444994102) | [Validation](https://github.com/lukascernohorsky/bitkeeper/actions/runs/50816893974/artifacts/17445343655) |
 
-Nativní 32bitové Windows a x64 emulace na ARM64 nejsou touto maticí ověřeny. Windows 10/11 jsou cílem klientského testování, nikoli automatická garance všech vydání.
+Artefakty z GitHub Actions mohou expirovat a stažení může vyžadovat přihlášení. Pro jiný checkout použijte jeho konkrétní odpovídající běh. Nativní 32bitový Windows ani emulace x64 na ARM64 nejsou tímto výsledkem doložené.
 
-## 2. Portable instalace
+## 2. Instalace a portable režim
 
-1. Získat artefakt z konkrétního úspěšného sestavení. Uchovat jeho commit a kontrolní součet, pokud byl vydán.
-2. Rozbalit celý ZIP do nové složky, např. `C:\Tools\BitKeeper`. Nemíchat soubory různých architektur nebo verzí.
-3. U GUI zachovat adresáře `runtime\`, `gui\`, `licenses\` a ostatní dodané soubory vedle `bk.exe`.
-4. Pokud chybí Microsoft Visual C++ v14 runtime odpovídající architektury balíčku, získat oficiální redistributable z Microsoftu; není uložen v ZIPu a samostatné systémové DLL se nemají ručně kopírovat.
-5. Ověřit funkčnost z PowerShellu:
+GitHub Actions dodává vnější ZIP. Nejprve jej rozbalte a zvolte jednu z následujících cest.
 
-```powershell
-Set-Location 'C:\Tools\BitKeeper'
-.\bk.exe version
-.\bk.exe help bk
-.\bk.exe helptool
-```
+- **Setup:** spusťte `BitKeeper-Setup-<arch>.exe` z důvěryhodného zdroje. Výchozí per-user umístění je `%LOCALAPPDATA%\BitKeeper`. Setup umožňuje integraci nabídky Start, uživatelského PATH a Installed apps; po instalaci otevřete nový terminál. Integrace dalších zástupců je volitelná.
+- **Portable:** rozbalte celý `BitKeeper-Portable-<arch>.zip` do zapisovatelného podadresáře bez středníků a spusťte `portable.exe`. Spouštěč nastaví PATH jen pro svůj proces a oddělí data do sourozeneckého adresáře s příponou `.data`. Při přemístění zachovejte oba adresáře a jejich jména. Prosté spuštění `bk.exe` mimo launcher nemá stejnou izolaci prostředí.
 
-Poslední příkaz vyžaduje GUI ZIP a funkční grafické sezení. CLI a GUI artefakt nejsou zaměnitelné. Portable znamená přemístitelný celý adresář a žádný povinný zápis instalátorem; neznamená absenci všech systémových runtime závislostí.
-
-## 3. Sestavení nativního Windows
-
-Použít PowerShell 7 a vstupy připravené podle `.github/workflows/windows-toolchain.yml`: hashově ověřený LLVM-MinGW UCRT toolchain, GNU make, nativní Tcl pro generátory, cílové C knihovny, odpovídající Tcl/Tk, Visual Studio/NMAKE pro upstream Tcl/Tk a vygenerovaný `helptxt`. Nejde o požadavek na MSYS2. Ověřit verze i cestu každé komponenty podle skutečného workflow.
-
-Následující příklad AMD64 předpokládá, že uvedené vstupní adresáře již obsahují správné ověřené artefakty (nevytváří je automaticky):
+V novém terminálu ověřte:
 
 ```powershell
-$work = 'C:\bk-work'
-& scripts/build-windows-tcl.ps1 -Work "$work\tcl-native" -TomMathInput "$work\tcl-tommath"
-& scripts/build-windows-cli.ps1 `
-  -ToolchainBin "$work\llvm-mingw\bin" -Make "$work\make\make.exe" `
-  -Tcl "$work\tcl-native\install\bin\tclsh91.exe" `
-  -Deps "$work\windows-deps" -Output "$work\cli"
-& scripts/build-windows-tcl.ps1 -WithTk -Work "$work\tcltk" -TomMathInput "$work\gui-deps"
-& scripts/stage-windows-gui.ps1 -TclTkWork "$work\tcltk" -Output "$work\gui" `
-  -Cli "$work\cli" -HelpFile "$work\gui-help\helptxt"
-& scripts/test-windows-gui.ps1 -Stage "$work\gui" `
-  -Tracer "$work\cli\runtime-trace-tools\trace.exe" -Work "$work\gui-test"
+bk version
+bk help bk
+bk helptool
 ```
 
-Výstupní adresáře musí být nové. Pro i686 nebo ARM64 nepoužívat bez úpravy AMD64 vstupy; použít odpovídající parametry Architecture, cílové knihovny a u ARM64 CLI cross-only cestu ve workflow. Výsledný program testovat na cílovém systému.
+CLI-only archiv není totéž co GUI Setup. Neoddělujte samotný `bk.exe` od runtime dat. Testovací balíčky Windows používají statický C runtime pro Tcl/Tk a zlib a systémový Universal CRT Windows 10+. Samostatný Microsoft Visual C++ Redistributable, MSYS2 ani Tcl/Tk nejsou pro tyto balíčky vyžadovány.
 
-## 4. Testování závislostí na klientském Windows
+## 3. Výběr Tcl/Tk
 
-Skript `windows-prerequisite.ps1` ověřuje architekturu, umístění a verzi příslušného vcruntime140.dll a spouští skutečný staged Tcl s omezeným PATH. Přítomnost DLL sama neprokazuje funkčnost. Z checkoutu lze v nativním PowerShellu 7 provést read-only kontrolu:
+Portable, Setup a rozbalená preview používají přibalený Tcl/Tk 9.1.x. Spravovaná instalace při běžném spuštění zkouší kompatibilní lokální systémovou dvojici Tcl a Wish z určených cest v registru a Program Files. Dvojice musí odpovídat architektuře, mít stejnou major/minor verzi nejméně 8.6 a projít sondou pro Tk, ttk, zlib a velká celá čísla. Pokud nevyhoví nebo je spuštění zvýšené, použije privátní runtime. BitKeeper systémovou instalaci nemění.
 
-```powershell
-. ./scripts/windows-prerequisite.ps1
-Get-BkWindowsRuntimeState -Architecture x86_64
-Invoke-BkWindowsTclPrerequisiteProbe -Stage 'C:\Tools\BitKeeper' -Architecture x86_64
-```
+CI otestovalo externí Tcl/Tk 8.6.18 a 9.0.4 na x86, x64 a ARM64. Jde o připnuté testovací kopie, ne vydávané závislosti ani prokázaný výběr na skutečné pracovní stanici. Podrobný postup je v [Windows preview](../windows-native-preview.md#tcltk-selection-on-windows).
 
-Stav Ready a očekávaná verze Tcl jsou dílčí ověření, nikoliv certifikace všech GUI nástrojů.
+## 4. Aktualizace a odinstalace
 
-Nezávislý consumer test bez kompilátoru vyžaduje kompletní GUI artefakt a tracer z odpovídajícího CLI artefaktu:
+- Před aktualizací ukončete klienta a grafické nástroje; udržujte repozitáře a osobní data mimo spravovaný instalační adresář.
+- Spravovanou instalaci aktualizujte nebo odeberte z **nového** odpovídajícího instalačního balíčku. Podrobnosti, kontrolu inventáře a návrat při selhání popisuje [příručka](../windows-native-preview.md).
+- Portable aktualizujte do nové složky a ověřte funkčnost. Zachovejte původní aplikaci a `.data` do úspěšné zkoušky; nekombinujte jednotlivé DLL z různých vydání.
+- Záznam o úspěšném rollbacku instalace není zárukou návratu formátu historie. Uchovávejte nezávislou zálohu repozitářů.
+- Při odinstalaci zkontrolujte data, uživatelský PATH i zástupce; odstranění nesmí poškodit jiné instalace.
 
-```powershell
-.\scripts\test-windows-consumer.ps1 `
-  -Architecture x86_64 -Stage C:\test\gui `
-  -Tracer C:\test\cli\runtime-trace-tools\trace.exe -Work C:\test\work
-```
+## 5. Sestavení, test a vydání
 
-Tracer není součástí produkčního ZIPu. Work musí být nový adresář.
+Zdroje se sestavují nativním LLVM-MinGW/UCRT, GNU make, Tcl generátory a nativními nástroji pro cílový Tcl/Tk. Použijte [Windows workflow](../../.github/workflows/windows-toolchain.yml) jako autoritativní recept podle architektury a [instalační příručku](../installation-guide.md#native-development-build-windows). Nevytvářejte vlastní neověřenou kombinaci build vstupů.
 
-Pro skutečnou první instalaci použít jednorázovou čistou VM Windows 10/11 x64, nebo Windows 11 ARM64; v ní musí odpovídající runtime nejprve chybět. Skript v režimu `-RequireMissingRuntime -Redistributable C:\test\vc_redist.x64.exe` explicitně provede ověření chybějící DLL, podpisu instalátoru a instalaci runtime (systémová změna). Vyžaduje zvýšená oprávnění. Nepouštět na běžném pracovním počítači a kvůli testu neodstraňovat sdílený runtime. Po testu obnovit snapshot. Režim `first_install=False` z hosted CI nepovažovat za splnění této brány.
+Pro čistou klientskou zkoušku použijte jednorázovou neprivilegovanou Windows 10/11 VM (na ARM64 Windows 11) bez cílového sdíleného VC runtime a odpovídající validační sadu z téhož CI běhu. Podle jejího README ověřte manifest, Setup, Portable a výsledný `desktop-result.json`. Hosted výsledek `strict=0` není clean-desktop výsledek. Nesnažte se odinstalovat sdílené knihovny z běžného PC.
 
-## 5. Bezpečné aktualizace portable varianty
+Pro skutečný release použijte [manuální podepisování a nezávislé ověření](../windows-native-preview.md#manual-release-signing-w05). CI používá dočasné testovací klíče, nikoli certifikát vydavatele. Kontrolní součet není podpis. Neprohlašujte unsigned preview za podepsané vydání.
 
-- Před aktualizací ukončit BitKeeper a související GUI procesy. Zaznamenat `bk version`.
-- Zálohovat repozitáře a uživatelskou konfiguraci odděleně od distribuce.
-- Rozbalit novou verzi do jiné složky a ověřit CLI i GUI na testovacím klonu. Nepřepisovat běžící soubory a nekopírovat starý runtime do nového ZIPu.
-- Po úspěchu přepnout zástupce/PATH; starou distribuci ponechat pro případ návratu. Návrat binárky nemusí vrátit formát repozitáře, proto je nutná záloha.
-- Odinstalování portable varianty znamená odstranění jejího adresáře až po zajištění všech uživatelských dat; sdílený Microsoft runtime neodstraňovat.
+## Podklady
 
-## 6. Cíle budoucího instalátoru (dosud nepotvrzené)
+- [Autoritativní Windows preview](../windows-native-preview.md)
+- [Matice platformní podpory](DOC-55-SUPPORT-MATRIX.md)
+- [Tcl/Tk](DOC-12-TCL-TK.md), [release checklist](DOC-60-RELEASE-CHECKLIST.md)
 
-- Per-user instalace, bezpečný update, uninstall a nabídka Start; plná portable varianta zůstává k dispozici.
-- Zachování kompatibilní systémové instalace Tcl/Tk >= 8.6, pokud je projektovými testy pro danou variantu skutečně ověřena; bez ní samostatný Tcl/Tk 9.1.0. Současný preview ZIP používá privátní runtime, nikoli tento budoucí výběr instalátoru.
-- Architekturní identifikace, kontrola integrity balíčku, explicitní VC prerequisite, podpis instalátoru a bezpečné chování při selhání.
-- Zachování uživatelských repozitářů a konfigurace při odinstalaci. Nezavádět historickou MSYS závislost zpět.
-
-## Podklady a hranice
-
-- [Instalační příručka](https://github.com/lukascernohorsky/bitkeeper/blob/a53249c945e8eaef36de2e6226aea58e9b6fb6b5/doc/installation-guide.md)
-- [Nativní preview a test první instalace](https://github.com/lukascernohorsky/bitkeeper/blob/a53249c945e8eaef36de2e6226aea58e9b6fb6b5/doc/windows-native-preview.md)
-- [Windows workflow](https://github.com/lukascernohorsky/bitkeeper/blob/a53249c945e8eaef36de2e6226aea58e9b6fb6b5/.github/workflows/windows-toolchain.yml)
-- [Prerekvizitní skript](https://github.com/lukascernohorsky/bitkeeper/blob/a53249c945e8eaef36de2e6226aea58e9b6fb6b5/scripts/windows-prerequisite.ps1)
-
-Příklady zkontrolovány čtením zdrojů a dokumentace, nikoli vykonáním v Windows. Aktuální výsledky vývojových větví ani vydané podpisy nebyly nově ověřeny.
+Tato revize ověřila dokumentaci, zdrojové vstupy a dřívější CI včetně existence uvedených artefaktů. Žádný nový desktopový test nebyl spuštěn.

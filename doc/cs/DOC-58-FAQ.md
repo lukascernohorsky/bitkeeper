@@ -2,7 +2,7 @@
 
 **Je stažení zdrojů z GitHubu totéž co BitKeeper klon?** Ne. Git checkout obsahuje zdroje forku. [`bk clone`](../../man/man1/bk-clone.1) vytváří BitKeeper repozitář s dokončenými changesety ze zdrojového BitKeeper repozitáře. Čekající delty a nezaznamenanou práci nelze považovat za součást klonu.
 
-**Kde najdu správnou instalaci?** Začněte [instalační příručkou](../installation-guide.md), zaznamenejte Git SHA u sestavení a `bk version` u instalace. Příručka rozlišuje nativní sestavení, lokální balíčky a staging. Windows ZIP je [preview](../windows-native-preview.md); nerozhodujte o podpoře čistého instalátoru jen podle funkčního portable balíčku.
+**Kde najdu správnou instalaci?** Začněte [instalační příručkou](../installation-guide.md), zaznamenejte Git SHA u sestavení a `bk version` u instalace. Příručka rozlišuje nativní sestavení, lokální balíčky a staging. Windows má [Setup a Portable preview](../windows-native-preview.md) pro tři architektury; hosted CI nenahrazuje samostatný čistý desktopový test a produkční podpis.
 
 **Musím mít Tcl/Tk?** CLI-only sestavení neobsahuje grafické nástroje, ale hostitelské generátory stále používají Tcl. Pro GUI použijte kompatibilní Tcl/Tk pár zvolený pro konkrétní sestavení; ověřte start GUI z instalace. Podmínky nativního Windows preview se mohou lišit od vlastního Unix buildu.
 
