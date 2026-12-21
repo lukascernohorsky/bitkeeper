@@ -37,6 +37,10 @@ is run will be cloned to a temporary copy (see
 .B \-\-dir
 below) and the test program will be run at the root of
 this repository clone.
+The test program must be an executable file; its path is resolved from
+the original working directory before entering the clone.
+The work directory must not already exist.  It is normally removed
+after the search; some error and abort paths deliberately retain it.
 .LP
 If you do not know the range to search, see the "--search" option below.
 .SH OPTIONS
@@ -72,7 +76,8 @@ An exit of 3 means abort the search immediately.
 Use the specified directory as location of the cloned repository in which
 tests are run.
 Ideally you want this to be a local disk (SSD is best).
-The default is 
+The path must not already exist.
+The default is
 .DS
 `bk root -P`/BitKeeper/tmp/bisect
 .DE
@@ -114,9 +119,8 @@ is providing a program that does not actually find the bug.
 To prevent this error,
 .B bk bisect
 validates by default that the user provided program returns 0 at
-the start of the range and 1 at the end of the range (which is what
-.LOPTreq --validate both 
-does).
+the start of the range and 1 at the end of the range (the recommended contract; the implementation checks zero at the
+start and nonzero at the stop).
 .SP
 The full set of options are:
 .RS
@@ -125,10 +129,12 @@ both
 validate both endpoints of the range (this is the default).  
 .tp
 start
-Validate that the bug is present in the starting endpoint only.
+Validate only the starting endpoint; the test must return 0
+(the bug is absent).
 .tp
 stop
-Validate that the bug is present in the stopping endpoint only.
+Validate only the stopping endpoint; the test must return nonzero.
+Use exit status 1 to indicate the bug is present.
 .tp 
 none
 Do not validate the endpoints before starting the bisect search.
@@ -162,16 +168,15 @@ The test program would not need to build anything, it just looks like this:
 .DS
 #!/bin/sh
 
-bk get -q the-file || exit 3 # skip if we can't get the-file
+bk get -q the-file || exit 2 # skip if we can't get the-file
 
 # grep -q exits 0 if a match is found
 grep -q "THE STRING" the-file
-if [ $? = 0 ]
-then	# still there, look in ancestors
-	exit 1
-else	# not there, look in descendants
-	exit 0
-fi
+case $? in
+    0) exit 1 ;; # still there, look in ancestors
+    1) exit 0 ;; # not there, look in descendants
+    *) exit 2 ;; # test could not run
+esac
 .DE
 Here is another example looking for when the string was removed (again
 contrived because you can do this much faster using bk revtool).  
@@ -181,12 +186,11 @@ The changeset listed will be the one that removed the string:
 
 # We run at the root but we're looking in a subdir
 bk grep -q '^fixDates(' src/slib.c
-if [ $? = 0 ]
-then    # found it
-        exit 0
-else    # not there
-        exit 1
-fi
+case $? in
+    0) exit 0 ;; # found it
+    1) exit 1 ;; # not there
+    *) exit 2 ;; # test could not run
+esac
 .DE
 .SH LIMITATIONS
 Bisect works on the basis that there is a single changeset that is the answer.

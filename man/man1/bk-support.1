@@ -1,13 +1,15 @@
 .so ../bk-macros
 .TH "bk support" "\*[BKVER]" %E% "\*(BC" "\*(UM"
 .SH NAME
-bk support \- send a support request
+bk support \- prepare a legacy support request
 .SH SYNOPSIS
 .B bk support
 .[B] \-T
 .SH DESCRIPTION
 .LP
-Send a request to \*[BM] support.
+Open the historical BitMover support form, retained for compatibility.
+No availability or support entitlement for the historical service is
+implied.
 .LP
 The default behavior is to display the graphical version of the support
 form when the
@@ -18,12 +20,14 @@ To use a text editor rather than the GUI, use the
 .Q \-T
 option.
 .LP
-This command can be used to request support instead of
-mailing to
-.BR support@bitkeeper.com .
-The advantage is that it automatically includes the version of \*(BK
-and the operating system being used, which speeds the ability of the
-support team to respond to the request.
+Text mode defaults to the historical BitMover mail gateway over
+plain HTTP.  Do not send sensitive information through it.
+For this fork, use the project issue tracker:
+.BR https://github.com/lukascernohorsky/bitkeeper/issues .
+Provide the installed version, operating system, reproduction steps and
+sanitized diagnostics.  Quit without sending to discard a text-mode
+report.  A delivery failure can leave a local report file and does not
+necessarily produce a nonzero exit status.
 .SH OPTIONS
 .TP
 .B \-T
@@ -59,5 +63,7 @@ OS:
 Etc.
 .sp
 .fi
+.SH SEE ALSO
+.SA sendbug
 .SH CATEGORY
 .B Admin

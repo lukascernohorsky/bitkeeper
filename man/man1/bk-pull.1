@@ -5,7 +5,8 @@
 bk pull \- update a repository from its parent[s]
 .SH SYNOPSIS
 .B bk pull
-.[B] \-iqRsTuv
+.[B] \-iqRTuv
+.[B] \-\-batch
 .[OPTreq] \-c n
 .[OPTreq] \-r rev
 .[ARG] parent \ .\|.\|.
@@ -14,9 +15,10 @@ bk pull \- update a repository from its parent[s]
 .B bk pull
 updates a repository from its incoming parent[s].
 Changes are retrieved and automatically applied, if possible.
-You will only be asked to resolve conflicts by hand if a file
-has overlapping changes (changes where both repositories have
-touched the same line in the same file).
+Conflicts may require manual resolution, including overlapping text
+changes, incompatible renames, file metadata or tags.  See
+.B bk help resolve
+for the possible stages.
 .LP
 To see what would be pulled run
 .DS
@@ -64,12 +66,13 @@ Please read the
 man page for important information about what is and is not unpulled.
 .SH SAFETY
 .LP
-In non-nested BitKeeper, after you have pulled from a given
-repository, it is safe to delete the sending side as all the changes
-it contained have been transferred. This is not necessarily true in a
-nested collection since the set of components populated in the sending
-side and the set of components populated in the receiving side might
-not be the same.
+A successful complete pull transfers repository changesets, not all
+working files, untracked data, local configuration or external backups.
+A pull limited by -r excludes later changes, and -R leaves application
+of the incoming work incomplete.
+Do not delete the source on the basis of pull alone; verify history,
+BAM data, local-only work and backups.
+In a nested collection the sets of populated components may differ.
 .LP
 In order to solve this problem, BitKeeper utilizes gates, which are
 repositories that you set up as permanent (e.g. integration
@@ -79,10 +82,9 @@ BitKeeper and used when pulling from non-gate repositories.
 When pulling from a nested repository, if the sending side of the pull
 is not a gate, BitKeeper will default to 'safe' mode. In safe mode,
 all components populated in the sending side that are not found in
-gates are transferred to the receiving side. This preserves the
-attribute that pulling from a repository transfers all unique
-information thus allowing the sending side of the pull to be
-deleted.
+gates are transferred to the receiving side. This is intended to preserve access to unique component history.
+It is not a substitute for checking the source data and backup before
+decommissioning a repository.
 .LP
 When pulling from a gate, BitKeeper defaults to unsafe mode. In this
 mode, only the components that are populated in the receiving side are
@@ -116,6 +118,7 @@ standalone repositories. Useful when multiple parents are a
 combination of standalone and components.
 .tp
 .B \-\-batch
+The historical short option -s is still accepted; prefer --batch.
 Pass 
 .Q \-\-batch
 to resolve (\c
@@ -157,10 +160,10 @@ Pull up to and including this revision, but exclude later changes.
 under 'rev argument')
 .tp
 .B \-\-safe
-In a nested collection, using this option means that the source
-repository may be safely removed after a successful pull.  
-Either the destination received everything that the source had,
-or the non-pulled components were found in a safe location (a gate).
+In a nested collection, require preservation of component history:
+either the destination receives the needed component data or a gate
+is located for the non-pulled components.  Verify accessibility,
+scope and backups independently before removing the source.
 This option is implied when pulling from a nested collection that
 is not a gate.
 This option has no effect in a traditional standalone repository.

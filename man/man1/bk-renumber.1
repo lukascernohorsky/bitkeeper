@@ -4,7 +4,7 @@
 bk renumber \- regenerate the revision history numbers
 .SH SYNOPSIS
 .B bk renumber
-.[B] \-nq 
+.[B] \-nqv 
 .BKARGS
 .SH DESCRIPTION
 This command exists primarily because Sun's Teamware had some bugs at one 
@@ -15,9 +15,12 @@ to start over and renumber the entire graph.
 .SH OPTIONS
 .TP
 .B \-n
-do not do anything, dry run.
+Compute the revision numbering without writing the updated history.
 .tp
 .B \-q
-be quiet.
+Accepted for compatibility; quiet operation is already the default.
+.tp
+.B \-v
+Enable verbose reporting, including files not written during a dry run.
 .SH CATEGORY
 .B Utility

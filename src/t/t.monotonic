@@ -23,6 +23,11 @@ bk admin -fMONOTONIC BitKeeper/etc/config
 bk edit $Q BitKeeper/etc/config
 echo "bogus1: bogus" >> BitKeeper/etc/config
 bk delta $Q -ywhatever BitKeeper/etc/config
+bk _cp BitKeeper/etc/SCCS/s.config history.before || fail
+bk stripdel -c -r+ BitKeeper/etc/config || fail
+bk _cp BitKeeper/etc/SCCS/s.config history.after || fail
+cmpfiles history.before history.after
+rm -f history.before history.after
 test `bk prs -hnd'$if(:DANGLING:){:I:}' BitKeeper/etc/config | wc -l` -eq 0 || {
 	echo should not have had any dangling deltas
 	bk prs -hnd'$if(:DANGLING:){:I:}' BitKeeper/etc/config

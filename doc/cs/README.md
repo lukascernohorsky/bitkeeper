@@ -4,6 +4,7 @@ Tento rozcestník propojuje 80 tematických kapitol s existujícími soubory v r
 
 - [Aktuální mapa dokumentace](../documentation-status.md)
 - [Plán údržby dokumentace](BITKEEPER-DOCUMENTATION-PLAN.md)
+- [D82 – audit manuálů a automatické kontroly](DOC-82-MANUAL-AUDIT.md)
 - [Registr historických zdrojů](BITKEEPER-DOCUMENTATION-SOURCES.md)
 - [Validace Linuxových testovacích balíčků](../bitkeeper-linux-ci-package-validation.md)
 

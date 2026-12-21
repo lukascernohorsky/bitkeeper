@@ -56,13 +56,20 @@ changes made in the remote repository
 It is up to the caller to edit the 
 .ARG merge 
 file and resolve any conflicts.
+For the four-file form, the output file is opened for writing before
+the merge is performed.  Use a separate output path, never one of
+the three inputs.
 .SH OPTIONS
 .TP
 .B \-s
 Perform a set merge instead of a normal file merge.  In this case the
 files are assumed to be lists of items, one item per line, and the
-merge does an automatic union of the lists and writes the result in
-sorted order.  Conflicts cannot occur in this mode.  This option is
+merge compares the three sets and writes the result in sorted order.
+A line not present in the ancestor is included if either side added it.
+A line present in the ancestor is retained only if both sides retained it;
+a deletion on either side removes it.
+This is not a simple union of the local and remote sets.
+Content conflict markers are not generated in set merge mode.  This option is
 automatically used to merge these \*[BK] files:
 .RS
 .B BitKeeper/etc/gone

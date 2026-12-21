@@ -594,6 +594,11 @@ touch foo.c
 bk new $Q foo.c
 bk edit $Q foo.c
 bk _test -f SCCS/p.foo.c || fail
+cp foo.c clean.before || fail
+bk stripdel -c -r+ foo.c || fail
+cmpfiles clean.before foo.c
+bk _test -f SCCS/p.foo.c || fail
+rm -f clean.before
 bk get $Q foo.c && {
 	echo failed
 	echo get should have errored
@@ -601,6 +606,11 @@ bk get $Q foo.c && {
 }
 rm -f foo.c
 # because of keywords, it's a physical pfile and it is still there.
+bk _cp SCCS/p.foo.c lock.before || fail
+bk stripdel -c -r+ foo.c || fail
+bk _cp SCCS/p.foo.c lock.after || fail
+cmpfiles lock.before lock.after
+rm -f lock.before lock.after
 bk _test -f SCCS/p.foo.c || fail
 bk get $Q foo.c || {
 	echo failed

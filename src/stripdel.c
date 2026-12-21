@@ -33,6 +33,7 @@ typedef struct {
 
 private	ser_t	checkCset(sccs *s);
 private	int	doit(sccs *, s_opts);
+private	int	fixTable(sccs *, int *, int);
 private	int	do_check(sccs *s, int flags);
 private	int	strip_list(s_opts);
 private	void	checkStripTags(sccs *s, s_opts);
@@ -126,7 +127,10 @@ doit(sccs *s, s_opts opts)
 	int	cleanflags = SILENT;
 
 	if (opts.quiet) flags |= SILENT;
-	if (opts.checkOnly) flags |= CLEAN_CHECKONLY;
+	if (opts.checkOnly) {
+		cleanflags |= CLEAN_CHECKONLY;
+		flags |= ADMIN_SHUTUP;
+	}
 
 	if (sccs_clean(s, cleanflags)) {
 		fprintf(stderr,
@@ -135,6 +139,7 @@ doit(sccs *s, s_opts opts)
 	}
 
 	if (MONOTONIC(s) && !opts.forward) {
+		if (opts.checkOnly) return (0);
 		verbose((stderr, 
 		    "Not stripping deltas from MONOTONIC file %s\n", s->gfile));
 		for (e = TABLE(s); e >= TREE(s); e--) {
@@ -154,7 +159,7 @@ doit(sccs *s, s_opts opts)
 		return (1);
 	}
 	range_markMeta(s);
-	left = stripdel_fixTable(s, &n);
+	left = fixTable(s, &n, opts.checkOnly);
 	if (opts.checkOnly) return (do_check(s, flags));
 	unless (left) {
 		/* see ya! */
@@ -191,6 +196,12 @@ doit(sccs *s, s_opts opts)
 int
 stripdel_fixTable(sccs *s, int *pcnt)
 {
+	return (fixTable(s, pcnt, 0));
+}
+
+private int
+fixTable(sccs *s, int *pcnt, int checkOnly)
+{
 	ser_t	d;
 	int	leafset = 0;
 	int	count = 0, left = 0, run_names = 0;
@@ -213,7 +224,7 @@ stripdel_fixTable(sccs *s, int *pcnt)
 		}
 	}
 	if (pcnt) *pcnt = count;
-	if (run_names && !exists("BitKeeper/tmp/run_names")) {
+	if (!checkOnly && run_names && !exists("BitKeeper/tmp/run_names")) {
 		close(creat("BitKeeper/tmp/run_names", 0666));
 	}
 	return (left);

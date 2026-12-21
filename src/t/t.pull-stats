@@ -242,7 +242,7 @@ TIP=`bk changes -kr+`
 bk pull -R > OUT 2> ERR && fail should have failed
 cat <<EOF > WANT
 pull: -R only allowed with one URL
-usage:	bk pull [-iqRsTuv] [-c<n>] [-r<rev>] [<parent> ...]
+usage:	bk pull [-iqRTuv] [--batch] [-c<n>] [-r<rev>] [<parent> ...]
 EOF
 cmpfiles WANT ERR
 echo OK

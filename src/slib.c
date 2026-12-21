@@ -9833,6 +9833,7 @@ sccs_clean(sccs *s, u32 flags)
 
 	unless (HAS_GFILE(s)) {
 		free_pfile(&pf);
+		if (flags & CLEAN_CHECKONLY) return (0);
 		xfile_delete(s->gfile, 'p');
 		s->state &= ~S_PFILE;
 		verbose((stderr, "cleaning plock for %s\n", s->gfile));
