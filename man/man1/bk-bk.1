@@ -13,9 +13,19 @@ bk \- \*(BK configuration management system front end
 .B bk
 is the front end to all \*(BK commands.
 .LP
-If you are looking for instructions on how to get started, try running the
-test drive at
-.BR http://www.bitkeeper.com/Test.html .
+To check your installed version and explore the available commands, run:
+.DS
+bk version
+bk helptopics
+.DE
+Read the setup and status manuals in the terminal before trying those
+commands in a disposable local repository:
+.DS
+bk help setup
+bk help status
+.DE
+These help commands do not require a repository or a connection to the
+historical BitKeeper service.
 .SH OPTIONS
 Only the global options are documented here.
 To see command specific options consult the documentation for the command
