@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: Apache-2.0
+pkgname=bitkeeper
+pkgver=@BASE@_p@STAMP@
+pkgrel=0
+pkgdesc="Distributed version control with Tcl/Tk tools"
+url="https://github.com/lukascernohorsky/bitkeeper"
+arch="x86_64"
+license="Apache-2.0"
+depends="tcl>=8.6 tk>=8.6 diffutils patch gzip"
+makedepends="build-base bash perl git pkgconf gperf groff ghostscript bison flex file
+    pcre2-dev lz4-dev zlib-dev tar xz coreutils"
+source="@ARCHIVE@ @MATH@ @CRYPT@"
+builddir="$srcdir/bitkeeper-@REV@"
+subpackages="$pkgname-doc"
+
+prepare() {
+    default_prepare
+    test "$(cat .bk-source-revision)" = "@COMMIT@" || return 1
+    test "$(cat .bk-source-epoch)" = "@EPOCH@" || return 1
+    mkdir -p vendor/archives
+    cp "$startdir/@MATH@" "$startdir/@CRYPT@" vendor/archives/
+    sh scripts/vendor.sh check libtommath libtomcrypt
+}
+
+build() {
+    export BK_NONET=YES SOURCE_DATE_EPOCH=@EPOCH@
+    ./configure --prefix=/usr --libexecdir=/usr/lib/bitkeeper --with-deps=system \
+        --with-tommath=bundled --with-tomcrypt=bundled
+    make
+}
+
+check() {
+    BK_NONET=YES make test-build
+}
+
+package() {
+    export BK_NONET=YES SOURCE_DATE_EPOCH=@EPOCH@
+    make install DESTDIR="$pkgdir"
+    test -x "$pkgdir/usr/bin/bk"
+    for component in libtommath libtomcrypt; do
+        install -Dm644 build/deps/"$component"-*/licenses/"$component"/LICENSE \
+            "$pkgdir/usr/share/licenses/bitkeeper/$component/LICENSE"
+    done
+}
+
+sha512sums="
+@SUMS@
+"

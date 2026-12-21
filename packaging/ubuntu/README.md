@@ -1,0 +1,47 @@
+# Ubuntu LTS testing builds
+
+Build separately on Ubuntu 24.04 and 26.04 amd64 with Universe enabled.
+Use a fresh disposable container for each release. The Ubuntu workflow
+reuses the Debian source recipe, including its UNRELEASED metadata.
+The Debian support floor remains Debian 13. Keep the two Ubuntu binary
+outputs in separate directories because they can have identical file names.
+
+Install the build dependencies in the disposable system.
+
+```sh
+sudo apt-get update
+sudo apt-get install -y build-essential dpkg-dev debhelper pkgconf gperf groff \
+  ghostscript bison flex tcl tk libtommath-dev libtomcrypt-dev libpcre2-dev \
+  liblz4-dev zlib1g-dev git file perl xvfb xauth fonts-dejavu-core
+```
+
+As a regular user, run in a reviewed checkout with a fresh output directory.
+
+```sh
+set -eu
+make package-deb-source
+commit=$(git rev-parse HEAD)
+sources="$PWD/build/debian-source/$commit"
+work=$(mktemp -d)
+(
+    cd "$work"
+    dpkg-source -x "$sources"/bitkeeper_*.dsc bitkeeper
+    cd bitkeeper
+    test "$(cat .bk-source-revision)" = "$commit"
+    dpkg-checkbuilddeps
+    BK_NONET=YES dpkg-buildpackage -b -us -uc
+)
+set -- "$work"/bitkeeper_*.deb
+test "$#" -eq 1
+dpkg-deb -I "$1"
+sudo dpkg -i "$1"
+BK_NONET=YES xvfb-run -a sh scripts/smoke-installed.sh /usr/bin/bk gui
+sudo dpkg -r bitkeeper
+test ! -e /usr/bin/bk
+test ! -L /usr/bin/bk
+```
+
+Use a machine without an existing BitKeeper installation. The workflow retains
+only the tested binary package for each release. Keep local build logs,
+.changes and .buildinfo private. Review licensing and packaging metadata
+before any distribution. No upload to a package repository is configured.

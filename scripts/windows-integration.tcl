@@ -59,6 +59,21 @@ proc ::bkinstall::hasKey {key} {
     return [expr {![catch {::tcl::registry values $key}]}]
 }
 
+# Preserve the original spelling. Normalize only for duplicate detection.
+proc ::bkinstall::pathMatches {value native} {
+    set matches {}
+    set i 0
+    foreach part [split $value {;}] {
+        set part [string trim [string trim $part] {"}]
+        set part [string map [list \\ /] [string trimright $part "\\/"]]
+        if {[string equal -nocase $part [string map [list \\ /] $native]]} {
+            lappend matches $i
+        }
+        incr i
+    }
+    return $matches
+}
+
 proc ::bkinstall::addIntegration {target features} {
     variable root
     variable owner
@@ -109,10 +124,9 @@ proc ::bkinstall::addIntegration {target features} {
                 set type [$reg type $environment Path]
                 if {$type ni {sz expand_sz}} {error "Unsupported user PATH type"}
             }
-            foreach part [split $original {;}] {
-                if {[string equal -nocase [string trimright $part "\\/"] $native]} {return}
-            }
+            if {[llength [pathMatches $original $native]]} {return}
             set updated [expr {$original eq "" ? $native : "$original;$native"}]
+            $reg set $owner PathType $type
             $reg set $owner HadPath $exists dword
             $reg set $owner Before $original
             $reg set $owner After $updated
@@ -143,7 +157,9 @@ proc ::bkinstall::removeIntegration {target} {
     foreach key [lreverse [dict keys $keys]] {
         if {![hasKey $key]} {continue}
         dict for {name value} [dict get $keys $key] {
-            if {![catch {$reg get $key $name} current] && $current eq $value} {
+            set expected [expr {$name in {NoModify NoRepair} ? "dword" : "sz"}]
+            if {![catch {$reg get $key $name} current] && $current eq $value &&
+                [$reg type $key $name] eq $expected} {
                 $reg delete $key $name
             }
         }
@@ -153,20 +169,33 @@ proc ::bkinstall::removeIntegration {target} {
     }
     if {![catch {$reg get $owner After} after] && ![catch {$reg get $environment Path} current]} {
         set type [$reg type $environment Path]
-        set parts [split $current {;}]
-        set index [lsearch -exact $parts $native]
-        if {$current eq $after} {
+        # Older installations did not save PathType.
+        set changedType [expr {"PathType" in [$reg values $owner] &&
+            [$reg get $owner PathType] ne $type}]
+        set changed 0
+        if {$type ni {sz expand_sz} || $changedType} {
+            lappend kept "user PATH (type changed)"
+        } elseif {$current eq $after} {
             if {[$reg get $owner HadPath]} {
                 $reg set $environment Path [$reg get $owner Before] $type
             } else {
                 $reg delete $environment Path
             }
-        } elseif {$index >= 0 && $type in {sz expand_sz}} {
-            $reg set $environment Path [join [lreplace $parts $index $index] {;}] $type
+            set changed 1
+        } else {
+            set parts [split $current {;}]
+            set matches [pathMatches $current $native]
+            if {[llength $matches] == 1 && [lindex $parts [lindex $matches 0]] eq $native} {
+                set index [lindex $matches 0]
+                $reg set $environment Path [join [lreplace $parts $index $index] {;}] $type
+                set changed 1
+            } elseif {[llength $matches]} {
+                lappend kept "user PATH (modified or duplicate entry)"
+            }
         }
-        catch {$reg broadcast Environment -timeout 250}
+        if {$changed} {catch {$reg broadcast Environment -timeout 250}}
     }
-    foreach name {Location Features Terminal Help Desktop Before After HadPath} {
+    foreach name {Location Features Terminal Help Desktop Before After HadPath PathType} {
         if {$name in [$reg values $owner]} {$reg delete $owner $name}
     }
     if {![llength [$reg values $owner]] && ![llength [$reg keys $owner]]} {$reg delete $owner}

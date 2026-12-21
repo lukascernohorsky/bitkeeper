@@ -1,0 +1,24 @@
+# Snapshot identity and checksums
+
+Run from the root of the reviewed checkout. The committed packaging/VERSION
+sets the upstream version. The UTC commit time and abbreviated Git revision
+identify a snapshot. Debian and Arch use +git, RPM uses .git and FreeBSD
+uses .g. Distribution revisions and explicit local PACKAGE_VERSION overrides
+remain separate. Equal timestamps do not define chronological order.
+
+    sh scripts/dist.sh core
+    sh scripts/release-manifest.sh build/dist/*-core.tar.gz > release.tsv
+
+Use a fresh input directory per revision and platform. Pass only reviewed
+files from the same commit, after signing where applicable. Use separate
+manifests for identical basenames on different systems. The first four TSV
+rows give the format, full revision, epoch and canonical snapshot version.
+The table contains sorted basenames, byte counts and SHA-256 digests.
+No host paths, build user, key material or environment dump is recorded.
+The revision identifies the selected checkout. It cannot prove the origin
+of arbitrary binaries. Transfer the manifest through a trusted channel.
+
+    sh scripts/release-manifest.sh candidates/* > check.tsv
+    cmp release.tsv check.tsv
+
+Keep manifests outside the candidate directory. No signing or upload occurs.

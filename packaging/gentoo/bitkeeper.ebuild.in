@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: Apache-2.0
+EAPI=8
+DESCRIPTION="Distributed version control with Tcl/Tk tools"
+HOMEPAGE="https://github.com/lukascernohorsky/bitkeeper"
+SRC_URI="@ARCHIVE@"
+RESTRICT="fetch mirror"
+S="${WORKDIR}/bitkeeper-@REV@"
+LICENSE="Apache-2.0"
+SLOT="0"
+KEYWORDS="~amd64"
+RDEPEND="
+    dev-libs/libtommath
+    dev-libs/libtomcrypt
+    dev-libs/libpcre2
+    app-arch/lz4
+    sys-libs/zlib
+    >=dev-lang/tcl-8.6
+    >=dev-lang/tk-8.6
+    sys-apps/diffutils
+    sys-devel/patch
+    app-arch/gzip"
+DEPEND="${RDEPEND}"
+BDEPEND="dev-build/make virtual/pkgconfig dev-util/gperf >=sys-apps/groff-1.23
+    app-text/ghostscript-gpl dev-lang/perl sys-devel/bison sys-devel/flex
+    sys-apps/file dev-vcs/git"
+
+pkg_nofetch() {
+    einfo "Copy the generated @ARCHIVE@ to DISTDIR."
+}
+
+src_prepare() {
+    default
+    [[ $(<.bk-source-revision) == @COMMIT@ ]] || die "Wrong revision"
+    [[ $(<.bk-source-epoch) == @EPOCH@ ]] || die "Wrong commit time"
+}
+
+src_configure() {
+    export BK_NONET=YES SOURCE_DATE_EPOCH=@EPOCH@
+    ./configure --prefix=/usr --libexecdir=/usr/libexec/bitkeeper --with-deps=system || die
+}
+
+src_compile() {
+    BK_NONET=YES SOURCE_DATE_EPOCH=@EPOCH@ emake
+}
+
+src_test() {
+    BK_NONET=YES emake test-build
+}
+
+src_install() {
+    BK_NONET=YES SOURCE_DATE_EPOCH=@EPOCH@ emake install DESTDIR="${D%/}"
+    [[ -x ${D}/usr/bin/bk ]] || die "Missing installed CLI"
+}

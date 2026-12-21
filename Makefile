@@ -37,7 +37,9 @@ test-build:
 update-dep:
 	sh scripts/update-deps.sh "$(NAME)" "$(VERSION)" "$(ARCHIVE)" "$(SHA256)" "$(URL)"
 
-.PHONY: package-deb package-pkg
+.PHONY: package-deb package-deb-source package-pkg
+package-deb-source:
+	sh scripts/package-deb-source.sh
 package-deb:
 	+sh scripts/package-deb.sh
 package-pkg:
