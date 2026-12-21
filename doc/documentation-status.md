@@ -1,6 +1,6 @@
 # Documentation map and historical material
 
-Review baseline: stable commit `74f05bd83ff89b6ccce2108f8ba225bad934917a`,
+Historical inventory baseline: stable commit `74f05bd83ff89b6ccce2108f8ba225bad934917a`,
 reviewed 2026-12-19. This index distinguishes operational documentation and
 historical references. It is not an announcement of a new release.
 
@@ -10,19 +10,21 @@ historical references. It is not an announcement of a new release.
 | --- | --- |
 | Source checkout, build and test overview | [README](../README.md) |
 | Platform validation, configured frontend, CI and historical evidence | [Build portability](build-portability.md) |
-| Windows native portable preview and first-install limitations | [Windows preview](windows-native-preview.md), [native workflow](../.github/workflows/windows-toolchain.yml) |
+| Windows native Setup and Portable previews, and first-install limitations | [Windows preview](windows-native-preview.md), [native workflow](../.github/workflows/windows-toolchain.yml) |
 | System library selection, offline build inputs | [Vendor instructions](../vendor/README.md), [pinned sources](../vendor/sources.lock) |
 | Local Debian and FreeBSD packages | [Packaging](../packaging/README.md), [Debian recipe](../packaging/debian/README.md), [FreeBSD recipe](../packaging/freebsd/README.md) |
+| Tested Ubuntu, RPM, Arch, Alpine and Gentoo recipes | [Installation guide: additional Linux package recipes](installation-guide.md#additional-linux-package-recipes) |
 | Getting started without the historical Test Drive | [Local exercises (Czech)](cs/DOC-79-TUTORIALS.md), [main `bk` manual](../man/man1/bk-bk.1) |
 | Command syntax and GUI help | [In-tree manuals](../man/man1), [help manual](../man/man1/bk-help.1), `bk help <topic>`, `bk helptopics`, `bk helptool` |
 | License and source-distribution review | [Project license](../LICENSE), [NOTICE](../NOTICE), [dependency license audit](../vendor/LICENSES.md) |
 
 Use the documentation and workflows from the revision that produced the
 binary. Historical passing CI jobs validate their recorded revisions, not
-every platform or later revision. Debian publication is intended for Debian
-13 and newer; RPM and other distributions are planned separately. The Windows
-native preview is not a completed graphical installer or clean-desktop
-first-install certification.
+every platform or later revision. The intended Debian package baseline is
+Debian 13 and newer. Other Linux reference recipes have been tested in CI;
+this is not publication or a support promise. Windows has separate native
+Setup and Portable previews. Hosted CI does not certify first installation
+on a clean desktop or production signing.
 
 ## Historical and operational classification
 
@@ -52,8 +54,8 @@ not every command synopsis, embedded image or technical design note.
   implementation and build generators. Do not interpret old notes as a
   requirement to install L.
 - Historical MSYS/Cygwin bootstraps: the native Windows workflow and
-  architecture-specific ZIP replace that path. Current graphical installer
-  work remains separate.
+  architecture-specific Setup and Portable previews replace that path. Keep
+  preview availability separate from release qualification.
 - Original HTTP automatic updates: the command still has legacy code and
   default URL; no functioning or trusted endpoint for this fork is asserted.
   Review the desired source/artifacts and use package-manager upgrades or
