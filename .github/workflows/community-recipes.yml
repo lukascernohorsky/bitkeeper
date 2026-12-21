@@ -1,5 +1,7 @@
 name: Alpine and Gentoo source recipes
 on:
+  push:
+    branches: [ci/verify-216-8ec23173]
   pull_request:
     paths: ['packaging/alpine/**', 'packaging/gentoo/**', 'scripts/package-community.sh', 'scripts/test-community-*.sh', 'scripts/snapshot-version.sh', 'scripts/dist.sh', 'vendor/sources.lock', '.github/workflows/community-recipes.yml']
   workflow_dispatch:

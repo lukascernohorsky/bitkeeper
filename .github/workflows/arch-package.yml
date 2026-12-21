@@ -1,5 +1,7 @@
 name: Arch Linux package
 on:
+  push:
+    branches: [ci/verify-216-8ec23173]
   pull_request:
     paths:
       - 'packaging/arch/**'

@@ -1,5 +1,7 @@
 name: Snapshot manifest
 on:
+  push:
+    branches: [ci/verify-216-8ec23173]
   pull_request:
     paths: ['packaging/VERSION', 'scripts/*manifest.sh', 'scripts/snapshot-version.sh', 'scripts/package-*.sh', '.github/workflows/release-manifest.yml']
   workflow_dispatch:

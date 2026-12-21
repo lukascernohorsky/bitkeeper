@@ -2,13 +2,13 @@ name: Windows source inventory
 on:
   push:
     branches:
-      - build/deps
+      - ci/verify-216-8ec23173
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   inventory:
-    if: github.ref == 'refs/heads/build/deps'
+    if: github.ref == 'refs/heads/ci/verify-216-8ec23173'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

@@ -2,7 +2,7 @@ name: Windows AMD64 toolchain smoke
 on:
   push:
     branches:
-      - build/deps
+      - ci/verify-216-8ec23173
   pull_request:
     branches: [master, build/deps, windows/authenticode-preview, windows/release-signing, windows/update-recovery]
     paths:
@@ -52,7 +52,7 @@ jobs:
           python3 scripts/test_sign_windows.py '${{ matrix.arch }}' unsigned
 
   native:
-    if: github.ref == 'refs/heads/build/deps' || github.event_name == 'pull_request'
+    if: github.ref == 'refs/heads/ci/verify-216-8ec23173' || github.event_name == 'pull_request'
     runs-on: windows-2022
     timeout-minutes: 20
     steps:
@@ -147,7 +147,7 @@ jobs:
           path: ${{ runner.temp }}/bk-native-probe/probe.exe
           if-no-files-found: error
   cross:
-    if: github.ref == 'refs/heads/build/deps' || github.event_name == 'pull_request'
+    if: github.ref == 'refs/heads/ci/verify-216-8ec23173' || github.event_name == 'pull_request'
     needs: native
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -297,7 +297,7 @@ jobs:
           & .\bk-linked-lfs.exe
           if ($LASTEXITCODE -ne 0) { throw 'Linked LFS regression failed' }
   dependency-cross:
-    if: github.ref == 'refs/heads/build/deps' || github.event_name == 'pull_request'
+    if: github.ref == 'refs/heads/ci/verify-216-8ec23173' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -545,7 +545,7 @@ jobs:
       fail-fast: false
       matrix:
         arch: [i686, aarch64]
-    if: github.ref == 'refs/heads/build/deps' || github.event_name == 'pull_request'
+    if: github.ref == 'refs/heads/ci/verify-216-8ec23173' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -1024,7 +1024,7 @@ jobs:
             -Work (Join-Path $env:RUNNER_TEMP 'bk-external-test') -Version '${{ matrix.version }}' -Architecture '${{ matrix.arch }}'
 
   tcl-tommath-cross:
-    if: github.ref == 'refs/heads/build/deps' || github.event_name == 'pull_request'
+    if: github.ref == 'refs/heads/ci/verify-216-8ec23173' || github.event_name == 'pull_request'
     strategy:
       fail-fast: false
       matrix:
