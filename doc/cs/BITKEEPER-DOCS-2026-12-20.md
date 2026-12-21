@@ -1,6 +1,8 @@
 # Přehled dokumentace BitKeeperu — 20. 12. 2026
 
-První realizační sada podle rozšířeného plánu 60 dokumentů. Dokumenty jsou samostatné pracovní soubory v češtině, nikoliv změny repozitáře. Podklad je master, revize a53249c945e8eaef36de2e6226aea58e9b6fb6b5 (Merge DOC-04, #103). Zdrojové rozhraní a příslušné dokumenty byly čteny, příkazy však nebyly vykonány ani nebylo spuštěno nové CI.
+Tento přehled zachycuje první realizační sadu k 20. 12. 2026, nikoli aktuální stav všech příruček. České soubory tehdy vznikly jako samostatné pracovní návrhy nad [revizí `a53249c9`](https://github.com/lukascernohorsky/bitkeeper/tree/a53249c945e8eaef36de2e6226aea58e9b6fb6b5) (začlenění DOC-04, #103). Ověření této sady vycházelo ze zdrojů a dokumentace; uvedené příkazy se tehdy nespouštěly ani kvůli nim neběželo nové CI.
+
+Aktuální čtenáře odkazujeme na [stav dokumentace](../documentation-status.md), [instalaci](../installation-guide.md) a [sestavení](../development-guide.md).
 
 ## Nově připravené soubory
 
@@ -19,9 +21,9 @@ První realizační sada podle rozšířeného plánu 60 dokumentů. Dokumenty j
 
 ## Nad rámec této sady
 
-Předchozí DOC-01 až DOC-04 byly řešeny i v dokumentačních PR. Názvy a obsah těchto PR se částečně liší od rozšířeného plánu 60 souborů; označení v tomto přehledu není přepis GitHub tasků. Aktuální master obsahuje README, doc/installation-guide.md, doc/development-guide.md, doc/documentation-status.md a vendor/LICENSES.md s již existujícím licenčním auditem. Proto není v této sadě vytvářena další náhrada kořenového README ani duplicitní kopie starých základních dokumentů.
+Předchozí DOC-01 až DOC-04 byly řešeny i v dokumentačních PR. Názvy a obsah těchto PR se částečně liší od rozšířeného plánu 60 souborů; označení v tomto přehledu není přepis GitHub tasků. Výchozí revize obsahovala README, doc/installation-guide.md, doc/development-guide.md, doc/documentation-status.md a vendor/LICENSES.md s již existujícím licenčním auditem. Proto není v této sadě vytvářena další náhrada kořenového README ani duplicitní kopie starých základních dokumentů.
 
-## Příští etapy
+## Tehdy plánované etapy
 
 1. DOC-10 migrace a upgrade, DOC-42 kompatibilita, DOC-34 formát repozitáře a DOC-13 bezpečnost (vyžadují detailní manuálovou a zdrojovou revizi).
 2. DOC-15 diagnostika a DOC-43 odstraněné funkce; zohlednit konkrétní build/Windows změny, staré příkazy nepropagovat jako aktuální.
