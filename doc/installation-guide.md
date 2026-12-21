@@ -88,9 +88,7 @@ sh scripts/smoke-installed.sh "$PWD/pkgroot/usr/bin/bk" cli
 For a local Debian package, also install dpkg-dev and the Build-Depends in [debian/control](../packaging/debian/control), then run `make package-deb` from a clean checkout. Inspect the package in `build/packages` and install the selected file with `sudo apt install /absolute/path/to/package.deb`. Remote publication is a later release step; local binary packaging does not establish distribution-ready metadata.
 
 ## Additional Linux package recipes
-
 The following recipe tests passed in [the integration of `57904f16`](https://github.com/lukascernohorsky/bitkeeper/pull/207). They exercise specific CI environments, not every distribution version or derivative. Follow the matching recipe from the revision you intend to build. These are development snapshots and reference recipes, not packages published by the distributions or through OBS.
-
 | Targets tested | Recipe | CI evidence |
 | --- | --- | --- |
 | Ubuntu 24.04 and 26.04 LTS | [Ubuntu DEB](../packaging/ubuntu/README.md) | [Build and installed smoke checks](https://github.com/lukascernohorsky/bitkeeper/actions/runs/50816894153) |
@@ -100,7 +98,7 @@ The following recipe tests passed in [the integration of `57904f16`](https://git
 
 ### Manual Fedora build (experimental)
 
-The following source build is separate from the Fedora 44 RPM recipe tested above. Check package availability for your Fedora release.
+The following manual build is separate from the Fedora 44 RPM recipe above. Check package availability for your Fedora release.
 
 ```sh
 sudo dnf install git gcc make pkgconf-pkg-config file perl gperf groff ghostscript bison flex tcl tk \
@@ -111,14 +109,13 @@ make install DESTDIR="$PWD/pkgroot"
 sh scripts/smoke-installed.sh "$PWD/pkgroot/usr/local/bin/bk" cli
 ```
 
+Verify package names and compatible versions for the chosen release. For actual package builds, follow the versioned recipes: [Ubuntu 24.04/26.04 amd64](../packaging/ubuntu/README.md), [RPM x86_64](../packaging/rpm/README.md), [Arch x86_64](../packaging/arch/README.md), [Alpine x86_64](../packaging/alpine/README.md) and [Gentoo amd64](../packaging/gentoo/README.md). The [support matrix](cs/DOC-55-SUPPORT-MATRIX.md) identifies which tests passed and which checks remain. These are testing packages, not published distribution releases. OBS integration remains separate.
+
 ## Windows (native Setup and Portable previews)
-
 Choose x86_64 for x64 Windows, i686 for 32-bit BitKeeper on x64 Windows, or aarch64 for Windows 11 ARM64. The [verified Windows run](https://github.com/lukascernohorsky/bitkeeper/actions/runs/50816893974) produced Setup and Portable previews on all three architectures. GitHub Actions wraps the downloads in an outer ZIP; unpack that first.
-
 - **Setup:** run `BitKeeper-Setup-<arch>.exe` from a trusted build. After installation, open a new terminal and run `bk version` and `bk helptool`.
 - **Portable:** extract all of `BitKeeper-Portable-<arch>.zip` and start `portable.exe` from the writable directory. Run the same checks in the terminal it opens. Keep the application and its sibling `.data` folder together when moving them.
-
-These previews include a private Tcl/Tk runtime: no separate Tcl/Tk, MSYS2 or Visual C++ Redistributable is required for these packages. See [Windows preview](windows-native-preview.md) for precise runtime behavior, installer integration and clean-host checks. Hosted CI does not certify first installation on a clean desktop, native 32-bit Windows or x64 emulation on ARM64. These preview results do not establish production signing.
+These previews include a private Tcl/Tk runtime: no separate Tcl/Tk, MSYS2 or Visual C++ Redistributable is required for these packages. Managed installations can select a compatible system Tcl/Tk pair, falling back to the bundled pair; portable mode uses the bundled runtime. See [Windows preview](windows-native-preview.md) for precise runtime behavior, installer integration and clean-host checks. Hosted CI does not certify first installation on a clean desktop, native 32-bit Windows or x64 emulation on ARM64. These preview results do not establish production signing.
 
 ### Native development build (Windows)
 
@@ -195,7 +192,7 @@ xvfb-run -a sh scripts/smoke-installed.sh "$BK" gui
 
 The GUI smoke checks Tcl/Tk and executes GUI repository tests. On native macOS/other graphical desktops, use `sh scripts/smoke-installed.sh "$BK" gui` instead of Xvfb where appropriate. Skip the GUI test only for an explicitly CLI-only build and record that limitation.
 
-Prefer a managed package on FreeBSD or Debian. For a manual Unix installation, build and test using a dedicated `/usr/local` prefix first; then, if no package manager owns those paths, run `sudo make install` (FreeBSD: `gmake install` as administrator). Do not use this command on a build configured for `/usr` to overwrite distribution-managed paths. Verify with `command -v bk`, `bk version` and `bk helptool` in a graphical session.
+Prefer a managed package with a recipe validated for the target system. For a manual Unix installation, build and test using a dedicated `/usr/local` prefix first; then, if no package manager owns those paths, run `sudo make install` (FreeBSD: `gmake install` as administrator). Do not use this command on a build configured for `/usr` to overwrite distribution-managed paths. Verify with `command -v bk`, `bk version` and `bk helptool` in a graphical session.
 
 Use `make config-summary` to inspect dependency providers and `make test-build` for offline build checks. Run `make test-regression REGRESSION_JOBS=2` as a non-root user with resolvable hostname and local SSH/network prerequisites. Use `gmake` on FreeBSD.
 

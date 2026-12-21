@@ -27,7 +27,9 @@ moving to Git because BitKeeper wasn't open source.
 
 | I want to… | Read or run |
 | --- | --- |
-| Install BitKeeper or build a local package | [Platform installation guide](doc/installation-guide.md) |
+| Install BitKeeper or build a local package | [Platform installation guide](doc/installation-guide.md), [distribution recipes](packaging/README.md) |
+| Read the full Czech documentation | [DOC-01–DOC-80 index](doc/cs/README.md) |
+| Learn how to work with repositories | [User guide](doc/user-guide.md), [server administration](doc/server-administration.md), [nested repositories](doc/nested-repositories.md), [backup and recovery](doc/backup-recovery.md) |
 | Try a native Windows build without the legacy MSYS installer | [Windows ZIP preview](doc/windows-native-preview.md); do not treat a portable preview as proof of clean-machine installer support |
 | Check whether a platform or dependency combination has been tested | [Build portability and CI evidence](doc/build-portability.md) |
 | Use an existing installation | Run `bk version`, then `bk help topics` |
@@ -176,9 +178,7 @@ system target Tcl/Tk. The FreeBSD artifact is smoke-tested on 15.0 (CLI) and
 [the portability notes](doc/build-portability.md) for configuration examples.
 
 Run `make package-deb` on Debian or `gmake package-pkg` on FreeBSD to produce
-unsigned local binary packages from a clean committed source archive. See
-[packaging/README.md](packaging/README.md) for prerequisites and release
-metadata limitations. These are not official distribution packages.
+unsigned local binary packages from a clean committed source archive. Use `make package-deb-source` for unsigned Debian testing sources. The [distribution recipes](packaging/README.md) also cover Arch, Ubuntu LTS, RPM, Alpine and Gentoo testing artifacts. These are not official distribution packages. The [support matrix](doc/cs/DOC-55-SUPPORT-MATRIX.md) records the verified checkpoint and limitations.
 
 For native Windows builds, use the PowerShell entry points in `scripts/`
 and the Windows toolchain workflow. The legacy MSYS bootstrap and installer

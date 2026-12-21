@@ -4,7 +4,7 @@ This maintainer guide complements the [local packaging instructions](README.md).
 The first intended publication target is **Debian 13 (trixie) and newer**;
 start with Debian 13 amd64 and arm64. Add a newer Debian release only when its
 repository and dependencies are available and it passes installation tests.
-Other distributions below are prospective targets, not released packages. The Debian 13 minimum applies to Debian only; RPM and other Linux recipes belong to the later distribution packaging phase, after the Windows installer and portable work.
+The Debian 13 minimum applies to Debian only. Other Linux recipes now exist and have testing results (see [packaging index](README.md) and [support matrix](../doc/cs/DOC-55-SUPPORT-MATRIX.md)); external services and publication remain prospective and must not be inferred from local CI results.
 
 No remote project, account, package upload or publication is required just to
 prepare this guide. Do not publish until the source license inventory,
@@ -35,10 +35,7 @@ test -z "$(git status --porcelain)"
 ```
 
 The SHA is an example of the stable documentation baseline. Replace it with
-the intended release commit. Keep the checkout clean. Choose a source/work path without spaces or other special characters; the Unix configure frontend rejects unsupported path components. The current
-`make package-deb` runs a binary-only build; it does not produce the source
-package required by a remote service. Use the existing committed core archive
-and Debian recipe instead. Unlike a full archive, the core archive does not add
+the intended release commit. Keep the checkout clean. Choose a source/work path without spaces or other special characters; the Unix configure frontend rejects unsupported path components. `make package-deb` produces a binary package. For unsigned testing sources, `make package-deb-source` generates a verified `.dsc`, original archive and Debian tarball in `build/debian-source/<full-commit-SHA>` from the committed recipe. It uses `UNRELEASED` and provisional maintainer/copyright metadata; do not upload these as release-ready sources. The steps below describe how to prepare independently reviewed release metadata from the committed core archive. Unlike a full archive, the core archive does not add
 private dependency tarballs. Release packaging uses system dependencies.
 
 In a POSIX shell in the source checkout:

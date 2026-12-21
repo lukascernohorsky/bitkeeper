@@ -33,6 +33,18 @@ With Tk and a graphical display, use
 .B bk helptool
 to open the graphical help browser.
 .LP
+Help content is local, but the legacy upgrade notifier can attempt a
+background check.
+To suppress this notifier, set the environment variable
+.B BK_NEVER_NAG=1
+or set
+.B upgrade_nonag:yes
+in the configuration.
+This does not disable explicit
+.B bk upgrade
+commands or all other network operations.
+For strict offline testing also isolate the network.
+.LP
 When the Unix installer includes the quick reference card, it installs
 .B bk_refcard.pdf
 in the documentation directory selected by

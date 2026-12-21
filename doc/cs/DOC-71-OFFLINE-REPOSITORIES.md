@@ -9,6 +9,8 @@ Lokální klon je pracovní repozitář: commit můžete vytvořit bez serveru. 
 3. Proveďte skutečnou zkoušku v dočasném prostředí bez přístupu k síti. Otevřete poslední i starší požadovanou revizi reprezentativních velkých souborů. Zkuste plánované lokální operace a ověřte, že triggery ani build nespoléhají na vzdálenou službu. Pokud máte obě prostředí na stejném hostiteli, nesmí test omylem číst dostupný lokální mirror.
 4. Výstupy z testů, rozpracované soubory a případné doplňkové vstupy zálohujte zvlášť. [Clone](https://github.com/lukascernohorsky/bitkeeper/blob/a53249c945e8eaef36de2e6226aea58e9b6fb6b5/man/man1/bk-clone.1) přenáší dokončené changesety, ne pracovní úpravy ani pending delty. K nezávislé kopii na stejném disku zvažte `--no-hardlinks`; nezávislost při poruše téhož disku tím nevznikne.
 
+Při práci bez sítě potlačte historický update notifier nastavením proměnné prostředí `BK_NEVER_NAG=1` nebo konfigurace `upgrade_nonag:yes`; samotné nastavení nezakazuje explicitní síťové příkazy. Viz [manuál nápovědy](../../man/man1/bk-help.1). Pro skutečný offline test izolujte síť.
+
 ## Během práce bez sítě
 
 Commitujte lokálně a ověřujte historii i pracovní soubory odděleně. `bk pending` ukazuje zaevidované delty mimo changeset; neukazuje všechny editace pracovních souborů. U očekávaných binárních dat zaznamenejte změny a původ, aby bylo jasné, co se musí přenést později. Pokud chybí komponenta nebo konkrétní objekt, neinterpretujte to automaticky jako poškozenou historii.

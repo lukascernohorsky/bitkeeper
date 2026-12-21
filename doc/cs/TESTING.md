@@ -19,6 +19,10 @@ make -C /tmp/bk-objects test-regression REGRESSION_JOBS=2
 
 Na FreeBSD použijte gmake. Historická sada je v src/t. Uchovávejte logy a BAD.t.* artefakty; neignorujte selhání.
 
+## Ověřený checkpoint 21. 12. 2026
+
+[PR #207](https://github.com/lukascernohorsky/bitkeeper/pull/207), commit [`57904f16f162a0f6e83ceea7ae18d4e1fe6c76e1`](https://github.com/lukascernohorsky/bitkeeper/commit/57904f16f162a0f6e83ceea7ae18d4e1fe6c76e1): všech 11 workflow a 64 úloh úspěšných. Rozsah a odkazy na jednotlivé běhy jsou v [matici platformní podpory](DOC-55-SUPPORT-MATRIX.md). Výsledky platí pro tento SHA, nikoli automaticky pro pozdější změny dokumentace nebo kódu.
+
 ## Historicky doložená matice
 
 Dokument build-portability.md uvádí 22 úspěšných jobů pro commit c31c009ebfef5b488dd232c6d4f4152d5ef24d0c: Linux AMD64/ARM64, FreeBSD 15.0 CLI a 15.1 GUI, systémové a privátní závislosti, oddělené objekty, cross-buildy a reprodukovatelné balíčky. Nejde o kontrolu posledního CI ani důkaz funkčnosti všech pozdějších commitů.

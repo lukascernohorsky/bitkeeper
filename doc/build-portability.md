@@ -8,6 +8,8 @@ detection cannot accidentally discover the parent checkout.
 
 ## Current validation and support boundaries
 
+For the later tested checkpoint on 2026-12-21 (11 workflows, 64 successful jobs), see the [checkpoint support matrix](cs/DOC-55-SUPPORT-MATRIX.md). The detailed results below remain historical evidence for the revisions named there.
+
 The following five workflows passed on c31c009ebfef5b488dd232c6d4f4152d5ef24d0c (22 jobs):
 
 - [Build and package](https://github.com/lukascernohorsky/bitkeeper/actions/runs/49086167710):
