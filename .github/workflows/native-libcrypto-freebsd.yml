@@ -32,6 +32,12 @@ jobs:
             su -m bkci -c '
               set -eu
               export BK_NONET=YES TCLSH=/usr/local/bin/tclsh8.6
+              # su -m retains the root runner environment. Use the actual
+              # unprivileged account home so Git does not read /root/.config.
+              HOME=$(getent passwd "$(id -un)" | cut -d: -f6)
+              test -n "$HOME" && test -d "$HOME" && test -w "$HOME"
+              export HOME
+              export XDG_CONFIG_HOME="$HOME/.config"
               uname -a
               openssl version
               pkg-config --modversion libcrypto
