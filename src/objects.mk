@@ -20,7 +20,7 @@ OBJ =	bkver.o cmd.o \
 	cp.o \
 	crypto.o \
 	cset.o cset_inex.o csetprune.o csets.o cweave.o \
-	dataheap.o dbfile.o delta.o diff.o dspec.o \
+	dataheap.o dbfile.o delta.o diff.o digestfmt.o dspec.o \
 	export.o \
 	fast-import.o fast-export.o features.o findmerge.o \
 	find.o findcset.o fixtool.o fsl.o fslayer.o \

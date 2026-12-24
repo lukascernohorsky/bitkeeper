@@ -17,6 +17,7 @@
 #include "sccs.h"
 #include <tomcrypt.h>
 #include "randseed.h"
+#include "digestfmt.h"
 
 private	int	use_sha1_hash = 0;
 private	int	hex_output = 0;
@@ -153,61 +154,32 @@ char *
 hashstr(char *str, int len)
 {
 	int	hash = register_hash(use_sha1_hash ? &sha1_desc : &md5_desc);
-	unsigned long md5len, b64len;
-	char	*p;
-	int	n;
-	char	md5[32];
-	char	b64[64];
+	unsigned long md5len;
+	unsigned char md5[32];
+	char text[BK_DIGEST_TEXT_SIZE];
 
 	md5len = sizeof(md5);
 	if ((len == 1) && streq(str, "-")) {
-		if (hash_fd(hash, 0, (unsigned char *)md5, &md5len)) return (0);
+		if (hash_fd(hash, 0, md5, &md5len)) return (0);
 	} else {
-		if (hash_memory(hash, (const unsigned char *)str, len, (unsigned char *)md5, (unsigned long *)&md5len)) return (0);
+		if (hash_memory(hash, (const unsigned char *)str, len, md5, &md5len)) return (0);
 	}
-	b64len = sizeof(b64);
-	if (hex_output) {
-		assert(sizeof(b64) > md5len*2+1);
-		for (n = 0; n < md5len; n++) {
-			sprintf(b64 + 2*n,
-			    "%1x%x", (md5[n] >> 4) & 0xf, md5[n] & 0xf);
-		}
-	} else {
-		if (base64_encode((const unsigned char *)md5, md5len, (unsigned char *)b64, (unsigned long *)&b64len)) return (0);
-		for (p = b64; *p; p++) {
-			if (*p == '/') *p = '-';	/* dash */
-			if (*p == '+') *p = '_';	/* underscore */
-			if (*p == '=') {
-				*p = 0;
-				break;
-			}
-		}
-	}
-	return (strdup(b64));
+	if (bk_digest_format(md5, md5len, hex_output, text, sizeof(text))) return (0);
+	return (strdup(text));
 }
 
 char *
 hashstream(int fd)
 {
 	int	hash = register_hash(&md5_desc);
-	unsigned long md5len, b64len;
-	char	*p;
-	char	md5[32];
-	char	b64[32];
+	unsigned long md5len;
+	unsigned char md5[32];
+	char text[BK_DIGEST_TEXT_SIZE];
 
 	md5len = sizeof(md5);
-	if (hash_fd(hash, fd, (unsigned char *)md5, &md5len)) return (0);
-	b64len = sizeof(b64);
-	if (base64_encode((const unsigned char *)md5, md5len, (unsigned char *)b64, (unsigned long *)&b64len)) return (0);
-	for (p = b64; *p; p++) {
-		if (*p == '/') *p = '-';	/* dash */
-		if (*p == '+') *p = '_';	/* underscore */
-		if (*p == '=') {
-			*p = 0;
-			break;
-		}
-	}
-	return (strdup(b64));
+	if (hash_fd(hash, fd, md5, &md5len)) return (0);
+	if (bk_digest_format(md5, md5len, 0, text, sizeof(text))) return (0);
+	return (strdup(text));
 }
 
 /*
