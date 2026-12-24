@@ -73,6 +73,35 @@ check_binary()
     run "$exe" get -qkp -r+ "$name.bin" > "$work/actual.bin"
     cmp "$work/$name.bin.expected" "$work/actual.bin"
 }
+# Exercise multiple revisions of a single BAM file as well as additions.
+# The same three fixtures become revisions 1.1, 1.2 and 1.3.
+update_history()
+{
+    exe=$1
+    fixture=$2
+    run "$exe" edit -q history.bin
+    cp "$work/$fixture.bin.expected" history.bin
+    run "$exe" delta -q -y"ordinary $fixture edit" history.bin
+}
+check_history()
+{
+    exe=$1
+    destination=$2
+    for revision in 1.1 1.2 1.3; do
+        case "$revision" in
+            1.1) fixture=initial;;
+            1.2) fixture=pushed;;
+            1.3) fixture=pulled;;
+        esac
+        run "$exe" prs -hr"$revision" -nd:ENC: history.bin | grep -Fx BAM
+        run "$exe" get -qkp -r"$revision" history.bin > "$work/actual.bin"
+        cmp "$work/$fixture.bin.expected" "$work/actual.bin"
+        run "$exe" prs -hr"$revision" -nd:BAMHASH: history.bin > "$work/$destination-history-$revision.hash"
+        test -s "$work/$destination-history-$revision.hash"
+    done
+    run "$exe" get -qkp -r+ history.bin > "$work/actual.bin"
+    cmp "$work/pulled.bin.expected" "$work/actual.bin"
+}
 for direction in default-first libcrypto-first; do
     case "$direction" in
         default-first) parent=$reference; child=$candidate;;
@@ -87,6 +116,8 @@ for direction in default-first libcrypto-first; do
             cp "$work/initial.expected" initial
             run "$parent" new -q initial
             add_binary "$parent" initial
+            cp "$work/initial.bin.expected" history.bin
+            BK_CONFIG='BAM:1k!' run "$parent" new -q history.bin
             run "$parent" commit -q -y'initial ordinary content'
         )
         run "$child" clone -q parent child
@@ -98,6 +129,7 @@ for direction in default-first libcrypto-first; do
             cp "$work/pushed.expected" pushed
             run "$child" new -q pushed
             add_binary "$child" pushed
+            update_history "$child" pushed
             run "$child" commit -q -y'ordinary child commit'
             run "$child" push -q ../parent
         )
@@ -109,6 +141,7 @@ for direction in default-first libcrypto-first; do
             cp "$work/pulled.expected" pulled
             run "$parent" new -q pulled
             add_binary "$parent" pulled
+            update_history "$parent" pulled
             run "$parent" commit -q -y'ordinary parent commit'
         )
         (
@@ -122,6 +155,7 @@ for direction in default-first libcrypto-first; do
                 check_binary "$child" "$file"
                 run "$child" prs -hr+ -nd:BAMHASH: "$file.bin" > "$work/child-$file.hash"
             done
+            check_history "$child" child
             run "$child" -r check -ac
             run "$child" prs -r+ -hnd:KEY: ChangeSet > "$work/child-tip"
         )
@@ -135,11 +169,16 @@ for direction in default-first libcrypto-first; do
                 test -s "$work/parent-$file.hash"
                 cmp "$work/parent-$file.hash" "$work/child-$file.hash"
             done
+            check_history "$parent" parent
+            for revision in 1.1 1.2 1.3; do
+                cmp "$work/parent-history-$revision.hash" "$work/child-history-$revision.hash"
+            done
+            test "$(sort -u "$work"/parent-history-*.hash | wc -l | tr -d '[:space:]')" = 3
             run "$parent" -r check -ac
             run "$parent" prs -r+ -hnd:KEY: ChangeSet > "$work/parent-tip"
         )
         test -n "$(cat "$work/child-tip")"
         cmp "$work/parent-tip" "$work/child-tip"
     )
-    printf 'PASS: %s local clone, push, pull, text/BAM bytes, BAM IDs and final changeset key\n' "$direction"
+    printf 'PASS: %s local clone, push, pull, text/BAM bytes, three BAM revisions, BAM IDs and final changeset key\n' "$direction"
 done
