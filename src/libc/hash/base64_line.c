@@ -63,3 +63,23 @@ bk_base64_decode_line(const char *text, size_t len, unsigned char *out,
     memcpy(out, data, n);
     return (int)n;
 }
+
+int
+bk_base64_decode_cli_line(const char *text, size_t len, unsigned char *out,
+    size_t outlen)
+{
+    char canonical[BK_BASE64_LINE_SIZE];
+    size_t i, n = 0;
+
+    if (!text || !out) return -1;
+    if (len && text[len-1] == '\n') {
+        --len;
+        if (len && text[len-1] == '\r') --len;
+    }
+    for (i = 0; i < len; ++i) {
+        if (text[i] == ' ' || text[i] == '\t') continue;
+        if (n == sizeof(canonical) - 1) return -1;
+        canonical[n++] = text[i];
+    }
+    return bk_base64_decode_line(canonical, n, out, outlen);
+}
