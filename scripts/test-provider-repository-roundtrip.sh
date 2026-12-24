@@ -102,6 +102,44 @@ check_history()
     run "$exe" get -qkp -r+ history.bin > "$work/actual.bin"
     cmp "$work/pulled.bin.expected" "$work/actual.bin"
 }
+# Compare immutable identifiers when reopening the very same on-disk
+# repository with the other executable, not merely its clone.
+identity_snapshot()
+{
+    exe=$1
+    test -s BitKeeper/log/repo_id
+    cat BitKeeper/log/repo_id
+    for file in ChangeSet initial pushed pulled initial.bin pushed.bin pulled.bin history.bin; do
+        printf '%s: ' "$file"
+        rootkey=$(run "$exe" prs -r+ -hnd:ROOTKEY: "$file")
+        key=$(run "$exe" prs -r+ -hnd:KEY: "$file")
+        test -n "$rootkey"
+        test -n "$key"
+        printf '%s\n%s\n' "$rootkey" "$key"
+    done
+    for revision in 1.1 1.2 1.3; do
+        printf 'history.bin %s: ' "$revision"
+        key=$(run "$exe" prs -hr"$revision" -nd:KEY: history.bin)
+        hash=$(run "$exe" prs -hr"$revision" -nd:BAMHASH: history.bin)
+        test -n "$key"
+        test -n "$hash"
+        printf '%s\n%s\n' "$key" "$hash"
+    done
+}
+check_reopened_repo()
+(
+    writer=$1
+    reader=$2
+    reopen_name=$3
+    identity_snapshot "$writer" > "$work/$reopen_name-writer.ids"
+    # Exact same checkout, using the other digest provider.
+    identity_snapshot "$reader" > "$work/$reopen_name-reader.ids"
+    cmp "$work/$reopen_name-writer.ids" "$work/$reopen_name-reader.ids"
+    check_history "$reader" "reopened-$reopen_name"
+    run "$reader" -r check -ac
+    identity_snapshot "$reader" > "$work/$reopen_name-checked.ids"
+    cmp "$work/$reopen_name-writer.ids" "$work/$reopen_name-checked.ids"
+)
 for direction in default-first libcrypto-first; do
     case "$direction" in
         default-first) parent=$reference; child=$candidate;;
@@ -158,6 +196,7 @@ for direction in default-first libcrypto-first; do
             check_history "$child" child
             run "$child" -r check -ac
             run "$child" prs -r+ -hnd:KEY: ChangeSet > "$work/child-tip"
+            check_reopened_repo "$child" "$parent" child
         )
         (
             cd parent
@@ -176,9 +215,10 @@ for direction in default-first libcrypto-first; do
             test "$(sort -u "$work"/parent-history-*.hash | wc -l | tr -d '[:space:]')" = 3
             run "$parent" -r check -ac
             run "$parent" prs -r+ -hnd:KEY: ChangeSet > "$work/parent-tip"
+            check_reopened_repo "$parent" "$child" parent
         )
         test -n "$(cat "$work/child-tip")"
         cmp "$work/parent-tip" "$work/child-tip"
     )
-    printf 'PASS: %s local clone, push, pull, text/BAM bytes, three BAM revisions, BAM IDs and final changeset key\n' "$direction"
+    printf 'PASS: %s local clone, push, pull, text/BAM bytes, three BAM revisions, BAM IDs, and unchanged on-disk repository identities\n' "$direction"
 done
