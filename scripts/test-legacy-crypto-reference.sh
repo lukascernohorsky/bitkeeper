@@ -70,21 +70,28 @@ done
 # Normal CRLF, final-line, blank-line, and spaced legacy inputs decode
 # exactly as they did before the native decoder was introduced.
 printf 'foo' > line-want
-for f in lf crlf final spaced blank; do
+for f in lf crlf final spaced tabs blank whitespace; do
     case "$f" in
         lf) printf 'Zm9v\n' > line;;
         crlf) printf 'Zm9v\r\n' > line;;
         final) printf 'Zm9v' > line;;
         spaced) printf 'Z m 9 v\n' > line;;
+        tabs) printf '\tZ\tm9\tv\r\n' > line;;
         blank) printf '\nZm9v\n' > line;;
+        whitespace) printf ' \t\r\nZm9v\n' > line;;
     esac
     "$bk" base64 -d < line > decoded
     cmp line-want decoded
 done
+# A full native-width line remains canonical after horizontal formatting.
+./reference base64 < bytes-48 | awk '{for (i=1;i<=length;i++) printf "%s ",substr($0,i,1); printf "\n"}' > line
+"$bk" base64 -d < line > decoded
+cmp bytes-48 decoded
+# A wider ordinary line still uses the historical compatibility path.
 ./reference base64 < bytes-96 | tr -d '\r\n' > line
 "$bk" base64 -d < line > decoded
 cmp bytes-96 decoded
-echo 'PASS: six ordinary compatibility line layouts'
+echo 'PASS: nine ordinary compatibility line layouts'
 
 # Positional text must match the corresponding byte stream.
 for f in empty foo ascii; do
