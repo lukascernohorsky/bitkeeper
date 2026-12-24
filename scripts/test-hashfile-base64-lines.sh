@@ -26,3 +26,26 @@ for f in input-*; do
     cmp want got
 done
 echo 'PASS: seven ordinary hashfile binary-field line layouts'
+# Old ordinary alternate layouts are normalized to the exact same
+# canonical binary field; the reference is independent Tcl output.
+"${TCLSH:-tclsh}" <<'TCL'
+set data "\u0001[string repeat A 95]Z"
+set canon [binary encode base64 -maxlen 64 $data]
+set full [binary encode base64 $data]
+foreach {name value newline} [list canonical $canon "\n" \
+    crlf [string map [list "\n" "\r\n"] $canon] "\r\n" \
+    unwrapped $full "\n" spaced [string map [list A "A "] $canon] "\n" \
+    blank "\n$canon" "\n"] {
+    set f [open "layout-$name" wb]
+    puts -nonewline $f "@key base64${newline}$value$newline"
+    close $f
+}
+set f [open layout-want wb]
+puts -nonewline $f "@key base64\n$canon\n\n"
+close $f
+TCL
+for f in layout-canonical layout-crlf layout-unwrapped layout-spaced layout-blank; do
+    "$bk" _hashfile_test -w "$f" > got
+    cmp layout-want got
+done
+echo 'PASS: five ordinary hashfile input layouts normalize identically'

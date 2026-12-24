@@ -178,10 +178,19 @@ hash_parseLine(char *line, hash *h, hashpl *s)
 		if (*line == '@') ++line; /* skip escaped @ */
 		if (s->base64) {
 			long	len;
+			int	native_len;
 			char	data[256];
 
-			len = sizeof(data);
-			base64_decode((const unsigned char *)line, strlen(line), (unsigned char *)data, (unsigned long *)&len);
+			/* Current writers emit canonical lines. Preserve the old
+			 * decoder for other historically accepted line layouts. */
+			native_len = *line ? bk_base64_decode_line(line,
+			    strlen(line), (unsigned char *)data, sizeof(data)) : -1;
+			if (native_len >= 0) {
+				len = native_len;
+			} else {
+				len = sizeof(data);
+				base64_decode((const unsigned char *)line, strlen(line), (unsigned char *)data, (unsigned long *)&len);
+			}
 			if (len) fwrite(data, 1, len, s->val);
 		} else {
 			/* compat: ignore null key null val */
