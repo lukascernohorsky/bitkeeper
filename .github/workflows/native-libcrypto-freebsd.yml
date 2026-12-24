@@ -51,6 +51,9 @@ jobs:
                 )
               done
               sh scripts/test-legacy-digest-provider.sh "$work/default/src/bk" "$work/evp/src/bk"
+              # Repositories must remain readable/attachable in both
+              # directions, not only produce equal command checksums.
+              sh scripts/test-rootid-provider-compat.sh "$work/default/src/bk" "$work/evp/src/bk"
               # Exercise repository regressions in both independently built
               # variants, using separate private state for each.
               for mode in default evp; do
