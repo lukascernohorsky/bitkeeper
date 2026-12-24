@@ -56,12 +56,14 @@ jobs:
               sh scripts/test-rootid-provider-compat.sh "$work/default/src/bk" "$work/evp/src/bk"
               # Exercise repository regressions in both independently built
               # variants, using separate private state for each.
+              # The historical fast-import fixture uses master explicitly.
+              export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=init.defaultBranch GIT_CONFIG_VALUE_0=master
               for mode in default evp; do
                 (
                   cd "$work/$mode"
                   export BK_DOTBK="$work/$mode-dotbk" BK_TMP="$work/$mode-tmp" DO_REMOTE=NO
                   mkdir "$BK_DOTBK" "$BK_TMP"
-                  gmake test-regression REGRESSION_JOBS=1 TESTS="t.crypto t.base64 t.newroot t.newroot-attach t.upgrade t.hashfile"
+                  gmake test-regression REGRESSION_JOBS=1 TESTS="t.crypto t.base64 t.newroot t.newroot-attach t.upgrade t.hashfile t.fast-import"
                 )
               done
             '
