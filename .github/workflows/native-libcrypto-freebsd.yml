@@ -58,7 +58,7 @@ jobs:
                   cd "$work/$mode"
                   export BK_DOTBK="$work/$mode-dotbk" BK_TMP="$work/$mode-tmp" DO_REMOTE=NO
                   mkdir "$BK_DOTBK" "$BK_TMP"
-                  gmake test-regression REGRESSION_JOBS=1 TESTS="t.crypto t.base64 t.newroot t.newroot-attach t.upgrade"
+                  gmake test-regression REGRESSION_JOBS=1 TESTS="t.crypto t.base64 t.newroot t.newroot-attach t.upgrade t.hashfile"
                 )
               done
             '

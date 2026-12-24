@@ -15,6 +15,7 @@
  */
 
 #include "system.h"
+#include "../../digestfmt.h"
 
 /*
  * Routines to save and restore a hash to and from a file. The format
@@ -27,8 +28,6 @@ private	void writeField(FILE *f, char *key, u8 *data, int len);
 
 /* These are from tomcrypt... */
 extern int base64_decode(const unsigned char *in,  unsigned long inlen,
-    unsigned char *out, unsigned long *outlen);
-extern int base64_encode(const unsigned char *in,  unsigned long inlen,
     unsigned char *out, unsigned long *outlen);
 
 /*
@@ -277,7 +276,8 @@ hash_keydecode(char *key)
 private void
 writeField(FILE *f, char *key, u8 *data, int len)
 {
-	unsigned long	inlen, outlen;
+	unsigned long	inlen;
+	int	outlen;
 	u8	*p;
 	char	out[128];
 
@@ -288,9 +288,9 @@ writeField(FILE *f, char *key, u8 *data, int len)
 	if (binaryField(data, len)) {
 		fputs(" base64\n", f);
 		while (len) {
-			inlen = min(48, len);
-			outlen = sizeof(out);
-			if (base64_encode((const unsigned char *)data, inlen, (unsigned char *)out, (unsigned long *)&outlen)) {
+			inlen = min(BK_BASE64_LINE_INPUT, len);
+			outlen = bk_base64_line(data, inlen, out, sizeof(out));
+			if (outlen < 0) {
 				fprintf(stderr, "writeField: base64 err\n");
 				exit(1);
 			}

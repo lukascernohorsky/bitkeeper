@@ -11,6 +11,6 @@ case "${DIGESTFMT_UBSAN:-0}" in
     *) echo 'DIGESTFMT_UBSAN must be 0 or 1' >&2; exit 2;;
 esac
 "${CC:-cc}" -std=c99 -O2 -Wall -Wextra -Werror -pedantic "$@" \
-    -Isrc src/digestfmt.c scripts/digestfmt-test.c -o "$work/digestfmt"
+    -Isrc src/digestfmt.c src/libc/hash/base64_line.c scripts/digestfmt-test.c -o "$work/digestfmt"
 "$work/digestfmt" --interface
 "${TCLSH:-tclsh}" scripts/test-digestfmt.tcl "$work/digestfmt"
