@@ -21,6 +21,7 @@
 #include <tomcrypt.h>
 #include "range.h"
 #include "bam.h"
+#include "digestfmt.h"
 #include "progress.h"
 
 /*
@@ -316,7 +317,7 @@ bp_hashgfile(char *gfile, char **hashp, sum_t *sump)
 	u32	sum = 0;
 	char	*p;
 	int	hdesc = register_hash(&md5_desc);
-	unsigned long	b64len;
+	char	digest[BK_DIGEST_TEXT_SIZE];
 	hash_state	md;
 	char	buf[8<<10];	/* what is the optimal length? */
 
@@ -329,6 +330,10 @@ bp_hashgfile(char *gfile, char **hashp, sum_t *sump)
 	hash_descriptor[hdesc].done(&md, (unsigned char *)buf);
 	close(fd);
 
+	/* Preserve the historical BAM digest alphabet and padding policy.
+	 * The existing MD5 and Adler32 providers are unchanged. */
+	if (bk_digest_format((const unsigned char *)buf,
+	    hash_descriptor[hdesc].hashsize, 0, digest, sizeof(digest))) return (-1);
 	*hashp = malloc(36);
 	if (p = getenv("_BK_FAKE_HASH")) {
 		strcpy(*hashp, p);
@@ -338,16 +343,7 @@ bp_hashgfile(char *gfile, char **hashp, sum_t *sump)
 	}
 	p = *hashp + strlen(*hashp);
 	*p++ = '.';
-	b64len = 64;
-	base64_encode((const unsigned char *)buf, hash_descriptor[hdesc].hashsize, (unsigned char *)p, (unsigned long *)&b64len);
-	for (; *p; p++) {
-		if (*p == '/') *p = '-';	/* dash */
-		if (*p == '+') *p = '_';	/* underscore */
-		if (*p == '=') {
-			*p = 0;
-			break;
-		}
-	}
+	strcpy(p, digest);
 	*sump = (sum_t)(strtoul(*hashp, 0, 16) & 0xffff);
 	return (0);
 }
