@@ -30,11 +30,15 @@ for {set len 0} {$len <= 48} {incr len} {
             }
             set data [binary format c* $bytes]
             set hex [binary encode hex $data]
-            if {[exec $exe base64 $hex] ne [binary encode base64 $data]} {
+            set encoded [binary encode base64 $data]
+            if {[exec $exe base64 $hex] ne $encoded} {
                 error "standard Base64 fixture mismatch: $len/$seed/$step"
+            }
+            if {[exec $exe decode $encoded] ne $hex} {
+                error "standard Base64 decode fixture mismatch: $len/$seed/$step"
             }
             incr count
         }
     }
 }
-puts "PASS: $count ordinary Base64 line fixtures, all lengths 0..48"
+puts "PASS: $count ordinary Base64 encode/decode line fixtures, all lengths 0..48"

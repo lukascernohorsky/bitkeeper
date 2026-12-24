@@ -45,9 +45,19 @@ main(int argc, char **argv)
         CHECK(!strcmp(out, "Zm9v"));
         CHECK(bk_base64_line(digest, 48, out, 65) == 64 && strlen(out) == 64);
         CHECK(bk_base64_line(digest, 48, out, 64) == -1 && !out[0]);
+        CHECK(bk_base64_decode_line("Zg==", 4, digest, sizeof(digest)) == 1 && digest[0] == 'f');
+        CHECK(bk_base64_decode_line("Zm8=", 4, digest, sizeof(digest)) == 2 && !memcmp(digest, "fo", 2));
+        CHECK(bk_base64_decode_line("Zm9v", 4, digest, sizeof(digest)) == 3 && !memcmp(digest, "foo", 3));
         return 0;
     }
     CHECK(argc == 3);
+    if (!strcmp(argv[1], "decode")) {
+        int decoded = bk_base64_decode_line(argv[2], strlen(argv[2]), digest, sizeof(digest));
+        CHECK(decoded >= 0);
+        for (i = 0; i < (size_t)decoded; ++i) printf("%02x", (unsigned)digest[i]);
+        putchar('\n');
+        return 0;
+    }
     CHECK(!strcmp(argv[1], "hex") || !strcmp(argv[1], "bk64") ||
         !strcmp(argv[1], "base64"));
     len = strlen(argv[2]);

@@ -20,4 +20,10 @@ int bk_digest_format(const unsigned char *digest, size_t len, int hex,
 int bk_base64_line(const unsigned char *data, size_t len, char *out,
     size_t outlen);
 
+/* Decode a canonical padded line emitted by bk_base64_line, with no
+ * newline. Returns byte count or -1; other historical input belongs to
+ * the existing compatibility decoder. Output is unchanged on refusal. */
+int bk_base64_decode_line(const char *text, size_t len, unsigned char *out,
+    size_t outlen);
+
 #endif

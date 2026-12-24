@@ -66,6 +66,26 @@ for f in empty foo ascii unicode binary bytes-*; do
     count=$((count + 1))
 done
 
+# Preserve compatible line handling outside the native canonical fast path.
+# Normal CRLF, final-line, blank-line, and spaced legacy inputs decode
+# exactly as they did before the native decoder was introduced.
+printf 'foo' > line-want
+for f in lf crlf final spaced blank; do
+    case "$f" in
+        lf) printf 'Zm9v\n' > line;;
+        crlf) printf 'Zm9v\r\n' > line;;
+        final) printf 'Zm9v' > line;;
+        spaced) printf 'Z m 9 v\n' > line;;
+        blank) printf '\nZm9v\n' > line;;
+    esac
+    "$bk" base64 -d < line > decoded
+    cmp line-want decoded
+done
+./reference base64 < bytes-96 | tr -d '\r\n' > line
+"$bk" base64 -d < line > decoded
+cmp bytes-96 decoded
+echo 'PASS: six ordinary compatibility line layouts'
+
 # Positional text must match the corresponding byte stream.
 for f in empty foo ascii; do
     text=$(cat "$f")

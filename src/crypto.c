@@ -120,7 +120,19 @@ base64_main(int ac, char **av)
 	if (unpack) {
 		setmode(fileno(stdout), _O_BINARY);
 		while (fgets(buf, sizeof(buf), stdin)) {
+			size_t	line_len;
 			len = strlen(buf);
+			line_len = len;
+			if (line_len && buf[line_len-1] == '\n') {
+				line_len--;
+				if (line_len && buf[line_len-1] == '\r') line_len--;
+			}
+			outlen = line_len ? bk_base64_decode_line(buf, line_len,
+			    (unsigned char *)out, sizeof(out)) : -1;
+			if (outlen >= 0) {
+				fwrite(out, 1, outlen, stdout);
+				continue;
+			}
 			outlen = sizeof(out);
 			if (err = base64_decode((const unsigned char *)buf, len, (unsigned char *)out, (unsigned long *)&outlen)) {
 				fprintf(stderr, "base64: %s\n",
