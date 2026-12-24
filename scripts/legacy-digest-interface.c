@@ -32,6 +32,14 @@ main(void)
     CHECK(lseek(fd, 6, SEEK_SET) == 6);
     CHECK(!bk_legacy_content_digest_fd(BK_LEGACY_CONTENT_SHA1, fd, 1, out, sizeof(out)));
     CHECK(!strcmp(out, "0beec7b5ea3f0fdbc95d0dd47f3c5bc275da8a33"));
+    /* Repeated calls on the same descriptor use the current position.
+     * EOF denotes an empty remaining stream, not the whole file. */
+    CHECK(lseek(fd, 0, SEEK_CUR) == 9);
+    CHECK(!bk_legacy_content_digest_fd(BK_LEGACY_CONTENT_MD5, fd, 1, out, sizeof(out)));
+    CHECK(!strcmp(out, "d41d8cd98f00b204e9800998ecf8427e"));
+    CHECK(!bk_legacy_content_digest_fd(BK_LEGACY_CONTENT_SHA1, fd, 1, out, sizeof(out)));
+    CHECK(!strcmp(out, "da39a3ee5e6b4b0d3255bfef95601890afd80709"));
+    CHECK(lseek(fd, 0, SEEK_CUR) == 9);
     CHECK(!close(fd));
     return 0;
 }
