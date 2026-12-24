@@ -15,8 +15,8 @@ nibble(char c)
 int
 main(int argc, char **argv)
 {
-    unsigned char digest[20] = {0};
-    char out[BK_DIGEST_TEXT_SIZE];
+    unsigned char digest[BK_BASE64_LINE_INPUT] = {0};
+    char out[BK_BASE64_LINE_SIZE];
     size_t i, len;
 
     if (argc == 2 && !strcmp(argv[1], "--interface")) {
@@ -36,19 +36,37 @@ main(int argc, char **argv)
         CHECK(bk_digest_format(NULL, 16, 0, out, sizeof(out)) == -1 && !out[0]);
         CHECK(bk_digest_format(digest, 16, 0, NULL, 0) == -1);
         CHECK(bk_digest_format(digest, 16, 0, out, 0) == -1);
+        CHECK(bk_base64_line(NULL, 0, out, sizeof(out)) == 0 && !out[0]);
+        CHECK(bk_base64_line((const unsigned char *)"f", 1, out, 5) == 4);
+        CHECK(!strcmp(out, "Zg=="));
+        CHECK(bk_base64_line((const unsigned char *)"fo", 2, out, 5) == 4);
+        CHECK(!strcmp(out, "Zm8="));
+        CHECK(bk_base64_line((const unsigned char *)"foo", 3, out, 5) == 4);
+        CHECK(!strcmp(out, "Zm9v"));
+        CHECK(bk_base64_line(digest, 48, out, 65) == 64 && strlen(out) == 64);
+        CHECK(bk_base64_line(digest, 48, out, 64) == -1 && !out[0]);
         return 0;
     }
     CHECK(argc == 3);
-    CHECK(!strcmp(argv[1], "hex") || !strcmp(argv[1], "bk64"));
+    CHECK(!strcmp(argv[1], "hex") || !strcmp(argv[1], "bk64") ||
+        !strcmp(argv[1], "base64"));
     len = strlen(argv[2]);
-    CHECK(len == 32 || len == 40);
+    if (!strcmp(argv[1], "base64")) {
+        CHECK(len <= 2 * BK_BASE64_LINE_INPUT && !(len % 2));
+    } else {
+        CHECK(len == 32 || len == 40);
+    }
     len /= 2;
     for (i = 0; i < len; ++i) {
         int a = nibble(argv[2][2*i]), b = nibble(argv[2][2*i+1]);
         CHECK(a >= 0 && b >= 0);
         digest[i] = (unsigned char)((a << 4) | b);
     }
-    CHECK(!bk_digest_format(digest, len, !strcmp(argv[1], "hex"), out, sizeof(out)));
+    if (!strcmp(argv[1], "base64")) {
+        CHECK(bk_base64_line(digest, len, out, sizeof(out)) == (int)(4*((len+2)/3)));
+    } else {
+        CHECK(!bk_digest_format(digest, len, !strcmp(argv[1], "hex"), out, sizeof(out)));
+    }
     puts(out);
     return 0;
 }

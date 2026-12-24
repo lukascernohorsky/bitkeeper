@@ -123,7 +123,7 @@ base64_main(int ac, char **av)
 			len = strlen(buf);
 			outlen = sizeof(out);
 			if (err = base64_decode((const unsigned char *)buf, len, (unsigned char *)out, (unsigned long *)&outlen)) {
-err:				fprintf(stderr, "base64: %s\n",
+				fprintf(stderr, "base64: %s\n",
 				    error_to_string(err));
 				return (1);
 			}
@@ -131,10 +131,12 @@ err:				fprintf(stderr, "base64: %s\n",
 		}
 	} else {
 		setmode(fileno(stdin), _O_BINARY);
-		while (len = fread(buf, 1, 48, stdin)) {
-			outlen = sizeof(out);
-			if (err = base64_encode((const unsigned char *)buf, len, (unsigned char *)out, (unsigned long *)&outlen)) {
-				goto err;
+		while (len = fread(buf, 1, BK_BASE64_LINE_INPUT, stdin)) {
+			outlen = bk_base64_line((const unsigned char *)buf,
+			    len, out, sizeof(out));
+			if (outlen < 0) {
+				fprintf(stderr, "base64: cannot encode line\n");
+				return (1);
 			}
 			fwrite(out, 1, outlen, stdout);
 			putchar('\n');

@@ -20,3 +20,21 @@ foreach len {16 20} {
     }
 }
 puts "PASS: $count raw digest fixtures, hex and historical BK64"
+set count 0
+for {set len 0} {$len <= 48} {incr len} {
+    foreach seed {0 1 31 63 127 128 191 255} {
+        foreach step {0 1 7 19} {
+            set bytes {}
+            for {set i 0} {$i < $len} {incr i} {
+                lappend bytes [expr {($seed + $i * $step) & 255}]
+            }
+            set data [binary format c* $bytes]
+            set hex [binary encode hex $data]
+            if {[exec $exe base64 $hex] ne [binary encode base64 $data]} {
+                error "standard Base64 fixture mismatch: $len/$seed/$step"
+            }
+            incr count
+        }
+    }
+}
+puts "PASS: $count ordinary Base64 line fixtures, all lengths 0..48"

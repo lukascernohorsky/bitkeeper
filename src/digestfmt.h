@@ -4,6 +4,8 @@
 #include <stddef.h>
 
 #define BK_DIGEST_TEXT_SIZE 41
+#define BK_BASE64_LINE_INPUT 48
+#define BK_BASE64_LINE_SIZE 65
 
 /* Format existing MD5 (16 bytes) or SHA-1 (20 bytes) identifiers.
  * The historical BitKeeper alphabet is not standard base64url.
@@ -11,5 +13,11 @@
  * No hashing, random generation, or authentication takes place here. */
 int bk_digest_format(const unsigned char *digest, size_t len, int hex,
     char *out, size_t outlen);
+
+/* Ordinary padded Base64 (not BK64), one CLI line of up to 48 bytes.
+ * Returns the number of characters written, excluding the terminating NUL,
+ * or -1 on invalid arguments. No newline is written. */
+int bk_base64_line(const unsigned char *data, size_t len, char *out,
+    size_t outlen);
 
 #endif
