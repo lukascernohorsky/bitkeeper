@@ -47,4 +47,8 @@ pc=${PKG_CONFIG:-pkg-config}
 (cd "$work"; ./interface)
 sh "$root/scripts/test-legacy-crypto-reference.sh" "$reference"
 sh "$root/scripts/test-legacy-crypto-reference.sh" "$candidate"
+sh "$root/scripts/test-hashfile-base64-lines.sh" "$reference"
+sh "$root/scripts/test-hashfile-base64-lines.sh" "$candidate"
+sh "$root/scripts/test-repoid-base64-format.sh" "$reference"
+sh "$root/scripts/test-repoid-base64-format.sh" "$candidate"
 printf '%s\n' 'PASS: different linked providers preserve the historical CLI outputs.'

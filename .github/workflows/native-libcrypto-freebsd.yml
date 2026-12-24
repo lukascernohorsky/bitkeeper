@@ -51,10 +51,17 @@ jobs:
                 )
               done
               sh scripts/test-legacy-digest-provider.sh "$work/default/src/bk" "$work/evp/src/bk"
-              (
-                cd "$work/default"
-                export BK_DOTBK="$work/legacy-dotbk" BK_TMP="$work/legacy-tmp" DO_REMOTE=NO
-                mkdir "$BK_DOTBK" "$BK_TMP"
-                gmake test-regression REGRESSION_JOBS=1 TESTS="t.crypto t.base64 t.newroot t.newroot-attach t.upgrade"
-              )
+              # Repositories must remain readable/attachable in both
+              # directions, not only produce equal command checksums.
+              sh scripts/test-rootid-provider-compat.sh "$work/default/src/bk" "$work/evp/src/bk"
+              # Exercise repository regressions in both independently built
+              # variants, using separate private state for each.
+              for mode in default evp; do
+                (
+                  cd "$work/$mode"
+                  export BK_DOTBK="$work/$mode-dotbk" BK_TMP="$work/$mode-tmp" DO_REMOTE=NO
+                  mkdir "$BK_DOTBK" "$BK_TMP"
+                  gmake test-regression REGRESSION_JOBS=1 TESTS="t.crypto t.base64 t.newroot t.newroot-attach t.upgrade t.hashfile"
+                )
+              done
             '
