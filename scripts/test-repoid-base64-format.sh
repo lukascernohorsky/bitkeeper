@@ -10,6 +10,11 @@ trap 'rm -rf "$work"' EXIT
 trap 'exit 1' HUP INT TERM
 mkdir "$work/dotbk" "$work/tmp"
 export BK_DOTBK="$work/dotbk" BK_TMP="$work/tmp" TMPDIR="$work/tmp" BK_NONET=YES
+# Test identity only. FreeBSD VM's default hostname can be unqualified;
+# use the same local override as the reciprocal repository fixture and
+# the regression harness. Keep the actual host-name check enabled.
+export BK_HOST=repoid.example.test BK_USER=repoid-test
+test "$("$bk" gethost)" = "$BK_HOST"
 cd "$work"
 cat > config <<'CONFIG'
 description: Local repository ID formatting fixture
