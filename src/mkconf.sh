@@ -258,8 +258,12 @@ case "${LEGACY_DIGEST_MODE:-tomcrypt}" in
         echo LEGACY_DIGEST_PROVIDER=tomcrypt
         ;;
     libcrypto)
-        if [ "${BK_TARGET_OS:-$(uname -s)}" != Linux ] || [ -n "${BK_DEP_HOST:-}" ]; then
-            echo "libcrypto CLI digest is currently a native Linux experiment" >&2
+        case "${BK_TARGET_OS:-$(uname -s)}" in
+            Linux|FreeBSD) ;;
+            *) echo "libcrypto CLI digest is currently a native Linux/FreeBSD experiment" >&2; exit 1;;
+        esac
+        if [ -n "${BK_DEP_HOST:-}" ]; then
+            echo "libcrypto CLI digest cross-build is not qualified" >&2
             exit 1
         fi
         if ! "$PKG_CONFIG" --exists 'libcrypto >= 3.0' 'libcrypto < 4'; then

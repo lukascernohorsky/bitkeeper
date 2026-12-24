@@ -1,5 +1,5 @@
 #!/bin/sh
-# Native Linux, explicitly built default and libcrypto CLI variants.
+# Native Linux/FreeBSD, explicitly built default and libcrypto CLI variants.
 # No downloads, network, installed BitKeeper or optional provider activation.
 set -eu
 [ "$#" -eq 2 ] || {
@@ -23,8 +23,14 @@ trap 'exit 1' HUP INT TERM
 # A default build must not acquire the new direct dependency.
 readelf -d "$reference" > "$work/default.dynamic"
 readelf -d "$candidate" > "$work/candidate.dynamic"
-if grep -E '\(NEEDED\).*\[libcrypto\.so' "$work/default.dynamic"; then exit 1; fi
-grep -E '\(NEEDED\).*\[libcrypto\.so\.3\]' "$work/candidate.dynamic"
+if grep -E 'NEEDED[)[:space:]].*libcrypto\.so' "$work/default.dynamic"; then exit 1; fi
+# FreeBSD's base libcrypto SONAME follows the OS ABI rather than Linux's
+# OpenSSL major-version SONAME. The configure probe still requires 3.x.
+case "$(uname -s)" in
+    Linux) grep -E 'NEEDED[)[:space:]].*libcrypto\.so\.3(]|[[:space:]]|$)' "$work/candidate.dynamic";;
+    FreeBSD) grep -E 'NEEDED[)[:space:]].*libcrypto\.so(\.[0-9]+)+(]|[[:space:]]|$)' "$work/candidate.dynamic";;
+    *) echo "Unsupported native test host" >&2; exit 2;;
+esac
 nm "$candidate" > "$work/candidate.symbols"
 grep -E ' [Tt] bk_legacy_content_digest_bytes$' "$work/candidate.symbols"
 grep -E ' [Tt] bk_legacy_content_digest_fd$' "$work/candidate.symbols"
