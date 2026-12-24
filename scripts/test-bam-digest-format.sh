@@ -29,9 +29,13 @@ partial_check: off
 BAM: 1k
 CONFIG
 "$bk" setup -f -cconfig config-repo
+for size in 8191 8192 8193 96000; do
+cd "$work"
+export SIZE="$size"
 "${TCLSH:-tclsh}" <<'TCL'
 set f [open payload wb]
-puts -nonewline $f [string repeat "ordinary\x00fixture\n" 6000]
+set data [string repeat "ordinary\x00fixture\n" 6000]
+puts -nonewline $f [string range $data 0 [expr {$::env(SIZE)-1}]]
 close $f
 TCL
 openssl dgst -md5 -binary payload > payload.md5
@@ -42,11 +46,13 @@ set encoded [string trimright [string map [list + _ / -] [binary encode base64 $
 puts "[format %08x [zlib adler32 $data 0]].$encoded"
 TCL
 cd config-repo
-cp ../payload ordinary-binary
-BK_CONFIG='BAM:1k!' "$bk" new -q ordinary-binary
-"$bk" prs -hr+ -nd:ENC: ordinary-binary | grep -Fx BAM
-"$bk" prs -hr+ -nd:BAMHASH: ordinary-binary > ../got
+name="ordinary-binary-$size"
+cp ../payload "$name"
+BK_CONFIG='BAM:1k!' "$bk" new -q "$name"
+"$bk" prs -hr+ -nd:ENC: "$name" | grep -Fx BAM
+"$bk" prs -hr+ -nd:BAMHASH: "$name" > ../got
 cmp ../want ../got
-"$bk" get -qkp -r+ ordinary-binary > ../decoded
+"$bk" get -qkp -r+ "$name" > ../decoded
 cmp ../payload ../decoded
+done
 echo 'PASS: ordinary binary artifact ID matches independent checksum formatting and reads back'
