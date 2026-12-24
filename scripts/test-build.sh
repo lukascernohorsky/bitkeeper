@@ -98,6 +98,8 @@ tcl=${BUILD_TCLSH:-${TCLSH:-}}
 if [ -z "$tcl" ]; then
     tcl=$(command -v tclsh || command -v tclsh9.1 || command -v tclsh9.0 || command -v tclsh8.6)
 fi
+# Test the production arithmetic helper with the native compiler and Tcl oracle.
+CC="${BUILD_CC:-cc}" TCLSH="$tcl" sh "$root/scripts/test-rootid-native.sh"
 printf 'a\r\nb\r\rc\r\032ignored' | "$tcl" "$root/scripts/native-tool.tcl" undos > "$tmp/actual"
 printf 'a\nb\nc\n' > "$tmp/expected"
 cmp "$tmp/actual" "$tmp/expected"

@@ -98,7 +98,7 @@ SRCS	= bk.c $(OBJ:.o=.c)
 # list of headers in bk
 HDRS	= bam.h bkd.h bk-features.h config.h configvars.def diff.h fsfuncs.h \
 	  graph.h nested.h \
-	  progress.h range.h rcs.h resolve.h sccs.h \
+	  progress.h range.h rcs.h resolve.h rootid.h sccs.h \
 	  cmd.h poly.h proj.h redblack.h libc/system.h xfile.h
 
 # list of non-C sources in bk
