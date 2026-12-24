@@ -1,0 +1,60 @@
+name: Native FreeBSD libcrypto qualification
+on:
+  push:
+    branches: ['tests/bitkeeper-libcrypto-freebsd-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  freebsd-native-digest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Refresh host APT indexes and install VM dependencies
+        shell: sh
+        run: |
+          set -eu
+          test -s /etc/apt/sources.list.d/ubuntu.sources
+          sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=3 -o APT::Update::Error-Mode=any update
+          sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=3 install -y --no-install-recommends qemu-utils qemu-system-x86 ovmf
+      - uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b
+        with:
+          release: '15.1'
+          copyback: false
+          prepare: |
+            pkg install -y gmake pkgconf gperf groff ghostscript10 bison flex \
+              libtommath libtomcrypt pcre2 liblz4 tcl86 git
+          run: |
+            set -eu
+            pw useradd bkci -m -s /bin/sh
+            chown -R bkci:bkci .
+            su -m bkci -c '
+              set -eu
+              export BK_NONET=YES TCLSH=/usr/local/bin/tclsh8.6
+              uname -a
+              openssl version
+              pkg-config --modversion libcrypto
+              work=$(mktemp -d)
+              trap "chmod -R u+w \"$work\"; rm -rf \"$work\"" 0
+              for mode in default evp; do
+                mkdir "$work/$mode"
+                git archive HEAD | tar -xf - -C "$work/$mode"
+                (
+                  cd "$work/$mode"
+                  case "$mode" in
+                    default) ./configure --with-deps=system --disable-gui;;
+                    evp) ./configure --with-deps=system --disable-gui --with-legacy-digest=libcrypto;;
+                  esac
+                  gmake config-summary
+                  gmake -j2
+                )
+              done
+              sh scripts/test-legacy-digest-provider.sh "$work/default/src/bk" "$work/evp/src/bk"
+              (
+                cd "$work/default"
+                export BK_DOTBK="$work/legacy-dotbk" BK_TMP="$work/legacy-tmp" DO_REMOTE=NO
+                mkdir "$BK_DOTBK" "$BK_TMP"
+                gmake test-regression REGRESSION_JOBS=1 TESTS="t.crypto t.base64 t.newroot t.newroot-attach t.upgrade"
+              )
+            '
