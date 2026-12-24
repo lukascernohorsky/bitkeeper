@@ -20,7 +20,7 @@ OBJ =	bkver.o cmd.o \
 	cp.o \
 	crypto.o \
 	cset.o cset_inex.o csetprune.o csets.o cweave.o \
-	dataheap.o dbfile.o delta.o diff.o dspec.o \
+	dataheap.o dbfile.o delta.o diff.o digestfmt.o dspec.o \
 	export.o \
 	fast-import.o fast-export.o features.o findmerge.o \
 	find.o findcset.o fixtool.o fsl.o fslayer.o \
@@ -67,7 +67,7 @@ OBJ =	bkver.o cmd.o \
 	resolve_flags.o resolve_generic.o resolve_modes.o \
 	resolve_renames.o resolve_tags.o restore.o review.o \
 	rm.o rmdel.o rmgone.o \
-	root.o rset.o sane.o scat.o sccs.o sccs2bk.o \
+	root.o rootid.o rset.o sane.o scat.o sccs.o sccs2bk.o \
 	sccslog.o sccs_mv.o search.o sec2hms.o send.o sendbug.o \
 	set.o setup.o sfio.o shrink.o sinfo.o \
 	slib.o smerge.o sort.o startmenu.o \

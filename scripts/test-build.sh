@@ -5,6 +5,7 @@ root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 for f in "$root/configure" "$root"/scripts/*.sh; do sh -n "$f"; done
 "$root/configure" --help >/dev/null
 if "$root/configure" --not-a-valid-option >/dev/null 2>&1; then exit 1; fi
+if "$root/configure" --with-legacy-digest=invalid >/dev/null 2>&1; then exit 1; fi
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' 0
 trap 'exit 1' HUP INT TERM
@@ -98,6 +99,9 @@ tcl=${BUILD_TCLSH:-${TCLSH:-}}
 if [ -z "$tcl" ]; then
     tcl=$(command -v tclsh || command -v tclsh9.1 || command -v tclsh9.0 || command -v tclsh8.6)
 fi
+# Test the production arithmetic helper with the native compiler and Tcl oracle.
+CC="${BUILD_CC:-cc}" TCLSH="$tcl" sh "$root/scripts/test-rootid-native.sh"
+CC="${BUILD_CC:-cc}" TCLSH="$tcl" sh "$root/scripts/test-digestfmt.sh"
 printf 'a\r\nb\r\rc\r\032ignored' | "$tcl" "$root/scripts/native-tool.tcl" undos > "$tmp/actual"
 printf 'a\nb\nc\n' > "$tmp/expected"
 cmp "$tmp/actual" "$tmp/expected"

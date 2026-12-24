@@ -17,6 +17,10 @@
 #include "sccs.h"
 #include <tomcrypt.h>
 #include "randseed.h"
+#include "digestfmt.h"
+#ifdef BK_LEGACY_DIGEST_LIBCRYPTO
+#include "legacy_digest.h"
+#endif
 
 private	int	use_sha1_hash = 0;
 private	int	hex_output = 0;
@@ -38,7 +42,12 @@ crypto_main(int ac, char **av)
 	int	mode = 0;
 	int	args, optargs;
 	int	ret = 1;
+#ifdef BK_LEGACY_DIGEST_LIBCRYPTO
+	char	text[BK_DIGEST_TEXT_SIZE];
+	enum bk_legacy_digest_kind kind;
+#else
 	char	*hash;
+#endif
 
 	while ((c = getopt(ac, av, "hSX", 0)) != -1) {
 		switch (c) {
@@ -66,9 +75,25 @@ crypto_main(int ac, char **av)
 
 	switch (mode) {
 	    case 'h':
+#ifdef BK_LEGACY_DIGEST_LIBCRYPTO
+		kind = use_sha1_hash ? BK_LEGACY_CONTENT_SHA1 : BK_LEGACY_CONTENT_MD5;
+		if (streq(av[optind], "-")) {
+			ret = bk_legacy_content_digest_fd(kind, 0, hex_output,
+			    text, sizeof(text));
+		} else {
+			ret = bk_legacy_content_digest_bytes(kind, av[optind],
+			    strlen(av[optind]), hex_output, text, sizeof(text));
+		}
+		if (ret) {
+			fprintf(stderr, "crypto: selected libcrypto content digest unavailable or failed\n");
+			return (1);
+		}
+		puts(text);
+#else
 		hash = hashstr(av[optind], strlen(av[optind]));
 		puts(hash);
 		free(hash);
+#endif
 		ret = 0;
 		break;
 	    default:
@@ -95,10 +120,22 @@ base64_main(int ac, char **av)
 	if (unpack) {
 		setmode(fileno(stdout), _O_BINARY);
 		while (fgets(buf, sizeof(buf), stdin)) {
+			size_t	line_len;
 			len = strlen(buf);
+			line_len = len;
+			if (line_len && buf[line_len-1] == '\n') {
+				line_len--;
+				if (line_len && buf[line_len-1] == '\r') line_len--;
+			}
+			outlen = line_len ? bk_base64_decode_line(buf, line_len,
+			    (unsigned char *)out, sizeof(out)) : -1;
+			if (outlen >= 0) {
+				fwrite(out, 1, outlen, stdout);
+				continue;
+			}
 			outlen = sizeof(out);
 			if (err = base64_decode((const unsigned char *)buf, len, (unsigned char *)out, (unsigned long *)&outlen)) {
-err:				fprintf(stderr, "base64: %s\n",
+				fprintf(stderr, "base64: %s\n",
 				    error_to_string(err));
 				return (1);
 			}
@@ -106,10 +143,12 @@ err:				fprintf(stderr, "base64: %s\n",
 		}
 	} else {
 		setmode(fileno(stdin), _O_BINARY);
-		while (len = fread(buf, 1, 48, stdin)) {
-			outlen = sizeof(out);
-			if (err = base64_encode((const unsigned char *)buf, len, (unsigned char *)out, (unsigned long *)&outlen)) {
-				goto err;
+		while (len = fread(buf, 1, BK_BASE64_LINE_INPUT, stdin)) {
+			outlen = bk_base64_line((const unsigned char *)buf,
+			    len, out, sizeof(out));
+			if (outlen < 0) {
+				fprintf(stderr, "base64: cannot encode line\n");
+				return (1);
 			}
 			fwrite(out, 1, outlen, stdout);
 			putchar('\n');
@@ -153,61 +192,32 @@ char *
 hashstr(char *str, int len)
 {
 	int	hash = register_hash(use_sha1_hash ? &sha1_desc : &md5_desc);
-	unsigned long md5len, b64len;
-	char	*p;
-	int	n;
-	char	md5[32];
-	char	b64[64];
+	unsigned long md5len;
+	unsigned char md5[32];
+	char text[BK_DIGEST_TEXT_SIZE];
 
 	md5len = sizeof(md5);
 	if ((len == 1) && streq(str, "-")) {
-		if (hash_fd(hash, 0, (unsigned char *)md5, &md5len)) return (0);
+		if (hash_fd(hash, 0, md5, &md5len)) return (0);
 	} else {
-		if (hash_memory(hash, (const unsigned char *)str, len, (unsigned char *)md5, (unsigned long *)&md5len)) return (0);
+		if (hash_memory(hash, (const unsigned char *)str, len, md5, &md5len)) return (0);
 	}
-	b64len = sizeof(b64);
-	if (hex_output) {
-		assert(sizeof(b64) > md5len*2+1);
-		for (n = 0; n < md5len; n++) {
-			sprintf(b64 + 2*n,
-			    "%1x%x", (md5[n] >> 4) & 0xf, md5[n] & 0xf);
-		}
-	} else {
-		if (base64_encode((const unsigned char *)md5, md5len, (unsigned char *)b64, (unsigned long *)&b64len)) return (0);
-		for (p = b64; *p; p++) {
-			if (*p == '/') *p = '-';	/* dash */
-			if (*p == '+') *p = '_';	/* underscore */
-			if (*p == '=') {
-				*p = 0;
-				break;
-			}
-		}
-	}
-	return (strdup(b64));
+	if (bk_digest_format(md5, md5len, hex_output, text, sizeof(text))) return (0);
+	return (strdup(text));
 }
 
 char *
 hashstream(int fd)
 {
 	int	hash = register_hash(&md5_desc);
-	unsigned long md5len, b64len;
-	char	*p;
-	char	md5[32];
-	char	b64[32];
+	unsigned long md5len;
+	unsigned char md5[32];
+	char text[BK_DIGEST_TEXT_SIZE];
 
 	md5len = sizeof(md5);
-	if (hash_fd(hash, fd, (unsigned char *)md5, &md5len)) return (0);
-	b64len = sizeof(b64);
-	if (base64_encode((const unsigned char *)md5, md5len, (unsigned char *)b64, (unsigned long *)&b64len)) return (0);
-	for (p = b64; *p; p++) {
-		if (*p == '/') *p = '-';	/* dash */
-		if (*p == '+') *p = '_';	/* underscore */
-		if (*p == '=') {
-			*p = 0;
-			break;
-		}
-	}
-	return (strdup(b64));
+	if (hash_fd(hash, fd, md5, &md5len)) return (0);
+	if (bk_digest_format(md5, md5len, 0, text, sizeof(text))) return (0);
+	return (strdup(text));
 }
 
 /*

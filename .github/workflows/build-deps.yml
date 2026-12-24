@@ -180,6 +180,17 @@ jobs:
               sh scripts/smoke-installed.sh "$PWD/build/stage/usr/local/bin/bk" cli
               work=$(mktemp -d)
               trap "chmod -R u+w \"$work\"; rm -rf \"$work\"" 0
+              # Same native VM, distinct source/output tree. Test the experimental
+              # system OpenSSL provider without changing the default install.
+              mkdir "$work/evp"
+              git archive HEAD | tar -xf - -C "$work/evp"
+              (
+                cd "$work/evp"
+                TCLSH=/usr/local/bin/tclsh8.6 \
+                  ./configure --with-deps=system --disable-gui --with-legacy-digest=libcrypto
+                gmake -j2
+              )
+              sh scripts/test-legacy-digest-provider.sh "$PWD/src/bk" "$work/evp/src/bk"
               mkdir "$work/source"
               git archive HEAD | tar -xf - -C "$work/source"
               chmod -R a-w "$work/source"

@@ -1,0 +1,82 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+#include "digestfmt.h"
+#include <stdio.h>
+#include <string.h>
+
+static int
+nibble(char c)
+{
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+    return -1;
+}
+
+#define CHECK(c) do { if (!(c)) { fprintf(stderr, "line %d: %s\n", __LINE__, #c); return 1; } } while (0)
+int
+main(int argc, char **argv)
+{
+    unsigned char digest[BK_BASE64_LINE_INPUT] = {0};
+    char out[BK_BASE64_LINE_SIZE];
+    size_t i, len;
+
+    if (argc == 2 && !strcmp(argv[1], "--interface")) {
+        CHECK(!bk_digest_format(digest, 16, 1, out, 33));
+        CHECK(strlen(out) == 32);
+        CHECK(bk_digest_format(digest, 16, 1, out, 32) == -1 && !out[0]);
+        CHECK(!bk_digest_format(digest, 20, 1, out, 41));
+        CHECK(strlen(out) == 40);
+        CHECK(bk_digest_format(digest, 20, 1, out, 40) == -1 && !out[0]);
+        CHECK(!bk_digest_format(digest, 16, 0, out, 23));
+        CHECK(strlen(out) == 22);
+        CHECK(bk_digest_format(digest, 16, 0, out, 22) == -1 && !out[0]);
+        CHECK(!bk_digest_format(digest, 20, 0, out, 28));
+        CHECK(strlen(out) == 27);
+        CHECK(bk_digest_format(digest, 20, 0, out, 27) == -1 && !out[0]);
+        CHECK(bk_digest_format(digest, 17, 0, out, sizeof(out)) == -1 && !out[0]);
+        CHECK(bk_digest_format(NULL, 16, 0, out, sizeof(out)) == -1 && !out[0]);
+        CHECK(bk_digest_format(digest, 16, 0, NULL, 0) == -1);
+        CHECK(bk_digest_format(digest, 16, 0, out, 0) == -1);
+        CHECK(bk_base64_line(NULL, 0, out, sizeof(out)) == 0 && !out[0]);
+        CHECK(bk_base64_line((const unsigned char *)"f", 1, out, 5) == 4);
+        CHECK(!strcmp(out, "Zg=="));
+        CHECK(bk_base64_line((const unsigned char *)"fo", 2, out, 5) == 4);
+        CHECK(!strcmp(out, "Zm8="));
+        CHECK(bk_base64_line((const unsigned char *)"foo", 3, out, 5) == 4);
+        CHECK(!strcmp(out, "Zm9v"));
+        CHECK(bk_base64_line(digest, 48, out, 65) == 64 && strlen(out) == 64);
+        CHECK(bk_base64_line(digest, 48, out, 64) == -1 && !out[0]);
+        CHECK(bk_base64_decode_line("Zg==", 4, digest, sizeof(digest)) == 1 && digest[0] == 'f');
+        CHECK(bk_base64_decode_line("Zm8=", 4, digest, sizeof(digest)) == 2 && !memcmp(digest, "fo", 2));
+        CHECK(bk_base64_decode_line("Zm9v", 4, digest, sizeof(digest)) == 3 && !memcmp(digest, "foo", 3));
+        return 0;
+    }
+    CHECK(argc == 3);
+    if (!strcmp(argv[1], "decode")) {
+        int decoded = bk_base64_decode_line(argv[2], strlen(argv[2]), digest, sizeof(digest));
+        CHECK(decoded >= 0);
+        for (i = 0; i < (size_t)decoded; ++i) printf("%02x", (unsigned)digest[i]);
+        putchar('\n');
+        return 0;
+    }
+    CHECK(!strcmp(argv[1], "hex") || !strcmp(argv[1], "bk64") ||
+        !strcmp(argv[1], "base64"));
+    len = strlen(argv[2]);
+    if (!strcmp(argv[1], "base64")) {
+        CHECK(len <= 2 * BK_BASE64_LINE_INPUT && !(len % 2));
+    } else {
+        CHECK(len == 32 || len == 40);
+    }
+    len /= 2;
+    for (i = 0; i < len; ++i) {
+        int a = nibble(argv[2][2*i]), b = nibble(argv[2][2*i+1]);
+        CHECK(a >= 0 && b >= 0);
+        digest[i] = (unsigned char)((a << 4) | b);
+    }
+    if (!strcmp(argv[1], "base64")) {
+        CHECK(bk_base64_line(digest, len, out, sizeof(out)) == (int)(4*((len+2)/3)));
+    } else {
+        CHECK(!bk_digest_format(digest, len, !strcmp(argv[1], "hex"), out, sizeof(out)));
+    }
+    puts(out);
+    return 0;
+}

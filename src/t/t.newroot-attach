@@ -1,0 +1,42 @@
+# Verify ordinary repeatable attach identifiers before changing the math provider.
+# All repositories created by this test are disposable and local.
+
+echo $N Test repeatable attach root identifier compatibility .......$NL
+cd "$HERE"
+nested xor_product
+bk newroot $Q -k0123456789abcdef || fail
+product_random=`bk prs -r1.0 -hnd:RANDOM: ChangeSet` || fail
+test "X$product_random" = X0123456789abcdef || fail
+i=0
+while read -r source expected; do
+    i=`expr "$i" + 1`
+    cd "$HERE"
+    commercial "xor_source$i"
+    bk newroot $Q -k"$source" || fail
+    syncroot=`bk prs -r1.0 -hnd:SYNCROOT: ChangeSet` || fail
+    source_random=${syncroot##*|}
+    source_random=${source_random##*:}
+    test "X$source_random" = "X$source" || fail
+    echo "fixture $i" > fixture
+    bk new $Q fixture || fail
+    bk commit $Q -y'ordinary attach fixture' || fail
+
+    cd "$HERE/xor_product"
+    bk attach $Q "$HERE/xor_source$i" "xor_component$i" || fail
+    actual=`bk --cd="xor_component$i" prs -r1.0 -hnd:RANDOM: ChangeSet` || fail
+    actual=${actual##*:}
+    test "X$actual" = "X$expected" || {
+        echo "Expected $expected, got $actual"
+        fail
+    }
+    bk --cd="xor_component$i" cat fixture >GOT || fail
+    echo "fixture $i" >WANT
+    cmpfiles GOT WANT
+done <<'VECTORS'
+fedcba9876543210 3w5e11264sgsf
+0123456789abcdca 11
+0123456789abcdeb 4
+0000000000000001 mf9g063v08e
+VECTORS
+bk -e -r check -ac || fail
+echo OK

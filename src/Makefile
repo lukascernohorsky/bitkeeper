@@ -61,6 +61,9 @@ include compiler.mk
 BINS	= $(BK) $(BKGUI)
 
 include objects.mk
+ifeq ($(LEGACY_DIGEST_PROVIDER),libcrypto)
+OBJ += legacy_digest.o
+endif
 
 SCRIPTS	= bk.script import git2bk \
 	uuwrap unuuwrap gzip_uuwrap ungzip_uuwrap \
@@ -83,7 +86,7 @@ ALL	= PCRE $(LIBS) $(BINS) $(SCRIPTS) $(PSCR) $(XTRA) \
 CFLAGS	?= $(CC_DEBUG)
 export CFLAGS
 override CPPFLAGS += -I. -Ilibc $(TOMCRYPT_CPPFLAGS) $(TOMMATH_CPPFLAGS) \
-	$(PCRE_CPPFLAGS) $(LZ4_CPPFLAGS) $(ZLIB_CPPFLAGS)
+	$(PCRE_CPPFLAGS) $(LZ4_CPPFLAGS) $(ZLIB_CPPFLAGS) $(LEGACY_DIGEST_CPPFLAGS)
 ifeq ($(TCL_ORIGIN),bundled)
 override CPPFLAGS += -DBK_PRIVATE_TCL
 endif
@@ -96,9 +99,9 @@ RANLIB	?= ranlib
 # list of C sources in bk
 SRCS	= bk.c $(OBJ:.o=.c)
 # list of headers in bk
-HDRS	= bam.h bkd.h bk-features.h config.h configvars.def diff.h fsfuncs.h \
-	  graph.h nested.h \
-	  progress.h range.h rcs.h resolve.h sccs.h \
+HDRS	= bam.h bkd.h bk-features.h config.h configvars.def diff.h digestfmt.h fsfuncs.h \
+	  graph.h legacy_digest.h nested.h \
+	  progress.h range.h rcs.h resolve.h rootid.h sccs.h \
 	  cmd.h poly.h proj.h redblack.h libc/system.h xfile.h
 
 # list of non-C sources in bk
@@ -159,7 +162,7 @@ clean: doc-clean FORCE  ## Remove object files and executables
 	$(Q)for sub in $(SUBDIRS) ../doc ../man gui utils win32 t t/win32; \
 	do	$(MAKE) -C$$sub "CFLAGS=$(CFLAGS)" $@; \
 	done
-	$(Q)$(RM) $(OBJ) bk.o $(BKG_O) $(BINS) $(SCRIPTS) \
+	$(Q)$(RM) $(OBJ) legacy_digest.o bk.o $(BKG_O) $(BINS) $(SCRIPTS) \
 	    $(PSRC) $(PROGS)
 	$(Q)$(RM) tags TAGS tags.local cscope.out substvars a.out cmd.c cmd.h \
 		core *.bb *.bbg *.da *.gcov \
@@ -270,7 +273,7 @@ $(BK): $(LIBS) bk.o $(RESOURCE) $(OBJ)
 	$(if $(Q),@echo LINKING $(BK),)
 	$(Q)$(LD) $(LDFLAGS) -o $@ bk.o $(OBJ) $(RESOURCE) $(LIBS) \
 		$(TOMCRYPT_LDFLAGS) $(TOMMATH_LDFLAGS) \
-		$(PCRE_LDFLAGS) $(LZ4_LDFLAGS) $(ZLIB_LDFLAGS) $(XLIBS)
+		$(PCRE_LDFLAGS) $(LZ4_LDFLAGS) $(ZLIB_LDFLAGS) $(LEGACY_DIGEST_LDFLAGS) $(XLIBS)
 
 # Windows only rule, BKGUI should be blank on other platforms
 $(BKGUI): bkg.o $(RESOURCE)

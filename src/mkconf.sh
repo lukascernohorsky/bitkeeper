@@ -251,6 +251,52 @@ set_libcfg() (
         "${name}_LDFLAGS=$lf" "export ${name}_LDFLAGS" ""
 )
 
+# Qualify only the optional historical CLI content digest.
+# Existing repository/protocol consumers and all other providers stay unchanged.
+case "${LEGACY_DIGEST_MODE:-tomcrypt}" in
+    tomcrypt)
+        echo LEGACY_DIGEST_PROVIDER=tomcrypt
+        ;;
+    libcrypto)
+        case "${BK_TARGET_OS:-$(uname -s)}" in
+            Linux|FreeBSD) ;;
+            *) echo "libcrypto CLI digest is currently a native Linux/FreeBSD experiment" >&2; exit 1;;
+        esac
+        if [ -n "${BK_DEP_HOST:-}" ]; then
+            echo "libcrypto CLI digest cross-build is not qualified" >&2
+            exit 1
+        fi
+        if ! "$PKG_CONFIG" --exists 'libcrypto >= 3.0' 'libcrypto < 4'; then
+            echo "system OpenSSL 3.x libcrypto development package required" >&2
+            exit 1
+        fi
+        cf=$("$PKG_CONFIG" --cflags libcrypto) || exit 1
+        lf=$("$PKG_CONFIG" --libs libcrypto) || exit 1
+        cat > "$probe/test.c" <<'EOF'
+#include <openssl/opensslv.h>
+#include "legacy_digest.h"
+#if OPENSSL_VERSION_MAJOR != 3
+#error OpenSSL 3.x headers required
+#endif
+int main(void) {
+    char text[41];
+    return bk_legacy_content_digest_bytes(BK_LEGACY_CONTENT_MD5, "a", 1, 1, text, sizeof(text));
+}
+EOF
+        if ! $CC $CCXTRA $CPPFLAGS $CFLAGS $cf -I"$source_root/src" "$probe/test.c" \
+            "$source_root/src/legacy_digest.c" "$source_root/src/digestfmt.c" $LDFLAGS $lf -o "$probe/test" > "$probe/log" 2>&1; then
+            echo "system libcrypto CLI digest compile/link probe failed" >&2
+            cat "$probe/log" >&2
+            exit 1
+        fi
+        echo "LEGACY_DIGEST_PROVIDER=libcrypto"
+        echo "LEGACY_DIGEST_CPPFLAGS=-DBK_LEGACY_DIGEST_LIBCRYPTO $cf"
+        echo "LEGACY_DIGEST_LDFLAGS=$lf"
+        echo "Legacy CLI digest: system libcrypto (experimental)" >&2
+        ;;
+    *) echo "Invalid LEGACY_DIGEST_MODE" >&2; exit 1;;
+esac
+
 set_libcfg PCRE libpcre2-8 pcre2-8 pcre2 || exit 1
 set_libcfg TOMCRYPT libtomcrypt tomcrypt libtomcrypt || exit 1
 set_libcfg TOMMATH libtommath tommath libtommath || exit 1

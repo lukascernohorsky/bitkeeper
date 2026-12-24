@@ -21,6 +21,10 @@
 #include <tomcrypt.h>
 #include "range.h"
 #include "bam.h"
+#include "digestfmt.h"
+#ifdef BK_LEGACY_DIGEST_LIBCRYPTO
+#include <openssl/evp.h>
+#endif
 #include "progress.h"
 
 /*
@@ -315,20 +319,55 @@ bp_hashgfile(char *gfile, char **hashp, sum_t *sump)
 	int	fd, i;
 	u32	sum = 0;
 	char	*p;
+	char	digest[BK_DIGEST_TEXT_SIZE];
+#ifdef BK_LEGACY_DIGEST_LIBCRYPTO
+	EVP_MD_CTX *md;
+	unsigned int rawlen = 0;
+#else
 	int	hdesc = register_hash(&md5_desc);
-	unsigned long	b64len;
 	hash_state	md;
+#endif
 	char	buf[8<<10];	/* what is the optimal length? */
 
 	if ((fd = open(gfile, O_RDONLY, 0)) < 0) return (-1);
+#ifdef BK_LEGACY_DIGEST_LIBCRYPTO
+	md = EVP_MD_CTX_new();
+	if (!md || EVP_DigestInit_ex(md, EVP_md5(), NULL) != 1) {
+		EVP_MD_CTX_free(md);
+		close(fd);
+		return (-1);
+	}
+#else
 	hash_descriptor[hdesc].init(&md);
+#endif
 	while ((i = read(fd, buf, sizeof(buf))) > 0) {
 		sum = adler32(sum, (const Bytef *)buf, i);
+#ifdef BK_LEGACY_DIGEST_LIBCRYPTO
+		if (EVP_DigestUpdate(md, buf, i) != 1) {
+			EVP_MD_CTX_free(md);
+			close(fd);
+			return (-1);
+		}
+#else
 		hash_descriptor[hdesc].process(&md, (const unsigned char *)buf, i);
+#endif
 	}
-	hash_descriptor[hdesc].done(&md, (unsigned char *)buf);
 	close(fd);
+#ifdef BK_LEGACY_DIGEST_LIBCRYPTO
+	if (i < 0 || EVP_DigestFinal_ex(md, (unsigned char *)buf, &rawlen) != 1 ||
+	    rawlen != 16) {
+		EVP_MD_CTX_free(md);
+		return (-1);
+	}
+	EVP_MD_CTX_free(md);
+#else
+	hash_descriptor[hdesc].done(&md, (unsigned char *)buf);
+	if (i < 0) return (-1);
+#endif
 
+	/* Both providers preserve the historical MD5 + Adler32 identifier. */
+	if (bk_digest_format((const unsigned char *)buf,
+	    16, 0, digest, sizeof(digest))) return (-1);
 	*hashp = malloc(36);
 	if (p = getenv("_BK_FAKE_HASH")) {
 		strcpy(*hashp, p);
@@ -338,16 +377,7 @@ bp_hashgfile(char *gfile, char **hashp, sum_t *sump)
 	}
 	p = *hashp + strlen(*hashp);
 	*p++ = '.';
-	b64len = 64;
-	base64_encode((const unsigned char *)buf, hash_descriptor[hdesc].hashsize, (unsigned char *)p, (unsigned long *)&b64len);
-	for (; *p; p++) {
-		if (*p == '/') *p = '-';	/* dash */
-		if (*p == '+') *p = '_';	/* underscore */
-		if (*p == '=') {
-			*p = 0;
-			break;
-		}
-	}
+	strcpy(p, digest);
 	*sump = (sum_t)(strtoul(*hashp, 0, 16) & 0xffff);
 	return (0);
 }
