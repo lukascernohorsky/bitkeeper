@@ -55,4 +55,6 @@ sh "$root/scripts/test-bam-digest-format.sh" "$reference"
 sh "$root/scripts/test-bam-digest-format.sh" "$candidate"
 sh "$root/scripts/test-fast-import-blob-sha1.sh" "$reference"
 sh "$root/scripts/test-fast-import-blob-sha1.sh" "$candidate"
+sh "$root/scripts/test-fanout-digest-format.sh" "$reference"
+sh "$root/scripts/test-fanout-digest-format.sh" "$candidate"
 printf '%s\n' 'PASS: different linked providers preserve the historical CLI outputs.'
