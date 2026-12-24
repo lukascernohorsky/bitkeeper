@@ -11,6 +11,7 @@ bindir= bkdir= datadir= mandir= docdir=
 gui=yes
 compat=yes
 deps=auto
+legacy_digest=tomcrypt
 build= host= sysroot=
 cross=no
 # Avoid inheriting stale cross markers when reconfiguring natively.
@@ -34,6 +35,7 @@ Usage: ./configure [options]
   --with-deps=MODE      auto (default), system or bundled
   --with-tommath=MODE   override the global C dependency mode
   --with-tomcrypt=MODE
+  --with-legacy-digest=MODE  tomcrypt (default) or experimental libcrypto CLI fingerprints
   --with-pcre2=MODE
   --with-lz4=MODE
   --with-zlib=MODE
@@ -101,6 +103,7 @@ for opt do
         --with-deps=*) deps=${opt#*=};;
         --with-tommath=*) tommath=${opt#*=};;
         --with-tomcrypt=*) tomcrypt=${opt#*=};;
+        --with-legacy-digest=*) legacy_digest=${opt#*=};;
         --with-pcre2=*) pcre2=${opt#*=};;
         --with-lz4=*) lz4=${opt#*=};;
         --with-zlib=*) zlib=${opt#*=};;
@@ -116,6 +119,14 @@ done
 for mode in "$deps" "${tommath:-$deps}" "${tomcrypt:-$deps}" "${pcre2:-$deps}" "${lz4:-$deps}" "${zlib:-$deps}" "${tcl:-$deps}" "${tk:-$deps}"; do
     case "$mode" in auto|system|bundled) ;; *) die "invalid dependency mode: $mode";; esac
 done
+case "$legacy_digest" in
+    tomcrypt) ;;
+    libcrypto)
+        [ "$(uname -s)" = Linux ] && [ -z "$objectdir$build$host$sysroot" ] ||
+            die "experimental libcrypto digest selection currently supports native Linux in-tree builds only"
+        ;;
+    *) die "invalid legacy digest provider: $legacy_digest";;
+esac
 if [ -n "$objectdir" ]; then
     case "$(uname -s)" in Linux|FreeBSD|NetBSD|OpenBSD|DragonFly|Darwin) ;; *) die "unsupported object build platform";; esac
     [ ! -d "$source_root/.bk" ] && [ ! -d "$source_root/BitKeeper/etc" ] ||
@@ -390,6 +401,7 @@ shellvar() {
     shellvar DEPS_MODE "$deps"
     shellvar TOMMATH_MODE "$tommath"
     shellvar TOMCRYPT_MODE "$tomcrypt"
+    shellvar LEGACY_DIGEST_MODE "$legacy_digest"
     shellvar PCRE_MODE "$pcre2"
     shellvar LZ4_MODE "$lz4"
     shellvar ZLIB_MODE "$zlib"

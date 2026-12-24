@@ -18,6 +18,9 @@
 #include <tomcrypt.h>
 #include "randseed.h"
 #include "digestfmt.h"
+#ifdef BK_LEGACY_DIGEST_LIBCRYPTO
+#include "legacy_digest.h"
+#endif
 
 private	int	use_sha1_hash = 0;
 private	int	hex_output = 0;
@@ -39,7 +42,12 @@ crypto_main(int ac, char **av)
 	int	mode = 0;
 	int	args, optargs;
 	int	ret = 1;
+#ifdef BK_LEGACY_DIGEST_LIBCRYPTO
+	char	text[BK_DIGEST_TEXT_SIZE];
+	enum bk_legacy_digest_kind kind;
+#else
 	char	*hash;
+#endif
 
 	while ((c = getopt(ac, av, "hSX", 0)) != -1) {
 		switch (c) {
@@ -67,9 +75,25 @@ crypto_main(int ac, char **av)
 
 	switch (mode) {
 	    case 'h':
+#ifdef BK_LEGACY_DIGEST_LIBCRYPTO
+		kind = use_sha1_hash ? BK_LEGACY_CONTENT_SHA1 : BK_LEGACY_CONTENT_MD5;
+		if (streq(av[optind], "-")) {
+			ret = bk_legacy_content_digest_fd(kind, 0, hex_output,
+			    text, sizeof(text));
+		} else {
+			ret = bk_legacy_content_digest_bytes(kind, av[optind],
+			    strlen(av[optind]), hex_output, text, sizeof(text));
+		}
+		if (ret) {
+			fprintf(stderr, "crypto: selected libcrypto content digest unavailable or failed\n");
+			return (1);
+		}
+		puts(text);
+#else
 		hash = hashstr(av[optind], strlen(av[optind]));
 		puts(hash);
 		free(hash);
+#endif
 		ret = 0;
 		break;
 	    default:
