@@ -1,6 +1,6 @@
-# FreeBSD 15 native package and local repository
+# FreeBSD 15.2-RELEASE or later native package and local repository
 
-Build from a reviewed commit in a fresh jail with the dependencies used
+For test qualification require FreeBSD 15.2-RELEASE or a later RELEASE. Build from a reviewed commit in a fresh jail with the dependencies used
 by the freebsd-package matrix in .github/workflows/build-deps.yml.
 Keep separate build directories and repositories for each ABI and Tcl/Tk pair.
 The historical Ports Makefile is independent of this binary snapshot path.

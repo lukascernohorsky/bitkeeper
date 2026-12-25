@@ -264,8 +264,8 @@ The existing --builddir snapshot interface remains supported.
 
 ## Experimental Linux-to-FreeBSD cross toolchain
 
-Linux GNU can target x86_64-unknown-freebsd15.0 with Clang and LLD, an
-explicit FreeBSD 15.0-RELEASE sysroot, private C dependencies, and system
+Linux GNU can target x86_64-unknown-freebsd15.2 with Clang and LLD, an
+explicit FreeBSD 15.2-RELEASE sysroot, private C dependencies, and system
 target Tcl/Tk. Platform feature flags come from the target OS rather than
 the build machine. The target compiler must first link a FreeBSD C probe;
 no target program is executed during configuration. The Linux-to-FreeBSD
@@ -273,7 +273,7 @@ workflow downloads base.txz with the SHA-256 pinned from the official
 FreeBSD ports release manifest, stages an independent object build,
 verifies the ELF ABI and transfers it to a FreeBSD VM for execution.
 The build and both execution jobs passed in the validation snapshot above.
-The artifact targets FreeBSD 15.0 and was executed on 15.0 (CLI) and 15.1
+The historical artifact targeted FreeBSD 15.0 and was executed on 15.0 (CLI) and 15.1
 (GUI). Private FreeBSD Tcl/Tk, other target sysroots and architectures, and
 additional cross-OS pairs remain outside this workflow.
 
@@ -281,7 +281,7 @@ additional cross-OS pairs remain outside this workflow.
 make fetch-deps COMPONENTS="libtommath libtomcrypt pcre2 lz4 zlib"
 TARGET_TCLSH=tclsh8.6 TARGET_WISH=wish8.6 \
     ./configure --objectdir=/tmp/bk-freebsd \
-    --host=x86_64-unknown-freebsd15.0 --with-sysroot=/opt/freebsd15-sysroot \
+    --host=x86_64-unknown-freebsd15.2 --with-sysroot=/opt/freebsd15.2-sysroot \
     --with-deps=bundled --with-tcl=system --with-tk=system
 make -C /tmp/bk-freebsd -j4
 ```
@@ -827,3 +827,15 @@ than only the configure command. Check that both are executable before
 building. This does not add a runtime dependency or change the reference
 comparison. The separate Docker pull data-limit failures occurred before
 compilation and are not addressed by this change.
+
+## Current FreeBSD qualification baseline (25 December 2026)
+
+New native tests use FreeBSD 15.2-RELEASE (or later RELEASE, with patch
+levels), checking both running kernel and installed userland before tests.
+The VM action is pinned to [v1.6.1](https://github.com/vmactions/freebsd-vm/releases/tag/v1.6.1).
+Cross compilation targets FreeBSD 15.2 with the official
+[release manifest](https://raw.githubusercontent.com/freebsd/freebsd-ports/main/misc/freebsd-release-manifests/files/MANIFESTS/amd64-amd64-15.2-RELEASE)
+SHA-256 for base.txz; configure also checks the 15.2 sysroot version.
+The older explicit 15.0 cross option is historical manual compatibility,
+not a new CI lane. Earlier 15.0/15.1 successes remain historical evidence.
+Real native and cross 15.2 CI qualification is pending.

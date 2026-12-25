@@ -18,14 +18,15 @@ jobs:
           apt-get install -y build-essential clang lld llvm pkgconf gperf groff ghostscript bison flex \
             tcl git curl xz-utils ca-certificates file perl python3
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-      - name: Fetch and verify FreeBSD 15.0 sysroot
+      - name: Fetch and verify FreeBSD 15.2 sysroot
         run: |
           set -eu
           mkdir -p build/freebsd-sysroot
           curl --fail --location --proto '=https' --proto-redir '=https' \
-            -o build/base.txz https://download.freebsd.org/releases/amd64/amd64/15.0-RELEASE/base.txz
+            -o build/base.txz https://download.freebsd.org/releases/amd64/amd64/15.2-RELEASE/base.txz
           # Pinned from freebsd-ports misc/freebsd-release-manifests.
-          printf '%s  %s\n' ac0c933cc02ee8af4da793f551e4a9a15cdcf0e67851290b1e8c19dd6d30bba8 build/base.txz | sha256sum -c -
+          # https://raw.githubusercontent.com/freebsd/freebsd-ports/main/misc/freebsd-release-manifests/files/MANIFESTS/amd64-amd64-15.2-RELEASE
+          printf '%s  %s\n' 832a89c513861f73a8e5c13ef36be481dc06e4d3375c82c306ec76c239437a17 build/base.txz | sha256sum -c -
           tar -xJf build/base.txz --no-same-owner --no-same-permissions \
             -C build/freebsd-sysroot ./usr/include ./usr/lib ./lib ./libexec ./usr/libdata
           rm build/base.txz
@@ -51,7 +52,7 @@ jobs:
             make fetch-deps COMPONENTS="libtommath libtomcrypt pcre2 lz4 zlib"
             sysroot="$PWD/build/freebsd-sysroot"
             obj=$(mktemp -d)
-            ./configure --objectdir="$obj" --host=x86_64-unknown-freebsd15.0 \
+            ./configure --objectdir="$obj" --host=x86_64-unknown-freebsd15.2 \
               --with-sysroot="$sysroot" --with-deps=bundled --with-tcl=system --with-tk=system \
               --prefix=/usr/local --disable-compat-links
             make -C "$obj" config-summary
@@ -79,9 +80,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - release: "15.0"
+          - release: "15.2"
             smoke: cli
-          - release: "15.1"
+          - release: "15.2"
             smoke: gui
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -99,7 +100,7 @@ jobs:
           test -s /etc/apt/sources.list.d/ubuntu.sources
           sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=3 -o APT::Update::Error-Mode=any update
           sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=3 install -y --no-install-recommends qemu-utils qemu-system-x86 ovmf
-      - uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b
+      - uses: vmactions/freebsd-vm@ce0e1b31d546d0c27ad43c9ec18f10bca2487915
         with:
           release: "${{ matrix.release }}"
           copyback: false
@@ -115,6 +116,7 @@ jobs:
             fi
           run: |
             set -eu
+            sh scripts/check-freebsd-test-release.sh "$(freebsd-version -r)" "$(freebsd-version -u)"
             pw useradd bkci -m -s /bin/sh
             # Repository creation requires a resolvable fully qualified hostname.
             hostname bkci.example.test
@@ -134,7 +136,7 @@ jobs:
               export DISPLAY=:99 BK_NONET=YES
               bk="$PWD/cross-stage/usr/local/bin/bk"
               sh scripts/smoke-installed.sh "$bk" "${{ matrix.smoke }}"
-              "$bk" version | grep "for x86_64-freebsd15_0"
+              "$bk" version | grep "for x86_64-freebsd15_2"
               work=$(mktemp -d)
               cd "$work"
               test "$("$bk" gethost -r)" = bkci.example.test

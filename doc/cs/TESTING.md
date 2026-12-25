@@ -45,3 +45,8 @@ Testujte Setup a Portable odděleně, včetně přemístění aplikace i `.data`
 - https://github.com/lukascernohorsky/bitkeeper/blob/master/doc/build-portability.md
 - https://github.com/lukascernohorsky/bitkeeper/blob/master/doc/windows-native-preview.md
 - https://github.com/lukascernohorsky/bitkeeper/blob/master/README.md
+
+Od 25. 12. 2026 je minimum pro nové testy FreeBSD 15.2-RELEASE nebo
+novější RELEASE, včetně patchlevelu. Kontroluje se běžící jádro i
+instalovaný userland. Historické výsledky pro 15.0/15.1 nejsou ověřením
+15.2; nové nativní a cross CI zatím čeká.

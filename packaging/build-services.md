@@ -375,12 +375,12 @@ Example administrator setup (choose a supported version and configure
 
 ```sh
 pkg install poudriere
-poudriere jail -c -j f151-amd64 -v 15.1-RELEASE -a amd64
+poudriere jail -c -j f152-amd64 -v 15.2-RELEASE -a amd64
 poudriere ports -c -p bkports -m git+https -B main
 poudriere ports -l
 # Place the completed port at devel/bitkeeper in that controlled ports tree.
-poudriere testport -j f151-amd64 -p bkports -o devel/bitkeeper
-poudriere bulk -j f151-amd64 -p bkports devel/bitkeeper
+poudriere testport -j f152-amd64 -p bkports -o devel/bitkeeper
+poudriere bulk -j f152-amd64 -p bkports devel/bitkeeper
 ```
 
 Review the generated repository and sign/serve it through an HTTPS package

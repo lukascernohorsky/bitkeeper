@@ -2,6 +2,10 @@
 # Offline unit/smoke tests for the build infrastructure.
 set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+if [ "$(uname -s)" = FreeBSD ]; then
+    sh "$root/scripts/check-freebsd-test-release.sh" "$(freebsd-version -r)" "$(freebsd-version -u)"
+fi
+sh "$root/scripts/test-freebsd-release.sh"
 for f in "$root/configure" "$root"/scripts/*.sh; do sh -n "$f"; done
 "$root/configure" --help >/dev/null
 if "$root/configure" --not-a-valid-option >/dev/null 2>&1; then exit 1; fi
