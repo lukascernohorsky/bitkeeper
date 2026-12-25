@@ -147,7 +147,7 @@ linking its input files. For example:
 
 ```sh
 mkdir -p /tmp/bk-gui-output
-make -C /tmp/bk-gui-output -f /path/to/bitkeeper/src/gui/Makefile \\
+make -C /tmp/bk-gui-output -f /path/to/bitkeeper/src/gui/Makefile \
     BUILD_TCLSH=/usr/bin/tclsh gui
 ```
 
@@ -279,7 +279,8 @@ additional cross-OS pairs remain outside this workflow.
 
 ```sh
 make fetch-deps COMPONENTS="libtommath libtomcrypt pcre2 lz4 zlib"
-./configure --objectdir=/tmp/bk-freebsd \
+TARGET_TCLSH=tclsh8.6 TARGET_WISH=wish8.6 \
+    ./configure --objectdir=/tmp/bk-freebsd \
     --host=x86_64-unknown-freebsd15.0 --with-sysroot=/opt/freebsd15-sysroot \
     --with-deps=bundled --with-tcl=system --with-tk=system
 make -C /tmp/bk-freebsd -j4
