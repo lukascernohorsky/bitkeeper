@@ -71,7 +71,9 @@ crypto_main(int ac, char **av)
 	}
 
 	setmode(0, _O_BINARY);
+#ifndef BK_LEGACY_DIGEST_LIBCRYPTO
 	register_hash(&md5_desc);
+#endif
 
 	switch (mode) {
 	    case 'h':
@@ -108,7 +110,7 @@ base64_main(int ac, char **av)
 	int	c, err;
 	int	unpack = 0;
 	long	len, outlen;
-	char	buf[4096], out[4096];
+	char	buf[BK_BASE64_CLI_LINE_SIZE], out[BK_BASE64_CLI_LINE_SIZE];
 
 	while ((c = getopt(ac, av, "d", 0)) != -1) {
 		switch (c) {

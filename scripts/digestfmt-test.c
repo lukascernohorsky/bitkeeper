@@ -53,6 +53,24 @@ main(int argc, char **argv)
         CHECK(bk_base64_decode_cli_line(" \t\r\n", 4, digest, sizeof(digest)) == 0);
         CHECK(bk_base64_decode_cli_line("Zm9v", 4, digest, sizeof(digest)) == 3 && !memcmp(digest, "foo", 3));
         CHECK(bk_base64_decode_cli_line("Zm9v\n", 5, digest, 2) == -1 && !memcmp(digest, "foo", 3));
+        /* Ordinary wider lines: two full chunks, and a final padded
+         * group; also the widest complete line the CLI reads. */
+        {
+            char wide[BK_BASE64_CLI_LINE_SIZE];
+            unsigned char decoded[BK_BASE64_CLI_LINE_SIZE / 4 * 3];
+            size_t groups = (sizeof(wide) - 1) / 4;
+            for (i = 0; i < groups; ++i) memcpy(wide + 4*i, "Zm9v", 4);
+            CHECK(bk_base64_decode_cli_line(wide, 128, decoded, sizeof(decoded)) == 96);
+            for (i = 0; i < 32; ++i) CHECK(!memcmp(decoded + 3*i, "foo", 3));
+            memcpy(wide + 128, "Zg==", 4);
+            CHECK(bk_base64_decode_cli_line(wide, 132, decoded, sizeof(decoded)) == 97);
+            CHECK(decoded[96] == 'f');
+            memcpy(wide + 128, "Zm9v", 4);
+            CHECK(bk_base64_decode_cli_line(wide, 4*groups, decoded, sizeof(decoded)) == (int)(3*groups));
+            for (i = 0; i < groups; ++i) CHECK(!memcmp(decoded + 3*i, "foo", 3));
+            CHECK(bk_base64_decode_cli_line(wide, 4*groups, decoded, 3*groups-1) == -1);
+            for (i = 0; i < groups; ++i) CHECK(!memcmp(decoded + 3*i, "foo", 3));
+        }
         return 0;
     }
     CHECK(argc == 3);
