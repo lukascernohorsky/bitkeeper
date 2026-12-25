@@ -6,7 +6,9 @@ Volbu nástroje řídí cíl migrace. Přenos obsahu jednoho vybraného stavu, �
 | --- | --- | --- |
 | BitKeeper → prostý strom | [`bk export -tplain`](../../man/man1/bk-export.1) | Strom souborů při zvolené revizi, nikoli dějiny projektu. |
 | BitKeeper → Git | [`bk fast-export`](../../man/man1/bk-fast-export.1) a Git fast-import | Proud určený pro import; ověřte mapování značek, rodičů, autorů, přejmenování a komponent. Nezaměňujte s kopií úložiště BAM. |
-| Git → BitKeeper | [`bk git2bk`](../../src/git2bk.sh) v aktuálním stromu, [Tcl implementace](../../src/contrib/git2bk.tcl) | Režim označených snapshotů nebo import vybrané linie po prvním rodiči. Název „full history“ v nástroji není slib zahrnutí všech vedlejších větví a původního merge grafu. |
+| Git → BitKeeper | [`bk git2bk`](../../src/git2bk.sh) v aktuálním stromu, [Tcl implementace](../../src/contrib/git2bk.tcl) | Nový cíl v plném režimu bez vzorkování (`--all`, `--stride=1`) vybírá topologicky všechny revize dosažitelné z vybraného tipu, včetně sloučených vedlejších větví; využívá import výměnného proudu nebo replay podle historie. Není to automaticky bezeztrátová kopie všech referencí, nezávislých větví a metadat. |
+
+Při aktualizaci dříve importovaného cíle používá plný režim posloupnost po prvním rodiči od uloženého bodu (vyžaduje, aby předchozí commit ležel na této linii). Režim `--stride=N` s N > 1 vybírá každý N-tý snapshot na linii po prvním rodiči, kdežto `--tagged` přenáší vybrané označené stavy. Tyto režimy neznamenají zachování úplného původního grafu. Přesný výběr lze předem zobrazit pomocí `--list-revs`.
 
 ### Přejímací kontrola
 
