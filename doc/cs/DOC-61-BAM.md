@@ -1,7 +1,8 @@
 # DOC-61 – Binary Asset Management (BAM)
 
 **Revize:** 20. 12. 2026  
-**Podklad:** [master a53249c945e8eaef36de2e6226aea58e9b6fb6b5](https://github.com/lukascernohorsky/bitkeeper/tree/a53249c945e8eaef36de2e6226aea58e9b6fb6b5)  
+**Historický podklad (revize příručky):** [a53249c945e8eaef36de2e6226aea58e9b6fb6b5](https://github.com/lukascernohorsky/bitkeeper/tree/a53249c945e8eaef36de2e6226aea58e9b6fb6b5)
+
 **Stav:** příručka založena na in-tree manuálech, implementaci a vybraných regresních scénářích; nové runtime testy neprovedeny.
 
 ## 1. K čemu BAM slouží
@@ -76,7 +77,7 @@ Praktický návrh testu na lokálním jednorázovém repo bez externí sítě:
 
 1. Vyberte malý (méně než zamýšlený práh) a větší skutečně binární testovací soubor s deterministickým obsahem. Zaznamenejte jejich nezávislé SHA-256.
 2. Nastavte BAM v konfiguraci testovacího repo. Ověřte `bk config` (účinné nastavení, nikoli jen existenci textu v souboru).
-3. Založte historii souborů s `bk new`, commitněte změny a identifikujte uložení binárního obsahu ve zvolené revizi. Existující `t.bam` používá DSPEC pole ENC pro zjištění kódování; tato metoda je kandidátem pro praktickou inspekci a budoucí DOC-67.
+3. Založte historii souborů s `bk new`, commitněte změny a identifikujte uložení binárního obsahu ve zvolené revizi. Existující `t.bam` používá DSPEC pole ENC pro zjištění kódování; metodu lze použít k praktické inspekci a obecný formát výstupu popisuje [DOC-67](DOC-67-DSPEC-REPORTING.md).
 4. Vytvořte lokální klon, načtěte binární revize zpět a ověřte jejich hash i dostupnost.
 5. Spusťte `bk bam check` na testovacím repo.
 6. Zopakujte se změněnou binární revizí a následně s klonem používajícím samostatný lokální BAM zdroj. Simulace výpadku pouze v testovacím prostředí.
@@ -132,7 +133,7 @@ Při chybě:
 | [t.nested-bam](https://github.com/lukascernohorsky/bitkeeper/blob/a53249c945e8eaef36de2e6226aea58e9b6fb6b5/src/t/t.nested-bam) | Čtená část pokrývá roli BAM serveru, komponentu s daty a clone. |
 | `t.bam-clean`, `t.bam-convert`, `t.bam-pull`, `t.bam-checkout`, `t.bam-errs`, `t.bam-shared-server` | Identifikované podle názvů v testovém adresáři; rozsah a výsledek teprve prověřit. |
 
-Doporučená nová kvalifikace: úplná offline replika, nedostupný server, změna serveru bez ztráty objektů, obnovení ze zálohy, poškozený index/objekt, nested komponenty, disk full, přerušení přenosu. Opakovat v relevantních prostředích FreeBSD, Linux a Windows; označit konkrétní build a FS. Nelze zatím garantovat plné pokrytí nebo úspěch CI.
+Doporučená nová kvalifikace: úplná offline replika, nedostupný server, změna serveru bez ztráty objektů, obnovení ze zálohy, poškozený index/objekt, nested komponenty, disk full, přerušení přenosu. Opakovat v relevantních prostředích FreeBSD, Linux a Windows; označit konkrétní build a FS. Pozdější vývojové kandidáty zahrnují [lokální kompatibilitní scénář](../../scripts/test-rootid-provider-compat.sh) a [porovnání různých poskytovatelů](../../scripts/test-provider-repository-roundtrip.sh): připojení/odpojení komponenty, dvě binární BAM revize a přesné porovnání jejich dat a identifikátorů. Takto omezené testy neprokazují úplné pokrytí dalších scénářů.
 
 ## 10. Podklady
 
