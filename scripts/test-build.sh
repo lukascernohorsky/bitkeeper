@@ -7,6 +7,7 @@ if [ "$(uname -s)" = FreeBSD ]; then
 fi
 sh "$root/scripts/test-freebsd-release.sh"
 sh "$root/scripts/test-private-needed-check.sh"
+sh "$root/scripts/test-elf-hardening-check.sh"
 for f in "$root/configure" "$root"/scripts/*.sh; do sh -n "$f"; done
 "$root/configure" --help >/dev/null
 if "$root/configure" --not-a-valid-option >/dev/null 2>&1; then exit 1; fi

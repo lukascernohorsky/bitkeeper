@@ -851,3 +851,27 @@ default remains TomCrypt, the alternate still retains the necessary
 legacy TomCrypt/TomMath dependencies, and Tcl's bigint library is separate.
 The native FreeBSD 15.2 workflow includes the same qualification next;
 cross builds, Windows, macOS and LibreSSL remain outside this mode.
+
+## Defensive artifact qualification (Linux)
+
+The offline `scripts/check-elf-hardening.sh READELF EXECUTABLE` check
+inspects a dynamically linked Linux CLI executable without running it.
+It requires an ELF DYN executable with an interpreter and the PIE flag,
+a non-executable stack and a RELRO segment. Reader errors, empty results
+and missing required evidence fail the check. It separately reports
+immediate binding and a stack-protector runtime reference; neither is
+proof of comprehensive memory safety. A RELRO segment alone is not full
+RELRO. The Debian AMD64 package job checks the installed executable
+before the existing functional smoke test. The portable `make test-build`
+fixture exercises the reader's error handling and missing-property cases.
+
+This is the initial static artifact gate, not a penetration test or a
+complete security qualification. Further acceptance work includes
+normal regression cases under supported sanitizers, installed-file
+permissions, dependency and notice inventories, package integrity, and
+ordinary HTTP transport smoke using a disposable local repository and
+loopback-only service. HTTP fixtures must not depend on external hosts
+or real credentials. Report platform-specific unsupported checks as
+not run; never count a missing test as a pass. FreeBSD 15.2-RELEASE or
+later is the minimum for new FreeBSD tests; native FreeBSD, Windows and
+macOS binary hardening require their own platform-specific evidence.

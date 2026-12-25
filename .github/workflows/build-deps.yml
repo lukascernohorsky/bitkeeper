@@ -246,6 +246,7 @@ jobs:
           test "$#" -eq 1
           dpkg-deb -I "$1"
           dpkg -i "$1"
+          sh scripts/check-elf-hardening.sh readelf /usr/bin/bk
           runuser -u bkci -- xvfb-run -a sh scripts/smoke-installed.sh /usr/bin/bk gui
           dpkg -r bitkeeper
           test ! -e /usr/bin/bk
