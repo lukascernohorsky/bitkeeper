@@ -149,6 +149,15 @@ Stávající lokální Linux binární soubory mají v této etapě pět, respek
 šest přímých závislostí; TomCrypt i TomMath zůstávají zatím v obou.
 Výsledek není úplnou kvalifikací obou instalovaných variant.
 
+## Samostatné ověření manifestu vydání
+
+Manifest vydání lze ověřit i mimo zdrojový checkout pomocí
+`sh scripts/verify-release-manifest.sh release.tsv EXPECTED_FULL_SHA FILE ...`.
+Kontrolují se všechny explicitně předané soubory, jejich velikosti, SHA-256
+a shodná očekávaná revize; žádný balíček se nerozbaluje ani nespouští.
+Chybějící či další artefakt nebo neodpovídající obsah je neúspěch.
+Manifest musí pocházet z důvěryhodného zdroje, není sám o sobě podpisem.
+
 ## Pořadí a rozhodnutí o stabilitě
 
 1. Připravit přesný integrovaný commit a tree; porovnat s aktuálním masterem.

@@ -23,3 +23,13 @@ of arbitrary binaries. Transfer the manifest through a trusted channel.
     cmp release.tsv check.tsv
 
 Keep manifests outside the candidate directory. No signing or upload occurs.
+
+When inspecting downloaded packages without the source checkout, use the
+standalone verifier and the expected full Git revision from a trusted source:
+
+    sh scripts/verify-release-manifest.sh release.tsv EXPECTED_FULL_SHA candidates/*
+
+It compares the exact selected artifact inventory, sizes and SHA-256 digests
+against the manifest, without extracting or executing the files. A valid
+manifest is not a signature and does not by itself establish the origin of
+the packages or the trustworthiness of the revision.

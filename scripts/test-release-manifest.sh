@@ -13,6 +13,39 @@ cmp "$tmp/one" "$tmp/two"
 grep -q "$(git rev-parse HEAD)" "$tmp/one"
 grep -q 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad' "$tmp/one"
 if grep -F "$tmp" "$tmp/one"; then exit 1; fi
+root=$(pwd -P)
+revision=$(git rev-parse HEAD)
+verify() { sh "$root/scripts/verify-release-manifest.sh" "$@"; }
+verify "$tmp/one" "$revision" "$b" "$a"
+# Checkout-independent verification, from a directory containing only files.
+(cd "$tmp" && verify one "$revision" "$a" "$b")
+reject_verify() {
+    if verify "$@" > "$tmp/out" 2>&1; then
+        echo 'Accepted inconsistent release evidence' >&2; exit 1
+    fi
+}
+reject_verify "$tmp/one" "$revision" "$a"
+reject_verify "$tmp/one" "$revision" "$a" "$b" "$b"
+other_revision=$(printf '%040d' 0)
+reject_verify "$tmp/one" "$other_revision" "$a" "$b"
+printf abcd > "$a"
+reject_verify "$tmp/one" "$revision" "$a" "$b"
+printf abd > "$a"
+reject_verify "$tmp/one" "$revision" "$a" "$b"
+printf abc > "$a"
+sed '1d' "$tmp/one" > "$tmp/invalid"
+reject_verify "$tmp/invalid" "$revision" "$a" "$b"
+sed '$d' "$tmp/one" > "$tmp/incomplete"
+reject_verify "$tmp/incomplete" "$revision" "$a" "$b"
+{ cat "$tmp/one"; tail -n 1 "$tmp/one"; } > "$tmp/duplicate"
+reject_verify "$tmp/duplicate" "$revision" "$a" "$b"
+printf test > "$tmp/bitkeeper-extra.pkg"
+reject_verify "$tmp/one" "$revision" "$a" "$b" "$tmp/bitkeeper-extra.pkg"
+mkdir "$tmp/link"
+ln -s "$a" "$tmp/link/${a##*/}"
+reject_verify "$tmp/one" "$revision" "$tmp/link/${a##*/}" "$b"
+reject_verify "$tmp/one" "$revision" "$a" "$tmp/bitkeeper-missing.pkg"
+echo 'PASS: offline release verification (2 valid, 11 inconsistent evidence cases rejected)'
 ln -s "$a" "$tmp/bitkeeper-link.pkg"
 printf abc > "$tmp/key.pem"
 for bad in "$a" "$tmp/bitkeeper-link.pkg" "$tmp/key.pem"; do

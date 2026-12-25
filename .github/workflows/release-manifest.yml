@@ -19,6 +19,7 @@ jobs:
           sh scripts/release-manifest.sh "$file" > build/release.tsv
           sh scripts/release-manifest.sh "$file" | cmp build/release.tsv -
           sha256sum "$file" | cut -d' ' -f1 | grep -Ff - build/release.tsv
+          sh scripts/verify-release-manifest.sh build/release.tsv "$(git rev-parse HEAD)" "$file"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: bitkeeper-core-snapshot
