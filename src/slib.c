@@ -98,6 +98,7 @@ private	void	fileRestore(char **save, int rc);
 private	int	bin_writeHeap(sccs *s, char ***save);
 private	ser_t	*scompressGraph(sccs *s);
 private	void	sccs_md5deltaCompat(sccs *s, ser_t d, char *b64);
+private char *revision_metadata_digest(char *input);
 
 private int
 wrlocked(sccs *s)
@@ -15425,7 +15426,7 @@ kw2val(FILE *out, char *kw, int len, sccs *s, ser_t d)
 	case KW_CHASH: /* CHASH */ {
 		/* comments hash */
 		unless (t = COMMENTS(s, d)) return (nullVal);
-		p = hashstr(t, strlen(t));
+		p = revision_metadata_digest(t);
 		fs(p);
 		free(p);
 		return (strVal);
@@ -17623,24 +17624,24 @@ sccs_md5delta(sccs *s, ser_t d, char *b64)
 }
 
 /*
- * Historical revision/storage fingerprint only. Keep the date prefix,
- * component normalization and key-suffix handling in the callers. Do not
+ * Historical revision/storage and comment fingerprints only. Keep the
+ * date prefix, component normalization and key-suffix handling in the callers. Do not
  * change the generic hashstr() provider used by other subsystems.
  */
 private char *
-revision_storage_digest(char *key)
+revision_metadata_digest(char *input)
 {
 #ifdef BK_LEGACY_DIGEST_LIBCRYPTO
 	char text[BK_DIGEST_TEXT_SIZE];
 
-	if (bk_legacy_content_digest_bytes(BK_LEGACY_CONTENT_MD5, key,
-	    strlen(key), 0, text, sizeof(text))) {
-		fprintf(stderr, "revision key: selected libcrypto content digest unavailable\n");
+	if (bk_legacy_content_digest_bytes(BK_LEGACY_CONTENT_MD5, input,
+	    strlen(input), 0, text, sizeof(text))) {
+		fprintf(stderr, "revision metadata: selected libcrypto content digest unavailable\n");
 		exit(1);
 	}
 	return (strdup(text));
 #else
-	return (hashstr(key, strlen(key)));
+	return (hashstr(input, strlen(input)));
 #endif
 }
 
@@ -17655,7 +17656,7 @@ sccs_md5deltaCompat(sccs *s, ser_t d, char *b64)
 
 	sccs_sdelta(s, d, key);
 	if (HAS_RANDOM(s, TREE(s))) strcat(key, RANDOM(s, TREE(s)));
-	hash = revision_storage_digest(key);
+	hash = revision_metadata_digest(key);
 	sprintf(b64, "%08x%s", (u32)DATE(s, d), hash);
 	free(hash);
 }
@@ -17684,7 +17685,7 @@ sccs_key2md5(char *deltakey, char *b64)
 		 */
 		strcat(key, strrchr(deltakey, '|')+1);
 	}
-	hash = revision_storage_digest(key);
+	hash = revision_metadata_digest(key);
 
 	p = strchr(deltakey, '|');
 	p = strchr(p+1, '|');
