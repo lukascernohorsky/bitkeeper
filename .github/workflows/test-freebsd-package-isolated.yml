@@ -1,0 +1,71 @@
+name: Isolated FreeBSD 15.0 build and package qualification
+on:
+  push:
+    branches: [tests/bitkeeper-freebsd-package-fix254-20261225]
+permissions:
+  contents: read
+jobs:
+  freebsd:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      # Refresh the runner's package lists before the VM action uses its
+      # cached .debs. Fail visibly on any unsuccessful index download.
+      - name: Refresh host APT indexes and install VM dependencies
+        shell: sh
+        run: |
+          set -eu
+          # QEMU/OVMF are Ubuntu packages; exclude unrelated third-party sources.
+          test -s /etc/apt/sources.list.d/ubuntu.sources
+          sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=3 -o APT::Update::Error-Mode=any update
+          sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=3 install -y --no-install-recommends qemu-utils qemu-system-x86 ovmf
+      - uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b
+        with:
+          release: "15.0"
+          copyback: false
+          prepare: |
+            pkg install -y gmake pkgconf gperf groff ghostscript10 bison flex \
+              libtommath libtomcrypt pcre2 liblz4 tcl86 tk86 git
+          run: |
+            set -eu
+            pw useradd bkci -m -s /bin/sh
+            chown -R bkci:bkci .
+            su -m bkci -c '
+              set -eu
+              export BK_NONET=YES TCLSH=/usr/local/bin/tclsh8.6 WISH=/usr/local/bin/wish8.6
+              test -x "$TCLSH"
+              test -x "$WISH"
+              gmake test-build
+              TCLSH=/usr/local/bin/tclsh8.6 WISH=/usr/local/bin/wish8.6 \
+                ./configure --prefix=/usr/local --with-deps=system
+              gmake config-summary
+              gmake -j2
+              gmake install DESTDIR="$PWD/build/stage"
+              test ! -e vendor/archives
+              test ! -e build/stage/usr/local/libexec/bitkeeper/runtime
+              sh scripts/smoke-installed.sh "$PWD/build/stage/usr/local/bin/bk" cli
+              work=$(mktemp -d)
+              trap "chmod -R u+w \"$work\"; rm -rf \"$work\"" 0
+              # Same native VM, distinct source/output tree. Test the experimental
+              # system OpenSSL provider without changing the default install.
+              mkdir "$work/evp"
+              git archive HEAD | tar -xf - -C "$work/evp"
+              (
+                cd "$work/evp"
+                TCLSH=/usr/local/bin/tclsh8.6 \
+                  ./configure --with-deps=system --disable-gui --with-legacy-digest=libcrypto
+                gmake -j2
+              )
+              sh scripts/test-legacy-digest-provider.sh "$PWD/src/bk" "$work/evp/src/bk"
+              mkdir "$work/source"
+              git archive HEAD | tar -xf - -C "$work/source"
+              chmod -R a-w "$work/source"
+              TCLSH=/usr/local/bin/tclsh8.6 WISH=/usr/local/bin/wish8.6 \
+                "$work/source/configure" --objectdir="$work/objects" --with-deps=system --prefix=/usr/local
+              gmake -C "$work/objects" -j2
+              gmake -C "$work/objects" install DESTDIR="$work/stage"
+              sh "$work/source/scripts/smoke-installed.sh" "$work/stage/usr/local/bin/bk" cli
+              test ! -f "$work/source/src/conf.mk"
+              test ! -f "$work/source/src/bk"
+            '
