@@ -15,14 +15,28 @@ Výsledný .deb lze po kontrole nainstalovat příkazem `sudo apt install ./cest
 
 ## FreeBSD
 
+Pro kvalifikaci testů požadujeme FreeBSD 15.2-RELEASE nebo novější RELEASE.
 Nainstalujte závislosti podle [packaging/freebsd/Makefile](../../packaging/freebsd/Makefile).
+Použijte samostatný čistý checkout pro každou kombinaci ABI a Tcl/Tk;
+stejný commit má pro oba profily totožné jméno balíčku. Starý výstup
+BitKeeperu se odmítne, nikoli přepíše.
 
 ```sh
+export TCL_PACKAGE=tcl86 TK_PACKAGE=tk86
+export TCLSH=/usr/local/bin/tclsh8.6 WISH=/usr/local/bin/wish8.6
 gmake package-pkg
-ls -l build/packages
+set -- build/packages/bitkeeper-*.pkg
+test "$#" -eq 1 && test -s "$1" && test -f "$1" && test ! -L "$1" || exit 1
+sh scripts/freebsd-repo.sh "$1" 8.6 build/pkg-repo
 ```
 
-Výsledný balíček instalujte pomocí `pkg add` se skutečnou cestou k souboru. Pro Tcl/Tk 9.x použijte odpovídající TCLSH, WISH, TCL_PACKAGE a TK_PACKAGE. Lokální metadata lze upravit pomocí PACKAGE_VERSION a PACKAGE_MAINTAINER.
+Výsledný balíček instalujte pomocí `pkg add` se skutečnou cestou k souboru. Pro Tcl/Tk 9.1 použijte přesně `TCL_PACKAGE=tcl`, `TK_PACKAGE=tk`,
+`TCLSH=/usr/local/bin/tclsh9.1`, `WISH=/usr/local/bin/wish9.1` a argument
+`9.1` pro tvorbu repozitáře. Konfigurace a seznam závislostí musí souhlasit
+s vybraným profilem; příkazy musí patřit odpovídajícím nainstalovaným
+balíčkům. Kombinace řad nelze míchat. Kontrola metadat
+`sh scripts/test-freebsd-package-profile.sh` nenahrazuje skutečnou
+instalaci. Podrobnosti viz [nativní balení FreeBSD](../../packaging/freebsd/README.md). Lokální metadata lze upravit pomocí PACKAGE_VERSION a PACKAGE_MAINTAINER.
 
 ## Zásady balení
 

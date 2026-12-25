@@ -6,9 +6,11 @@ umask 022
 export LC_ALL=C
 [ "$#" -eq 3 ] || { echo "usage: $0 PACKAGE.pkg 8.6|9.1 NEW_DIRECTORY" >&2; exit 2; }
 package=$1
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+. "$root/scripts/freebsd-package-profile.sh"
 case $2 in
-    8.6) tcl=tcl86 tk=tk86;;
-    9.1) tcl=tcl tk=tk;;
+    8.6) bk_freebsd_profile tcl86 tk86;;
+    9.1) bk_freebsd_profile tcl tk;;
     *) exit 2;;
 esac
 out=$3
@@ -24,9 +26,7 @@ file="$work/repo/All/${package##*/}"
 cp "$package" "$file"
 test "$(pkg query -F "$file" '%n %o %p')" = 'bitkeeper devel/bitkeeper /usr/local'
 pkg query -F "$file" '%dn' > "$work/deps"
-for dep in libtommath libtomcrypt pcre2 liblz4 "$tcl" "$tk"; do
-    grep -Fxq "$dep" "$work/deps" || { echo "Missing dependency: $dep" >&2; exit 1; }
-done
+bk_freebsd_deps "$work/deps"
 pkg repo "$work/repo"
 test -s "$work/repo/meta.conf"
 test -s "$work/repo/packagesite.pkg" || test -s "$work/repo/packagesite.txz"
