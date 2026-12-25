@@ -57,7 +57,14 @@ ne povinná přibalená knihovna pro všechny OS.
 
 Reference API: [OpenSSL EVP](https://docs.openssl.org/3.5/man3/EVP_DigestInit/),
 [Windows CNG](https://learn.microsoft.com/en-us/windows/win32/seccng/creating-a-hash-with-cng).
-Zatím jde o inventuru a plán, nikoli vydanou náhradu.
+Původně zde byla inventura a plán; ani následující vývojové výsledky nepředstavují vydanou náhradu.
+
+### Vývojový stav 25. 12. 2026
+
+- BK-C01–C02: referenční výpočty a přenosná aritmetika běžných kořenových identifikátorů jsou připraveny; historický fallback pro neprokázané formáty zůstává.
+- BK-C03–C04: volitelný systémový backend libcrypto pro ověřené běžné legacy hash operace a nativní zpracování vybraných formátů Base64. Formáty repozitáře a historické identifikátory se nemění. Výchozí backend a kompatibilní fallback zůstávají.
+- [FreeBSD CI #14](https://github.com/lukascernohorsky/bitkeeper/actions/runs/51755352230) (1/1) kvalifikoval kandidát [#253](https://github.com/lukascernohorsky/bitkeeper/pull/253), včetně běžné BAM historie a izolované sestavy bez přímého TomMath; nejde o úplné odebrání knihoven z běžného sestavení. [#254](https://github.com/lukascernohorsky/bitkeeper/pull/254) má lokální ověření 1 568 Base64 případů a tří sestav. Plná multiplatformní kvalifikace teprve následuje.
+- BK-C05 a úplné BK-C06, Windows/macOS nativní backendy a případné odstranění vlastních knihoven z produkčního sestavení nejsou kvalifikovány. Tcl/Tk ABI zůstává samostatnou závislostí. Stabilní master zůstává `31a94a6108ddc2aa95f56c71899ccbfd50a50d92`.
 
 ## Kontinuita s 7.3.3
 
