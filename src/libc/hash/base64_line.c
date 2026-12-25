@@ -79,7 +79,11 @@ bk_base64_decode_formatted_line(const char *text, size_t len, unsigned char *out
         if (len && text[len-1] == '\r') --len;
     }
     for (i = 0; i < len; ++i) {
-        if (text[i] == ' ' || text[i] == '\t') continue;
+        /* Ordinary text transfers may retain ASCII carriage returns or
+         * page/vertical formatting in a logical input line. These were
+         * ignored by the former provider. Do not ignore other characters. */
+        if (text[i] == ' ' || text[i] == '\t' || text[i] == '\r' ||
+            text[i] == '\v' || text[i] == '\f') continue;
         if (n == sizeof(canonical) - 1) return -1;
         canonical[n++] = text[i];
     }

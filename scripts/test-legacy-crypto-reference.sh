@@ -109,6 +109,21 @@ for length in 1 2 47 49 8191; do
     cmp "bytes-$length" decoded
 done
 echo 'PASS: ten ordinary unpadded line layouts'
+# Historical text transfers may leave a CR or ASCII formatting separator
+# in an otherwise ordinary Base64 line. Verify the actual prior bytes.
+printf 'foo' > line-want
+for form in cr finalcr vt ff mixed; do
+    case "$form" in
+        cr) printf 'Z\rm9v\n' > line;;
+        finalcr) printf 'Zm9v\r' > line;;
+        vt) printf 'Z\vm9v\n' > line;;
+        ff) printf 'Z\fm9v\n' > line;;
+        mixed) printf 'Z\r m\v9\fv\t\r\n' > line;;
+    esac
+    "$bk" base64 -d < line > decoded
+    cmp line-want decoded
+done
+echo 'PASS: five ordinary ASCII formatting line layouts'
 
 # Positional text must match the corresponding byte stream.
 for f in empty foo ascii; do
