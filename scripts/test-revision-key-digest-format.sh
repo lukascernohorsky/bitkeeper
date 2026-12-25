@@ -41,7 +41,8 @@ CONFIG
     "$bk" edit -q 'filename with space'
     printf 'second ordinary revision\n' >> 'filename with space'
     "$bk" delta -q -y'ordinary second revision' 'filename with space'
-    "$bk" commit -q -y'ordinary second revision'
+    "$bk" commit -q -y'ordinary second revision
+with a second line'
 )
 "$bk" setup -P -f -cconfig product
 (cd product; "$bk" newroot -q -k1111111111111111)
@@ -66,6 +67,12 @@ capture()
     )
 }
 capture source standalone
+(
+    cd source
+    for rev in 1.1 1.2 1.3; do
+        "$bk" prs -r"$rev" -hnd:CHASH: ChangeSet > "$work/comment-$rev"
+    done
+)
 (cd product; "$bk" attach -q "$work/source" component)
 capture product/component component
 "${TCLSH:-tclsh}" <<'TCL'
@@ -79,6 +86,16 @@ proc digest {text} {
     set out [exec openssl dgst -md5 -binary $path | openssl base64 -A]
     return [string map {/ - + _ = {}} $out]
 }
+# SCCS stores each nonempty comment including its final newline. The
+# displayed :C: keyword trims that newline, so use known fixture bytes.
+foreach {rev comment} {1.1 {Initial repository create} 1.2 {ordinary first revision} 1.3 {ordinary second revision
+with a second line}} {
+    set f [open comment-$rev rb]
+    set actual [string trimright [read $f] "\n"]
+    close $f
+    if {$actual ne [digest "$comment\n"]} {error "revision $rev: comment digest differs"}
+}
+puts "PASS: three ordinary revision comment hashes preserve exact stored newline bytes"
 set count 0
 set distinct 0
 foreach path [concat [glob standalone-*] [glob component-*]] {
