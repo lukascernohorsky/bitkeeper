@@ -61,9 +61,6 @@ include compiler.mk
 BINS	= $(BK) $(BKGUI)
 
 include objects.mk
-ifeq ($(LEGACY_DIGEST_PROVIDER),libcrypto)
-OBJ += legacy_digest.o
-endif
 
 SCRIPTS	= bk.script import git2bk \
 	uuwrap unuuwrap gzip_uuwrap ungzip_uuwrap \

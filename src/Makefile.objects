@@ -24,7 +24,7 @@ include $(BK_OBJECT_SRCDIR)/objects.mk
 CFLAGS ?= $(CC_DEBUG)
 export CFLAGS BUILD_TCLSH BUILD_CC TCLSH
 override CPPFLAGS += -I. -Ilibc -I$(BK_OBJECT_SRCDIR) -I$(BK_OBJECT_SRCDIR)/libc \
-    $(TOMCRYPT_CPPFLAGS) $(TOMMATH_CPPFLAGS) $(PCRE_CPPFLAGS) $(LZ4_CPPFLAGS) $(ZLIB_CPPFLAGS)
+    $(TOMCRYPT_CPPFLAGS) $(TOMMATH_CPPFLAGS) $(PCRE_CPPFLAGS) $(LZ4_CPPFLAGS) $(ZLIB_CPPFLAGS) $(LEGACY_DIGEST_CPPFLAGS)
 ifeq ($(TCL_ORIGIN),bundled)
 override CPPFLAGS += -DBK_PRIVATE_TCL
 endif
@@ -103,9 +103,9 @@ bkver.o: bkver.c
 bk: bk.o $(OBJ) libc/libc.a
 	$(LD) $(LDFLAGS) -o $@ bk.o $(OBJ) libc/libc.a \
 	    $(TOMCRYPT_LDFLAGS) $(TOMMATH_LDFLAGS) $(PCRE_LDFLAGS) \
-	    $(LZ4_LDFLAGS) $(ZLIB_LDFLAGS) $(XLIBS)
+	    $(LZ4_LDFLAGS) $(ZLIB_LDFLAGS) $(LEGACY_DIGEST_LDFLAGS) $(XLIBS)
 clean:
-	$(RM) $(OBJ) bk.o bk cmd.c cmd.h kw2val_lookup.c bkver.c bk.v version bkhelp.txt bk.script import $(SHELL_WRAPPERS) bkmsg.txt
+	$(RM) $(OBJ) legacy_digest.o bk.o bk cmd.c cmd.h kw2val_lookup.c bkver.c bk.v version bkhelp.txt bk.script import $(SHELL_WRAPPERS) bkmsg.txt
 	rm -rf help
 	@if test -d libc; then $(MAKE) -C libc -f "$(BK_OBJECT_SRCDIR)/libc/Makefile" \
 	    BK_CONFIG_FILE="$(BK_CONFIG_FILE)" LIBC_CONFIG="$(BK_OBJECT_CONFIG)" clean; fi

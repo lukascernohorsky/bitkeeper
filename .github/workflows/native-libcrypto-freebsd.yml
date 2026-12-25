@@ -61,6 +61,20 @@ jobs:
               # Repositories must remain readable/attachable in both
               # directions, not only produce equal command checksums.
               sh scripts/test-rootid-provider-compat.sh "$work/default/src/bk" "$work/evp/src/bk"
+              mkdir "$work/object-source"
+              git archive HEAD | tar -xf - -C "$work/object-source"
+              chmod -R a-w "$work/object-source"
+              for mode in default evp; do
+                case "$mode" in
+                  default) provider=tomcrypt;;
+                  evp) provider=libcrypto;;
+                esac
+                "$work/object-source/configure" --objectdir="$work/object-$mode" --prefix=/usr/local --with-deps=system --disable-gui --with-legacy-digest="$provider"
+                gmake -C "$work/object-$mode" -j2
+                gmake -C "$work/object-$mode" install DESTDIR="$work/object-$mode-stage"
+                mv "$work/object-$mode-stage" "$work/object-$mode-relocated"
+              done
+              sh scripts/test-native-object-provider.sh "$work/object-source" "$work/object-default" "$work/object-evp" "$work/object-default-relocated/usr/local/bin/bk" "$work/object-evp-relocated/usr/local/bin/bk"
               # Deliberately isolated ordinary-root experiment. Keep normal
               # configure and its legacy fallback unchanged; omit the direct
               # TomMath link only in this throwaway build. Never install it.

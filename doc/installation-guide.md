@@ -50,8 +50,8 @@ make -j4
 make config-summary
 ```
 
-Use `gmake` on FreeBSD. The `LEGACY_DIGEST_PROVIDER=libcrypto` line must be distinguished from the separate `TOMCRYPT_ORIGIN`, `TOMMATH_ORIGIN` and Tcl/Tk selection lines. These are configuration records, not proof of actual dynamic imports or bundled contents. The option is not qualified for cross builds,
-`--objectdir`, Windows, macOS or LibreSSL. It preserves historical MD5,
+Use `gmake` on FreeBSD. The `LEGACY_DIGEST_PROVIDER=libcrypto` line must be distinguished from the separate `TOMCRYPT_ORIGIN`, `TOMMATH_ORIGIN` and Tcl/Tk selection lines. These are configuration records, not proof of actual dynamic imports or bundled contents. The option is not qualified for cross builds, Windows, macOS or LibreSSL.
+Native Linux separate object builds and staged CLI installation have been locally verified. FreeBSD 15.2 qualification of this mode is pending. It preserves historical MD5,
 SHA-1 and Base64 identifiers for selected ordinary content/storage
 operations; other legacy paths still use the existing providers. It does
 not remove the configured TomCrypt or TomMath requirements, change

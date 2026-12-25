@@ -123,8 +123,8 @@ case "$legacy_digest" in
     tomcrypt) ;;
     libcrypto)
         case "$(uname -s)" in Linux|FreeBSD) ;; *) die "experimental libcrypto digest selection supports native Linux/FreeBSD only";; esac
-        [ -z "$objectdir$build$host$sysroot" ] ||
-            die "experimental libcrypto digest selection requires a native in-tree build"
+        [ -z "$build$host$sysroot" ] ||
+            die "experimental libcrypto digest selection requires a native build"
         ;;
     *) die "invalid legacy digest provider: $legacy_digest";;
 esac

@@ -839,3 +839,15 @@ SHA-256 for base.txz; configure also checks the 15.2 sysroot version.
 The older explicit 15.0 cross option is historical manual compatibility,
 not a new CI lane. Earlier 15.0/15.1 successes remain historical evidence.
 Real native and cross 15.2 CI qualification is pending.
+
+## Native object-directory provider qualification
+
+Both native Linux configurations (default and experimental system
+libcrypto) now share the conditional production object list. Two independent
+object directories were built from one read-only source snapshot; staged
+CLI installs were moved before smoke tests. Real linked providers passed
+the ordinary compatibility and reciprocal repository/BAM tests. The
+default remains TomCrypt, the alternate still retains the necessary
+legacy TomCrypt/TomMath dependencies, and Tcl's bigint library is separate.
+The native FreeBSD 15.2 workflow includes the same qualification next;
+cross builds, Windows, macOS and LibreSSL remain outside this mode.
