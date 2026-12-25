@@ -29,7 +29,9 @@ int bk_base64_decode_line(const char *text, size_t len, unsigned char *out,
 
 /* Decode one ordinary formatted line, allowing space/tab formatting and a final
  * LF or CRLF, including canonical lines wider than the encoder's width.
- * Noncanonical layouts remain on the compatibility decoder. Returns byte count or -1; output unchanged on refusal. */
+ * Ordinary omitted terminal padding is accepted; other noncanonical layouts
+ * remain on the compatibility decoder. Returns byte count or -1; output
+ * unchanged on refusal. */
 int bk_base64_decode_formatted_line(const char *text, size_t len, unsigned char *out,
     size_t outlen);
 

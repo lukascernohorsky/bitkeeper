@@ -57,8 +57,9 @@ foreach n {48 49 96 97 192 255 256} {
     set canon [binary encode base64 -maxlen 64 $data]
     set full [binary encode base64 $data]
     set spaced [string map [list A "A \t"] $full]
+    set unpadded [string trimright $full =]
     foreach {name value newline} [list unwrapped $full "\n" spaced $spaced "\n" \
-        crlf $full "\r\n"] {
+        crlf $full "\r\n" unpadded $unpadded "\n"] {
         set f [open "wide-$n-$name" wb]
         puts -nonewline $f "@key base64${newline}$value${newline}@next${newline}ordinary$newline"
         close $f
@@ -69,9 +70,9 @@ foreach n {48 49 96 97 192 255 256} {
 }
 TCL
 for n in 48 49 96 97 192 255 256; do
-    for form in unwrapped spaced crlf; do
+    for form in unwrapped spaced crlf unpadded; do
         "$bk" _hashfile_test -w "wide-$n-$form" > got
         cmp "wide-$n-want" got
     done
 done
-echo 'PASS: twenty-one ordinary long hashfile layouts retain the following field'
+echo 'PASS: twenty-eight ordinary long hashfile layouts retain the following field'
