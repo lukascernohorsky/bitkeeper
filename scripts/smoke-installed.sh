@@ -1,9 +1,12 @@
 #!/bin/sh
 # Verify a staged installation. Run under xvfb-run for GUI tests on X11.
 set -eu
-[ "$#" -eq 2 ] || { echo "usage: $0 /path/to/bk [gui|cli|cli-only]" >&2; exit 2; }
+[ "$#" -eq 2 ] || [ "$#" -eq 4 ] || { echo "usage: $0 /path/to/bk [gui|cli|cli-only] [expected-bin expected-data]" >&2; exit 2; }
 bk=$1
 mode=$2
+BK_SMOKE_EXPECT_BIN=${3:-}
+BK_SMOKE_EXPECT_DATA=${4:-}
+export BK_SMOKE_EXPECT_BIN BK_SMOKE_EXPECT_DATA
 case "$mode" in
     gui|cli|cli-only) ;;
     *) echo "Unknown smoke test mode: $mode" >&2; exit 2;;
@@ -17,6 +20,18 @@ trap 'exit 1' HUP INT TERM
 cat > "$tmp/cli-smoke.tcl" <<'EOF'
 if {[package vcompare [info patchlevel] 8.6] < 0 || ![llength [info commands auto_load]]} {exit 1}
 if {![info exists ::env(BK_DATA)] || ![file isfile [file join $::env(BK_DATA) bkhelp.txt]]} {exit 1}
+proc physicalDirectory {path} {
+    if {![file isdirectory $path]} {error "Missing directory: $path"}
+    return [file dirname [file normalize [file join $path .bk-layout-probe]]]
+}
+foreach {actual expected} {BK_BIN BK_SMOKE_EXPECT_BIN BK_DATA BK_SMOKE_EXPECT_DATA} {
+    if {$::env($expected) ne ""} {
+        if {![info exists ::env($actual)] ||
+            [physicalDirectory $::env($actual)] ne [physicalDirectory $::env($expected)]} {
+            error "Unexpected installed $actual directory"
+        }
+    }
+}
 puts "Tcl [info patchlevel], msgcat [package require msgcat]"
 if {$::env(BK_SMOKE_MODE) eq "cli-only"} {
     # Tcl remains required; the installed image must not carry GUI assets or
