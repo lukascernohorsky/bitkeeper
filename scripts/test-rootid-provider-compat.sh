@@ -50,8 +50,12 @@ run "$reference" setup -P -f -cconfig product
 (cd product; run "$reference" newroot -q -k0123456789abcdef)
 cp -R product old-product
 cp -R product new-product
+run "$reference" setup -P -f -cconfig second-product
+(cd second-product; run "$reference" newroot -q -k1111111111111111)
+cp -R second-product old-second-product
+cp -R second-product new-second-product
 i=0
-while read -r source expected; do
+while read -r source expected second_expected; do
     i=$((i + 1))
     run "$reference" setup -f -cconfig "source$i"
     (
@@ -82,15 +86,42 @@ while read -r source expected; do
             run "$reader" --cd="component$i" cat fixture >"$work/$which-file"
             cmp "$work/expected-file" "$work/$which-file"
             run "$reader" -e -r check -ac
+            # Detach with the opposite implementation and confirm the
+            # original synchronization key survived. Reattach to a different
+            # ordinary product: the XOR must use that original source key.
+            run "$reader" detach -q "component$i" "$work/$which-detached$i"
+        )
+        (
+            cd "$which-detached$i"
+            syncroot=$(run "$writer" prs -r1.0 -hnd:SYNCROOT: ChangeSet)
+            rand=${syncroot##*|}
+            test "X${rand##*:}" = "X$source"
+            run "$writer" cat fixture >"$work/$which-detached-file"
+            cmp "$work/expected-file" "$work/$which-detached-file"
+        )
+        (
+            cd "$which-second-product"
+            run "$reader" attach -q "$work/$which-detached$i" "component$i"
+            actual=$(run "$writer" --cd="component$i" prs -r1.0 -hnd:RANDOM: ChangeSet)
+            test "X${actual##*:}" = "X$second_expected"
+            key=$(run "$writer" --cd="component$i" prs -r1.0 -hnd:ROOTKEY: ChangeSet)
+            rand=${key##*|}
+            test "X${rand##*:}" = "X$second_expected"
+            printf '%s\n' "$key" >"$work/$which-second-key"
+            run "$writer" --cd="component$i" cat fixture >"$work/$which-second-file"
+            cmp "$work/expected-file" "$work/$which-second-file"
+            run "$writer" -e -r check -ac
         )
     done
     cmp old-key new-key
     cmp old-file new-file
+    cmp old-second-key new-second-key
+    cmp old-second-file new-second-file
 done <<'VECTORS'
-fedcba9876543210 3w5e11264sgsf
-0123456789abcdca 11
-0123456789abcdeb 4
-0000000000000001 mf9g063v08e
+fedcba9876543210 3w5e11264sgsf 3na6etgp2rjsx
+0123456789abcdca 11 8v7m7lh20wyj
+0123456789abcdeb 4 8v7m7lh20wze
+0000000000000001 mf9g063v08e 9ccxo2jlx3io
 VECTORS
 test "$i" -eq 4
-printf 'PASS: %s pairs of attaches, exact cross-provider root keys and reciprocal repository reads\n' "$i"
+printf 'PASS: %s pairs of attach/detach/reattach cycles, exact cross-provider root keys and reciprocal reads\n' "$i"
