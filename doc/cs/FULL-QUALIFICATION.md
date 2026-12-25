@@ -132,6 +132,23 @@ stavů PASS. Není nezávislým důkazem pravdivosti ručně vyplněného TSV;
 logy, artefakty a skutečné verze OS se musí ověřit zvlášť. Historická
 reference se do kandidátního součtu nezapočítává.
 
+## Přímé systémové knihovny: výchozí a libcrypto
+
+Po sestavení obou Linux variant se metadata ELF porovnávají samostatně,
+bez spuštění programu a bez instalace:
+
+```sh
+sh scripts/check-provider-needed.sh readelf "$default_bk" "$libcrypto_bk" > provider-needed.tsv
+```
+
+Kontrola vyžaduje stejnou architekturu a přesný rozdíl přímých NEEDED
+záznamů: volitelný provider přidává pouze systémovou libcrypto, nikoli
+libssl; žádná původní přímá závislost se nesmí nepozorovaně ztratit.
+Záznam neprokazuje tranzitivní závislosti ani kompatibilitu repozitářů.
+Stávající lokální Linux binární soubory mají v této etapě pět, respektive
+šest přímých závislostí; TomCrypt i TomMath zůstávají zatím v obou.
+Výsledek není úplnou kvalifikací obou instalovaných variant.
+
 ## Pořadí a rozhodnutí o stabilitě
 
 1. Připravit přesný integrovaný commit a tree; porovnat s aktuálním masterem.

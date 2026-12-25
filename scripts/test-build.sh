@@ -133,6 +133,7 @@ fi
 TCLSH="$tcl" sh "$root/scripts/test-smoke-layout.sh"
 "$tcl" "$root/scripts/test-regression-evidence.tcl"
 "$tcl" "$root/scripts/test-workflow-evidence.tcl"
+sh "$root/scripts/test-provider-needed.sh"
 CC="${BUILD_CC:-cc}" sh "$root/scripts/test-dependency-key.sh"
 # Test the production arithmetic helper with the native compiler and Tcl oracle.
 CC="${BUILD_CC:-cc}" TCLSH="$tcl" sh "$root/scripts/test-rootid-native.sh"
