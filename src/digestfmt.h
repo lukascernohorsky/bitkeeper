@@ -6,6 +6,7 @@
 #define BK_DIGEST_TEXT_SIZE 41
 #define BK_BASE64_LINE_INPUT 48
 #define BK_BASE64_LINE_SIZE 65
+#define BK_BASE64_CLI_LINE_SIZE 4096
 
 /* Format existing MD5 (16 bytes) or SHA-1 (20 bytes) identifiers.
  * The historical BitKeeper alphabet is not standard base64url.
@@ -27,8 +28,8 @@ int bk_base64_decode_line(const char *text, size_t len, unsigned char *out,
     size_t outlen);
 
 /* Decode one ordinary CLI line, allowing space/tab formatting and a final
- * LF or CRLF. Longer and noncanonical layouts remain on the compatibility
- * decoder. Returns byte count or -1; output unchanged on refusal. */
+ * LF or CRLF, including canonical lines wider than the encoder's width.
+ * Noncanonical layouts remain on the compatibility decoder. Returns byte count or -1; output unchanged on refusal. */
 int bk_base64_decode_cli_line(const char *text, size_t len, unsigned char *out,
     size_t outlen);
 

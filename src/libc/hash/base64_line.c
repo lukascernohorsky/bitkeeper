@@ -68,8 +68,10 @@ int
 bk_base64_decode_cli_line(const char *text, size_t len, unsigned char *out,
     size_t outlen)
 {
-    char canonical[BK_BASE64_LINE_SIZE];
-    size_t i, n = 0;
+    char canonical[BK_BASE64_CLI_LINE_SIZE];
+    unsigned char decoded[BK_BASE64_CLI_LINE_SIZE / 4 * 3];
+    size_t i, n = 0, used = 0;
+    int count;
 
     if (!text || !out) return -1;
     if (len && text[len-1] == '\n') {
@@ -81,5 +83,20 @@ bk_base64_decode_cli_line(const char *text, size_t len, unsigned char *out,
         if (n == sizeof(canonical) - 1) return -1;
         canonical[n++] = text[i];
     }
-    return bk_base64_decode_line(canonical, n, out, outlen);
+    if (n % 4) return -1;
+    /* Reuse the canonical 64-column decoder on complete groups. Only
+     * the final group of the full line may contain padding. */
+    for (i = 0; i < n; ) {
+        size_t width = n - i;
+        if (width > BK_BASE64_LINE_SIZE - 1) width = BK_BASE64_LINE_SIZE - 1;
+        if (i + width < n && memchr(canonical + i, '=', width)) return -1;
+        count = bk_base64_decode_line(canonical + i, width,
+            decoded + used, sizeof(decoded) - used);
+        if (count < 0) return -1;
+        used += (size_t)count;
+        i += width;
+    }
+    if (used > outlen) return -1;
+    memcpy(out, decoded, used);
+    return (int)used;
 }
