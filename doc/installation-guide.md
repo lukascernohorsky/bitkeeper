@@ -62,7 +62,7 @@ installation; an opt-in experimental build is not a certified release.
 
 ## FreeBSD
 
-The documented native matrix covers FreeBSD 15.0 and 15.1, with GUI coverage subject to the portability notes. Install build prerequisites as administrator (example with Tcl/Tk 8.6):
+The native test minimum is FreeBSD 15.2-RELEASE or a newer RELEASE, with GUI coverage subject to the portability notes. Historical 15.0 and 15.1 results are not qualification of 15.2. Install build prerequisites as administrator (example with Tcl/Tk 8.6):
 
 ```sh
 pkg install git gmake gperf groff ghostscript10 bison flex pkgconf tcl86 tk86 pcre2 libtomcrypt libtommath liblz4

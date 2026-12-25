@@ -66,7 +66,7 @@ or applicability to this fork is not guaranteed.
 
 The source tree has historically supported Linux, FreeBSD, Windows, Solaris
 and other Unix systems. Current build CI covers Linux AMD64 and ARM64,
-FreeBSD 15.0 and 15.1, and Tcl/Tk 8.6 and 9.1 configurations. Other platforms
+FreeBSD 15.2-RELEASE (new test baseline, qualification pending), and Tcl/Tk 8.6 and 9.1 configurations. Other platforms
 and older legacy build targets are not validated by this CI matrix. See
 [the portability notes](doc/build-portability.md) for precise coverage.
 
@@ -180,9 +180,9 @@ layout; legacy third-party scripts and installer targets are not fully audited.
 The validated cross-build workflows use native Tcl generators and compile
 target binaries without executing them during the build. Linux AMD64 to ARM64
 supports system and private C libraries and private Tcl/Tk. Linux to FreeBSD
-15.0 AMD64 uses Clang/LLD, an explicit FreeBSD sysroot, private C libraries and
-system target Tcl/Tk. The FreeBSD artifact is smoke-tested on 15.0 (CLI) and
-15.1 (GUI); other target combinations are not implied. See
+15.2 AMD64 is the new CI target and uses Clang/LLD, an explicit FreeBSD sysroot, private C libraries and
+system target Tcl/Tk. The previous FreeBSD artifact was smoke-tested on 15.0 (CLI) and
+15.1 (GUI); these historical results do not qualify the new 15.2 target. See
 [the portability notes](doc/build-portability.md) for configuration examples.
 
 Run `make package-deb` on Debian or `gmake package-pkg` on FreeBSD to produce

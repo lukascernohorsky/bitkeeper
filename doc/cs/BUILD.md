@@ -46,13 +46,13 @@ Core je vhodný pro systémové balíčky; full zahrnuje ověřené upstream arc
 
 ## Cross-build
 
-Dokumentovaný Linux AMD64 → ARM64 používá nativní generátory a oddělený cílový toolchain. Pro FreeBSD je dokumentován konkrétní sysroot:
+Dokumentovaný Linux AMD64 → ARM64 používá nativní generátory a oddělený cílový toolchain. Pro nové testy FreeBSD je minimem 15.2-RELEASE, s konkrétním sysrootem (nové CI čeká na ověření):
 
 ```sh
 make fetch-deps COMPONENTS="libtommath libtomcrypt pcre2 lz4 zlib"
 TARGET_TCLSH=tclsh8.6 TARGET_WISH=wish8.6 \
   ./configure --objectdir=/tmp/bk-freebsd \
-  --host=x86_64-unknown-freebsd15.0 --with-sysroot=/opt/freebsd15-sysroot \
+  --host=x86_64-unknown-freebsd15.2 --with-sysroot=/opt/freebsd15.2-sysroot \
   --with-deps=bundled --with-tcl=system --with-tk=system
 make -C /tmp/bk-freebsd -j4
 ```

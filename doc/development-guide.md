@@ -68,14 +68,14 @@ Only explicit fetching requests network access. For read-only source builds, pop
 
 ## Cross compilation
 
-Documented configurations include Linux AMD64 to ARM64 and Linux to FreeBSD 15.0 AMD64. Use --host for the target compiler triplet and --with-sysroot where appropriate. --build must match BUILD_CC -dumpmachine. Target pkg-config metadata must describe target libraries; ambient host PKG_CONFIG_PATH is cleared. TARGET_TCLSH and TARGET_WISH name target commands, not native generators.
+Documented configurations include Linux AMD64 to ARM64 and Linux to FreeBSD 15.2 AMD64 (new qualification pending). Use --host for the target compiler triplet and --with-sysroot where appropriate. --build must match BUILD_CC -dumpmachine. Target pkg-config metadata must describe target libraries; ambient host PKG_CONFIG_PATH is cleared. TARGET_TCLSH and TARGET_WISH name target commands, not native generators.
 
-Example Linux-to-FreeBSD configuration, with Clang/LLD and a prepared FreeBSD 15.0 sysroot:
+Example Linux-to-FreeBSD configuration, with Clang/LLD and a prepared FreeBSD 15.2-RELEASE sysroot:
 
 ```sh
 make fetch-deps COMPONENTS="libtommath libtomcrypt pcre2 lz4 zlib"
 ./configure --objectdir=/tmp/bk-freebsd \
-    --host=x86_64-unknown-freebsd15.0 --with-sysroot=/opt/freebsd15-sysroot \
+    --host=x86_64-unknown-freebsd15.2 --with-sysroot=/opt/freebsd15.2-sysroot \
     --with-deps=bundled --with-tcl=system --with-tk=system
 make -C /tmp/bk-freebsd -j4
 ```
