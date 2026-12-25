@@ -123,6 +123,7 @@ tcl=${BUILD_TCLSH:-${TCLSH:-}}
 if [ -z "$tcl" ]; then
     tcl=$(command -v tclsh || command -v tclsh9.1 || command -v tclsh9.0 || command -v tclsh8.6)
 fi
+TCLSH="$tcl" sh "$root/scripts/test-smoke-layout.sh"
 # Test the production arithmetic helper with the native compiler and Tcl oracle.
 CC="${BUILD_CC:-cc}" TCLSH="$tcl" sh "$root/scripts/test-rootid-native.sh"
 CC="${BUILD_CC:-cc}" TCLSH="$tcl" sh "$root/scripts/test-digestfmt.sh"

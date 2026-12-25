@@ -104,7 +104,7 @@ jobs:
               timeout 60 xvfb-run -a sh scripts/smoke-installed.sh "$PWD/build/stage/usr/bin/bk" gui
             else
               test ! -e build/stage/usr/lib/bitkeeper/gui
-              sh scripts/smoke-installed.sh "$PWD/build/stage/usr/bin/bk" cli
+              sh scripts/smoke-installed.sh "$PWD/build/stage/usr/bin/bk" cli-only
             fi
             (cd src/t && ./doit -t "$PWD/../../build/regression" t.newroot t.tcl t.tcl-migration t.nested-attach t.resolve-skipquit)
             if [ "$GUI" = gui ]; then
@@ -118,7 +118,7 @@ jobs:
               if [ "$GUI" = gui ]; then
                 timeout 60 xvfb-run -a sh scripts/smoke-installed.sh "$PWD/build/relocated-stage/usr/bin/bk" gui
               else
-                sh scripts/smoke-installed.sh "$PWD/build/relocated-stage/usr/bin/bk" cli
+                sh scripts/smoke-installed.sh "$PWD/build/relocated-stage/usr/bin/bk" cli-only
               fi
               bk="$PWD/build/relocated-stage/usr/bin/bk"
               tmp=$(mktemp -d)
