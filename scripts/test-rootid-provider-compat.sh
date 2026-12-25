@@ -36,7 +36,20 @@ cleanup()
     done
     rm -rf "$work"
 }
-trap cleanup EXIT
+# Track the current ordinary test phase, so a failed assertion under sh -e
+# does not disappear behind the CI VM's generic exit status.
+phase='fixed root vectors'
+finish()
+{
+    status=$?
+    if [ "$status" -ne 0 ]; then
+        printf 'FAIL: root identifier compatibility: %s (status %s)\n' \
+            "$phase" "$status" >&2
+    fi
+    cleanup
+    exit "$status"
+}
+trap finish EXIT
 cd "$work"
 cat >config <<'CONFIG'
 description: Local root identifier compatibility fixture
@@ -130,8 +143,18 @@ printf 'PASS: %s pairs of attach/detach/reattach cycles, exact cross-provider ro
 # documented historical BAM suffix format. No repository data is rewritten
 # by hand; newroot's established -kB: form is exercised by t.newroot too.
 for profile in generated marked bam; do
-    run "$reference" setup -P -f -cconfig "$profile-product"
-    run "$reference" setup -f -cconfig "$profile-source"
+    phase="$profile: setup"
+    profile_config=config
+    if [ "$profile" = bam ]; then
+        # Persist the same cutoff used by the reciprocal BAM suite. File
+        # classification must not depend solely on an environment override
+        # on a shell function, and both revisions must use the same policy.
+        cp config bam-config
+        printf '%s\n' 'BAM: 1k' >>bam-config
+        profile_config=bam-config
+    fi
+    run "$reference" setup -P -f -c"$profile_config" "$profile-product"
+    run "$reference" setup -f -c"$profile_config" "$profile-source"
     (
         cd "$profile-source"
         printf 'ordinary %s root identifier\n' "$profile" >generated
@@ -139,6 +162,7 @@ for profile in generated marked bam; do
         run "$reference" commit -q -y'ordinary generated identifier'
     )
     if [ "$profile" = bam ]; then
+        phase="$profile: create and verify binary history"
         # A real binary history, not merely a BAM marker. Preserve both
         # revisions and hashes while the component changes repository root.
         for revision in 1 2; do
@@ -151,19 +175,26 @@ TCL
         (
             cd "$profile-source"
             cp "$work/bam-expected-1" history.bin
-            BK_CONFIG='BAM:1k!' run "$reference" new -q history.bin
+            run "$reference" new -q history.bin
             run "$reference" commit -q -y'first ordinary binary revision'
             run "$reference" edit -q history.bin
             cp "$work/bam-expected-2" history.bin
             run "$reference" delta -q -y'second ordinary binary revision' history.bin
             run "$reference" commit -q -y'second ordinary binary revision'
             for revision in 1 2; do
-                run "$reference" prs -hr1."$revision" -nd:ENC: history.bin | grep -Fx BAM
+                encoding=$(run "$reference" prs -hr1."$revision" -nd:ENC: history.bin)
+                if [ "$encoding" != BAM ]; then
+                    printf 'FAIL: history.bin 1.%s encoding %s (expected BAM)\n' \
+                        "$revision" "$encoding" >&2
+                    exit 1
+                fi
+                printf '%s\n' "$encoding"
                 run "$reference" prs -hr1."$revision" -nd:BAMHASH: history.bin >"$work/bam-hash-$revision"
                 test -s "$work/bam-hash-$revision"
             done
         )
     fi
+    phase="$profile: read and independently compute identifiers"
     product_key=$(run "$reference" --cd="$profile-product" prs -r1.0 -hnd:ROOTKEY: ChangeSet)
     source_key=$(run "$reference" --cd="$profile-source" prs -r1.0 -hnd:SYNCROOT: ChangeSet)
     product_id=${product_key##*|}
@@ -198,6 +229,7 @@ TCL
     )
     test -n "$expected"
     for which in old new; do
+        phase="$profile: $which provider attach/read/detach"
         cp -R "$profile-product" "$which-$profile-product"
         cp -R "$profile-source" "$which-$profile-source"
         case "$which" in
@@ -239,6 +271,7 @@ TCL
         printf 'ordinary %s root identifier\n' "$profile" >"$work/generated-expected"
         cmp "$work/generated-expected" "$which-$profile-content"
     done
+    phase="$profile: compare both provider results"
     cmp "old-$profile-key" "new-$profile-key"
 done
 printf '%s\n' 'PASS: ordinary setup-generated, BAM-marked and actual two-revision BAM root identifiers; independent arithmetic, attach/detach and reciprocal reads'
