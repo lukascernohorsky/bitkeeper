@@ -181,10 +181,16 @@ hash_parseLine(char *line, hash *h, hashpl *s)
 			int	native_len;
 			char	data[256];
 
-			/* Current writers emit canonical lines. Preserve the old
-			 * decoder for other historically accepted line layouts. */
-			native_len = *line ? bk_base64_decode_line(line,
-			    strlen(line), (unsigned char *)data, sizeof(data)) : -1;
+			/* Current writers emit canonical lines. Accept ordinary
+			 * alternate wrapping with the same native decoder used
+			 * by the CLI, preserving the old provider for other
+			 * historically accepted layouts. */
+			native_len = bk_base64_decode_line(line, strlen(line),
+			    (unsigned char *)data, sizeof(data));
+			if (native_len < 0) {
+				native_len = bk_base64_decode_formatted_line(line,
+				    strlen(line), (unsigned char *)data, sizeof(data));
+			}
 			if (native_len >= 0) {
 				len = native_len;
 			} else {
