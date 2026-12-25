@@ -14,6 +14,7 @@ jobs:
           persist-credentials: false
       - run: |
           set -eu
+          sh scripts/test-workflow-inventory.sh
           sh scripts/test-release-manifest.sh
           file=$(sh scripts/dist.sh core)
           sh scripts/release-manifest.sh "$file" > build/release.tsv

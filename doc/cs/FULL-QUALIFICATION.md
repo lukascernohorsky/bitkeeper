@@ -38,7 +38,12 @@ pět podmíněných předpokladů. Původní triggery zůstávají. Tyto nové
 triggery byly zkontrolovány staticky, nebyly spuštěny. Při úplné kvalifikaci ověřit, že předepsaný kandidát, nikoli
 náhodný jiný checkout, opravdu prošel všemi relevantními variantami.
 Historická reference má vlastní SHA a nesmí se započítat jako kandidát.
-Změny matic vyžadují aktualizaci inventáře.
+Změny matic vyžadují aktualizaci inventáře. Kontrola zdrojového inventáře `sh scripts/test-workflow-inventory.sh`
+porovnává přesný SHA-256 všech 14 YAML definic i tabulky variant
+s revidovaným `workflow-source.tsv`; změněný, přidaný či chybějící
+soubor vyžaduje novou kontrolu skutečných matic. Při vytvoření tohoto
+snapshotu bylo nezávisle rozbaleno všech 69 variant a porovnáno s TSV.
+Kontrola otisků nevyhodnocuje události a neprokazuje, že joby proběhly.
 
 ### Výběr události pro danou kvalifikaci
 
