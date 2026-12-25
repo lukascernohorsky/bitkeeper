@@ -815,3 +815,15 @@ Implement a native PowerShell 7 per-user installer in the GUI archive. Stage a c
 ## W09b-01: native bootstrap and private Tcl/Tk graphical setup
 
 W09a passed all seven workflows at cbad725e, including all 23 [Windows jobs](https://github.com/lukascernohorsky/bitkeeper/actions/runs/50233505250); independent consumer logs confirm install/update/uninstall and GUI_RUNTIME_OK for AMD64/i686/ARM64 (210 staged files, first_install=False). W09b-01 precedes shell/registry integration so the setup frontend can be tested independently. Compile setup.exe with the existing target LLVM-MinGW UCRT toolchain. Stage it in each GUI archive, verify its machine and classify its imports separately from downstream Wish (no direct private Tcl/Tk or VC Redistributable imports by setup itself). Launch absolute private Wish with environment isolation and correct UTF-16 argument quoting; report loader errors using a Win32 dialog before relying on Tk. The Tk setup window calls the same W09a PowerShell 7 backend and keeps the safe inventory/transaction checks, including old W09a installations. It opens without system Tcl/Tk and does not require PowerShell to display the window, but installation operations use native PowerShell 7. A missing shared VC prerequisite still prevents Wish startup; no DLL is redistributed or downloaded implicitly. Consumer jobs trace the isolated bootstrap, verify actual private modules, reject incomplete packages and exercise the real GUI buttons. Native Windows compilation and execution remain CI-gated; clean-desktop first-install, Start menu and installed-apps registry integration remain open.
+
+## FreeBSD: versioned Tcl interpreter for provider regression
+
+The native FreeBSD build/package job on 25 December 2026 reached the
+legacy provider comparison after both builds succeeded, but its Tcl
+reference fixture could not invoke unversioned `tclsh` (exit 126).
+Export the already selected system `TCLSH=/usr/local/bin/tclsh8.6`
+and `WISH=/usr/local/bin/wish8.6` for the whole guest test shell rather
+than only the configure command. Check that both are executable before
+building. This does not add a runtime dependency or change the reference
+comparison. The separate Docker pull data-limit failures occurred before
+compilation and are not addressed by this change.
