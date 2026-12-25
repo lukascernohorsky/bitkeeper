@@ -875,3 +875,13 @@ or real credentials. Report platform-specific unsupported checks as
 not run; never count a missing test as a pass. FreeBSD 15.2-RELEASE or
 later is the minimum for new FreeBSD tests; native FreeBSD, Windows and
 macOS binary hardening require their own platform-specific evidence.
+
+The same Debian AMD64 job now inspects the extracted package's file
+metadata before installation. `scripts/check-staged-permissions.sh STAGE
+usr|usr/local` checks the minimum executable, help and notice layout,
+including valid gzip-compressed notices, and rejects group-/world-writable
+ordinary package entries, unexpected set-ID files and special filesystem
+entries. It does not execute the package, inspect production directories,
+or follow symlinks while walking the tree. Portable fixture tests cover
+complete and incomplete metadata, gzip handling and permission checks.
+This is package layout evidence, not proof of all OS access-control policy.
