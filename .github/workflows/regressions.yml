@@ -77,6 +77,14 @@ jobs:
               make test-regression REGRESSION_JOBS=2
             '
           fi
+      - name: Inventory actual CLI regression evidence
+        run: |
+          set -eu
+          output=src/t/output
+          if [ "${{ matrix.layout }}" = object ]; then
+            output=/tmp/bk-regression-objects/src/t/output
+          fi
+          tclsh scripts/check-regression-evidence.tcl src/t "$output" > regression-evidence.tsv
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
@@ -84,5 +92,6 @@ jobs:
           path: |
             src/t/output/
             src/t/test_output.log
+            regression-evidence.tsv
             /tmp/bk-regression-objects/src/t/output/
           if-no-files-found: warn

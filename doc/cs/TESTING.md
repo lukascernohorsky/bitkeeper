@@ -50,3 +50,5 @@ Od 25. 12. 2026 je minimum pro nové testy FreeBSD 15.2-RELEASE nebo
 novější RELEASE, včetně patchlevelu. Kontroluje se běžící jádro i
 instalovaný userland. Historické výsledky pro 15.0/15.1 nejsou ověřením
 15.2; nové nativní a cross CI zatím čeká.
+
+Podrobnosti kompletní kvalifikační matice: [FULL-QUALIFICATION](FULL-QUALIFICATION.md).

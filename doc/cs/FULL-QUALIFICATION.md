@@ -1,0 +1,90 @@
+# Úplná kvalifikace BitKeeperu
+
+Tento plán se vztahuje k integrovanému vývojovému kandidátovi, nikoli
+automaticky ke stabilnímu masteru. [Původní postup testování](TESTING.md)
+a historické výsledky zůstávají platné pouze pro uvedené commity.
+
+## Matice existujícího CI
+
+Inventář [workflow a variant](../../packaging/qualification/workflow-matrix.tsv)
+obsahuje 14 definic workflow a 69 instancí jobů po rozbalení matic,
+z toho 68 kandidátních a jednu historickou referenci. Nejde o počet úspěšných
+testů ani o počet jobů spuštěných při obyčejném pushi/PR.
+
+| Oblast | Workflow | Počet variant |
+| --- | --- | ---: |
+| Linux/FreeBSD nativní, balíčky, privátní závislosti | build-deps | 10 |
+| FreeBSD cross-build a spuštění CLI/GUI | cross-freebsd | 3 |
+| Linux ARM64 cross-build a spuštění | cross-linux | 3 |
+| FreeBSD 15.2 nativní libcrypto | native-libcrypto-freebsd | 1 |
+| Celá historická CLI sada, in-tree a oddělené objekty | regressions | 2 |
+| Historická referenční verze, nikoli kandidát | regression-baseline | 1 |
+| Reprodukovatelnost, oddělené objekty | reproducibility | 4 |
+| Arch Linux | arch-package | 1 |
+| Alpine, Gentoo vstupy a nativní zkouška | community-recipes | 4 |
+| Fedora, openSUSE, AlmaLinux | rpm-packages | 4 |
+| Ubuntu 24.04 a 26.04 | ubuntu-packages | 2 |
+| Manifest vydání | release-manifest | 1 |
+| Inventář Windows | windows-inventory | 1 |
+| Windows CLI, GUI, balíčky, Tcl/Tk, architektury a podpisová zkouška | windows-toolchain | 32 |
+
+Některá workflow mají filtry cest, větví nebo zvláštní ruční trigger;
+přeskočený job není důkaz kvalifikace. Windows inventář je aktuálně
+omezený na build/deps a některé Windows joby vyžadují odpovídající
+trigger. Při úplné kvalifikaci ověřit, že předepsaný kandidát, nikoli
+náhodný jiný checkout, opravdu prošel všemi relevantními variantami.
+Historická reference má vlastní SHA a nesmí se započítat jako kandidát.
+Změny matic vyžadují aktualizaci inventáře.
+
+## Požadované pokrytí a důkazy
+
+| Skupina | Ověřit | Důkaz |
+| --- | --- | --- |
+| QA-01 Build | Přímý build, oddělené objekty, čisté zdroje, systémové/privátní závislosti, CLI bez GUI | skutečný linker, konfigurace, inventář knihoven |
+| QA-02 Historické CLI | všech 382 aktuálních souborů t.* v obou layoutech; nezaměňovat počet skriptů za počet assertions | soubory OUT.t.*, případně BAD.t.*, regression-evidence.tsv |
+| QA-03 GUI | 29 aktuálních g.*; stávající Linux CI přímo spouští g.wish, ostatní prověřit podle platformy a způsobu ovládání | konkrétní scénáře, výstup testu, ne pouze startup okna |
+| QA-04 Kompatibilita | 7.3.3 a nové klony, změny, větve, merge, nested, BAM, čtení historie a běžné lokální přenosy | nezměněné klíče a revize, přesný obsah, bk check |
+| QA-05 Instalace | systémová i přibalená knihovna, přesun dvakrát, CLI/GUI po instalaci, odinstalace | skutečný instalovaný binární soubor, kontrola dat, Tcl/Tk runtime |
+| QA-06 Windows | AMD64/i686/ARM64, Setup a Portable, externí a přibalené Tcl/Tk | nativní spuštění, čistý desktop jako samostatný důkaz, ne hosted preview |
+| QA-07 Platformy | Debian, Ubuntu, FreeBSD >=15.2-RELEASE, ARM64, RPM, Arch, Alpine, Gentoo; další BSD a macOS samostatně | skutečné OS/toolchain a běh na cíli; nepovažovat cross-link za native run |
+| QA-08 Obranná kvalifikace | běžná regresní data pod ASan/UBSan, metadata hardeningu na příslušném OS, souborová oprávnění a inventář závislostí | zapnutý sanitizer + provedené běžné scénáře, skutečné artefakty; ne pouze build flag |
+| QA-09 Transport | běžný lokální clone/pull/push, lokální testovací HTTP a SSH pouze v izolovaném prostředí | očekávaný výstup a shodný obsah; žádné externí cíle ani skutečné přihlašovací údaje |
+| QA-10 Balíčky | manifest, kontrolní součty, licence, opakovaný build a instalace | původní artefakty, checksumy, skutečné instalační logy |
+
+QA-03 mimo g.wish, úplná sanitizer kvalifikace, HTTP, čistý Windows desktop,
+NetBSD/OpenBSD/macOS, kompatibilita všech historických operací a plný
+native release na dalších platformách jsou **samostatné nepokryté či
+neúplně ověřené oblasti**. Matice jejich průchod nedokazuje. Bezpečnostní
+kontroly jsou obranná kvalifikace běžného provozu, nikoliv penetrační test.
+
+## Kontrola skutečné vykonané CLI sady
+
+Po existujícím izolovaném běhu archivovat TSV s evidencí:
+
+```sh
+tclsh scripts/check-regression-evidence.tcl src/t src/t/output > regression-evidence.tsv
+```
+
+U oddělených objektů se druhý argument vztahuje k reálnému output
+adresáři objektového stromu. Skript musí najít přesně očekávané testy,
+úspěšný koncový marker a nezaměnit chybějící, staré nebo neúplné logy
+za PASS. Výsledky PARTIAL, SKIP a NO_ASSERTIONS se evidují odděleně;
+vhodnost každé výjimky je třeba vyhodnotit pro platformu. FAIL/MISSING
+vrací chybu. Samotný úspěch kontroly evidence neznamená nulové skipy.
+Počet aktuálních t.* se odvozuje ze zdrojů, není pevně zakódován.
+
+## Pořadí a rozhodnutí o stabilitě
+
+1. Připravit přesný integrovaný commit a tree; porovnat s aktuálním masterem.
+2. Lokální, čistě metadatové a běžné nezávislé testy bez externí komunikace.
+3. Postupně ověřit odpovídající workflow, bez opakování zelených jobů a bez
+   zahlcení fronty. Bezpečnostní / HTTP testy jen na izolovaném lokálním
+   testovacím prostředí. Neopakovat dříve blokované operace.
+4. Pro každý job uložit identifikátor run/job, checkout, verzi OS včetně
+   FreeBSD kernel/userland, konfiguraci, počty skutečných assertions, důvody
+   výjimek a odkazy/otisky artefaktů. Cancelled, missing a skipped nejsou PASS.
+5. Úplný úspěch povinných oblastí a aktuálního tree je podmínka pro stable
+   větev a synchronizaci masteru bez force-push. Neúplný běh zůstává kandidát.
+
+Stav tohoto dokumentu: příprava a lokální ověření mechanismu evidence;
+není záznamem provedení celé matice.
