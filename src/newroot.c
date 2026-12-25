@@ -18,7 +18,9 @@
 #include "sccs.h"
 #include "bam.h"
 #include "progress.h"
+#ifndef BK_ROOTID_TEST_NO_TOMMATH_FALLBACK
 #include "tommath.h"
+#endif
 #include "rootid.h"
 
 private int	newroot(char *ranbits, int bk4, char *comment, char *who,
@@ -211,7 +213,9 @@ xorsyncroot(sccs *s, char *buf, size_t buflen)
 {
 	char	*rand, *product_random;
 	enum bk_rootid_status status;
+#ifndef BK_ROOTID_TEST_NO_TOMMATH_FALLBACK
 	mp_int	a, b;
+#endif
 	project	*p;
 
 	/* attach isn't done - so proj_product does not yet work */
@@ -234,6 +238,14 @@ xorsyncroot(sccs *s, char *buf, size_t buflen)
 		exit(1);
 	}
 
+#ifdef BK_ROOTID_TEST_NO_TOMMATH_FALLBACK
+	/* This isolated qualification build accepts ordinary hexadecimal root
+	 * identifiers only. Never use it on existing repositories. Legacy
+	 * representations must be handled by the regular compatible build. */
+	free(product_random);
+	fprintf(stderr, "newroot: legacy root identifier requires a compatible TomMath build\n");
+	exit(1);
+#else
 	/* Keep non-canonical legacy input on the old provider until qualified. */
 	mp_init(&a);
 	mp_read_radix(&a, product_random, 16);
@@ -254,6 +266,7 @@ xorsyncroot(sccs *s, char *buf, size_t buflen)
 
 	mp_clear(&a);
 	mp_clear(&b);
+#endif
 }
 
 private void

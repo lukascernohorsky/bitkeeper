@@ -60,6 +60,18 @@ jobs:
               # Repositories must remain readable/attachable in both
               # directions, not only produce equal command checksums.
               sh scripts/test-rootid-provider-compat.sh "$work/default/src/bk" "$work/evp/src/bk"
+              # Deliberately isolated ordinary-root experiment. Keep normal
+              # configure and its legacy fallback unchanged; omit the direct
+              # TomMath link only in this throwaway build. Never install it.
+              mkdir "$work/rootid-proof"
+              git archive HEAD | tar -xf - -C "$work/rootid-proof"
+              (
+                cd "$work/rootid-proof"
+                ./configure --with-deps=system --disable-gui --with-legacy-digest=libcrypto
+                gmake -j2 TOMMATH_CPPFLAGS=-DBK_ROOTID_TEST_NO_TOMMATH_FALLBACK TOMMATH_LDFLAGS=
+              )
+              sh scripts/test-rootid-direct-dependency.sh "$work/default/src/bk" "$work/rootid-proof/src/bk"
+              sh scripts/test-legacy-digest-provider.sh "$work/default/src/bk" "$work/rootid-proof/src/bk"
               # Exercise repository regressions in both independently built
               # variants, using separate private state for each.
               # The historical fast-import fixture uses master explicitly.
