@@ -1,7 +1,8 @@
 # DOC-76 – Kontrola integrity repozitáře BitKeeper
 
 **Revize dokumentace:** 20. 12. 2026  
-**Zdrojová revize:** [master a53249c945e8eaef36de2e6226aea58e9b6fb6b5](https://github.com/lukascernohorsky/bitkeeper/tree/a53249c945e8eaef36de2e6226aea58e9b6fb6b5)  
+**Historická zdrojová revize příručky:** [a53249c945e8eaef36de2e6226aea58e9b6fb6b5](https://github.com/lukascernohorsky/bitkeeper/tree/a53249c945e8eaef36de2e6226aea58e9b6fb6b5)
+
 **Stav:** příkazy a popsané vlastnosti ověřeny čtením vybraných manuálů a implementace; příklady a testovací scénáře zde nebyly vykonány.
 
 ## 1. Účel a rozsah
