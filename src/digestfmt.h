@@ -27,10 +27,10 @@ int bk_base64_line(const unsigned char *data, size_t len, char *out,
 int bk_base64_decode_line(const char *text, size_t len, unsigned char *out,
     size_t outlen);
 
-/* Decode one ordinary CLI line, allowing space/tab formatting and a final
+/* Decode one ordinary formatted line, allowing space/tab formatting and a final
  * LF or CRLF, including canonical lines wider than the encoder's width.
  * Noncanonical layouts remain on the compatibility decoder. Returns byte count or -1; output unchanged on refusal. */
-int bk_base64_decode_cli_line(const char *text, size_t len, unsigned char *out,
+int bk_base64_decode_formatted_line(const char *text, size_t len, unsigned char *out,
     size_t outlen);
 
 #endif

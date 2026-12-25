@@ -49,3 +49,29 @@ for f in layout-canonical layout-crlf layout-unwrapped layout-spaced layout-blan
     cmp layout-want got
 done
 echo 'PASS: five ordinary hashfile input layouts normalize identically'
+# Long, ordinarily formatted historical fields: test exact normalization of
+# consecutive records and both sides of the native 48-byte group boundary.
+"${TCLSH:-tclsh}" <<'TCL'
+foreach n {48 49 96 97 192 255 256} {
+    set data "\u0001[string repeat A [expr {$n-1}]]"
+    set canon [binary encode base64 -maxlen 64 $data]
+    set full [binary encode base64 $data]
+    set spaced [string map [list A "A \t"] $full]
+    foreach {name value newline} [list unwrapped $full "\n" spaced $spaced "\n" \
+        crlf $full "\r\n"] {
+        set f [open "wide-$n-$name" wb]
+        puts -nonewline $f "@key base64${newline}$value${newline}@next${newline}ordinary$newline"
+        close $f
+    }
+    set f [open "wide-$n-want" wb]
+    puts -nonewline $f "@key base64\n$canon\n\n@next\nordinary\n"
+    close $f
+}
+TCL
+for n in 48 49 96 97 192 255 256; do
+    for form in unwrapped spaced crlf; do
+        "$bk" _hashfile_test -w "wide-$n-$form" > got
+        cmp "wide-$n-want" got
+    done
+done
+echo 'PASS: twenty-one ordinary long hashfile layouts retain the following field'

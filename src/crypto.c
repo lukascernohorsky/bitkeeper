@@ -123,7 +123,7 @@ base64_main(int ac, char **av)
 		setmode(fileno(stdout), _O_BINARY);
 		while (fgets(buf, sizeof(buf), stdin)) {
 			len = strlen(buf);
-			outlen = bk_base64_decode_cli_line(buf, len,
+			outlen = bk_base64_decode_formatted_line(buf, len,
 			    (unsigned char *)out, sizeof(out));
 			if (outlen >= 0) {
 				fwrite(out, 1, outlen, stdout);

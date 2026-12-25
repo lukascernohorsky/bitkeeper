@@ -65,7 +65,7 @@ bk_base64_decode_line(const char *text, size_t len, unsigned char *out,
 }
 
 int
-bk_base64_decode_cli_line(const char *text, size_t len, unsigned char *out,
+bk_base64_decode_formatted_line(const char *text, size_t len, unsigned char *out,
     size_t outlen)
 {
     char canonical[BK_BASE64_CLI_LINE_SIZE];
