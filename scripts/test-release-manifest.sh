@@ -19,3 +19,25 @@ for bad in "$a" "$tmp/bitkeeper-link.pkg" "$tmp/key.pem"; do
     if manifest "$a" "$bad" > "$tmp/out" 2>/dev/null; then exit 1; fi
     test ! -s "$tmp/out"
 done
+
+# A known committed leap-day instant, independent of host date(1) and zone.
+helper="$(pwd -P)/scripts/snapshot-version.sh"
+mkdir -p "$tmp/snapshot/packaging"
+printf '%s\n' 7.3.3 > "$tmp/snapshot/packaging/VERSION"
+git -C "$tmp/snapshot" init -q
+git -C "$tmp/snapshot" add packaging/VERSION
+GIT_AUTHOR_DATE='2020-02-29T23:59:58+05:30' \
+GIT_COMMITTER_DATE='2020-02-29T23:59:58+05:30' \
+git -C "$tmp/snapshot" -c user.name=Fixture -c user.email=fixture@example.invalid \
+    -c commit.gpgsign=false commit -qm fixture
+for zone in UTC0 Europe/Prague Pacific/Honolulu Asia/Tokyo; do
+    (
+        cd "$tmp/snapshot"
+        TZ="$zone"; export TZ
+        date() { return 1; }
+        . "$helper"
+        test "$epoch" = 1583000998
+        test "$snapshot" = "7.3.3+git20200229182958.$(git rev-parse --short=12 HEAD)"
+    )
+done
+echo 'PASS: UTC snapshot identity across four host time zones without date(1)'

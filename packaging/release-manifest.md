@@ -2,7 +2,8 @@
 
 Run from the root of the reviewed checkout. The committed packaging/VERSION
 sets the upstream version. The UTC commit time and abbreviated Git revision
-identify a snapshot. Debian and Arch use +git, RPM uses .git and FreeBSD
+identify a snapshot. Git itself formats the committed UTC timestamp; no
+OS-specific date(1) options are required. Debian and Arch use +git, RPM uses .git and FreeBSD
 uses .g. Distribution revisions and explicit local PACKAGE_VERSION overrides
 remain separate. Equal timestamps do not define chronological order.
 

@@ -7,8 +7,7 @@ epoch=$(git show -s --format=%ct "$commit") || exit 1
 base_version=$(git show "$commit:packaging/VERSION") || exit 1
 case "$base_version" in ''|*[!0-9.]*) exit 2;; esac
 printf '%s\n' "$base_version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || exit 2
-case "$(uname -s)" in
-    FreeBSD|Darwin) stamp=$(date -u -r "$epoch" +%Y%m%d%H%M%S);;
-    *) stamp=$(date -u -d "@$epoch" +%Y%m%d%H%M%S);;
-esac
+# Use Git itself to format the committed timestamp, not OS-specific date(1).
+stamp=$(TZ=UTC0 LC_ALL=C git show -s --format=%cd --date=format-local:%Y%m%d%H%M%S "$commit") || exit 1
+printf '%s\n' "$stamp" | grep -Eq '^[0-9]{14}$' || exit 1
 snapshot="$base_version+git$stamp.$rev"
