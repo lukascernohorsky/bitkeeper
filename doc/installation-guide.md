@@ -33,6 +33,34 @@ make config-summary
 
 Use `gmake` on FreeBSD. For a known installed pair, set `TCLSH` and `WISH` to the actual versioned executables when running native `configure --with-deps=system`. Do not leave those overrides set when selecting a private runtime. Use a fresh build directory when changing providers. Tcl/Tk selection here is at build time. For installed Windows runtime selection, see the [Windows preview guide](windows-native-preview.md#tcltk-selection-on-windows).
 
+### Experimental legacy digest provider (development candidates only)
+
+The normal stable installation above continues to require the existing
+TomCrypt and TomMath dependencies. A separate experimental native Linux or
+FreeBSD **in-tree** development build that includes the legacy digest
+migration may select the system OpenSSL 3.x `libcrypto` backend. Install
+the appropriate OpenSSL development package (e.g. `libssl-dev` on Debian)
+if the compatible base/system library is not already available; configure
+requires `pkg-config` API/link verification for `libcrypto` 3.x. In a separate
+clean candidate checkout, not over an installed stable build:
+
+```sh
+./configure --with-deps=system --disable-gui --with-legacy-digest=libcrypto
+make -j4
+make config-summary
+grep '^LEGACY_DIGEST_PROVIDER=' src/conf.mk
+```
+
+Use `gmake` on FreeBSD. The provider line should report `libcrypto`. The option is not qualified for cross builds,
+`--objectdir`, Windows, macOS or LibreSSL. It preserves historical MD5,
+SHA-1 and Base64 identifiers for selected ordinary content/storage
+operations; other legacy paths still use the existing providers. It does
+not remove the configured TomCrypt or TomMath requirements, change
+repository formats or replace Tcl's independent bigint implementation.
+The default is `--with-legacy-digest=tomcrypt`. The two builds must be
+qualified independently before packaging or replacing an existing
+installation; an opt-in experimental build is not a certified release.
+
 ## FreeBSD
 
 The documented native matrix covers FreeBSD 15.0 and 15.1, with GUI coverage subject to the portability notes. Install build prerequisites as administrator (example with Tcl/Tk 8.6):
