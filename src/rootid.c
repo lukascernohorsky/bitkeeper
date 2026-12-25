@@ -22,6 +22,7 @@ bk_rootid_xor_base36(const char *a, const char *b, char *out, size_t outlen)
 {
     static const char digits[] = "0123456789abcdefghijklmnopqrstuvwxyz";
     size_t alen, blen, n, i, start = 0, used = 0;
+    unsigned char small[16];
     unsigned char *value;
     enum bk_rootid_status status = BK_ROOTID_ERROR;
     unsigned remainder, digit;
@@ -40,11 +41,27 @@ bk_rootid_xor_base36(const char *a, const char *b, char *out, size_t outlen)
         if (hex_digit((unsigned char)b[i]) < 0)
             return BK_ROOTID_UNSUPPORTED;
 
+    /* Validation precedes trimming: historical nonhex input still belongs
+     * to the compatibility provider. Ordinary 64-bit identifiers fit a
+     * fixed local array, even if a historical representation pads them. */
+    while (alen > 1 && *a == '0') {
+        ++a;
+        --alen;
+    }
+    while (blen > 1 && *b == '0') {
+        ++b;
+        --blen;
+    }
     /* One base-16 digit per byte; pad on the left independent of word size. */
     n = alen > blen ? alen : blen;
-    value = calloc(n, sizeof(*value));
-    if (!value)
-        return BK_ROOTID_ERROR;
+    if (n <= sizeof(small)) {
+        value = small;
+        memset(value, 0, n);
+    } else {
+        value = calloc(n, sizeof(*value));
+        if (!value)
+            return BK_ROOTID_ERROR;
+    }
     for (i = 0; i < alen; ++i)
         value[n - alen + i] = (unsigned char)hex_digit((unsigned char)a[i]);
     for (i = 0; i < blen; ++i)
@@ -72,7 +89,8 @@ bk_rootid_xor_base36(const char *a, const char *b, char *out, size_t outlen)
     out[used] = 0;
     status = BK_ROOTID_OK;
 done:
-    free(value);
+    if (value != small)
+        free(value);
     if (status != BK_ROOTID_OK)
         out[0] = 0;
     return status;

@@ -19,6 +19,19 @@ main(int argc, char **argv)
         if (bk_rootid_xor_base36("base36", "1", out, sizeof(out)) != BK_ROOTID_UNSUPPORTED ||
             out[0] != 0)
             return 1;
+        if (bk_rootid_xor_base36("00000000000000000000000000000",
+            "00000000000000000000000000000", exact, sizeof(exact)) != BK_ROOTID_OK ||
+            strcmp(exact, "0"))
+            return 1;
+        if (bk_rootid_xor_base36("000000000000000000000000000g1",
+            "0", out, sizeof(out)) != BK_ROOTID_UNSUPPORTED || out[0] != 0)
+            return 1;
+        if (bk_rootid_xor_base36("ffffffffffffffff", "0", out, sizeof(out))
+            != BK_ROOTID_OK || strcmp(out, "3w5e11264sgsf"))
+            return 1;
+        if (bk_rootid_xor_base36("10000000000000000", "0", out, sizeof(out))
+            != BK_ROOTID_OK || strcmp(out, "3w5e11264sgsg"))
+            return 1;
         return 0;
     }
     if (argc != 4)
