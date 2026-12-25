@@ -56,6 +56,12 @@ main(int argc, char **argv)
         CHECK(bk_base64_decode_formatted_line("Zg", 2, digest, sizeof(digest)) == 1 && digest[0] == 'f');
         CHECK(bk_base64_decode_formatted_line("Z m 8\n", 6, digest, sizeof(digest)) == 2 && !memcmp(digest, "fo", 2));
         CHECK(bk_base64_decode_formatted_line("Zm8", 3, digest, 1) == -1 && !memcmp(digest, "fo", 2));
+        CHECK(bk_base64_decode_formatted_line("Z\rm9v", 5, digest, sizeof(digest)) == 3 && !memcmp(digest, "foo", 3));
+        CHECK(bk_base64_decode_formatted_line("Zm9v\r", 5, digest, sizeof(digest)) == 3 && !memcmp(digest, "foo", 3));
+        CHECK(bk_base64_decode_formatted_line("Z\vm9v", 5, digest, sizeof(digest)) == 3 && !memcmp(digest, "foo", 3));
+        CHECK(bk_base64_decode_formatted_line("Z\fm9v", 5, digest, sizeof(digest)) == 3 && !memcmp(digest, "foo", 3));
+        CHECK(bk_base64_decode_formatted_line("Z\r m\v9\fv\t\r\n", 11, digest, sizeof(digest)) == 3 && !memcmp(digest, "foo", 3));
+        CHECK(bk_base64_decode_formatted_line("Z\r m\v8\f", 7, digest, sizeof(digest)) == 2 && !memcmp(digest, "fo", 2));
         /* Ordinary wider lines: two full chunks, and a final padded
          * group; also the widest complete line the CLI reads. */
         {
