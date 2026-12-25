@@ -87,11 +87,17 @@ done
 ./reference base64 < bytes-48 | awk '{for (i=1;i<=length;i++) printf "%s ",substr($0,i,1); printf "\n"}' > line
 "$bk" base64 -d < line > decoded
 cmp bytes-48 decoded
-# A wider ordinary line still uses the historical compatibility path.
+# A wider ordinary line must keep the same bytes across providers.
 ./reference base64 < bytes-96 | tr -d '\r\n' > line
 "$bk" base64 -d < line > decoded
 cmp bytes-96 decoded
-echo 'PASS: nine ordinary compatibility line layouts'
+# A full CLI-width input, no separators except final newline.
+awk 'BEGIN { for (i=0;i<3069;i++) printf "%c", 65+i%26 }' > bytes-wide
+./reference base64 < bytes-wide | tr -d '\r\n' > line
+printf '\n' >> line
+"$bk" base64 -d < line > decoded
+cmp bytes-wide decoded
+echo 'PASS: ten ordinary compatibility line layouts'
 
 # Positional text must match the corresponding byte stream.
 for f in empty foo ascii; do
