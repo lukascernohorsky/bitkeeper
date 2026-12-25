@@ -109,7 +109,7 @@ The five C libraries can now be compiled with the target toolchain from
 verified upstream archives. Use --with-deps=bundled --with-tcl=system
 --with-tk=system. PCRE2 receives explicit build/host triplets; the other
 libraries receive target CC, AR and RANLIB. A toolchain stamp prevents
-reusing incompatible private archives. Clean BitKeeper objects when changing
+reusing incompatible private archives. The stamp requires a successful, nonempty compiler target probe (`CC -dumpmachine`); a failed probe is a build error, not an empty target key. Clean BitKeeper objects when changing
 compilers or flags, or use independent build directories. For private target Tcl/Tk on Linux, see the cross runtime section below.
 CI verifies all five archives and
 checks that the final ELF does not dynamically depend on those libraries.
