@@ -113,17 +113,25 @@ identity_snapshot()
         printf '%s: ' "$file"
         rootkey=$(run "$exe" prs -r+ -hnd:ROOTKEY: "$file")
         key=$(run "$exe" prs -r+ -hnd:KEY: "$file")
+        md5key=$(run "$exe" prs -r+ -hnd:MD5KEY: "$file")
+        compatkey=$(run "$exe" prs -r+ -hnd:MD5KEY_COMPAT: "$file")
         test -n "$rootkey"
         test -n "$key"
-        printf '%s\n%s\n' "$rootkey" "$key"
+        test -n "$md5key"
+        test -n "$compatkey"
+        printf '%s\n%s\n%s\n%s\n' "$rootkey" "$key" "$md5key" "$compatkey"
     done
     for revision in 1.1 1.2 1.3; do
         printf 'history.bin %s: ' "$revision"
         key=$(run "$exe" prs -hr"$revision" -nd:KEY: history.bin)
         hash=$(run "$exe" prs -hr"$revision" -nd:BAMHASH: history.bin)
+        md5key=$(run "$exe" prs -hr"$revision" -nd:MD5KEY: history.bin)
+        compatkey=$(run "$exe" prs -hr"$revision" -nd:MD5KEY_COMPAT: history.bin)
         test -n "$key"
         test -n "$hash"
-        printf '%s\n%s\n' "$key" "$hash"
+        test -n "$md5key"
+        test -n "$compatkey"
+        printf '%s\n%s\n%s\n%s\n' "$key" "$hash" "$md5key" "$compatkey"
     done
 }
 check_reopened_repo()
