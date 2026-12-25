@@ -78,3 +78,13 @@ arguments. It compares the physical directories actually selected by BitKeeper,
 not just whether a help file exists. Missing or unrelated existing paths fail;
 symlink aliases of the correct physical directory are accepted. This guards
 against a relocated installation silently using another installation's data.
+
+The relocation integration fixture copies a dedicated installation stage into
+temporary storage, creates a disposable repository outside it, and moves the
+copy twice. It verifies both exact historical file revisions, unchanged root
+identifier, newest changeset, bk check, public symlink and private executable.
+An inherited path pointing at the removed first stage must not change the
+selected installation. The existing GUI lane performs its actual GUI smoke in
+the final location; the bundled lane also asserts the actual Tcl and Tk script
+library directories and Tcl 9.1 minimum. System installations use their OS
+libraries. The original installation stage and user's repositories are untouched.

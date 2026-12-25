@@ -45,6 +45,14 @@ done
 if smoke cli "$tmp/other-data" "$BK_DATA" > "$tmp/rejected" 2>&1; then
     echo "Smoke accepted unexpected executable directory" >&2; exit 1
 fi
+actual_tcl_library=$(printf 'puts [info library]\n' | "$TCLSH")
+BK_SMOKE_EXPECT_TCL_LIBRARY="$actual_tcl_library" BK_SMOKE_EXPECT_TCL_MIN=8.6 smoke cli
+if BK_SMOKE_EXPECT_TCL_LIBRARY="$tmp/other-data" smoke cli > "$tmp/rejected" 2>&1; then
+    echo "Smoke accepted unrelated Tcl library" >&2; exit 1
+fi
+if BK_SMOKE_EXPECT_TCL_MIN=99.0 smoke cli > "$tmp/rejected" 2>&1; then
+    echo "Smoke accepted wrong Tcl minimum" >&2; exit 1
+fi
 # Private Tcl (including its script/library and notice trees) is permitted.
 mkdir -p "$BK_BIN/runtime/lib/tcl9.1" "$BK_BIN/runtime/licenses/tcl"
 touch "$BK_BIN/runtime/bin/bk-tclsh"
