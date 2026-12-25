@@ -17,12 +17,12 @@ Udržujte pod každým názvem jasný účel a doklad, že jde profil sestavit. 
 Na kořeni testovacího produktu s již připojenými a commitnutými komponentami ověřte, že relativní cesty odpovídají inventuře. Následující příklad mění alias v pracovním produktu:
 
 ```sh
-bk alias new CORE ./kernel ./services
-bk alias new INSTALLER CORE ./boot-release ./userland
+bk alias new -C CORE ./kernel ./services
+bk alias new -C INSTALLER CORE ./boot-release ./userland
 bk alias INSTALLER
 ```
 
-[Manuál alias](https://github.com/lukascernohorsky/bitkeeper/blob/a53249c945e8eaef36de2e6226aea58e9b6fb6b5/man/man1/bk-alias.1) popisuje připojené a commitnuté komponenty, odkazy na další aliasy i možnost dotazu k určité revizi (`bk alias -r REV NAME`). Před commitem porovnejte výběr s předchozím vydáním. Když změna aliasu odebírá komponentu, zkontrolujte nejen konfiguraci buildu, ale také případné uživatelské varianty a závislé týmy. Rezervované aliasy neupravujte.
+[Manuál alias](https://github.com/lukascernohorsky/bitkeeper/blob/a53249c945e8eaef36de2e6226aea58e9b6fb6b5/man/man1/bk-alias.1) popisuje připojené a commitnuté komponenty, odkazy na další aliasy i možnost dotazu k určité revizi (`bk alias -r REV NAME`). Volba `-C` potlačuje automatický commit změny aliasu; bez ní se každá změna standardně rovnou zapíše do changesetu. Před výslovným commitem produktu (`bk commit`) proto porovnejte výběr s předchozím vydáním. Když změna aliasu odebírá komponentu, zkontrolujte nejen konfiguraci buildu, ale také případné uživatelské varianty a závislé týmy. Rezervované aliasy neupravujte.
 
 Pak z nové ověřované revize vytvořte čerstvý klon s explicitním `bk clone -s INSTALLER`, prohlédněte `bk here -v` a `bk comps -h` a sestavte variantu bez lokálního vývojářského cache. Zaznamenejte i selhání, kdy alias vybral požadovanou komponentu, ale zdroj nebyl dostupný. Vyzkoušejte obnovu výběru pro předchozí vydání; nepředpokládejte, že stejný název aliasu dnes a tehdy znamená identický obsah.
 
