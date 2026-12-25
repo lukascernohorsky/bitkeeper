@@ -43,7 +43,7 @@ install: installdir
 	sh "$(BK_OBJECT_SOURCE)/scripts/install.sh" "$(IMG)" "$(DESTDIR)" "$(BINDIR)" "$(BKDIR)" "$(DATADIR)" "$(MANDIR)" "$(DOCDIR)" "$(COMPAT_LINKS)"
 config-summary:
 	@cat build/config.mk
-	@grep '_ORIGIN=' src/conf.mk
+	@grep -E '^([A-Z0-9_]+_ORIGIN|LEGACY_DIGEST_PROVIDER)=' src/conf.mk
 # Preserve the configuration; generated products may be rebuilt independently.
 clean:
 	+$(MAKE) -C src -f "$(SRC)/Makefile.objects" $(PASS) BK_OBJECT_CONFIG="$(BK_OBJECT_CONFIG)" clean

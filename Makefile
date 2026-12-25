@@ -24,7 +24,7 @@ build-deps:
 	+MAKE="$(MAKE)" sh scripts/build-deps.sh $(COMPONENTS)
 config-summary: check-config
 	@cat build/config.mk
-	@grep '_ORIGIN=' src/conf.mk
+	@grep -E '^([A-Z0-9_]+_ORIGIN|LEGACY_DIGEST_PROVIDER)=' src/conf.mk
 
 .PHONY: dist dist-core dist-full test-build update-dep
 dist: dist-core

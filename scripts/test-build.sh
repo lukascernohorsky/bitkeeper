@@ -9,6 +9,30 @@ if "$root/configure" --with-legacy-digest=invalid >/dev/null 2>&1; then exit 1; 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' 0
 trap 'exit 1' HUP INT TERM
+# Both configure frontends must report the digest implementation alongside
+# the C dependency origins; Tcl's provider remains a separate setting.
+makecmd=${MAKE:-}
+if [ -z "$makecmd" ]; then
+    makecmd=$(command -v gmake || command -v make)
+fi
+mkdir -p "$tmp/summary/build" "$tmp/summary/src"
+printf '%s\n' 'TCL_ORIGIN := system' > "$tmp/summary/build/config.mk"
+cp "$root/Makefile" "$tmp/summary/Makefile"
+cp "$root/Makefile.out" "$tmp/summary/Makefile.out"
+for provider in tomcrypt libcrypto; do
+    cat > "$tmp/summary/src/conf.mk" <<SUMMARY
+LEGACY_DIGEST_PROVIDER=$provider
+TOMCRYPT_ORIGIN=system
+TOMMATH_ORIGIN=bundled
+PCRE_ORIGIN=system
+SUMMARY
+    cat "$tmp/summary/build/config.mk" "$tmp/summary/src/conf.mk" > "$tmp/summary-want"
+    for frontend in Makefile Makefile.out; do
+        (cd "$tmp/summary"; "$makecmd" --no-print-directory -s -f "$frontend" config-summary) > "$tmp/summary-got"
+        cmp "$tmp/summary-want" "$tmp/summary-got"
+    done
+done
+printf '%s\n' 'PASS: both config-summary frontends expose configured digest provider independently of dependency origins'
 mkdir -p "$tmp/scripts" "$tmp/vendor/archives" "$tmp/fixture-1"
 cp "$root/scripts/vendor.sh" "$root/scripts/install.sh" "$tmp/scripts/"
 cp "$root/LICENSE" "$root/NOTICE" "$tmp/"

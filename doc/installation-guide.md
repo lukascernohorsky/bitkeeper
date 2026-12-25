@@ -48,10 +48,9 @@ clean candidate checkout, not over an installed stable build:
 ./configure --with-deps=system --disable-gui --with-legacy-digest=libcrypto
 make -j4
 make config-summary
-grep '^LEGACY_DIGEST_PROVIDER=' src/conf.mk
 ```
 
-Use `gmake` on FreeBSD. The provider line should report `libcrypto`. The option is not qualified for cross builds,
+Use `gmake` on FreeBSD. The `LEGACY_DIGEST_PROVIDER=libcrypto` line must be distinguished from the separate `TOMCRYPT_ORIGIN`, `TOMMATH_ORIGIN` and Tcl/Tk selection lines. These are configuration records, not proof of actual dynamic imports or bundled contents. The option is not qualified for cross builds,
 `--objectdir`, Windows, macOS or LibreSSL. It preserves historical MD5,
 SHA-1 and Base64 identifiers for selected ordinary content/storage
 operations; other legacy paths still use the existing providers. It does
