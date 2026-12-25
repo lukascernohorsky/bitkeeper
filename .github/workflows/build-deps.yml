@@ -218,6 +218,7 @@ jobs:
         run: |
           useradd -m -s /bin/sh bkci
           chown -R bkci:bkci .
+          runuser -u bkci -- sh scripts/test-debian-package-output.sh
           runuser -u bkci -- env BK_NONET=YES make package-deb
       - name: Rebuild the unsigned Debian source package outside Git
         run: |

@@ -7,12 +7,16 @@ root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$root"
 command -v dpkg-buildpackage >/dev/null 2>&1 || { echo "Install dpkg-dev and the debian/control build dependencies." >&2; exit 1; }
 . ./scripts/snapshot-version.sh
+. ./scripts/debian-package-output.sh
 version=${PACKAGE_VERSION:-$snapshot-1}
 maintainer=${PACKAGE_MAINTAINER:-Local BitKeeper build <maintainer@example.invalid>}
 case "$version" in ''|*[!0-9A-Za-z.+:~-]*) echo "Invalid Debian version" >&2; exit 2;; esac
 case "$maintainer" in *'
 '*) echo "Invalid maintainer" >&2; exit 2;; esac
+architecture=$(dpkg-architecture -qDEB_HOST_ARCH)
+dpkg --validate-version "$version"
 mkdir -p build/packages
+bk_debian_fresh_output build/packages
 work=$(mktemp -d "${TMPDIR:-/tmp}/bk-package-deb.XXXXXX")
 trap 'rm -rf "$work"' 0
 trap 'exit 1' HUP INT TERM
@@ -44,7 +48,15 @@ fi
     if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then exit 1; fi
     dpkg-buildpackage -b -us -uc
 )
+primary=$(bk_debian_binary_output "$work" "$version" "$architecture") || {
+    echo "Missing or inconsistent Debian binary output" >&2
+    exit 1
+}
+# Refuse to overwrite earlier artifacts, including metadata without a .deb.
+bk_debian_fresh_output "$root/build/packages"
 for f in "$work"/*.deb "$work"/*.changes "$work"/*.buildinfo; do
-    [ ! -f "$f" ] || cp "$f" "$root/build/packages/"
+    cp "$f" "$root/build/packages/"
 done
-printf '%s\n' "Debian package output: $root/build/packages"
+published=$(bk_debian_binary_output "$root/build/packages" "$version" "$architecture")
+test "${published##*/}" = "${primary##*/}"
+printf '%s\n' "Debian package output: $published"

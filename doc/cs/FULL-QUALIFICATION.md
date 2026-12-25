@@ -45,6 +45,13 @@ soubor vyžaduje novou kontrolu skutečných matic. Při vytvoření tohoto
 snapshotu bylo nezávisle rozbaleno všech 69 variant a porovnáno s TSV.
 Kontrola otisků nevyhodnocuje události a neprokazuje, že joby proběhly.
 
+Debian binární builder ověřuje čerstvý výstup, skutečné pole Package,
+Version (včetně epochy) a Architecture přes dpkg-deb a čitelnost
+archivu. Vyžaduje odpovídající neprázdné .changes a .buildinfo;
+jejich podpisy a vnitřní checksumy tím nejsou ověřeny.
+Samostatný offline test používá skutečné malé testovací deb
+balíčky bez BitKeeperu; jeho úspěch nenahrazuje reálný build.
+
 ### Výběr události pro danou kvalifikaci
 
 | Workflow | Událost či ref k ověření před spuštěním |

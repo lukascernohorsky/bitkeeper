@@ -11,6 +11,14 @@ make package-deb
 ls -l build/packages
 ```
 
+Před opakováním sestavení přesuňte všechny předchozí `.deb`,
+`.changes` a `.buildinfo` mimo výstupní adresář. Skript odmítne
+chybějící či neočekávaný binární balíček, ověřuje skutečné jméno,
+úplnou verzi (včetně epochy), architekturu a čitelnost obsahu.
+Případný odpovídající dbgsym balíček je volitelný.
+Doprovodné metadata musí mít správný název a být neprázdná;
+tato kontrola neověřuje jejich podpisy ani vnitřní kontrolní součty.
+
 Výsledný .deb lze po kontrole nainstalovat příkazem `sudo apt install ./cesta-k-balicku.deb` (nahraďte skutečnou cestou). Metadata lze před instalací zkontrolovat `dpkg-deb --info` a `dpkg-deb --contents`.
 
 ## FreeBSD

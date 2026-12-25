@@ -39,7 +39,17 @@ user in the same shell with the build dependencies installed.
 ```
 
 The existing `make package-deb` remains available for a direct binary
-build. CI also rebuilds the .dsc in a temporary directory on Debian 13.
+build. The binary output directory must contain no previous Debian
+`.deb`, `.changes` or `.buildinfo` files; move all of them aside before
+rebuilding. The builder requires exactly the expected BitKeeper binary
+(and permits the corresponding optional debug-symbol package), checks the
+actual package name, full version including epoch, host architecture and
+readable archive contents, and requires one corresponding nonempty
+`.changes` and `.buildinfo`. It rechecks the copied output. This does
+not verify signatures or the contents of the build metadata files.
+The offline fixture check `sh scripts/test-debian-package-output.sh`
+uses real tiny Debian packages, not BitKeeper or a package installation.
+CI also rebuilds the .dsc in a temporary directory on Debian 13.
 
 ## Review before transfer
 

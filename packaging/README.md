@@ -53,7 +53,9 @@ From a clean Git checkout on Debian, install the Build-Depends from
 debian/control (as well as dpkg-dev), then run `make package-deb`.
 On FreeBSD, install the build dependencies listed in freebsd/Makefile,
 then run `gmake package-pkg`. Both targets build from a fresh core archive
-and put unsigned packages in build/packages. They do not install anything
+and put unsigned packages in build/packages. Move previous Debian .deb,
+.changes and .buildinfo outputs aside before a new binary build; the
+builder checks the expected binary metadata and archive contents. They do not install anything
 into the running system. Set PACKAGE_VERSION and PACKAGE_MAINTAINER to
 override the local development snapshot metadata. For system Tcl/Tk 9.x
 on FreeBSD use the matching TCLSH, WISH, TCL_PACKAGE and TK_PACKAGE
