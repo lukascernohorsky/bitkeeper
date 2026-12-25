@@ -168,7 +168,9 @@ jobs:
             chown -R bkci:bkci .
             su -m bkci -c '
               set -eu
-              export BK_NONET=YES
+              export BK_NONET=YES TCLSH=/usr/local/bin/tclsh8.6 WISH=/usr/local/bin/wish8.6
+              test -x "$TCLSH"
+              test -x "$WISH"
               gmake test-build
               TCLSH=/usr/local/bin/tclsh8.6 WISH=/usr/local/bin/wish8.6 \
                 ./configure --prefix=/usr/local --with-deps=system
