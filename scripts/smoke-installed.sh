@@ -1,16 +1,43 @@
 #!/bin/sh
 # Verify a staged installation. Run under xvfb-run for GUI tests on X11.
 set -eu
-[ "$#" -eq 2 ] || { echo "usage: $0 /path/to/bk [gui|cli]" >&2; exit 2; }
+[ "$#" -eq 2 ] || { echo "usage: $0 /path/to/bk [gui|cli|cli-only]" >&2; exit 2; }
 bk=$1
 mode=$2
+case "$mode" in
+    gui|cli|cli-only) ;;
+    *) echo "Unknown smoke test mode: $mode" >&2; exit 2;;
+esac
 "$bk" version
 "$bk" help bk >/dev/null
 "$bk" helptopics >/dev/null
-"$bk" tclsh <<'EOF'
+BK_SMOKE_MODE="$mode" "$bk" tclsh <<'EOF'
 if {[package vcompare [info patchlevel] 8.6] < 0 || ![llength [info commands auto_load]]} {exit 1}
 if {![info exists ::env(BK_DATA)] || ![file isfile [file join $::env(BK_DATA) bkhelp.txt]]} {exit 1}
 puts "Tcl [info patchlevel], msgcat [package require msgcat]"
+if {$::env(BK_SMOKE_MODE) eq "cli-only"} {
+    # Tcl remains required; the installed image must not carry GUI assets or
+    # a private Wish/Tk runtime. A system Tk installation is irrelevant.
+    if {![info exists ::env(BK_BIN)] || ![file isdirectory $::env(BK_BIN)]} {
+        puts stderr "Missing installed BitKeeper executable directory"
+        exit 1
+    }
+    set bin $::env(BK_BIN)
+    set data $::env(BK_DATA)
+    set runtime [file join $bin runtime]
+    foreach {directory patterns} [list $bin {gui} $data {gui} \
+            [file join $runtime bin] {bk-wish wish*} \
+            [file join $runtime lib] {tk*} \
+            [file join $runtime licenses] {tk}] {
+        foreach pattern $patterns {
+            if {[llength [glob -nocomplain -directory $directory -- $pattern]]} {
+                puts stderr "Unexpected GUI content in CLI-only install: $directory/$pattern"
+                exit 1
+            }
+        }
+    }
+    puts "CLI-only image has no GUI assets or private Tk runtime"
+}
 exit 0
 EOF
 if [ "$mode" = gui ]; then

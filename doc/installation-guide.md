@@ -222,7 +222,7 @@ sh scripts/smoke-installed.sh "$BK" cli
 xvfb-run -a sh scripts/smoke-installed.sh "$BK" gui
 ```
 
-The GUI smoke checks Tcl/Tk and executes GUI repository tests. On native macOS/other graphical desktops, use `sh scripts/smoke-installed.sh "$BK" gui` instead of Xvfb where appropriate. Skip the GUI test only for an explicitly CLI-only build and record that limitation.
+The GUI smoke checks Tcl/Tk and executes GUI repository tests. On native macOS/other graphical desktops, use `sh scripts/smoke-installed.sh "$BK" gui` instead of Xvfb where appropriate. For an explicitly CLI-only build, run `sh scripts/smoke-installed.sh "$BK" cli-only` instead. It verifies the ordinary Tcl/CLI smoke checks and rejects GUI assets or a private Tk runtime in the installed image. It does not require the system Tk package to be absent. The existing `cli` mode also works on GUI-capable installations; it does not assert a CLI-only layout.
 
 Prefer a managed package with a recipe validated for the target system. For a manual Unix installation, build and test using a dedicated `/usr/local` prefix first; then, if no package manager owns those paths, run `sudo make install` (FreeBSD: `gmake install` as administrator). Do not use this command on a build configured for `/usr` to overwrite distribution-managed paths. Verify with `command -v bk`, `bk version` and `bk helptool` in a graphical session.
 
