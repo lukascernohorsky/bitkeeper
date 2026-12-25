@@ -73,6 +73,31 @@ vhodnost každé výjimky je třeba vyhodnotit pro platformu. FAIL/MISSING
 vrací chybu. Samotný úspěch kontroly evidence neznamená nulové skipy.
 Počet aktuálních t.* se odvozuje ze zdrojů, není pevně zakódován.
 
+## Kvalifikační evidence celé matice
+
+Po ověření skutečných vzdálených logů lze sestavit TSV s následující
+hlavičkou (oddělovač tabulátor):
+
+```text
+workflow	job	variant	status	checkout	run_id	job_id	evidence
+```
+
+Stav je PASS, FAIL, SKIP, CANCELLED nebo NOT_RUN. Pro provedené nebo
+ukončené joby se zaznamená přesný checkout, jedinečná dvojice run/job
+a konkrétní odkaz na log či artefakt. Nepřítomné řádky se počítají jako
+NOT_RUN. Kontrola nepřijme duplicitu, jiný kandidátní commit ani variantu
+mimo inventář:
+
+```sh
+tclsh scripts/check-workflow-evidence.tcl \
+  packaging/qualification/workflow-matrix.tsv "$candidate_sha" evidence.tsv
+```
+
+Návratový kód nula potvrzuje pouze úplnost zaznamenaných kandidátních
+stavů PASS. Není nezávislým důkazem pravdivosti ručně vyplněného TSV;
+logy, artefakty a skutečné verze OS se musí ověřit zvlášť. Historická
+reference se do kandidátního součtu nezapočítává.
+
 ## Pořadí a rozhodnutí o stabilitě
 
 1. Připravit přesný integrovaný commit a tree; porovnat s aktuálním masterem.
