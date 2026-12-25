@@ -32,6 +32,14 @@ foreach {actual expected} {BK_BIN BK_SMOKE_EXPECT_BIN BK_DATA BK_SMOKE_EXPECT_DA
         }
     }
 }
+if {[info exists ::env(BK_SMOKE_EXPECT_TCL_LIBRARY)] &&
+    [physicalDirectory [info library]] ne [physicalDirectory $::env(BK_SMOKE_EXPECT_TCL_LIBRARY)]} {
+    error "Unexpected Tcl library directory"
+}
+if {[info exists ::env(BK_SMOKE_EXPECT_TCL_MIN)] &&
+    [package vcompare [info patchlevel] $::env(BK_SMOKE_EXPECT_TCL_MIN)] < 0} {
+    error "Unexpected Tcl version"
+}
 puts "Tcl [info patchlevel], msgcat [package require msgcat]"
 if {$::env(BK_SMOKE_MODE) eq "cli-only"} {
     # Tcl remains required; the installed image must not carry GUI assets or
@@ -64,6 +72,13 @@ if [ "$mode" = gui ]; then
 if {[package vcompare [info patchlevel] 8.6] < 0} {exit 1}
 if {[package vcompare [package require Tk] 8.6] < 0} {exit 1}
 if {$argv ne {{two words}}} {exit 1}
+if {[info exists ::env(BK_SMOKE_EXPECT_TK_LIBRARY)]} {
+    set actual [file dirname [file normalize [file join $::tk_library .bk-layout-probe]]]
+    set expected [file dirname [file normalize [file join $::env(BK_SMOKE_EXPECT_TK_LIBRARY) .bk-layout-probe]]]
+    if {![file isdirectory $::env(BK_SMOKE_EXPECT_TK_LIBRARY)] || $actual ne $expected} {
+        error "Unexpected Tk library directory"
+    }
+}
 set logo [file join $::env(BK_DATA) gui images bklogo.gif]
 image create photo smokeLogo -file $logo
 puts "Tk [package require Tk]"

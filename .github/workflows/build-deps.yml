@@ -114,16 +114,11 @@ jobs:
               make install DESTDIR="$PWD/build/direct-stage" COMPAT_LINKS=no
               test ! -L build/direct-stage/usr/lib/bitkeeper/bkhelp.txt
               test ! -e build/direct-stage/usr/lib/bitkeeper/bkhelp.txt
-              mv build/direct-stage build/relocated-stage
               if [ "$GUI" = gui ]; then
-                timeout 60 xvfb-run -a sh scripts/smoke-installed.sh "$PWD/build/relocated-stage/usr/bin/bk" gui "$PWD/build/relocated-stage/usr/lib/bitkeeper" "$PWD/build/relocated-stage/usr/share/bitkeeper"
+                timeout 120 xvfb-run -a sh scripts/test-installed-relocation.sh "$PWD/build/direct-stage" usr gui system
               else
-                sh scripts/smoke-installed.sh "$PWD/build/relocated-stage/usr/bin/bk" cli-only "$PWD/build/relocated-stage/usr/lib/bitkeeper" "$PWD/build/relocated-stage/usr/share/bitkeeper"
+                sh scripts/test-installed-relocation.sh "$PWD/build/direct-stage" usr cli-only system
               fi
-              bk="$PWD/build/relocated-stage/usr/bin/bk"
-              tmp=$(mktemp -d)
-              (cd "$tmp" && BK_HOST=bkci.example.test "$bk" setup repo && cd repo && "$bk" changes && "$bk" prs ChangeSet)
-              rm -rf "$tmp"
             fi
             if [ "$MODE" != bundled ] && [ "$GUI" != cli ]; then
               make dist-core
@@ -201,7 +196,7 @@ jobs:
                 "$work/source/configure" --objectdir="$work/objects" --with-deps=system --prefix=/usr/local
               gmake -C "$work/objects" -j2
               gmake -C "$work/objects" install DESTDIR="$work/stage"
-              sh "$work/source/scripts/smoke-installed.sh" "$work/stage/usr/local/bin/bk" cli "$work/stage/usr/local/libexec/bitkeeper" "$work/stage/usr/local/share/bitkeeper"
+              sh "$work/source/scripts/test-installed-relocation.sh" "$work/stage" usr/local cli system
               test ! -f "$work/source/src/conf.mk"
               test ! -f "$work/source/src/bk"
             '
@@ -381,12 +376,7 @@ jobs:
             test -d "$work/stage/usr/lib/bitkeeper/licenses/libtommath"
             test -d "$work/stage/usr/lib/bitkeeper/runtime/licenses/tcl"
             sh scripts/check-no-private-needed.sh readelf "$work/private/src/bk"
-            mv "$work/stage" "$work/relocated"
-            xvfb-run -a sh "$work/source/scripts/smoke-installed.sh" "$work/relocated/usr/bin/bk" gui "$work/relocated/usr/lib/bitkeeper" "$work/relocated/usr/share/bitkeeper"
-            "$work/relocated/usr/bin/bk" tclsh <<EOF
-          if {[package vcompare [info patchlevel] 9.1] < 0} {exit 1}
-          exit 0
-          EOF
+            xvfb-run -a sh "$work/source/scripts/test-installed-relocation.sh" "$work/stage" usr gui bundled
             test ! -e "$work/source/build"
             test ! -e "$work/source/vendor/sources"
             test ! -e "$work/source/vendor/archives"
