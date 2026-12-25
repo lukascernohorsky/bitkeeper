@@ -380,7 +380,7 @@ jobs:
             test ! -L "$work/stage/usr/lib/bitkeeper/gui"
             test -d "$work/stage/usr/lib/bitkeeper/licenses/libtommath"
             test -d "$work/stage/usr/lib/bitkeeper/runtime/licenses/tcl"
-            if readelf -d "$work/private/src/bk" | grep -E "NEEDED.*(libtommath|libtomcrypt|libpcre2|liblz4|libz\.so)"; then exit 1; fi
+            sh scripts/check-no-private-needed.sh readelf "$work/private/src/bk"
             mv "$work/stage" "$work/relocated"
             xvfb-run -a sh "$work/source/scripts/smoke-installed.sh" "$work/relocated/usr/bin/bk" gui
             "$work/relocated/usr/bin/bk" tclsh <<EOF

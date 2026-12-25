@@ -13,7 +13,19 @@ cat > "$tmp/bk" <<'BK'
 #!/bin/sh
 case "$1" in
     version|help|helptopics) exit 0;;
-    tclsh) exec "$TCLSH";;
+    tclsh) shift;
+        if [ "${BK_SMOKE_FAIL_MSGCAT:-no}" = yes ]; then
+            cat > "$BK_DATA/fail.tcl" <<'TCL'
+rename package original_package
+proc package {sub args} {
+    if {$sub eq "require" && [lindex $args 0] eq "msgcat"} {error "fixture missing msgcat"}
+    tailcall original_package $sub {*}$args
+}
+TCL
+            cat "$1" >> "$BK_DATA/fail.tcl"
+            exec "$TCLSH" "$BK_DATA/fail.tcl"
+        fi
+        exec "$TCLSH" "$@";;
     *) exit 1;;
 esac
 BK
@@ -39,4 +51,8 @@ for entry in "$BK_BIN/gui" "$BK_DATA/gui" "$BK_BIN/runtime/bin/bk-wish" \
 done
 if smoke invalid > "$tmp/rejected" 2>&1; then exit 1; fi
 grep -q 'Unknown smoke test mode' "$tmp/rejected"
+if BK_SMOKE_FAIL_MSGCAT=yes smoke cli > "$tmp/rejected" 2>&1; then
+    echo "CLI smoke masked Tcl failure" >&2; exit 1
+fi
+grep -q "fixture missing msgcat" "$tmp/rejected"
 printf '%s\n' 'PASS: CLI-only smoke accepts private Tcl and rejects six GUI layouts; plain CLI mode remains compatible'

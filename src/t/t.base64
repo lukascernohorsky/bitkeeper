@@ -21,18 +21,21 @@ test "$PLATFORM" != "WIN32" -a `bk gethost -r` != "freebsd.bitkeeper.com" && {
 
 echo $N Test base64 encoder/decoder .................................$NL
 bin="`bk bin`"
-for f in $bin/t/t.[a-f]*
-do	test -f $f || continue
+count=0
+for f in "$bin"/t/t.[a-f]*
+do	test -f "$f" || continue
 	b=`basename $f`
-	bk undos < $f > $b.undos
+	bk undos < "$f" > "$b.undos" || fail
 	f=$b.undos
 	bk base64 < $f > $b.64 || fail
 	test $openssl -eq 1 && {
-		openssl base64 -in $f > $b.o
+		openssl base64 -in "$f" > "$b.o" || fail
 		checkfiles $b.o $b.64
 	}
-	bk base64 -d < $b.64 > $b.f
+	bk base64 -d < "$b.64" > "$b.f" || fail
 	checkfiles $b.f $f
+	count=$((count+1))
 	rm -f $b.64 $b.o $b.f $f
 done
+test "$count" -gt 0 || fail
 echo OK
