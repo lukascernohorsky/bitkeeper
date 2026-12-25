@@ -64,3 +64,10 @@ Use the [Arch workflow](https://github.com/lukascernohorsky/bitkeeper/blob/1f9be
 | One target was skipped | Mark it **not tested**. Another target or older successful revision does not supply evidence for it. |
 
 For a report, keep the full revision, run URL and attempt, package filename and SHA-256, OS release and CPU architecture, and the result of install, CLI, GUI, upgrade (if run) and removal. Share only redacted logs; do not attach signing keys, credentials, or data from real repositories.
+
+Test qualification must distinguish a successful command from missing output.
+The installed Tcl smoke executes a script file, required ELF dependency readers
+must succeed before their output is inspected, and reproducibility symbol
+inventories cannot be empty. An explicitly requested GUI test run must fail
+if Wish cannot initialize; an empty legacy test selection is not a pass.
+These checks do not replace the full platform regression runs.

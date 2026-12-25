@@ -11,7 +11,10 @@ esac
 "$bk" version
 "$bk" help bk >/dev/null
 "$bk" helptopics >/dev/null
-BK_SMOKE_MODE="$mode" "$bk" tclsh <<'EOF'
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' 0
+trap 'exit 1' HUP INT TERM
+cat > "$tmp/cli-smoke.tcl" <<'EOF'
 if {[package vcompare [info patchlevel] 8.6] < 0 || ![llength [info commands auto_load]]} {exit 1}
 if {![info exists ::env(BK_DATA)] || ![file isfile [file join $::env(BK_DATA) bkhelp.txt]]} {exit 1}
 puts "Tcl [info patchlevel], msgcat [package require msgcat]"
@@ -40,10 +43,8 @@ if {$::env(BK_SMOKE_MODE) eq "cli-only"} {
 }
 exit 0
 EOF
+BK_SMOKE_MODE="$mode" "$bk" tclsh "$tmp/cli-smoke.tcl"
 if [ "$mode" = gui ]; then
-    tmp=$(mktemp -d)
-    trap 'rm -rf "$tmp"' 0
-    trap 'exit 1' HUP INT TERM
     cat > "$tmp/smoke.tcl" <<'EOF'
 if {[package vcompare [info patchlevel] 8.6] < 0} {exit 1}
 if {[package vcompare [package require Tk] 8.6] < 0} {exit 1}

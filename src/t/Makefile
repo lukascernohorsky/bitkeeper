@@ -38,6 +38,7 @@ PARALLEL_TESTS = $(filter-out $(SERIAL_TESTS),$(TESTS))
 .PHONY: all
 all: doit
 	+@status=0; \
+	if test -z "$(strip $(TESTS))"; then echo "No tests selected" >&2; exit 1; fi; \
 	if test -n "$(PARALLEL_TESTS)"; then \
 	    $(MAKE) $(addprefix output/OUT.,$(PARALLEL_TESTS)) || status=$$?; \
 	fi; \

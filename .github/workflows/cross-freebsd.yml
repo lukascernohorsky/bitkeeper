@@ -64,7 +64,7 @@ jobs:
             readelf -h "$exe" | grep "OS/ABI:.*FreeBSD"
             readelf -l "$exe" | grep "/libexec/ld-elf.so.1"
             test "$(grep -c "_ORIGIN=bundled" "$obj/src/conf.mk")" -eq 5
-            if readelf -d "$exe" | grep -E "NEEDED.*(libtommath|libtomcrypt|libpcre2|liblz4|libz\\.so)"; then exit 1; fi
+            sh scripts/check-no-private-needed.sh readelf "$exe"
             tar -czf build/freebsd-cross-stage.tar.gz -C "$obj/stage" .
           '
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
