@@ -83,7 +83,14 @@ bk_base64_decode_formatted_line(const char *text, size_t len, unsigned char *out
         if (n == sizeof(canonical) - 1) return -1;
         canonical[n++] = text[i];
     }
-    if (n % 4) return -1;
+    /* Historical ordinary unpadded input can have two or three final
+     * symbols. Add only the omitted terminal padding, leaving canonical
+     * bit validation to the existing decoder. Other legacy layouts
+     * (including partial or embedded padding) still use the old provider. */
+    if (n % 4) {
+        if (n % 4 == 1 || memchr(canonical, '=', n)) return -1;
+        while (n % 4) canonical[n++] = '=';
+    }
     /* Reuse the canonical 64-column decoder on complete groups. Only
      * the final group of the full line may contain padding. */
     for (i = 0; i < n; ) {

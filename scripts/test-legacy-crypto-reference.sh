@@ -98,6 +98,17 @@ printf '\n' >> line
 "$bk" base64 -d < line > decoded
 cmp bytes-wide decoded
 echo 'PASS: ten ordinary compatibility line layouts'
+# Historical unpadded ordinary Base64: compare actual bytes to independent
+# encoder output, including both final-group lengths and a wide line.
+for length in 1 2 47 49 8191; do
+    ./reference base64 < "bytes-$length" | tr -d '=' > line
+    "$bk" base64 -d < line > decoded
+    cmp "bytes-$length" decoded
+    ./reference base64 < "bytes-$length" | tr -d '=' | awk '{for (i=1;i<=length;i++) printf "%s ",substr($0,i,1); printf "\n"}' > line
+    "$bk" base64 -d < line > decoded
+    cmp "bytes-$length" decoded
+done
+echo 'PASS: ten ordinary unpadded line layouts'
 
 # Positional text must match the corresponding byte stream.
 for f in empty foo ascii; do
