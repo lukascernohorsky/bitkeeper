@@ -31,6 +31,18 @@ jobs:
         run: |
           tclsh scripts/test-check-documentation.tcl
           tclsh scripts/check-documentation.tcl
+      - name: Bind CLI evidence to a fresh checkout and run
+        run: |
+          set -eu
+          output=src/t/output
+          if [ "${{ matrix.layout }}" = object ]; then
+            output=/tmp/bk-regression-objects/src/t/output
+          fi
+          checkout=$(git rev-parse HEAD)
+          tree=$(git rev-parse 'HEAD^{tree}')
+          tclsh scripts/check-regression-evidence.tcl --begin src/t "$output" \
+            "$RUNNER_TEMP/bk-regression-receipt" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" \
+            "$checkout" "$tree" "${{ matrix.layout }}"
       - name: Run full CLI suite
         run: |
           useradd -m -s /bin/sh bkci
@@ -84,7 +96,11 @@ jobs:
           if [ "${{ matrix.layout }}" = object ]; then
             output=/tmp/bk-regression-objects/src/t/output
           fi
-          tclsh scripts/check-regression-evidence.tcl src/t "$output" > regression-evidence.tsv
+          checkout=$(git rev-parse HEAD)
+          tree=$(git rev-parse 'HEAD^{tree}')
+          tclsh scripts/check-regression-evidence.tcl --check src/t "$output" \
+            "$RUNNER_TEMP/bk-regression-receipt" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" \
+            "$checkout" "$tree" "${{ matrix.layout }}" > regression-evidence.tsv
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
@@ -93,5 +109,6 @@ jobs:
             src/t/output/
             src/t/test_output.log
             regression-evidence.tsv
+            ${{ runner.temp }}/bk-regression-receipt
             /tmp/bk-regression-objects/src/t/output/
           if-no-files-found: warn

@@ -29,12 +29,34 @@ testů ani o počet jobů spuštěných při obyčejném pushi/PR.
 | Windows CLI, GUI, balíčky, Tcl/Tk, architektury a podpisová zkouška | windows-toolchain | 32 |
 
 Některá workflow mají filtry cest, větví nebo zvláštní ruční trigger;
-přeskočený job není důkaz kvalifikace. Windows inventář je aktuálně
-omezený na build/deps a některé Windows joby vyžadují odpovídající
-trigger. Při úplné kvalifikaci ověřit, že předepsaný kandidát, nikoli
+přeskočený job není důkaz kvalifikace. Windows inventář má vlastní
+opt-in větev `tests/bitkeeper-windows-inventory-*`; kontroluje skutečný
+checkout/tree a přesný inventář sledovaných EXE/DLL (aktuálně čtyři
+soubory, nikoli pevně zakódovaný počet). Plná Windows matice má oddělený
+opt-in `tests/bitkeeper-windows-qualification-*`, který vybírá také
+pět podmíněných předpokladů. Původní triggery zůstávají. Tyto nové
+triggery byly zkontrolovány staticky, nebyly spuštěny. Při úplné kvalifikaci ověřit, že předepsaný kandidát, nikoli
 náhodný jiný checkout, opravdu prošel všemi relevantními variantami.
 Historická reference má vlastní SHA a nesmí se započítat jako kandidát.
 Změny matic vyžadují aktualizaci inventáře.
+
+### Výběr události pro danou kvalifikaci
+
+| Workflow | Událost či ref k ověření před spuštěním |
+| --- | --- |
+| build-deps, cross-freebsd, cross-linux, regressions, reproducibility | existující PR, nebo build/deps pouze pokud odpovídá přesnému kandidátu |
+| community-recipes, release-manifest | existující PR / ruční výběr kandidátního ref, ověřit skutečný checkout |
+| arch-package, rpm-packages, ubuntu-packages | PR s odpovídajícím filtrem cest, nebo dostupné ruční spuštění přesného kandidátního ref |
+| windows-inventory | samostatná výše uvedená opt-in větev |
+| windows-toolchain | samostatná výše uvedená opt-in větev; ověřit prerequisites a rozsah před spuštěním |
+| native-libcrypto-freebsd | již existující opt-in `tests/bitkeeper-libcrypto-freebsd-*`; nezačínat dříve blokovaný instalační/testovací krok |
+| regression-baseline | historická reference, nikoli kandidátní evidence |
+
+Ruční spuštění nemůže nahradit chybějící definici workflow v hlavní
+větvi. PR může checkoutovat syntetický merge commit; skutečné SHA a tree
+musí odpovídat ověřovanému kandidátu, jinak je výsledek samostatná
+kvalifikace. Žádné automatické hromadné spouštění; další běhy musí mít
+předem prověřený rozsah a nesmějí opakovat dříve blokované operace.
 
 ## Požadované pokrytí a důkazy
 
@@ -59,14 +81,26 @@ kontroly jsou obranná kvalifikace běžného provozu, nikoliv penetrační test
 
 ## Kontrola skutečné vykonané CLI sady
 
-Po existujícím izolovaném běhu archivovat TSV s evidencí:
+Před existujícím izolovaným během založit jedinečný záznam kvalifikace
+v prázdném výstupním adresáři (CI jej vytváří před spuštěním testů):
 
 ```sh
-tclsh scripts/check-regression-evidence.tcl src/t src/t/output > regression-evidence.tsv
+checkout=$(git rev-parse HEAD)
+tree=$(git rev-parse 'HEAD^{tree}')
+tclsh scripts/check-regression-evidence.tcl --begin src/t src/t/output \
+  "$receipt" "$run" "$attempt" "$checkout" "$tree" in-tree
+# Po úspěšném běhu existující sady:
+tclsh scripts/check-regression-evidence.tcl --check src/t src/t/output \
+  "$receipt" "$run" "$attempt" "$checkout" "$tree" in-tree > regression-evidence.tsv
 ```
 
 U oddělených objektů se druhý argument vztahuje k reálnému output
-adresáři objektového stromu. Skript musí najít přesně očekávané testy,
+adresáři objektového stromu a layout je object. Run a attempt jsou
+identifikátory běhu/pokusu CI; checkout i tree pocházejí ze skutečného
+checkoutu, nikoli pouze z metadat PR. Záznam musí být nový, výstupy
+před během nesmějí existovat, po běhu se kontroluje jejich čas a přesný
+marker .OK dle původního harnessu. Receipt i výsledky se archivují.
+Skript musí najít přesně očekávané testy,
 úspěšný koncový marker a nezaměnit chybějící, staré nebo neúplné logy
 za PASS. Výsledky PARTIAL, SKIP a NO_ASSERTIONS se evidují odděleně;
 vhodnost každé výjimky je třeba vyhodnotit pro platformu. FAIL/MISSING

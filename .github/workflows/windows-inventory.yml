@@ -3,12 +3,13 @@ on:
   push:
     branches:
       - build/deps
+      - 'tests/bitkeeper-windows-inventory-*'
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   inventory:
-    if: github.ref == 'refs/heads/build/deps'
+    if: github.ref == 'refs/heads/build/deps' || startsWith(github.ref, 'refs/heads/tests/bitkeeper-windows-inventory-')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -21,7 +22,9 @@ jobs:
           sudo apt-get install -y tcl
       - name: Validate source inventory
         shell: sh
-        run: sh scripts/test-windows-inventory.sh
+        run: |
+          sh scripts/test-windows-inventory.sh
+          sh scripts/test-windows-binary-inventory.sh
       - name: Audit exact bytes and line endings of all tracked files
         shell: sh
         run: |
@@ -32,8 +35,11 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/bk-inventory"
           tclsh scripts/audit-windows.tcl "$GITHUB_WORKSPACE" "$(command -v sha256sum)" > "$RUNNER_TEMP/bk-inventory/windows-inventory.tsv"
-          printf '%s\n' "$GITHUB_SHA" > "$RUNNER_TEMP/bk-inventory/source-sha.txt"
-          awk -F '\t' '$1=="binary" {all++; if ($2 ~ /^src\/win32\/msys\//) msys++} END {printf "EXE/DLL total: %d; historical MSYS: %d\n", all, msys; if (msys) exit 1}' "$RUNNER_TEMP/bk-inventory/windows-inventory.tsv"
+          git rev-parse HEAD > "$RUNNER_TEMP/bk-inventory/source-sha.txt"
+          git rev-parse 'HEAD^{tree}' > "$RUNNER_TEMP/bk-inventory/source-tree.txt"
+          git ls-files > "$RUNNER_TEMP/bk-inventory/tracked-files.txt"
+          sh scripts/check-windows-binary-inventory.sh "$RUNNER_TEMP/bk-inventory/tracked-files.txt" \
+            "$RUNNER_TEMP/bk-inventory/windows-inventory.tsv"
       - uses: actions/upload-artifact@v4
         with:
           name: windows-source-inventory
