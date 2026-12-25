@@ -125,3 +125,77 @@ fedcba9876543210 3w5e11264sgsf 3na6etgp2rjsx
 VECTORS
 test "$i" -eq 4
 printf 'PASS: %s pairs of attach/detach/reattach cycles, exact cross-provider root keys and reciprocal reads\n' "$i"
+
+# Real setup-generated identifiers (not fixed arithmetic vectors) and the
+# documented historical BAM suffix format. No repository data is rewritten
+# by hand; newroot's established -kB: form is exercised by t.newroot too.
+for profile in generated marked; do
+    run "$reference" setup -P -f -cconfig "$profile-product"
+    run "$reference" setup -f -cconfig "$profile-source"
+    (
+        cd "$profile-source"
+        printf 'ordinary %s root identifier\n' "$profile" >generated
+        run "$reference" new -q generated
+        run "$reference" commit -q -y'ordinary generated identifier'
+    )
+    product_key=$(run "$reference" --cd="$profile-product" prs -r1.0 -hnd:ROOTKEY: ChangeSet)
+    source_key=$(run "$reference" --cd="$profile-source" prs -r1.0 -hnd:SYNCROOT: ChangeSet)
+    product_id=${product_key##*|}
+    source_id=${source_key##*|}
+    if [ "$profile" = marked ]; then
+        run "$reference" --cd="$profile-product" newroot -q -kB:4000:
+        run "$reference" --cd="$profile-source" newroot -q -kB:2323:
+        actual=$(run "$reference" --cd="$profile-product" prs -r1.0 -hnd:ROOTKEY: ChangeSet)
+        test "X${actual##*|}" = "XB:4000:$product_id"
+        actual=$(run "$reference" --cd="$profile-source" prs -r1.0 -hnd:SYNCROOT: ChangeSet)
+        test "X${actual##*|}" = "XB:2323:$source_id"
+        source_key=$actual
+    fi
+    # Compute independently from only the ordinary identifiers read above.
+    expected=$(PRODUCT_ID="$product_id" SOURCE_ID="$source_id" "${TCLSH:-tclsh}" <<'TCL'
+foreach name {PRODUCT_ID SOURCE_ID} {
+    if {![regexp {^[0-9a-f]{1,16}$} $::env($name)]} {
+        error "unexpected setup root identifier format"
+    }
+}
+set left 0x$::env(PRODUCT_ID)
+set right 0x$::env(SOURCE_ID)
+set v [expr {$left ^ $right}]
+set result {}
+while {$v > 0} {
+    set result [string index 0123456789abcdefghijklmnopqrstuvwxyz [expr {$v % 36}]]$result
+    set v [expr {$v / 36}]
+}
+puts [expr {$result eq {} ? "0" : $result}]
+TCL
+    )
+    test -n "$expected"
+    for which in old new; do
+        cp -R "$profile-product" "$which-$profile-product"
+        cp -R "$profile-source" "$which-$profile-source"
+        case "$which" in
+            old) writer=$reference; reader=$candidate ;;
+            new) writer=$candidate; reader=$reference ;;
+        esac
+        (
+            cd "$which-$profile-product"
+            run "$writer" attach -q "$work/$which-$profile-source" component
+            key=$(run "$reader" --cd=component prs -r1.0 -hnd:ROOTKEY: ChangeSet)
+            rand=${key##*|}
+            test "X${rand##*:}" = "X$expected"
+            printf '%s\n' "$key" >"$work/$which-$profile-key"
+            run "$reader" --cd=component cat generated >"$work/$which-$profile-content"
+            run "$reader" -e -r check -ac
+            run "$reader" detach -q component "$work/$which-$profile-detached"
+        )
+        actual=$(run "$writer" --cd="$which-$profile-detached" prs -r1.0 -hnd:SYNCROOT: ChangeSet)
+        # Detach must preserve the complete original synchronization key.
+        test "X$actual" = "X$source_key"
+        rand=${actual##*|}
+        test "X${rand##*:}" = "X$source_id"
+        printf 'ordinary %s root identifier\n' "$profile" >"$work/generated-expected"
+        cmp "$work/generated-expected" "$which-$profile-content"
+    done
+    cmp "old-$profile-key" "new-$profile-key"
+done
+printf '%s\n' 'PASS: ordinary setup-generated and BAM-marked root identifiers; independent arithmetic, attach/detach and reciprocal reads'

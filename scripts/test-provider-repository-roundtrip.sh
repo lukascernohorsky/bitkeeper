@@ -109,6 +109,7 @@ identity_snapshot()
     exe=$1
     test -s BitKeeper/log/repo_id
     cat BitKeeper/log/repo_id
+    run "$exe" prs -hnd':REV: :CHASH:' ChangeSet
     for file in ChangeSet initial pushed pulled initial.bin pushed.bin pulled.bin history.bin; do
         printf '%s: ' "$file"
         rootkey=$(run "$exe" prs -r+ -hnd:ROOTKEY: "$file")
