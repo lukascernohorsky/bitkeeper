@@ -129,7 +129,7 @@ printf 'PASS: %s pairs of attach/detach/reattach cycles, exact cross-provider ro
 # Real setup-generated identifiers (not fixed arithmetic vectors) and the
 # documented historical BAM suffix format. No repository data is rewritten
 # by hand; newroot's established -kB: form is exercised by t.newroot too.
-for profile in generated marked; do
+for profile in generated marked bam; do
     run "$reference" setup -P -f -cconfig "$profile-product"
     run "$reference" setup -f -cconfig "$profile-source"
     (
@@ -138,10 +138,37 @@ for profile in generated marked; do
         run "$reference" new -q generated
         run "$reference" commit -q -y'ordinary generated identifier'
     )
+    if [ "$profile" = bam ]; then
+        # A real binary history, not merely a BAM marker. Preserve both
+        # revisions and hashes while the component changes repository root.
+        for revision in 1 2; do
+            REVISION="$revision" "${TCLSH:-tclsh}" <<'TCL'
+set f [open "bam-expected-$::env(REVISION)" wb]
+puts -nonewline $f [string repeat "ordinary artifact $::env(REVISION)\x00\n" 1024]
+close $f
+TCL
+        done
+        (
+            cd "$profile-source"
+            cp "$work/bam-expected-1" history.bin
+            BK_CONFIG='BAM:1k!' run "$reference" new -q history.bin
+            run "$reference" commit -q -y'first ordinary binary revision'
+            run "$reference" edit -q history.bin
+            cp "$work/bam-expected-2" history.bin
+            run "$reference" delta -q -y'second ordinary binary revision' history.bin
+            run "$reference" commit -q -y'second ordinary binary revision'
+            for revision in 1 2; do
+                run "$reference" prs -hr1."$revision" -nd:ENC: history.bin | grep -Fx BAM
+                run "$reference" prs -hr1."$revision" -nd:BAMHASH: history.bin >"$work/bam-hash-$revision"
+                test -s "$work/bam-hash-$revision"
+            done
+        )
+    fi
     product_key=$(run "$reference" --cd="$profile-product" prs -r1.0 -hnd:ROOTKEY: ChangeSet)
     source_key=$(run "$reference" --cd="$profile-source" prs -r1.0 -hnd:SYNCROOT: ChangeSet)
     product_id=${product_key##*|}
     source_id=${source_key##*|}
+    source_id=${source_id##*:}
     if [ "$profile" = marked ]; then
         run "$reference" --cd="$profile-product" newroot -q -kB:4000:
         run "$reference" --cd="$profile-source" newroot -q -kB:2323:
@@ -185,6 +212,14 @@ TCL
             test "X${rand##*:}" = "X$expected"
             printf '%s\n' "$key" >"$work/$which-$profile-key"
             run "$reader" --cd=component cat generated >"$work/$which-$profile-content"
+            if [ "$profile" = bam ]; then
+                for revision in 1 2; do
+                    run "$reader" --cd=component get -qkp -r1."$revision" history.bin >"$work/bam-read"
+                    cmp "$work/bam-expected-$revision" "$work/bam-read"
+                    run "$reader" --cd=component prs -hr1."$revision" -nd:BAMHASH: history.bin >"$work/bam-read"
+                    cmp "$work/bam-hash-$revision" "$work/bam-read"
+                done
+            fi
             run "$reader" -e -r check -ac
             run "$reader" detach -q component "$work/$which-$profile-detached"
         )
@@ -193,9 +228,17 @@ TCL
         test "X$actual" = "X$source_key"
         rand=${actual##*|}
         test "X${rand##*:}" = "X$source_id"
+        if [ "$profile" = bam ]; then
+            for revision in 1 2; do
+                run "$writer" --cd="$which-$profile-detached" get -qkp -r1."$revision" history.bin >"$work/bam-read"
+                cmp "$work/bam-expected-$revision" "$work/bam-read"
+                run "$writer" --cd="$which-$profile-detached" prs -hr1."$revision" -nd:BAMHASH: history.bin >"$work/bam-read"
+                cmp "$work/bam-hash-$revision" "$work/bam-read"
+            done
+        fi
         printf 'ordinary %s root identifier\n' "$profile" >"$work/generated-expected"
         cmp "$work/generated-expected" "$which-$profile-content"
     done
     cmp "old-$profile-key" "new-$profile-key"
 done
-printf '%s\n' 'PASS: ordinary setup-generated and BAM-marked root identifiers; independent arithmetic, attach/detach and reciprocal reads'
+printf '%s\n' 'PASS: ordinary setup-generated, BAM-marked and actual two-revision BAM root identifiers; independent arithmetic, attach/detach and reciprocal reads'
