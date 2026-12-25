@@ -71,3 +71,10 @@ must succeed before their output is inspected, and reproducibility symbol
 inventories cannot be empty. An explicitly requested GUI test run must fail
 if Wish cannot initialize; an empty legacy test selection is not a pass.
 These checks do not replace the full platform regression runs.
+
+For staged and relocated installations, the smoke test can take the expected
+internal executable directory and shared-data directory as two additional
+arguments. It compares the physical directories actually selected by BitKeeper,
+not just whether a help file exists. Missing or unrelated existing paths fail;
+symlink aliases of the correct physical directory are accepted. This guards
+against a relocated installation silently using another installation's data.

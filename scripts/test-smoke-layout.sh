@@ -30,8 +30,21 @@ TCL
 esac
 BK
 chmod +x "$tmp/bk"
-smoke() { sh "$root/scripts/smoke-installed.sh" "$tmp/bk" "$1"; }
+smoke() { sh "$root/scripts/smoke-installed.sh" "$tmp/bk" "$@"; }
 smoke cli-only
+smoke cli "$BK_BIN" "$BK_DATA"
+ln -s "$BK_DATA" "$tmp/data-link"
+smoke cli "$BK_BIN" "$tmp/data-link"
+mkdir "$tmp/other-data"
+touch "$tmp/other-data/bkhelp.txt"
+for path in "$tmp/other-data" "$tmp/missing"; do
+    if smoke cli "$BK_BIN" "$path" > "$tmp/rejected" 2>&1; then
+        echo "Smoke accepted unexpected layout: $path" >&2; exit 1
+    fi
+done
+if smoke cli "$tmp/other-data" "$BK_DATA" > "$tmp/rejected" 2>&1; then
+    echo "Smoke accepted unexpected executable directory" >&2; exit 1
+fi
 # Private Tcl (including its script/library and notice trees) is permitted.
 mkdir -p "$BK_BIN/runtime/lib/tcl9.1" "$BK_BIN/runtime/licenses/tcl"
 touch "$BK_BIN/runtime/bin/bk-tclsh"

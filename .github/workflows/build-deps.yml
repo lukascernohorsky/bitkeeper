@@ -101,10 +101,10 @@ jobs:
               if grep "_ORIGIN=bundled" src/conf.mk; then exit 1; fi
             fi
             if [ "$GUI" = gui ]; then
-              timeout 60 xvfb-run -a sh scripts/smoke-installed.sh "$PWD/build/stage/usr/bin/bk" gui
+              timeout 60 xvfb-run -a sh scripts/smoke-installed.sh "$PWD/build/stage/usr/bin/bk" gui "$PWD/build/stage/usr/lib/bitkeeper" "$PWD/build/stage/usr/share/bitkeeper"
             else
               test ! -e build/stage/usr/lib/bitkeeper/gui
-              sh scripts/smoke-installed.sh "$PWD/build/stage/usr/bin/bk" cli-only
+              sh scripts/smoke-installed.sh "$PWD/build/stage/usr/bin/bk" cli-only "$PWD/build/stage/usr/lib/bitkeeper" "$PWD/build/stage/usr/share/bitkeeper"
             fi
             (cd src/t && ./doit -t "$PWD/../../build/regression" t.newroot t.tcl t.tcl-migration t.nested-attach t.resolve-skipquit)
             if [ "$GUI" = gui ]; then
@@ -116,9 +116,9 @@ jobs:
               test ! -e build/direct-stage/usr/lib/bitkeeper/bkhelp.txt
               mv build/direct-stage build/relocated-stage
               if [ "$GUI" = gui ]; then
-                timeout 60 xvfb-run -a sh scripts/smoke-installed.sh "$PWD/build/relocated-stage/usr/bin/bk" gui
+                timeout 60 xvfb-run -a sh scripts/smoke-installed.sh "$PWD/build/relocated-stage/usr/bin/bk" gui "$PWD/build/relocated-stage/usr/lib/bitkeeper" "$PWD/build/relocated-stage/usr/share/bitkeeper"
               else
-                sh scripts/smoke-installed.sh "$PWD/build/relocated-stage/usr/bin/bk" cli-only
+                sh scripts/smoke-installed.sh "$PWD/build/relocated-stage/usr/bin/bk" cli-only "$PWD/build/relocated-stage/usr/lib/bitkeeper" "$PWD/build/relocated-stage/usr/share/bitkeeper"
               fi
               bk="$PWD/build/relocated-stage/usr/bin/bk"
               tmp=$(mktemp -d)
@@ -180,7 +180,7 @@ jobs:
               gmake install DESTDIR="$PWD/build/stage"
               test ! -e vendor/archives
               test ! -e build/stage/usr/local/libexec/bitkeeper/runtime
-              sh scripts/smoke-installed.sh "$PWD/build/stage/usr/local/bin/bk" cli
+              sh scripts/smoke-installed.sh "$PWD/build/stage/usr/local/bin/bk" cli "$PWD/build/stage/usr/local/libexec/bitkeeper" "$PWD/build/stage/usr/local/share/bitkeeper"
               work=$(mktemp -d)
               trap "chmod -R u+w \"$work\"; rm -rf \"$work\"" 0
               # Same native VM, distinct source/output tree. Test the experimental
@@ -201,7 +201,7 @@ jobs:
                 "$work/source/configure" --objectdir="$work/objects" --with-deps=system --prefix=/usr/local
               gmake -C "$work/objects" -j2
               gmake -C "$work/objects" install DESTDIR="$work/stage"
-              sh "$work/source/scripts/smoke-installed.sh" "$work/stage/usr/local/bin/bk" cli
+              sh "$work/source/scripts/smoke-installed.sh" "$work/stage/usr/local/bin/bk" cli "$work/stage/usr/local/libexec/bitkeeper" "$work/stage/usr/local/share/bitkeeper"
               test ! -f "$work/source/src/conf.mk"
               test ! -f "$work/source/src/bk"
             '
@@ -382,7 +382,7 @@ jobs:
             test -d "$work/stage/usr/lib/bitkeeper/runtime/licenses/tcl"
             sh scripts/check-no-private-needed.sh readelf "$work/private/src/bk"
             mv "$work/stage" "$work/relocated"
-            xvfb-run -a sh "$work/source/scripts/smoke-installed.sh" "$work/relocated/usr/bin/bk" gui
+            xvfb-run -a sh "$work/source/scripts/smoke-installed.sh" "$work/relocated/usr/bin/bk" gui "$work/relocated/usr/lib/bitkeeper" "$work/relocated/usr/share/bitkeeper"
             "$work/relocated/usr/bin/bk" tclsh <<EOF
           if {[package vcompare [info patchlevel] 9.1] < 0} {exit 1}
           exit 0
