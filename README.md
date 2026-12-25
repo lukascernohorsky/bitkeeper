@@ -113,6 +113,14 @@ make install DESTDIR="$PWD/pkgroot"
 ```
 
 Use `gmake` on FreeBSD. `DESTDIR` stages files for inspection; it is not a live system installation. For a CLI-only package use `--disable-gui`.
+
+Development candidates containing the optional legacy digest migration support
+`--with-legacy-digest=libcrypto` for native in-tree Linux and FreeBSD builds
+with system OpenSSL 3.x. This is an experimental compatibility provider,
+not a replacement for all TomCrypt/TomMath dependencies or a stable release
+claim. The default remains `tomcrypt`; Tcl/Tk's own bignum dependency is
+separate. See the [installation guide](doc/installation-guide.md#choose-tcltk-and-dependency-providers)
+for the isolated experimental build and its limits.
 The package controls its directories:
 
 ```sh
