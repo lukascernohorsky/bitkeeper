@@ -1,7 +1,7 @@
 name: Snapshot manifest
 on:
   pull_request:
-    paths: ['packaging/VERSION', 'scripts/*manifest.sh', 'scripts/snapshot-version.sh', 'scripts/package-*.sh', '.github/workflows/release-manifest.yml']
+    paths: ['packaging/VERSION', 'scripts/*manifest.sh', 'scripts/verify-source-archive.sh', 'scripts/test-source-archive.sh', 'scripts/snapshot-version.sh', 'scripts/package-*.sh', '.github/workflows/release-manifest.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -16,6 +16,7 @@ jobs:
           set -eu
           sh scripts/test-workflow-inventory.sh
           sh scripts/test-release-manifest.sh
+          sh scripts/test-source-archive.sh
           file=$(sh scripts/dist.sh core)
           sh scripts/release-manifest.sh "$file" > build/release.tsv
           sh scripts/release-manifest.sh "$file" | cmp build/release.tsv -

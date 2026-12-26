@@ -5,6 +5,7 @@ on:
       - 'packaging/rpm/**'
       - 'scripts/package-rpm.sh'
       - 'scripts/dist.sh'
+      - 'scripts/verify-source-archive.sh'
       - 'scripts/install.sh'
       - '.github/workflows/rpm-packages.yml'
   workflow_dispatch:

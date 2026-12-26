@@ -33,3 +33,18 @@ It compares the exact selected artifact inventory, sizes and SHA-256 digests
 against the manifest, without extracting or executing the files. A valid
 manifest is not a signature and does not by itself establish the origin of
 the packages or the trustworthiness of the revision.
+
+## Source input consistency
+
+Arch, RPM, Debian source, Alpine and Gentoo packaging validate the actual
+local source archive copy before packaging (and before the Debian extraction):
+
+    sh scripts/verify-source-archive.sh ARCHIVE FULL_GIT_SHA SHORT_REV EPOCH
+
+The helper checks gzip integrity, successful tar listing, exactly one
+revision and epoch entry under the expected snapshot directory, and exact
+metadata bytes including the final newline. The caller still selects a
+committed snapshot and generates its package recipe/checksum separately.
+This check is not a signature, complete source-tree comparison or native
+package qualification. The standalone `sh scripts/test-source-archive.sh`
+uses inert local archives and does not build or execute BitKeeper.

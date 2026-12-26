@@ -27,8 +27,7 @@ for dir in BUILD BUILDROOT RPMS SOURCES SPECS SRPMS; do
 done
 file="$work/top/SOURCES/bitkeeper-$rev-core.tar.gz"
 cp "$archive" "$file"
-test "$(tar -xOzf "$file" "bitkeeper-$rev/.bk-source-revision")" = "$commit"
-test "$(tar -xOzf "$file" "bitkeeper-$rev/.bk-source-epoch")" = "$epoch"
+sh scripts/verify-source-archive.sh "$file" "$commit" "$rev" "$epoch"
 digest=$(sha256sum "$file")
 digest=${digest%% *}
 git show "$commit:packaging/rpm/bitkeeper.spec.in" > "$work/template"

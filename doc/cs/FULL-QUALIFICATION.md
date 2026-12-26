@@ -45,6 +45,16 @@ soubor vyžaduje novou kontrolu skutečných matic. Při vytvoření tohoto
 snapshotu bylo nezávisle rozbaleno všech 69 variant a porovnáno s TSV.
 Kontrola otisků nevyhodnocuje události a neprokazuje, že joby proběhly.
 
+Zdrojové vstupy Arch, RPM, Debian, Alpine a Gentoo používají společnou
+kontrolu skutečné kopie archivu před přípravou balíčku. Ověřuje
+neporušený gzip, úspěšný výpis tar, jediný výskyt obou záznamů
+.bk-source-revision a .bk-source-epoch i jejich přesný obsah včetně
+ukončení řádku. Původní porovnání v substituci příkazu tolerovalo
+chybějící či nadbytečný koncový newline. Dva platné a jedenáct
+odmítnutých lokálních případů i existující historický archiv prošly
+očekávanou kontrolou; nejde o podpis nebo prokázání původu celého
+obsahu a neprovedl se build BitKeeperu.
+
 Debian binární builder ověřuje čerstvý výstup, skutečné pole Package,
 Version (včetně epochy) a Architecture přes dpkg-deb a čitelnost
 archivu. Vyžaduje odpovídající neprázdné .changes a .buildinfo;

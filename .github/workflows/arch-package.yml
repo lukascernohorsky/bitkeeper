@@ -5,6 +5,7 @@ on:
       - 'packaging/arch/**'
       - 'scripts/package-arch.sh'
       - 'scripts/dist.sh'
+      - 'scripts/verify-source-archive.sh'
       - 'scripts/install.sh'
       - '.github/workflows/arch-package.yml'
   workflow_dispatch:
