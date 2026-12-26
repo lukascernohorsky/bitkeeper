@@ -89,8 +89,11 @@ jobs:
               if [ -d "/usr/local/$d" ]; then cp -Rp "/usr/local/$d" "$jroot/usr/local/"; fi
             done
             if [ -f /var/run/ld-elf.so.hints ]; then cp /var/run/ld-elf.so.hints "$jroot/var/run/"; fi
-            git archive a3318eaec865a6517f9b5a1d27416a5b03379656 > "$jroot/work/reference.tar"
-            git archive HEAD > "$jroot/work/candidate.tar"
+            # The VM copies an owner-specific checkout; trust only this exact repository.
+            test "$(git -c safe.directory="$PWD" rev-parse HEAD)" = 4bf2bb6ecbf076120201d6287755cc0a19d934d3
+            test "$(git -c safe.directory="$PWD" rev-parse 'HEAD^{tree}')" = 232fb69a8b962d64fb8205b80ef2e6549bc5b418
+            git -c safe.directory="$PWD" archive a3318eaec865a6517f9b5a1d27416a5b03379656 > "$jroot/work/reference.tar"
+            git -c safe.directory="$PWD" archive HEAD > "$jroot/work/candidate.tar"
             tar -xf "$jroot/work/reference.tar" -C "$jroot/work/reference"
             tar -xf "$jroot/work/candidate.tar" -C "$jroot/work/candidate"
             rm "$jroot/work/reference.tar" "$jroot/work/candidate.tar"
