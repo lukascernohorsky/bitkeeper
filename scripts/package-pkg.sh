@@ -32,7 +32,10 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/bk-package-pkg.XXXXXX")
 trap 'rm -rf "$work"' 0
 trap 'exit 1' HUP INT TERM
 archive=$(sh scripts/dist.sh core)
-tar -xzf "$archive" -C "$work"
+test "$archive" = "build/dist/bitkeeper-$rev-core.tar.gz"
+cp "$archive" "$work/source.tar.gz"
+sh scripts/verify-source-archive.sh "$work/source.tar.gz" "$commit" "$rev" "$epoch"
+tar -xzf "$work/source.tar.gz" -C "$work"
 tree="$work/bitkeeper-$rev"
 SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(cat "$tree/.bk-source-epoch")}
 case "$SOURCE_DATE_EPOCH" in ''|*[!0-9]*) echo "Invalid SOURCE_DATE_EPOCH" >&2; exit 2;; esac

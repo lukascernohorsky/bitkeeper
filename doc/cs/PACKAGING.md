@@ -77,3 +77,15 @@ publikují připravený adresář přes GNU `mv -nT` bez přepsání existujíc�
 výstupu. Kontrolují i případ, kdy přesun skončil bez provedení; souběžný
 výstup se nesmí vnořit do cizího adresáře. Lokální test
 `sh scripts/test-package-publish-dir.sh` používá pouze dočasná data.
+
+
+### Zdrojový archiv
+
+`archive=$(sh scripts/dist.sh core)` vrací přesnou cestu k ověřenému
+archivu. Shodný výstup se znovu použije, odlišný soubor, adresář nebo
+symbolický odkaz na jeho místě se odmítne. Pro lokální plný archiv lze
+nastavit absolutní cestu `BK_VENDOR_ARCHIVES`; kontroluje se skutečná
+soukromá kopie závislostí, nikoliv jiná mezipaměť. Také FreeBSD recept
+ověřuje vlastní kopii zdrojového archivu před rozbalením.
+Lokální test používá jen dočasný Git repozitář a neprovádí síťové
+stahování ani sestavení BitKeeperu. Viz [identita archivů](../../packaging/release-manifest.md).

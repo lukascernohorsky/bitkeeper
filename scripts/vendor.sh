@@ -13,17 +13,22 @@ done
 die() { echo "vendor: $*" >&2; exit 1; }
 hash_file() {
     if command -v sha256sum >/dev/null 2>&1; then
-        sha256sum "$1" | awk '{print $1}'
+        hash=$(sha256sum < "$1") || return 1
+        hash=${hash%% *}
     elif command -v sha256 >/dev/null 2>&1; then
-        sha256 -q "$1"
+        hash=$(sha256 -q < "$1") || return 1
     elif command -v shasum >/dev/null 2>&1; then
-        shasum -a 256 "$1" | awk '{print $1}'
+        hash=$(shasum -a 256 < "$1") || return 1
+        hash=${hash%% *}
     else
         die "a SHA-256 utility is required"
     fi
+    case "$hash" in ''|*[!0-9a-f]*) return 1;; esac
+    [ "${#hash}" -eq 64 ] || return 1
+    printf '%s\n' "$hash"
 }
 verify() {
-    [ -f "$1" ] && [ "$(hash_file "$1")" = "$2" ]
+    [ -f "$1" ] && actual=$(hash_file "$1") && [ "$actual" = "$2" ]
 }
 # Reject misspelled component names before doing any work.
 for wanted do
