@@ -32,6 +32,7 @@ jobs:
           tclsh scripts/test-check-documentation.tcl
           tclsh scripts/test-regression-evidence.tcl
           tclsh scripts/test-version-metadata.tcl
+          tclsh scripts/test-stage-gui-images.tcl scripts/stage-gui.tcl
           sh scripts/check-workflow-inventory.sh "$PWD" packaging/qualification/workflow-source.tsv
           tclsh scripts/check-documentation.tcl
       - name: Bind CLI evidence to a fresh checkout and run
