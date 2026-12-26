@@ -316,11 +316,12 @@ jobs:
             conf=$(mktemp -d)
             printf 'bk_local: { url: "file://%s/build/pkg-repo", enabled: yes }\n' "$PWD" > "$conf/bk_local.conf"
             pkg -R "$conf" update -f -r bk_local
-            test "$(pkg -R "$conf" rquery -r bk_local '%v' bitkeeper)" = "$(pkg query -F "$1" '%v')"
+            sh scripts/check-freebsd-repo-version.sh "$conf" "$1"
             pkg -R "$conf" install -y -r bk_local bitkeeper
             pkg check -s bitkeeper
             pkg check -d bitkeeper
-            test "$(pkg which -qo /usr/local/bin/bk)" = devel/bitkeeper
+            installed_origin=$(pkg which -qo /usr/local/bin/bk)
+            test "$installed_origin" = devel/bitkeeper
             test -s /usr/local/share/licenses/bitkeeper/LICENSE
             test -s /usr/local/share/licenses/bitkeeper/NOTICE
             Xvfb :99 -screen 0 1024x768x24 &

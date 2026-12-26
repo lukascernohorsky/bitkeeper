@@ -49,8 +49,12 @@ Výsledný balíček instalujte pomocí `pkg add` se skutečnou cestou k souboru
 `9.1` pro tvorbu repozitáře. Konfigurace a seznam závislostí musí souhlasit
 s vybraným profilem; příkazy musí patřit odpovídajícím nainstalovaným
 balíčkům. Kombinace řad nelze míchat. Kontrola metadat
-`sh scripts/test-freebsd-package-profile.sh` nenahrazuje skutečnou
-instalaci. Podrobnosti viz [nativní balení FreeBSD](../../packaging/freebsd/README.md). Lokální metadata lze upravit pomocí PACKAGE_VERSION a PACKAGE_MAINTAINER.
+`sh scripts/test-freebsd-package-profile.sh` a
+`sh scripts/test-freebsd-repo-metadata.sh` nenahrazují skutečnou instalaci.
+Druhá kontrola používá inertní data a model příkazu pkg. Recept vyžaduje
+úspěšné dotazy na identitu a verzi balíčku, kontroluje shodu verze
+lokálního katalogu, skutečnou kopii a kontrolní součet. Existující či
+souběžně připravovaný výstup spolupracujícího generátoru se odmítne. Podrobnosti viz [nativní balení FreeBSD](../../packaging/freebsd/README.md). Lokální metadata lze upravit pomocí PACKAGE_VERSION a PACKAGE_MAINTAINER.
 
 ## Zásady balení
 

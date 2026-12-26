@@ -26,9 +26,17 @@ Only the exact supported package pairs are accepted: `tcl86:tk86`
 the selected series and be owned by the corresponding installed package
 origin. The script checks the package origin, prefix and exact
 dependency list before indexing a copy, rejecting mixed, missing or duplicate
-entries. Record the chosen profile alongside the package and repository.
+entries. Each query must actually succeed, including the comparison of the
+package version with the selected local catalogue. The catalogue generator
+checks the copied archive, a successful checksum command and the actual
+output directory; it refuses existing or concurrently prepared outputs
+from cooperating generators. Record the chosen profile alongside the
+package and repository.
 Run the offline metadata fixtures with
-`sh scripts/test-freebsd-package-profile.sh`; they do not prove a native
+`sh scripts/test-freebsd-package-profile.sh` and
+`sh scripts/test-freebsd-repo-metadata.sh`; the latter uses inert package
+bytes and modeled pkg commands, including valid-looking failing outputs.
+They do not prove a native
 FreeBSD build or installation. Existing repository directories are refused. Distribute
 only within a controlled test environment. This repository is unsigned.
 
