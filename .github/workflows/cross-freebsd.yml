@@ -49,7 +49,7 @@ jobs:
           chown -R bkci:bkci .
           runuser -u bkci -- env BK_NONET=YES sh -ec '
             export BUILD_TCLSH=/usr/bin/tclsh TARGET_TCLSH=tclsh8.6 TARGET_WISH=wish8.6
-            make fetch-deps COMPONENTS="libtommath libtomcrypt pcre2 lz4 zlib"
+            make fetch-deps COMPONENTS="pcre2 lz4 zlib"
             sysroot="$PWD/build/freebsd-sysroot"
             obj=$(mktemp -d)
             ./configure --objectdir="$obj" --host=x86_64-unknown-freebsd15.2 \
@@ -63,7 +63,7 @@ jobs:
             exe="$obj/stage/usr/local/libexec/bitkeeper/bk"
             readelf -h "$exe" | grep "OS/ABI:.*FreeBSD"
             readelf -l "$exe" | grep "/libexec/ld-elf.so.1"
-            test "$(grep -c "_ORIGIN=bundled" "$obj/src/conf.mk")" -eq 5
+            test "$(grep -c "_ORIGIN=bundled" "$obj/src/conf.mk")" -eq 3
             sh scripts/check-no-private-needed.sh readelf "$exe"
             tar -czf build/freebsd-cross-stage.tar.gz -C "$obj/stage" .
           '

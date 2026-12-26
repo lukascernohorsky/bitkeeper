@@ -20,7 +20,8 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 trap 'exit 1' HUP INT TERM
 # Check the actual binary, not just flags or an independent test reference.
-# A default build must not acquire the new direct dependency.
+# The frozen reference predates migration. Check the candidate separately.
+if grep -E 'NEEDED.*lib(tommath|tomcrypt|ssl)\.so' "$work/candidate.dynamic"; then exit 1; fi
 readelf -d "$reference" > "$work/default.dynamic"
 readelf -d "$candidate" > "$work/candidate.dynamic"
 if grep -E 'NEEDED[)[:space:]].*libcrypto\.so' "$work/default.dynamic"; then exit 1; fi
@@ -32,6 +33,7 @@ case "$(uname -s)" in
     *) echo "Unsupported native test host" >&2; exit 2;;
 esac
 nm "$candidate" > "$work/candidate.symbols"
+if grep -E '[[:space:]](mp_init|mp_read_radix|mp_xor|register_hash|yarrow_desc)(@.*)?$' "$work/candidate.symbols"; then exit 1; fi
 grep -E ' [Tt] bk_legacy_content_digest_bytes$' "$work/candidate.symbols"
 grep -E ' [Tt] bk_legacy_content_digest_fd$' "$work/candidate.symbols"
 case "${LEGACY_DIGEST_UBSAN:-0}" in

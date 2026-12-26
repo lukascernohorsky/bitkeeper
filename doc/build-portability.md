@@ -289,7 +289,7 @@ The historical artifact targeted FreeBSD 15.0 and was executed on 15.0 (CLI) and
 additional cross-OS pairs remain outside this workflow.
 
 ```sh
-make fetch-deps COMPONENTS="libtommath libtomcrypt pcre2 lz4 zlib"
+make fetch-deps COMPONENTS="pcre2 lz4 zlib"
 TARGET_TCLSH=tclsh8.6 TARGET_WISH=wish8.6 \
     ./configure --objectdir=/tmp/bk-freebsd \
     --host=x86_64-unknown-freebsd15.2 --with-sysroot=/opt/freebsd15.2-sysroot \

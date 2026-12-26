@@ -17,7 +17,7 @@
 #include "system.h"
 #include "sccs.h"
 #include "bkd.h"
-#include <tomcrypt.h>
+#include "digestfmt.h"
 #include "progress.h"
 
 #define	SEND_SUCCESS	0
@@ -58,19 +58,23 @@ struct	socks_reply {
 private char *
 str2base64(const char *s)
 {
-	unsigned long len, len2;
-	char	*buf;
-	int	err;
+	size_t len = strlen(s), used = 0, chunk;
+	char *buf;
 
-	len = strlen(s);
-	len2 = (4 * ((len + 2) / 3)) + 1;
-	buf = malloc(len2);
-	if ((err = base64_encode((const unsigned char *)s,
-	    len, (unsigned char *)buf, &len2)) != CRYPT_OK) {
-		fprintf(stderr, "%s", error_to_string(err));
-		exit(1);
-	}
-  	return (buf);
+	if (len > ((size_t)-1 / 4 - 1) * 3) exit(1);
+	buf = malloc(4 * ((len + 2) / 3) + 1);
+	if (!buf) exit(1);
+	do {
+		int n;
+		chunk = len > BK_BASE64_LINE_INPUT ? BK_BASE64_LINE_INPUT : len;
+		n = bk_base64_line((const unsigned char *)s, chunk,
+		    buf + used, 4 * ((chunk + 2) / 3) + 1);
+		if (n < 0) exit(1);
+		used += n;
+		s += chunk;
+		len -= chunk;
+	} while (len);
+	return (buf);
 }
 
 /*

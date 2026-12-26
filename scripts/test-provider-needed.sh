@@ -19,9 +19,10 @@ case "$3" in
     removed) emit libc.so.6; emit libcrypto.so.3; exit 0;;
 esac
 emit libc.so.6
-emit libtomcrypt.so.1
+emit libz.so.1
 case "$3" in
-    default) ;;
+    default) emit libtomcrypt.so.1; emit libtommath.so.1 ;;
+    leftover) emit libtomcrypt.so.1; emit libcrypto.so.3 ;;
     good|different) emit libcrypto.so.3 ;;
     ssl) emit libcrypto.so.3; emit libssl.so.3 ;;
     other) emit liblz4.so.1 ;;
@@ -32,10 +33,10 @@ esac
 MOCK
 chmod +x "$work/reader"
 sh "$root/scripts/check-provider-needed.sh" "$work/reader" default good > "$work/report"
-for bad in absent malformed removed ssl other duplicate partial default different; do
+for bad in leftover absent malformed removed ssl other duplicate partial default different; do
     if sh "$root/scripts/check-provider-needed.sh" "$work/reader" default "$bad" > "$work/rejected" 2>&1; then
         echo "Unexpected acceptance: $bad" >&2; exit 1
     fi
 done
 if sh "$root/scripts/check-provider-needed.sh" "$work/reader" good good > "$work/rejected" 2>&1; then exit 1; fi
-echo 'PASS: provider dependency comparison and ten rejected cases'
+echo 'PASS: provider dependency comparison and eleven rejected cases'

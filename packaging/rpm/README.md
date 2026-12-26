@@ -13,7 +13,7 @@ the disposable environment, choosing the matching package manager.
 
 ```bash
 common=(rpm-build gcc make git gperf bison flex file perl tar gzip
-        libtommath-devel libtomcrypt-devel tcl tk diffutils patch
+        openssl-devel tcl tk diffutils patch
         'pkgconfig(libpcre2-8)' 'pkgconfig(liblz4)' 'pkgconfig(zlib)'
         util-linux which findutils)
 if [ -f /etc/almalinux-release ]; then

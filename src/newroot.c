@@ -18,9 +18,6 @@
 #include "sccs.h"
 #include "bam.h"
 #include "progress.h"
-#ifndef BK_ROOTID_TEST_NO_TOMMATH_FALLBACK
-#include "tommath.h"
-#endif
 #include "rootid.h"
 
 private int	newroot(char *ranbits, int bk4, char *comment, char *who,
@@ -213,9 +210,6 @@ xorsyncroot(sccs *s, char *buf, size_t buflen)
 {
 	char	*rand, *product_random;
 	enum bk_rootid_status status;
-#ifndef BK_ROOTID_TEST_NO_TOMMATH_FALLBACK
-	mp_int	a, b;
-#endif
 	project	*p;
 
 	/* attach isn't done - so proj_product does not yet work */
@@ -238,35 +232,12 @@ xorsyncroot(sccs *s, char *buf, size_t buflen)
 		exit(1);
 	}
 
-#ifdef BK_ROOTID_TEST_NO_TOMMATH_FALLBACK
-	/* This isolated qualification build accepts ordinary hexadecimal root
-	 * identifiers only. Never use it on existing repositories. Legacy
-	 * representations must be handled by the regular compatible build. */
+	status = bk_rootid_legacy(product_random, rand, buf, buflen);
 	free(product_random);
-	fprintf(stderr, "newroot: legacy root identifier requires a compatible TomMath build\n");
-	exit(1);
-#else
-	/* Keep non-canonical legacy input on the old provider until qualified. */
-	mp_init(&a);
-	mp_read_radix(&a, product_random, 16);
-	free(product_random);
-	mp_init(&b);
-	mp_read_radix(&b, rand, 16);
-
-	mp_xor(&a, &b, &a);
-	if (mp_to_radix(&a, buf, buflen, NULL, 36) != MP_OKAY) {
-		mp_clear(&a);
-		mp_clear(&b);
-		fprintf(stderr, "newroot: cannot convert rootkey\n");
+	if (status != BK_ROOTID_OK) {
+		fprintf(stderr, "newroot: cannot convert legacy rootkey\n");
 		exit(1);
 	}
-
-	/* hex will be upper case; and randbits produces lower */
-	for (rand = buf; *rand; rand++) *rand = tolower(*rand);
-
-	mp_clear(&a);
-	mp_clear(&b);
-#endif
 }
 
 private void

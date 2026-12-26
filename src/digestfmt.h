@@ -36,4 +36,8 @@ int bk_base64_decode_line(const char *text, size_t len, unsigned char *out,
 int bk_base64_decode_formatted_line(const char *text, size_t len, unsigned char *out,
     size_t outlen);
 
+/* Relaxed historical Base64 for stored fields and the CLI only. */
+int bk_base64_legacy(const char *text, size_t len, unsigned char *out,
+    size_t capacity);
+
 #endif

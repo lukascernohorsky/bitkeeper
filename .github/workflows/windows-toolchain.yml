@@ -315,7 +315,7 @@ jobs:
           curl -fL --retry 3 -o "$name.tar.xz" "https://github.com/mstorsjo/llvm-mingw/releases/download/20261202/$name.tar.xz"
           printf '%s  %s\n' a6e2251b0e80035795726afe6b8f5be7c095826ff28434188ce18c4b82f0802b "$name.tar.xz" | sha256sum -c -
           tar -xJf "$name.tar.xz"
-      - name: Build all five Windows static dependencies from pinned sources
+      - name: Build all three Windows static dependencies from pinned sources
         shell: sh
         run: |
           set -eu
@@ -329,7 +329,7 @@ jobs:
           export CHOST="$BK_DEP_HOST"
           export CFLAGS="-O2 -DWINVER=0x0A00 -D_WIN32_WINNT=0x0A00"
           export BK_CONFIGURE=1 BK_BUILD_ROOT="$RUNNER_TEMP/bk-windows-deps-build"
-          set -- libtommath libtomcrypt pcre2 lz4 zlib
+          set -- pcre2 lz4 zlib
           sh scripts/vendor.sh fetch "$@"
           sh scripts/build-deps.sh "$@"
           sh scripts/dependency-key.sh > "$RUNNER_TEMP/bk-windows-deps.key"
@@ -338,7 +338,7 @@ jobs:
           tclsh scripts/windows-config.tcl "$CC" "$prefix" "$RUNNER_TEMP/bk-windows-deps-conf.mk"
           mkdir "$prefix/bin"
           "$CC" -std=c17 -O2 -static -I"$prefix/include" scripts/windows-deps-probe.c \
-            "$prefix/lib/libtomcrypt.a" "$prefix/lib/libtommath.a" "$prefix/lib/libpcre2-8.a" \
+            "$prefix/lib/libpcre2-8.a" \
             "$prefix/lib/liblz4.a" "$prefix/lib/libz.a" -ladvapi32 -lbcrypt -o "$prefix/bin/dependency-probe.exe"
           "$bin/llvm-readobj" --file-headers --coff-imports "$prefix/bin/dependency-probe.exe" > "$prefix/imports.txt"
           grep -q 'Format: COFF-x86-64' "$prefix/imports.txt"
@@ -563,7 +563,7 @@ jobs:
           curl -fL --retry 3 -o "$name.tar.xz" "https://github.com/mstorsjo/llvm-mingw/releases/download/20261202/$name.tar.xz"
           printf '%s  %s\n' a6e2251b0e80035795726afe6b8f5be7c095826ff28434188ce18c4b82f0802b "$name.tar.xz" | sha256sum -c -
           tar -xJf "$name.tar.xz"
-      - name: Build all five Windows static dependencies from pinned sources
+      - name: Build all three Windows static dependencies from pinned sources
         shell: sh
         run: |
           set -eu
@@ -578,7 +578,7 @@ jobs:
           export CHOST="$BK_DEP_HOST"
           export CFLAGS="-O2 -DWINVER=0x0A00 -D_WIN32_WINNT=0x0A00"
           export BK_CONFIGURE=1 BK_BUILD_ROOT="$RUNNER_TEMP/bk-windows-deps-build"
-          set -- libtommath libtomcrypt pcre2 lz4 zlib
+          set -- pcre2 lz4 zlib
           sh scripts/vendor.sh fetch "$@"
           sh scripts/build-deps.sh "$@"
           sh scripts/dependency-key.sh > "$RUNNER_TEMP/bk-windows-deps.key"
@@ -587,7 +587,7 @@ jobs:
           tclsh scripts/windows-config.tcl "$CC" "$prefix" "$RUNNER_TEMP/bk-windows-deps-conf.mk"
           mkdir "$prefix/bin"
           "$CC" -std=c17 -O2 -static -I"$prefix/include" scripts/windows-deps-probe.c \
-            "$prefix/lib/libtomcrypt.a" "$prefix/lib/libtommath.a" "$prefix/lib/libpcre2-8.a" \
+            "$prefix/lib/libpcre2-8.a" \
             "$prefix/lib/liblz4.a" "$prefix/lib/libz.a" -ladvapi32 -lbcrypt -o "$prefix/bin/dependency-probe.exe"
           "$bin/llvm-readobj" --file-headers --coff-imports "$prefix/bin/dependency-probe.exe" > "$prefix/imports.txt"
           case "$arch" in

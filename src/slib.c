@@ -25,11 +25,8 @@
 #include "sccs.h"
 #include "resolve.h"
 #include "bkd.h"
-#include <tomcrypt.h>
-#ifdef BK_LEGACY_DIGEST_LIBCRYPTO
 #include "digestfmt.h"
 #include "legacy_digest.h"
-#endif
 #include "range.h"
 #include "graph.h"
 #include "bam.h"
@@ -12032,21 +12029,12 @@ adjust_serials(sccs *s, ser_t d, int amount)
 private char	*
 short_random(char *str, int len)
 {
-	int	hash = register_hash(&md5_desc);
-	unsigned long md5len;
-	int	n;
-	char	md5[32];
-	char	b64[64];
+	char text[BK_DIGEST_TEXT_SIZE];
 
-	md5len = sizeof(md5);
-	if (hash_memory(hash, (const u8 *)str, len, (u8 *)md5, &md5len)) return (0);
-	assert(sizeof(b64) > md5len*2+1);
-	if (md5len > 8) md5len = 8;	/* for random, just 16 char max */
-	for (n = 0; n < md5len; n++) {
-		sprintf(b64 + 2*n,
-		    "%1x%x", (md5[n] >> 4) & 0xf, md5[n] & 0xf);
-	}
-	return (strdup(b64));
+	if (len < 0 || bk_legacy_content_digest_bytes(BK_LEGACY_CONTENT_MD5,
+	    str, len, 1, text, sizeof(text))) return (0);
+	text[16] = 0;
+	return (strdup(text));
 }
 
 /*
@@ -17625,24 +17613,19 @@ sccs_md5delta(sccs *s, ser_t d, char *b64)
 
 /*
  * Historical revision/storage and comment fingerprints only. Keep the
- * date prefix, component normalization and key-suffix handling in the callers. Do not
- * change the generic hashstr() provider used by other subsystems.
+ * date prefix, component normalization and key-suffix handling in the callers.
  */
 private char *
 revision_metadata_digest(char *input)
 {
-#ifdef BK_LEGACY_DIGEST_LIBCRYPTO
 	char text[BK_DIGEST_TEXT_SIZE];
 
 	if (bk_legacy_content_digest_bytes(BK_LEGACY_CONTENT_MD5, input,
 	    strlen(input), 0, text, sizeof(text))) {
-		fprintf(stderr, "revision metadata: selected libcrypto content digest unavailable\n");
+		fprintf(stderr, "revision metadata: content digest unavailable\n");
 		exit(1);
 	}
 	return (strdup(text));
-#else
-	return (hashstr(input, strlen(input)));
-#endif
 }
 
 /*

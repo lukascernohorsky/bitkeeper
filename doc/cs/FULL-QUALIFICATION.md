@@ -173,13 +173,11 @@ bez spuštění programu a bez instalace:
 sh scripts/check-provider-needed.sh readelf "$default_bk" "$libcrypto_bk" > provider-needed.tsv
 ```
 
-Kontrola vyžaduje stejnou architekturu a přesný rozdíl přímých NEEDED
-záznamů: volitelný provider přidává pouze systémovou libcrypto, nikoli
-libssl; žádná původní přímá závislost se nesmí nepozorovaně ztratit.
-Záznam neprokazuje tranzitivní závislosti ani kompatibilitu repozitářů.
-Stávající lokální Linux binární soubory mají v této etapě pět, respektive
-šest přímých závislostí; TomCrypt i TomMath zůstávají zatím v obou.
-Výsledek není úplnou kvalifikací obou instalovaných variant.
+Referenční sestavení pochází z revize před migrací. Nové sestavení musí
+přidat pouze systémovou libcrypto. Ze seznamu přímých závislostí mohou
+zmizet jen LibTomCrypt a LibTomMath. Kandidát nesmí přímo vyžadovat ani
+jednu z těchto knihoven ani libssl. Kompatibilitu historie a předávání
+RANDSEED ověřují samostatné testy.
 
 ## Samostatné ověření manifestu vydání
 

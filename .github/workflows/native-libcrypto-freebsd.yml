@@ -11,6 +11,9 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - name: Refresh host APT indexes and install VM dependencies
         shell: sh
         run: |
@@ -41,12 +44,14 @@ jobs:
               export XDG_CONFIG_HOME="$HOME/.config"
               uname -a
               openssl version
-              pkg-config --modversion libcrypto
+              reference=a3318eaec865a6517f9b5a1d27416a5b03379656
               work=$(mktemp -d)
               trap "chmod -R u+w \"$work\"; rm -rf \"$work\"" 0
               for mode in default evp; do
                 mkdir "$work/$mode"
-                git archive HEAD | tar -xf - -C "$work/$mode"
+                revision=HEAD
+                if [ "$mode" = default ]; then revision=$reference; fi
+                git archive "$revision" | tar -xf - -C "$work/$mode"
                 (
                   cd "$work/$mode"
                   case "$mode" in
@@ -61,32 +66,25 @@ jobs:
               # Repositories must remain readable/attachable in both
               # directions, not only produce equal command checksums.
               sh scripts/test-rootid-provider-compat.sh "$work/default/src/bk" "$work/evp/src/bk"
-              mkdir "$work/object-source"
+              mkdir "$work/object-source" "$work/reference-source"
+              git archive "$reference" | tar -xf - -C "$work/reference-source"
+              chmod -R a-w "$work/reference-source"
               git archive HEAD | tar -xf - -C "$work/object-source"
               chmod -R a-w "$work/object-source"
               for mode in default evp; do
                 case "$mode" in
-                  default) provider=tomcrypt;;
-                  evp) provider=libcrypto;;
+                  default) provider=tomcrypt; source="$work/reference-source";;
+                  evp) provider=libcrypto; source="$work/object-source";;
                 esac
-                "$work/object-source/configure" --objectdir="$work/object-$mode" --prefix=/usr/local --with-deps=system --disable-gui --with-legacy-digest="$provider"
+                "$source/configure" --objectdir="$work/object-$mode" --prefix=/usr/local --with-deps=system --disable-gui --with-legacy-digest="$provider"
                 gmake -C "$work/object-$mode" -j2
                 gmake -C "$work/object-$mode" install DESTDIR="$work/object-$mode-stage"
                 mv "$work/object-$mode-stage" "$work/object-$mode-relocated"
               done
               sh scripts/test-native-object-provider.sh "$work/object-source" "$work/object-default" "$work/object-evp" "$work/object-default-relocated/usr/local/bin/bk" "$work/object-evp-relocated/usr/local/bin/bk"
-              # Deliberately isolated ordinary-root experiment. Keep normal
-              # configure and its legacy fallback unchanged; omit the direct
-              # TomMath link only in this throwaway build. Never install it.
-              mkdir "$work/rootid-proof"
-              git archive HEAD | tar -xf - -C "$work/rootid-proof"
-              (
-                cd "$work/rootid-proof"
-                ./configure --with-deps=system --disable-gui --with-legacy-digest=libcrypto
-                gmake -j2 TOMMATH_CPPFLAGS=-DBK_ROOTID_TEST_NO_TOMMATH_FALLBACK TOMMATH_LDFLAGS=
-              )
-              sh scripts/test-rootid-direct-dependency.sh "$work/default/src/bk" "$work/rootid-proof/src/bk"
-              sh scripts/test-legacy-digest-provider.sh "$work/default/src/bk" "$work/rootid-proof/src/bk"
+              sh scripts/test-rootid-direct-dependency.sh "$work/default/src/bk" "$work/evp/src/bk"
+              LDFLAGS="-L/usr/local/lib" sh scripts/test-randseed-interop.sh "$work/default/src" "$work/evp/src"
+              sh scripts/check-provider-needed.sh readelf "$work/default/src/bk" "$work/evp/src/bk"
               # Exercise repository regressions in both independently built
               # variants, using separate private state for each.
               # The historical fast-import fixture uses master explicitly.

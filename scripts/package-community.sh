@@ -42,19 +42,6 @@ if target == 'alpine':
     recipe = work/'APKBUILD'
     names = [src.name]
     shutil.copyfile(src, work/src.name)
-    cache = pathlib.Path(env.get('BK_VENDOR_ARCHIVES', 'vendor/archives'))
-    for line in committed('vendor/sources.lock').splitlines():
-        if line.startswith(('libtommath|','libtomcrypt|')):
-            component, _, name, sha, _ = line.split('|')
-            if pathlib.Path(name).name != name or name in names:
-                sys.exit('Unsafe dependency filename')
-            shutil.copyfile(cache/name, work/name)
-            if checksum(work/name, 'sha256') != sha:
-                sys.exit('Invalid dependency: ' + name)
-            names.append(name)
-            fields[component[6:].upper()] = name
-    if len(names) != 3:
-        sys.exit('Missing pinned components')
     fields['SUMS'] = '\n'.join(checksum(work/n, 'sha512') + '  ' + n for n in names)
 else:
     template = committed('packaging/gentoo/bitkeeper.ebuild.in')

@@ -1,8 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Windows distribution notices: keep upstream bytes and verify the delivered set.
 $script:BkStaticNotices = [ordered]@{
-    libtommath = @('LICENSE')
-    libtomcrypt = @('LICENSE')
     pcre2 = @('LICENCE.md','deps_sljit_LICENSE','cmake_COPYING-CMAKE-SCRIPTS')
     lz4 = @('LICENSE','lib_LICENSE','contrib_djgpp_LICENSE','examples_COPYING','programs_COPYING','tests_data_COPYING')
     zlib = @('LICENSE','contrib_dotzlib_LICENSE_1_0.txt','contrib_minizip_LICENSE.Info-Zip')

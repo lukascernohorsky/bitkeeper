@@ -51,6 +51,7 @@ mkdir -p "$stage" "$meta"
     export CFLAGS
     ./configure --prefix=/usr/local --with-deps=system --with-tcl=system --with-tk=system
     bk_freebsd_config build/config.mk
+    grep -qx LEGACY_DIGEST_PROVIDER=libcrypto src/conf.mk
     gmake -j"${JOBS:-2}"
     gmake test-build
     gmake install DESTDIR="$stage"
@@ -64,7 +65,7 @@ cp "$tree/LICENSE" "$tree/NOTICE" "$stage/usr/local/share/licenses/bitkeeper/"
     printf 'comment: "Distributed source control system"\ndesc: "BitKeeper development snapshot with command-line and Tcl/Tk graphical tools."\n'
     printf 'maintainer: "%s"\nwww: "https://github.com/lukascernohorsky/bitkeeper"\nprefix: "/usr/local"\n' "$maintainer"
     printf 'categories: ["devel"]\nlicenses: ["APACHE20"]\nlicenselogic: "single"\ndeps: {\n'
-    for dep in libtommath libtomcrypt pcre2 liblz4 "$tclpkg" "$tkpkg"; do
+    for dep in pcre2 liblz4 "$tclpkg" "$tkpkg"; do
         record=$(pkg query '%n %o %v' "$dep") || exit 1
         set -- $record
         [ "$#" -eq 3 ] && [ "$1" = "$dep" ] || exit 1

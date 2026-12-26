@@ -83,9 +83,6 @@ case "X${BK_TARGET_OS:-$(uname -s)}" in
 			LD="${LD} -m64"
 		fi
 		CCXTRA="-DHAVE_LOCALZONE -DNOPROC"
-		test X`uname -p` = Xi386 && {
-			CCXTRA="$CCXTRA -DLTC_NO_ASM"
-		}
 		;;
 	*)
 		CHECK=1
@@ -143,24 +140,6 @@ probe_api() {
 #define PCRE2_CODE_UNIT_WIDTH 8
 #include <pcre2.h>
 int main(void) { uint32_t v; return pcre2_config(PCRE2_CONFIG_UNICODE, &v) < 0; }
-EOF
-        ;;
-        TOMCRYPT) cat > "$probe/test.c" <<'EOF'
-#include <tomcrypt.h>
-int main(void) { return find_hash("sha1") < 0; }
-EOF
-        ;;
-        TOMMATH) cat > "$probe/test.c" <<'EOF'
-#include <tommath.h>
-int main(void) {
-    mp_int a;
-    char buf[64];
-    mp_err rc;
-    if (mp_init(&a) != MP_OKAY) return 1;
-    rc = mp_to_radix(&a, buf, sizeof(buf), 0, 36);
-    mp_clear(&a);
-    return rc != MP_OKAY;
-}
 EOF
         ;;
         LZ4) cat > "$probe/test.c" <<'EOF'
@@ -251,55 +230,50 @@ set_libcfg() (
         "${name}_LDFLAGS=$lf" "export ${name}_LDFLAGS" ""
 )
 
-# Qualify only the optional historical CLI content digest.
-# Existing repository/protocol consumers and all other providers stay unchanged.
-case "${LEGACY_DIGEST_MODE:-tomcrypt}" in
-    tomcrypt)
-        echo LEGACY_DIGEST_PROVIDER=tomcrypt
-        ;;
+# Use the target toolchain even for the link probe. FreeBSD base ships
+# OpenSSL in the sysroot and may not provide a libcrypto.pc file.
+case "${LEGACY_DIGEST_MODE:-libcrypto}" in
     libcrypto)
-        case "${BK_TARGET_OS:-$(uname -s)}" in
-            Linux|FreeBSD) ;;
-            *) echo "libcrypto CLI digest is currently a native Linux/FreeBSD experiment" >&2; exit 1;;
-        esac
-        if [ -n "${BK_DEP_HOST:-}" ]; then
-            echo "libcrypto CLI digest cross-build is not qualified" >&2
-            exit 1
-        fi
-        if ! "$PKG_CONFIG" --exists 'libcrypto >= 3.0' 'libcrypto < 4'; then
+        if [ "${BK_TARGET_OS:-$(uname -s)}" = FreeBSD ]; then
+            cf=
+            lf=-lcrypto
+        elif "$PKG_CONFIG" --exists 'libcrypto >= 3.0' 'libcrypto < 4'; then
+            cf=$("$PKG_CONFIG" --cflags libcrypto) || exit 1
+            lf=$("$PKG_CONFIG" --libs libcrypto) || exit 1
+        else
             echo "system OpenSSL 3.x libcrypto development package required" >&2
             exit 1
         fi
-        cf=$("$PKG_CONFIG" --cflags libcrypto) || exit 1
-        lf=$("$PKG_CONFIG" --libs libcrypto) || exit 1
         cat > "$probe/test.c" <<'EOF'
 #include <openssl/opensslv.h>
+#include <openssl/rand.h>
+#include <openssl/evp.h>
 #include "legacy_digest.h"
 #if OPENSSL_VERSION_MAJOR != 3
 #error OpenSSL 3.x headers required
 #endif
 int main(void) {
     char text[41];
+    unsigned char r;
+    if (!EVP_aes_256_ctr() || RAND_bytes_ex(NULL, &r, 1, 0) != 1) return 1;
     return bk_legacy_content_digest_bytes(BK_LEGACY_CONTENT_MD5, "a", 1, 1, text, sizeof(text));
 }
 EOF
         if ! $CC $CCXTRA $CPPFLAGS $CFLAGS $cf -I"$source_root/src" "$probe/test.c" \
             "$source_root/src/legacy_digest.c" "$source_root/src/digestfmt.c" $LDFLAGS $lf -o "$probe/test" > "$probe/log" 2>&1; then
-            echo "system libcrypto CLI digest compile/link probe failed" >&2
+            echo "system libcrypto provider compile/link probe failed" >&2
             cat "$probe/log" >&2
             exit 1
         fi
         echo "LEGACY_DIGEST_PROVIDER=libcrypto"
-        echo "LEGACY_DIGEST_CPPFLAGS=-DBK_LEGACY_DIGEST_LIBCRYPTO $cf"
+        echo "LEGACY_DIGEST_CPPFLAGS=$cf"
         echo "LEGACY_DIGEST_LDFLAGS=$lf"
-        echo "Legacy CLI digest: system libcrypto (experimental)" >&2
+        echo "BitKeeper: system libcrypto, native root IDs" >&2
         ;;
     *) echo "Invalid LEGACY_DIGEST_MODE" >&2; exit 1;;
 esac
 
 set_libcfg PCRE libpcre2-8 pcre2-8 pcre2 || exit 1
-set_libcfg TOMCRYPT libtomcrypt tomcrypt libtomcrypt || exit 1
-set_libcfg TOMMATH libtommath tommath libtommath || exit 1
 set_libcfg LZ4 liblz4 lz4 lz4 || exit 1
 set_libcfg ZLIB zlib z zlib || exit 1
 

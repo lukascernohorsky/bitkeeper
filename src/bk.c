@@ -17,7 +17,6 @@
 #include "sccs.h"
 #include "bkd.h"
 #include <cmd.h>
-#include <tomcrypt.h>
 #include "randseed.h"
 #include "nested.h"
 #include "progress.h"

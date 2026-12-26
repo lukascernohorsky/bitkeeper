@@ -80,11 +80,8 @@
 #include "sccs.h"
 #include "range.h"
 #include "nested.h"
-#include <tomcrypt.h>
 #include "digestfmt.h"
-#ifdef BK_LEGACY_DIGEST_LIBCRYPTO
-#include <openssl/evp.h>
-#endif
+#include "legacy_digest.h"
 
 typedef struct {
 	/* git's fields */
@@ -1342,13 +1339,8 @@ data(opts *op, char *line, FILE *f, int want_sha1)
 	size_t	len, c1, c2;
 	char	*sha1;
 	int	c, binary;
-#ifdef BK_LEGACY_DIGEST_LIBCRYPTO
-	EVP_MD_CTX *md = 0;
+	bk_digest_ctx *md = 0;
 	unsigned int rawlen = 0;
-#else
-	int	idx;
-	hash_state	md;
-#endif
 	u8	buf[1<<12];
 
 	assert(MATCH("data "));
@@ -1366,22 +1358,13 @@ data(opts *op, char *line, FILE *f, int want_sha1)
 	m->len = len = strtoul(line + strlen("data "), 0, 10);
 	binary = 0;
 	if (want_sha1) {
-#ifdef BK_LEGACY_DIGEST_LIBCRYPTO
-		md = EVP_MD_CTX_new();
-		if (!md || EVP_DigestInit_ex(md, EVP_sha1(), NULL) != 1)
+		md = bk_digest_start(BK_LEGACY_CONTENT_SHA1);
+		if (!md)
 			goto digest_failed;
-#else
-		idx = register_hash(&sha1_desc);
-		hash_descriptor[idx].init(&md);
-#endif
 		sprintf((char *)buf, "blob %zu", len);
 		/* we _want_ the trailing NULL */
-#ifdef BK_LEGACY_DIGEST_LIBCRYPTO
-		if (EVP_DigestUpdate(md, buf, strlen((char *)buf)+1) != 1)
+		if (bk_digest_update(md, buf, strlen((char *)buf)+1) != 1)
 			goto digest_failed;
-#else
-		hash_descriptor[idx].process(&md, buf, strlen((char *)buf)+1);
-#endif
 	}
 	/*
 	 * Read data and compute sha1
@@ -1392,12 +1375,8 @@ data(opts *op, char *line, FILE *f, int want_sha1)
 		assert(c1 == c2);
 		len -= c2;
 		if (want_sha1) {
-#ifdef BK_LEGACY_DIGEST_LIBCRYPTO
-			if (EVP_DigestUpdate(md, buf, c2) != 1)
+			if (bk_digest_update(md, buf, c2) != 1)
 				goto digest_failed;
-#else
-			hash_descriptor[idx].process(&md, buf, c2);
-#endif
 		}
 	}
 
@@ -1406,14 +1385,10 @@ data(opts *op, char *line, FILE *f, int want_sha1)
 
 	/* Now insert the mark */
 	if (want_sha1) {
-#ifdef BK_LEGACY_DIGEST_LIBCRYPTO
-		if (EVP_DigestFinal_ex(md, buf, &rawlen) != 1 || rawlen != 20)
+		if (bk_digest_final(md, buf, &rawlen) != 1 || rawlen != 20)
 			goto digest_failed;
-		EVP_MD_CTX_free(md);
+		bk_digest_free(md);
 		md = 0;
-#else
-		hash_descriptor[idx].done(&md, buf);
-#endif
 
 		/*
 		 * Store the mark
@@ -1428,12 +1403,10 @@ data(opts *op, char *line, FILE *f, int want_sha1)
 	}
 	m->binary = binary;
 	return (m);
-#ifdef BK_LEGACY_DIGEST_LIBCRYPTO
 digest_failed:
-	EVP_MD_CTX_free(md);
-	fprintf(stderr, "fast-import: libcrypto historical SHA-1 digest failed\n");
+	bk_digest_free(md);
+	fprintf(stderr, "fast-import: historical SHA-1 digest failed\n");
 	exit(1);
-#endif
 }
 
 /* Everything above was parsing (analysis). This next part is synthesis. */

@@ -49,7 +49,7 @@ Core je vhodný pro systémové balíčky; full zahrnuje ověřené upstream arc
 Dokumentovaný Linux AMD64 → ARM64 používá nativní generátory a oddělený cílový toolchain. Pro nové testy FreeBSD je minimem 15.2-RELEASE, s konkrétním sysrootem (nové CI čeká na ověření):
 
 ```sh
-make fetch-deps COMPONENTS="libtommath libtomcrypt pcre2 lz4 zlib"
+make fetch-deps COMPONENTS="pcre2 lz4 zlib"
 TARGET_TCLSH=tclsh8.6 TARGET_WISH=wish8.6 \
   ./configure --objectdir=/tmp/bk-freebsd \
   --host=x86_64-unknown-freebsd15.2 --with-sysroot=/opt/freebsd15.2-sysroot \

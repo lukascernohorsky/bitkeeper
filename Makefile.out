@@ -12,7 +12,7 @@ DOC := $(BK_OBJECT_SOURCE)/doc
 MAN := $(BK_OBJECT_SOURCE)/man
 IMG := $(CURDIR)/image
 include $(BK_OBJECT_CONFIG)
-PRIVATE_C = $(if $(filter bundled,$(TOMMATH_ORIGIN)),libtommath) $(if $(filter bundled,$(TOMCRYPT_ORIGIN)),libtomcrypt) $(if $(filter bundled,$(PCRE_ORIGIN)),pcre2) $(if $(filter bundled,$(LZ4_ORIGIN)),lz4) $(if $(filter bundled,$(ZLIB_ORIGIN)),zlib)
+PRIVATE_C = $(if $(filter bundled,$(PCRE_ORIGIN)),pcre2) $(if $(filter bundled,$(LZ4_ORIGIN)),lz4) $(if $(filter bundled,$(ZLIB_ORIGIN)),zlib)
 .PHONY: all native-tools objects gui docs install installdir config-summary clean
 all: objects gui docs
 objects:

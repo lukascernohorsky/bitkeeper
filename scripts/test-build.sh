@@ -10,7 +10,9 @@ sh "$root/scripts/test-staged-permissions.sh"
 for f in "$root/configure" "$root"/scripts/*.sh; do sh -n "$f"; done
 "$root/configure" --help >/dev/null
 if "$root/configure" --not-a-valid-option >/dev/null 2>&1; then exit 1; fi
-if "$root/configure" --with-legacy-digest=invalid >/dev/null 2>&1; then exit 1; fi
+for option in --with-legacy-digest=invalid --with-legacy-digest=tomcrypt --with-tommath=system --with-tomcrypt=bundled; do
+    if "$root/configure" "$option" >/dev/null 2>&1; then exit 1; fi
+done
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' 0
 trap 'exit 1' HUP INT TERM
@@ -24,11 +26,10 @@ mkdir -p "$tmp/summary/build" "$tmp/summary/src"
 printf '%s\n' 'TCL_ORIGIN := system' > "$tmp/summary/build/config.mk"
 cp "$root/Makefile" "$tmp/summary/Makefile"
 cp "$root/Makefile.out" "$tmp/summary/Makefile.out"
-for provider in tomcrypt libcrypto; do
+for provider in cng libcrypto; do
     cat > "$tmp/summary/src/conf.mk" <<SUMMARY
 LEGACY_DIGEST_PROVIDER=$provider
-TOMCRYPT_ORIGIN=system
-TOMMATH_ORIGIN=bundled
+LZ4_ORIGIN=bundled
 PCRE_ORIGIN=system
 SUMMARY
     cat "$tmp/summary/build/config.mk" "$tmp/summary/src/conf.mk" > "$tmp/summary-want"
@@ -94,13 +95,13 @@ test "$(cat "$tmp/direct/usr/lib/bitkeeper/.bk-data-path")" = ../../share/bitkee
 cmp "$root/LICENSE" "$tmp/direct/usr/share/doc/bitkeeper/LICENSE"
 cmp "$root/NOTICE" "$tmp/direct/usr/share/doc/bitkeeper/NOTICE"
 # Private dependency notices must survive both installation layouts.
-mkdir -p "$tmp/image/runtime/licenses/tcl" "$tmp/image/licenses/libtommath"
+mkdir -p "$tmp/image/runtime/licenses/tcl" "$tmp/image/licenses/lz4"
 printf '%s\n' 'fixture Tcl notice' > "$tmp/image/runtime/licenses/tcl/license.terms"
-printf '%s\n' 'fixture library notice' > "$tmp/image/licenses/libtommath/LICENSE"
+printf '%s\n' 'fixture library notice' > "$tmp/image/licenses/lz4/LICENSE"
 for layout in yes no; do
     sh "$tmp/scripts/install.sh" "$tmp/image" "$tmp/private-$layout" /usr/bin /usr/lib/bitkeeper /usr/share/bitkeeper /usr/share/man /usr/share/doc/bitkeeper "$layout"
     cmp "$tmp/image/runtime/licenses/tcl/license.terms" "$tmp/private-$layout/usr/lib/bitkeeper/runtime/licenses/tcl/license.terms"
-    cmp "$tmp/image/licenses/libtommath/LICENSE" "$tmp/private-$layout/usr/lib/bitkeeper/licenses/libtommath/LICENSE"
+    cmp "$tmp/image/licenses/lz4/LICENSE" "$tmp/private-$layout/usr/lib/bitkeeper/licenses/lz4/LICENSE"
 done
 # Verify tracked GNU notices in both installation layouts.
 for layout in stage direct; do

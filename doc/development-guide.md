@@ -73,7 +73,7 @@ Documented configurations include Linux AMD64 to ARM64 and Linux to FreeBSD 15.2
 Example Linux-to-FreeBSD configuration, with Clang/LLD and a prepared FreeBSD 15.2-RELEASE sysroot:
 
 ```sh
-make fetch-deps COMPONENTS="libtommath libtomcrypt pcre2 lz4 zlib"
+make fetch-deps COMPONENTS="pcre2 lz4 zlib"
 ./configure --objectdir=/tmp/bk-freebsd \
     --host=x86_64-unknown-freebsd15.2 --with-sysroot=/opt/freebsd15.2-sysroot \
     --with-deps=bundled --with-tcl=system --with-tk=system

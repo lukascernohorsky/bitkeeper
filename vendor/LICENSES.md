@@ -1,5 +1,7 @@
 # Dependency license audit
 
+The migration removes standalone LibTomCrypt and LibTomMath archives from the current lock. Keep the separate LibTomMath notice in the Tcl distribution. The older tables below refer to their recorded snapshots.
+
 The entries below are chronological evidence, not a current release approval.
 See the [stable snapshot review](#stable-snapshot-review-doc-04) at the end for
 current scope, historical MSYS removal and the remaining distribution gates.

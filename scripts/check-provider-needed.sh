@@ -33,12 +33,14 @@ inventory libcrypto "$3"
 cmp "$work/default.arch" "$work/libcrypto.arch"
 comm -23 "$work/default.needed" "$work/libcrypto.needed" > "$work/removed"
 comm -13 "$work/default.needed" "$work/libcrypto.needed" > "$work/added"
-test ! -s "$work/removed"
+# Only the two retired libraries may disappear. Static reference builds
+# need not have either direct dependency.
+if grep -Ev '^libtom(crypt|math)\.so([.][0-9]+)*$' "$work/removed"; then exit 1; fi
 test "$(wc -l < "$work/added")" -eq 1
 grep -Eqx 'libcrypto\.so\.[0-9]+([.][0-9]+)*' "$work/added"
 # The experimental checksum provider does not require the TLS library.
 if grep -Eq '^lib(crypto|ssl)\.so([.]|$)' "$work/default.needed" ||
-   grep -Eq '^libssl\.so([.]|$)' "$work/libcrypto.needed"; then
+   grep -Eq '^lib(ssl|tomcrypt|tommath)\.so([.]|$)' "$work/libcrypto.needed"; then
     echo "Unexpected dependency profile" >&2
     exit 1
 fi

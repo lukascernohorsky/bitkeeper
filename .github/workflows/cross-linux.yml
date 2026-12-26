@@ -25,12 +25,12 @@ jobs:
           apt-get update
           apt-get install -y build-essential gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu \
             pkgconf gperf groff ghostscript bison flex tcl git file qemu-user \
-            curl xz-utils ca-certificates libc6:arm64 libc6-dev-arm64-cross
+            curl xz-utils ca-certificates libc6:arm64 libc6-dev-arm64-cross libssl-dev:arm64
           if [ "${{ matrix.mode }}" = private-runtime ]; then
             apt-get install -y xvfb xauth libx11-dev:arm64 libxext-dev:arm64 libxrender-dev:arm64 libxft-dev:arm64 libxss-dev:arm64 libfontconfig1-dev:arm64 libharfbuzz-dev:arm64
           fi
           if [ "${{ matrix.mode }}" = system ]; then
-            apt-get install -y libtommath-dev:arm64 libtomcrypt-dev:arm64 libpcre2-dev:arm64 liblz4-dev:arm64 zlib1g-dev:arm64
+            apt-get install -y libpcre2-dev:arm64 liblz4-dev:arm64 zlib1g-dev:arm64
           fi
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Cross configure, compile and stage (no target execution)
@@ -42,7 +42,7 @@ jobs:
           MODE="${{ matrix.mode }}"
           case "$MODE" in
             private-runtime) make fetch-deps; deps=bundled; runtime=bundled;;
-            bundled) make fetch-deps COMPONENTS="libtommath libtomcrypt pcre2 lz4 zlib"; deps=bundled; runtime=system;;
+            bundled) make fetch-deps COMPONENTS="pcre2 lz4 zlib"; deps=bundled; runtime=system;;
             system) deps=system; runtime=system;;
           esac
           ./configure --build="$(cc -dumpmachine)" --host=aarch64-linux-gnu --with-deps="$deps" --with-tcl="$runtime" --with-tk="$runtime" --prefix=/usr --libexecdir=/usr/lib/bitkeeper
@@ -53,7 +53,7 @@ jobs:
           make -j2
           make install DESTDIR="$PWD/build/stage"
           if [ "$deps" = bundled ]; then
-            test "$(grep -c '_ORIGIN=bundled' src/conf.mk)" -eq 5
+            test "$(grep -c '_ORIGIN=bundled' src/conf.mk)" -eq 3
             sh scripts/check-no-private-needed.sh aarch64-linux-gnu-readelf src/bk
             for lib in build/deps/*/lib/*.a; do
               aarch64-linux-gnu-readelf -h "$lib" > build/archive-elf.txt

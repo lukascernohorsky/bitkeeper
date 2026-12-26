@@ -24,7 +24,7 @@ query)
         *) echo 'bitkeeper devel/bitkeeper /usr/local';; esac
         [ "$MODE" != failed-identity ];;
     '%dn')
-        printf '%s\n' libtommath libtomcrypt pcre2 liblz4
+        printf '%s\n' pcre2 liblz4
         case "$MODE" in mixed-deps) printf '%s\n' tcl tk86;;
         *) if [ "$SERIES" = 8.6 ]; then printf '%s\n' tcl86 tk86; else printf '%s\n' tcl tk; fi;; esac
         [ "$MODE" != failed-deps ];;

@@ -39,7 +39,7 @@ Install the tools in a fresh, fully updated Arch VM or container.
 
 ```bash
 sudo pacman -Syu --needed base-devel git gperf groff ghostscript perl \
-  libtommath libtomcrypt pcre2 lz4 zlib tcl tk diffutils patch gzip \
+  openssl pcre2 lz4 zlib tcl tk diffutils patch gzip \
   xorg-server-xvfb xorg-xauth ttf-dejavu
 ```
 

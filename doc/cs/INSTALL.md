@@ -17,7 +17,7 @@ Pro reprodukovatelné sestavení zaznamenejte konkrétní commit.
 
 ```sh
 sudo apt-get update
-sudo apt-get install git build-essential pkgconf file perl gperf groff ghostscript bison flex tcl tk libpcre2-dev libtomcrypt-dev libtommath-dev liblz4-dev zlib1g-dev dpkg-dev
+sudo apt-get install git build-essential pkgconf file perl gperf groff ghostscript bison flex tcl tk libpcre2-dev libssl-dev liblz4-dev zlib1g-dev dpkg-dev
 ./configure --prefix=/usr --libexecdir=/usr/lib/bitkeeper --with-deps=system
 make -j4
 make install DESTDIR="$PWD/pkgroot"
@@ -29,7 +29,7 @@ Pro skutečnou instalaci preferujte balíček popsaný v PACKAGING.md. Staging s
 ## FreeBSD
 
 ```sh
-pkg install gmake gperf groff ghostscript10 bison flex pkgconf tcl86 tk86 pcre2 libtomcrypt libtommath liblz4
+pkg install gmake gperf groff ghostscript10 bison flex pkgconf tcl86 tk86 pcre2 liblz4
 ./configure --prefix=/usr/local --libexecdir=/usr/local/libexec/bitkeeper --with-deps=system
 gmake -j4
 gmake install DESTDIR="$PWD/pkgroot"
@@ -41,7 +41,7 @@ Instalaci závislostí provádějte jako root, kompilaci a testy jako běžný u
 ## Fedora (sestavení ze zdrojů)
 
 ```sh
-sudo dnf install gcc make pkgconf-pkg-config gperf groff ghostscript bison flex tcl tk pcre2-devel libtomcrypt-devel libtommath-devel lz4-devel zlib-devel
+sudo dnf install gcc make pkgconf-pkg-config gperf groff ghostscript bison flex tcl tk pcre2-devel openssl-devel lz4-devel zlib-devel
 ./configure --with-deps=system
 make -j4
 make install DESTDIR="$PWD/pkgroot"

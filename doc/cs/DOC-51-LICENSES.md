@@ -11,15 +11,13 @@ Projektové LICENSE (Apache-2.0) a NOTICE zachovat; tyto dokumenty neznamenají,
 
 | Komponenta | Verze | Oznámená hlavní licence podle existujícího auditu |
 |---|---|---|
-| LibTomMath | 1.3.0 | Unlicense |
-| LibTomCrypt | 1.18.2 | Public-domain dedication nebo WTFPL-2.0 (dle upstream textu) |
 | PCRE2 | 10.49 | BSD-3-Clause WITH PCRE2-exception; JIT/SLJIT odlišné podmínky |
 | LZ4 | 1.11.1 | BSD-2-Clause pro lib/; mimo lib/ GPL-2.0-or-later, není-li uvedeno jinak |
 | zlib | 1.4 | Zlib |
 | Tcl | 9.1.0 | Tcl license terms, další výjimky a nested komponenty |
 | Tk | 9.1.0 | Tcl license terms, další výjimky a nested komponenty |
 
-Původní audit odlišuje licence všech sedmi upstream primárních komponent a pojmenované nested notice soubory. Při distribuci přiložit originální texty z přesných archivů. Nevyrobit z této souhrnné tabulky univerzální license file. Audit zahrnuje mimo jiné Tcl utf8proc, Unicode texty, bundled zlib/LibTomMath a Tk SheenBidi; seznam je v vendor/LICENSES.md.
+Manifest obsahuje pět komponent. Oznámení pro knihovny přibalené k Tcl zůstávají povinná. Při distribuci přiložit originální texty z přesných archivů. Nevyrobit z této souhrnné tabulky univerzální license file. Audit zahrnuje mimo jiné Tcl utf8proc, Unicode texty, bundled zlib/LibTomMath a Tk SheenBidi; seznam je v vendor/LICENSES.md.
 
 ## 3. Vztah k formě distribuce
 

@@ -23,7 +23,7 @@ jobs:
         run: |
           apt-get update
           apt-get install -y build-essential pkgconf gperf groff ghostscript bison flex \
-            tcl tk libtommath-dev libtomcrypt-dev libpcre2-dev liblz4-dev zlib1g-dev \
+            tcl tk libssl-dev libpcre2-dev liblz4-dev zlib1g-dev \
             git file perl rcs openssh-client netcat-openbsd net-tools openssh-server tini gdb diffutils patch gzip
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Check documentation and checker regression cases

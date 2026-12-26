@@ -48,11 +48,10 @@ bk_freebsd_config()
 
 bk_freebsd_deps()
 {
-    # The snapshot manifest explicitly declares exactly these six runtime
+    # The snapshot manifest explicitly declares exactly these four runtime
     # dependencies, including one Tcl/Tk series only.
     awk -v tcl="$bk_tclpkg" -v tk="$bk_tkpkg" '
-        BEGIN {expected["libtommath"]=1; expected["libtomcrypt"]=1;
-               expected["pcre2"]=1; expected["liblz4"]=1;
+        BEGIN {expected["pcre2"]=1; expected["liblz4"]=1;
                expected[tcl]=1; expected[tk]=1}
         {if (!($0 in expected) || seen[$0]++) bad=1}
         END {for (name in expected) if (seen[name]!=1) bad=1; exit bad}

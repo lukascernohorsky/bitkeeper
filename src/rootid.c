@@ -42,7 +42,7 @@ bk_rootid_xor_base36(const char *a, const char *b, char *out, size_t outlen)
             return BK_ROOTID_UNSUPPORTED;
 
     /* Validation precedes trimming: historical nonhex input still belongs
-     * to the compatibility provider. Ordinary 64-bit identifiers fit a
+     * to the compatibility reader. Ordinary 64-bit identifiers fit a
      * fixed local array, even if a historical representation pads them. */
     while (alen > 1 && *a == '0') {
         ++a;
@@ -94,4 +94,76 @@ done:
     if (status != BK_ROOTID_OK)
         out[0] = 0;
     return status;
+}
+
+/* The historical reader ignored mp_read_radix's status. An illegal
+ * hexadecimal string became zero, and CR/LF terminated the number.
+ * For signed XOR, -x is the complement of (x-1). */
+static char *
+legacy_operand(const char *s, int *negative)
+{
+    size_t i, n;
+    char *copy;
+
+    *negative = *s == '-';
+    if (*negative) ++s;
+    n = strcspn(s, "\r\n");
+    for (i = 0; i < n; ++i) {
+        if (hex_digit((unsigned char)s[i]) < 0) {
+            n = 0;
+            break;
+        }
+    }
+    while (n && *s == '0') { ++s; --n; }
+    if (!n) {
+        *negative = 0;
+        s = "0";
+        n = 1;
+    }
+    copy = malloc(n + 1);
+    if (!copy) return NULL;
+    memcpy(copy, s, n);
+    copy[n] = 0;
+    if (*negative) {
+        while (copy[--n] == '0') copy[n] = 'f';
+        copy[n] = "0123456789abcdef"[hex_digit((unsigned char)copy[n]) - 1];
+    }
+    return copy;
+}
+
+enum bk_rootid_status
+bk_rootid_legacy(const char *a, const char *b, char *out, size_t outlen)
+{
+    int na, nb;
+    char *x, *y;
+    size_t i, n;
+    enum bk_rootid_status rc = BK_ROOTID_ERROR;
+
+    if (!out || !outlen) return rc;
+    *out = 0;
+    if (!a || !b) return rc;
+    x = legacy_operand(a, &na);
+    y = legacy_operand(b, &nb);
+    if (x && y) rc = bk_rootid_xor_base36(x, y, out, outlen);
+    free(x);
+    free(y);
+    if (rc != BK_ROOTID_OK || na == nb) return rc;
+
+    /* Exactly one complement remains. Convert ~(x XOR y) to -(result+1). */
+    n = strlen(out);
+    i = n;
+    while (i && out[i-1] == 'z') out[--i] = '0';
+    if (outlen - n < (i ? 2u : 3u)) {
+        *out = 0;
+        return BK_ROOTID_ERROR;
+    }
+    if (i) {
+        out[i-1] = out[i-1] == '9' ? 'a' : out[i-1] + 1;
+        memmove(out + 1, out, n + 1);
+    } else {
+        memmove(out + 2, out, n + 1);
+        out[1] = '1';
+    }
+    out[0] = '-';
+    return BK_ROOTID_OK;
 }

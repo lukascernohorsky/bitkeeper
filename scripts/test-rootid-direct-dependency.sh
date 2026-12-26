@@ -1,12 +1,5 @@
 #!/bin/sh
-# Test-only link qualification on native ELF Linux/FreeBSD. Both inputs must
-# be separately built disposable source trees. For the candidate, configure
-# normal system dependencies, then build with:
-#   make TOMMATH_CPPFLAGS=-DBK_ROOTID_TEST_NO_TOMMATH_FALLBACK TOMMATH_LDFLAGS=
-# (gmake on FreeBSD). Do not install or use that candidate on real repos:
-# the historic fallback is intentionally absent for the test. The regular
-# configure/build remains unchanged. A shared TomCrypt or Tcl library may
-# still depend on TomMath; this test asserts only BK's direct dependency.
+# Compare a historical dynamically linked reference with a current build.
 set -eu
 [ "$#" -eq 2 ] || { echo "usage: $0 REFERENCE_BK QUALIFICATION_BK" >&2; exit 2; }
 case "$(uname -s)" in Linux|FreeBSD) ;; *) echo 'Native ELF qualification requires Linux or FreeBSD' >&2; exit 2;; esac
@@ -37,5 +30,5 @@ grep -E '[[:space:]]bk_rootid_xor_base36$' "$work/candidate.imports"
 # the dependency table. The shared libraries themselves are not rewritten.
 nm -u "$candidate" > "$work/linked.imports"
 if grep -E '[[:space:]]mp_[[:alnum:]_]+(@.*)?$' "$work/linked.imports"; then exit 1; fi
-printf '%s\n' 'PASS: isolated qualification binary has no direct TomMath dependency/imports'
+printf '%s\n' 'PASS: candidate binary has no direct TomMath dependency/imports'
 sh "$(dirname "$0")/test-rootid-provider-compat.sh" "$reference" "$candidate"

@@ -25,11 +25,11 @@ if [ -z "$make_cmd" ]; then
     if command -v gmake >/dev/null 2>&1; then make_cmd=gmake; else make_cmd=make; fi
 fi
 if [ "$#" -eq 0 ]; then
-    set -- libtommath libtomcrypt pcre2 lz4 zlib
+    set -- pcre2 lz4 zlib
     if [ -z "${BK_DEP_HOST:-}" ]; then set -- "$@" tcl tk; fi
 fi
 for name do
-    case "$name" in libtommath|libtomcrypt|pcre2|lz4|zlib|tcl|tk) ;; *) echo "Unsupported dependency: $name" >&2; exit 2;; esac
+    case "$name" in pcre2|lz4|zlib|tcl|tk) ;; *) echo "Unsupported dependency: $name" >&2; exit 2;; esac
     version=$(awk -F '|' -v n="$name" '$1==n {print $2}' "$root/vendor/sources.lock")
     [ -n "$version" ] || exit 1
     sh "$root/scripts/vendor.sh" extract "$name"
@@ -64,16 +64,6 @@ for name do
             set -- "--build=$BK_DEP_BUILD" "--host=$BK_DEP_HOST"
         fi
         case "$name" in
-            libtommath)
-                "$make_cmd" CC="${CC:-cc}" AR="${AR:-ar}" RANLIB="${RANLIB:-ranlib}" libtommath.a
-                cp libtommath.a "$prefix/lib/"
-                cp tommath.h "$prefix/include/"
-                ;;
-            libtomcrypt)
-                "$make_cmd" CC="${CC:-cc}" AR="${AR:-ar}" RANLIB="${RANLIB:-ranlib}" libtomcrypt.a
-                cp libtomcrypt.a "$prefix/lib/"
-                cp src/headers/*.h "$prefix/include/"
-                ;;
             pcre2)
                 ./configure "$@" --prefix="$prefix" --libdir="$prefix/lib" --disable-shared --enable-static --disable-pcre2-16 --disable-pcre2-32
                 "$make_cmd"
@@ -156,7 +146,6 @@ EOF
     # Require the primary upstream notices before publishing completion markers.
     # README and headers alone are not substitutes for the license.
     case "$name" in
-        libtommath|libtomcrypt) required=LICENSE;;
         zlib) required="LICENSE contrib/dotzlib/LICENSE_1_0.txt contrib/minizip/LICENSE.Info-Zip";;
         pcre2) required="LICENCE.md deps/sljit/LICENSE cmake/COPYING-CMAKE-SCRIPTS";;
         lz4) required="LICENSE lib/LICENSE contrib/djgpp/LICENSE examples/COPYING programs/COPYING tests/data/COPYING";;
