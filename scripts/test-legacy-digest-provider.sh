@@ -21,9 +21,15 @@ trap 'rm -rf "$work"' EXIT
 trap 'exit 1' HUP INT TERM
 # Check the actual binary, not just flags or an independent test reference.
 # The frozen reference predates migration. Check the candidate separately.
-if grep -E 'NEEDED.*lib(tommath|tomcrypt|ssl)\.so' "$work/candidate.dynamic"; then exit 1; fi
 readelf -d "$reference" > "$work/default.dynamic"
 readelf -d "$candidate" > "$work/candidate.dynamic"
+test -s "$work/default.dynamic"
+test -s "$work/candidate.dynamic"
+if grep -E 'NEEDED.*lib(tommath|tomcrypt|ssl)\.so' "$work/candidate.dynamic"; then
+    exit 1
+else
+    test "$?" -eq 1
+fi
 if grep -E 'NEEDED[)[:space:]].*libcrypto\.so' "$work/default.dynamic"; then exit 1; fi
 # FreeBSD's base libcrypto SONAME follows the OS ABI rather than Linux's
 # OpenSSL major-version SONAME. The configure probe still requires 3.x.
