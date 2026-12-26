@@ -35,11 +35,18 @@ jobs:
             jroot=$(mktemp -d /tmp/bk-vnet-migration.XXXXXX)
             jailname=bkqual
             trap 'jail -r "$jailname" 2>/dev/null || true' EXIT
-            mkdir -p "$jroot/usr" "$jroot/etc" "$jroot/dev" "$jroot/tmp" "$jroot/var/run" "$jroot/root"
-            # Copy only guest base system directories; no host accounts, keys,
-            # resolver, user data or shared writable mounts. No BK is executed.
-            for d in bin sbin lib libexec; do cp -Rp "/$d" "$jroot/"; done
-            for d in bin sbin lib libexec; do cp -Rp "/usr/$d" "$jroot/usr/"; done
+            # Provision the exact official 15.2 base userland, not a partial
+            # copy of guest directories or unresolved guest symlinks.
+            basefile=$(mktemp /tmp/bk-freebsd152-base.XXXXXX)
+            fetch -o "$basefile" https://download.freebsd.org/releases/amd64/amd64/15.2-RELEASE/base.txz
+            test "$(sha256 -q "$basefile")" = 832a89c513861f73a8e5c13ef36be481dc06e4d3375c82c306ec76c239437a17
+            tar -xpf "$basefile" -C "$jroot"
+            rm "$basefile"
+            chflags -R noschg,nouchg "$jroot"
+            mkdir -p "$jroot/etc" "$jroot/dev" "$jroot/tmp" "$jroot/var/run" "$jroot/root"
+            test -x "$jroot/bin/sh"
+            test -x "$jroot/usr/bin/env"
+            rm -f "$jroot/etc/resolv.conf"
             printf '%s\n' 'root:*:0:0::0:0:root:/root:/bin/sh' 'bkci:*:1001:1001::0:0:BK CI:/home/bkci:/bin/sh' > "$jroot/etc/master.passwd"
             printf '%s\n' 'wheel:*:0:root' 'bkci:*:1001:' > "$jroot/etc/group"
             pwd_mkdb -p -d "$jroot/etc" "$jroot/etc/master.passwd"
@@ -83,20 +90,11 @@ jobs:
             # Provision independent native userland and system-library dependencies
             # from the guest before entering the isolated test. No host /etc,
             # credential paths, source remotes or writable shared mounts.
-            for d in include share libdata; do cp -Rp "/usr/$d" "$jroot/usr/"; done
             mkdir -p "$jroot/usr/local" "$jroot/home/bkci" "$jroot/work/reference" "$jroot/work/candidate"
             for d in bin sbin lib libdata include share libexec; do
               if [ -d "/usr/local/$d" ]; then cp -Rp "/usr/local/$d" "$jroot/usr/local/"; fi
             done
             if [ -f /var/run/ld-elf.so.hints ]; then cp /var/run/ld-elf.so.hints "$jroot/var/run/"; fi
-            # Materialize the native env utility in the isolated root, even
-            # when the guest distribution supplies it through a symlink.
-            envbin=$(command -v env)
-            test -x "$envbin"
-            test -d "$jroot/usr/bin"
-            test ! -L "$jroot/usr/bin"
-            rm -f "$jroot/usr/bin/env"
-            cp -L "$envbin" "$jroot/usr/bin/env"
             jexec "$jailname" /usr/bin/env /bin/sh -c 'test "$(sysctl -n security.jail.jailed)" = 1'
             # The VM copies an owner-specific checkout; trust only this exact repository.
             test "$(git -c safe.directory="$PWD" rev-parse HEAD)" = 4bf2bb6ecbf076120201d6287755cc0a19d934d3
