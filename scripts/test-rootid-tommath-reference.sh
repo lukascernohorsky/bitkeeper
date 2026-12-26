@@ -25,3 +25,7 @@ while read -r a b expected extra; do
 done < scripts/fixtures/rootid-vectors.tsv
 [ "$n" -eq 9 ]
 printf 'PASS: %s historical arithmetic reference fixtures\n' "$n"
+"${CC:-cc}" -std=c99 -O2 -Wall -Wextra -Werror -pedantic \
+    -Isrc -I"$reference" scripts/rootid-legacy-compare.c src/rootid.c \
+    "$reference/libtommath.a" -o "$work/legacy"
+"$work/legacy"

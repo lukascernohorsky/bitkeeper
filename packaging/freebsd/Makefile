@@ -1,6 +1,6 @@
 # Reference port fragment; finalize release metadata and pkg-plist before submission.
 PORTNAME=	bitkeeper
-DISTVERSION=	7.3.3.g20261211
+DISTVERSION=	7.3.3.g20261226
 CATEGORIES=	devel
 MAINTAINER=	maintainer@example.invalid
 COMMENT=	Distributed source control system
@@ -10,11 +10,11 @@ LICENSE_FILE=	${WRKSRC}/LICENSE
 USES=		gmake pkgconfig ghostscript:build
 USE_GITHUB=	yes
 GH_ACCOUNT=	lukascernohorsky
-GH_TAGNAME=	580b205a79eb
+GH_TAGNAME=	42f60ce5e40d
 BUILD_DEPENDS=	gperf:devel/gperf groff:textproc/groff bison:devel/bison flex:textproc/flex \
 		tclsh8.6:lang/tcl86 wish8.6:x11-toolkits/tk86
-LIB_DEPENDS=	libtommath.so:math/libtommath libtomcrypt.so:security/libtomcrypt \
-		libpcre2-8.so:devel/pcre2 liblz4.so:archivers/liblz4
+# Use FreeBSD base OpenSSL 3 for libcrypto.
+LIB_DEPENDS=	libpcre2-8.so:devel/pcre2 liblz4.so:archivers/liblz4
 RUN_DEPENDS=	tclsh8.6:lang/tcl86 wish8.6:x11-toolkits/tk86
 
 do-configure:
