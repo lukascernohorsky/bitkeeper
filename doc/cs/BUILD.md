@@ -63,3 +63,17 @@ Vyžaduje připravený Clang/LLD, sysroot a cílové Tcl/Tk. Uvedené názvy odp
 
 - https://github.com/lukascernohorsky/bitkeeper/blob/master/README.md
 - https://github.com/lukascernohorsky/bitkeeper/blob/master/doc/build-portability.md
+
+## Kontrola inkrementálních generátorů
+
+Generování `cmd.h`, `cmd.c` a `kw2val_lookup.c` probíhá v samostatném
+dočasném adresáři sestavení. Neprázdné soubory z předchozího běhu nemohou
+zakrýt chybějící nový výstup. Celá očekávaná sada se zkontroluje před
+publikací; při neúspěchu se staré či částečné výstupy odstraní stejně jako
+v dřívějším make pravidle. Beze změny obsahu zůstane čas souboru zachován.
+
+Lokální offline fixture používá výhradně umělé textové generátory:
+
+```sh
+tclsh scripts/test-run-generator.tcl scripts/run-generator.tcl
+```
