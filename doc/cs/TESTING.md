@@ -64,12 +64,21 @@ Uchovávejte logy a BAD.t.* artefakty; neignorujte selhání.
   stažený soubor se nespouští. Podmíněný historický trial a starý instalační
   strom nejsou tímto během kvalifikovány.
 
+- [PR #284](https://github.com/lukascernohorsky/bitkeeper/pull/284),
+  [izolované Linux CI](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52026257666):
+  Tcltest 6/6 a t.proxy 11/11 úspěšných kontrol. Skutečné HTTP stažení,
+  obě podoby nastavení proxy, návrat k přímému spojení při chybné
+  konfiguraci, rclone, clone, pull, push a changes -L/-R nad lokálním
+  repozitářem. Testovací relay přijímá pouze GET/POST pro pevný
+  loopbackový bkd endpoint, nic neposílá na externí adresy a pro každou
+  operaci ověřuje nový záznam požadavku. Není obecným proxy serverem.
+
 Pro účely těchto běhů měl proces BitKeeperu k dispozici výhradně loopback;
 Linux používal vlastní síťový namespace a FreeBSD vlastní VNET jail.
-Kontrola izolace proběhla před i po testech. #281 a #282 jsou samostatné
+Kontrola izolace proběhla před i po testech. #281, #282 a #284 jsou samostatné
 vývojové návrhy, nikoli automaticky součást kandidáta #280 nebo masteru.
 Výsledky nejsou náhradou kompletní CI matice. Další historické testy mají
-vstupy vázané na staré vzdálené služby, včetně t.proxy, t.proxy-win32,
+vstupy vázané na staré vzdálené služby, včetně t.proxy-win32,
 t.compat-6.0 a t.compat-7.1. Nezapočítávejte je jako splněné bez doloženého
 lokálního fixture nebo dostupného ověřeného referenčního materiálu.
 Plná Windows, GUI, balíčková a úplná regresní kvalifikace stále čeká.
