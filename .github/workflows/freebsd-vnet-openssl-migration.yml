@@ -89,6 +89,15 @@ jobs:
               if [ -d "/usr/local/$d" ]; then cp -Rp "/usr/local/$d" "$jroot/usr/local/"; fi
             done
             if [ -f /var/run/ld-elf.so.hints ]; then cp /var/run/ld-elf.so.hints "$jroot/var/run/"; fi
+            # Materialize the native env utility in the isolated root, even
+            # when the guest distribution supplies it through a symlink.
+            envbin=$(command -v env)
+            test -x "$envbin"
+            test -d "$jroot/usr/bin"
+            test ! -L "$jroot/usr/bin"
+            rm -f "$jroot/usr/bin/env"
+            cp -L "$envbin" "$jroot/usr/bin/env"
+            jexec "$jailname" /usr/bin/env /bin/sh -c 'test "$(sysctl -n security.jail.jailed)" = 1'
             # The VM copies an owner-specific checkout; trust only this exact repository.
             test "$(git -c safe.directory="$PWD" rev-parse HEAD)" = 4bf2bb6ecbf076120201d6287755cc0a19d934d3
             test "$(git -c safe.directory="$PWD" rev-parse 'HEAD^{tree}')" = 232fb69a8b962d64fb8205b80ef2e6549bc5b418
@@ -104,6 +113,7 @@ jobs:
             test "$(sysctl -n security.jail.jailed)" = 1
             test "$(ifconfig -l | awk '{$1=$1;print}')" = lo0
             test "$(uname -r | cut -d- -f1-2)" = 15.2-RELEASE
+            export HOME=/home/bkci PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin LD_LIBRARY_PATH=/usr/local/lib PKG_CONFIG_PATH=/usr/local/libdata/pkgconfig
             export BK_NONET=YES DO_REMOTE=NO TCLSH=/usr/local/bin/tclsh8.6
             export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=init.defaultBranch GIT_CONFIG_VALUE_0=master
             export BK_DOTBK=/work/dotbk BK_TMP=/work/bktmp XDG_CONFIG_HOME=/home/bkci/.config
@@ -161,7 +171,7 @@ jobs:
             cp -Rp "$jroot/work/reference/." "$jroot/work/reference-object-source"
             cp -Rp "$jroot/work/candidate/." "$jroot/work/candidate-object-source"
             chown -R 1001:1001 "$jroot/work" "$jroot/home/bkci"
-            jexec -U bkci "$jailname" /usr/bin/env HOME=/home/bkci PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin LD_LIBRARY_PATH=/usr/local/lib PKG_CONFIG_PATH=/usr/local/libdata/pkgconfig /bin/sh /work/run.sh
+            jexec -U bkci "$jailname" /bin/sh /work/run.sh
             # Repeat the proven containment guard after actual test execution.
             test "$(jexec "$jailname" sysctl -n security.jail.jailed)" = 1
             test "$(jexec "$jailname" ifconfig -l | awk '{$1=$1;print}')" = lo0
