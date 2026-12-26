@@ -1,0 +1,167 @@
+name: FreeBSD 15.2 isolated OpenSSL migration
+on:
+  push:
+    branches: ['tests/bitkeeper-freebsd-isolated-migration-*']
+permissions:
+  contents: read
+jobs:
+  native-migration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 4bf2bb6ecbf076120201d6287755cc0a19d934d3
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Confirm candidate and install VM dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 4bf2bb6ecbf076120201d6287755cc0a19d934d3
+          test "$(git rev-parse 'HEAD^{tree}')" = 232fb69a8b962d64fb8205b80ef2e6549bc5b418
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-utils qemu-system-x86 ovmf
+      - uses: vmactions/freebsd-vm@ce0e1b31d546d0c27ad43c9ec18f10bca2487915
+        with:
+          release: '15.2'
+          copyback: false
+          prepare: |
+            pkg install -y gmake pkgconf gperf groff ghostscript10 bison flex \
+              libtommath libtomcrypt pcre2 liblz4 tcl86 git
+          run: |
+            set -eu
+            sh scripts/check-freebsd-test-release.sh --native-host
+            jroot=$(mktemp -d /tmp/bk-vnet-migration.XXXXXX)
+            jailname=bkqual
+            trap 'jail -r "$jailname" 2>/dev/null || true' EXIT
+            mkdir -p "$jroot/usr" "$jroot/etc" "$jroot/dev" "$jroot/tmp" "$jroot/var/run" "$jroot/root"
+            # Copy only guest base system directories; no host accounts, keys,
+            # resolver, user data or shared writable mounts. No BK is executed.
+            for d in bin sbin lib libexec; do cp -Rp "/$d" "$jroot/"; done
+            for d in bin sbin lib libexec; do cp -Rp "/usr/$d" "$jroot/usr/"; done
+            printf '%s\n' 'root:*:0:0::0:0:root:/root:/bin/sh' 'bkci:*:1001:1001::0:0:BK CI:/home/bkci:/bin/sh' > "$jroot/etc/master.passwd"
+            printf '%s\n' 'wheel:*:0:root' 'bkci:*:1001:' > "$jroot/etc/group"
+            pwd_mkdb -p -d "$jroot/etc" "$jroot/etc/master.passwd"
+            printf '127.0.0.1 localhost bkqual.invalid\n::1 localhost\n' > "$jroot/etc/hosts"
+            chmod 1777 "$jroot/tmp"
+            # No epair, bridge, NIC transfer, host route changes or shared IP.
+            jail -c name="$jailname" path="$jroot" host.hostname=bkqual.invalid vnet persist allow.raw_sockets=0 mount.devfs devfs_ruleset=4
+            jls -j "$jailname" -n jid path vnet allow.raw_sockets > "$jroot/jail-status"
+            cat "$jroot/jail-status"
+            grep -F 'vnet=new' "$jroot/jail-status"
+            grep -F "$jroot" "$jroot/jail-status"
+            test "$(jexec "$jailname" sysctl -n security.jail.jailed)" = 1
+            jexec "$jailname" uname -r | grep -E '^15\.2-RELEASE'
+            test ! -e "$jroot/dev/mem"
+            test ! -e "$jroot/dev/kmem"
+            test "$(jexec "$jailname" ifconfig -l | awk '{$1=$1;print}')" = lo0
+            jexec "$jailname" ifconfig lo0 inet 127.0.0.1 netmask 255.0.0.0 up
+            if ! jexec "$jailname" ifconfig lo0 | grep -F 'inet6 ::1 '; then
+              jexec "$jailname" ifconfig lo0 inet6 ::1 prefixlen 128
+            fi
+            jexec "$jailname" ifconfig lo0
+            jexec "$jailname" route -n get -inet 127.0.0.1 > "$jroot/v4-local"
+            grep -E 'interface: *lo0$' "$jroot/v4-local"
+            jexec "$jailname" route -n get -inet6 ::1 > "$jroot/v6-local"
+            grep -E 'interface: *lo0$' "$jroot/v6-local"
+            # Route table lookups only, no external packets.
+            if jexec "$jailname" route -n get -inet 192.0.2.1; then exit 1; fi
+            if jexec "$jailname" route -n get -inet6 2001:db8::1; then exit 1; fi
+            for fam in inet inet6; do
+              jexec "$jailname" netstat -rn -f "$fam" > "$jroot/routes-$fam"
+              cat "$jroot/routes-$fam"
+              awk '
+                /^Destination/ {for(i=1;i<=NF;i++) if($i=="Netif") idx=i; next}
+                idx && NF>=idx && $idx!="lo0" {bad=1}
+                $1=="default" {bad=1}
+                END {if(!idx || bad) exit 1}
+              ' "$jroot/routes-$fam"
+            done
+            test "$(jexec "$jailname" ifconfig -l | awk '{$1=$1;print}')" = lo0
+            echo 'PASS: actual FreeBSD 15.2 VNET loopback-only preflight; no BitKeeper execution before guard'
+            # Provision independent native userland and system-library dependencies
+            # from the guest before entering the isolated test. No host /etc,
+            # credential paths, source remotes or writable shared mounts.
+            for d in include share libdata; do cp -Rp "/usr/$d" "$jroot/usr/"; done
+            mkdir -p "$jroot/usr/local" "$jroot/home/bkci" "$jroot/work/reference" "$jroot/work/candidate"
+            for d in bin sbin lib libdata include share libexec; do
+              if [ -d "/usr/local/$d" ]; then cp -Rp "/usr/local/$d" "$jroot/usr/local/"; fi
+            done
+            if [ -f /var/run/ld-elf.so.hints ]; then cp /var/run/ld-elf.so.hints "$jroot/var/run/"; fi
+            git archive a3318eaec865a6517f9b5a1d27416a5b03379656 > "$jroot/work/reference.tar"
+            git archive HEAD > "$jroot/work/candidate.tar"
+            tar -xf "$jroot/work/reference.tar" -C "$jroot/work/reference"
+            tar -xf "$jroot/work/candidate.tar" -C "$jroot/work/candidate"
+            rm "$jroot/work/reference.tar" "$jroot/work/candidate.tar"
+            cat > "$jroot/work/run.sh" <<'SH'
+            #!/bin/sh
+            set -eu
+            test "$(id -u)" -eq 1001
+            test "$(sysctl -n security.jail.jailed)" = 1
+            test "$(ifconfig -l | awk '{$1=$1;print}')" = lo0
+            test "$(uname -r | cut -d- -f1-2)" = 15.2-RELEASE
+            export BK_NONET=YES DO_REMOTE=NO TCLSH=/usr/local/bin/tclsh8.6
+            export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=init.defaultBranch GIT_CONFIG_VALUE_0=master
+            export BK_DOTBK=/work/dotbk BK_TMP=/work/bktmp XDG_CONFIG_HOME=/home/bkci/.config
+            mkdir -p "$BK_DOTBK" "$BK_TMP" "$XDG_CONFIG_HOME"
+            cd /work/candidate
+            sh scripts/check-freebsd-test-release.sh --native-host
+            for mode in reference candidate; do
+              (
+                cd "/work/$mode"
+                ./configure --with-deps=system --disable-gui
+                gmake config-summary
+                gmake -j2
+              )
+            done
+            ref=/work/reference/src/bk
+            candidate=/work/candidate/src/bk
+            sh scripts/test-legacy-digest-provider.sh "$ref" "$candidate"
+            sh scripts/test-rootid-provider-compat.sh "$ref" "$candidate"
+            sh scripts/test-rootid-direct-dependency.sh "$ref" "$candidate"
+            LDFLAGS="-L/usr/local/lib" sh scripts/test-randseed-interop.sh /work/reference/src /work/candidate/src
+            mkdir /work/tommath-reference
+            cp /usr/local/include/tommath.h /usr/local/lib/libtommath.a /work/tommath-reference/
+            sh scripts/test-rootid-tommath-reference.sh /work/tommath-reference
+            sh scripts/check-provider-needed.sh readelf "$ref" "$candidate"
+            for mode in reference candidate; do
+              (
+                cd "/work/$mode"
+                export BK_DOTBK="/work/$mode-dotbk" BK_TMP="/work/$mode-tmp"
+                mkdir "$BK_DOTBK" "$BK_TMP"
+                gmake test-regression REGRESSION_JOBS=1 TESTS="t.crypto t.base64 t.newroot t.newroot-attach t.hashfile t.fast-import"
+              )
+            done
+            # Independent object sources are freshly copied before
+            # configuring, not reusing in-tree artifacts.
+            for mode in reference candidate; do
+              archive="/work/$mode-object-source"
+              chmod -R a-w "$archive"
+              "$archive/configure" --objectdir="/work/object-$mode" --prefix=/usr/local --with-deps=system --disable-gui
+              gmake -C "/work/object-$mode" config-summary
+              gmake -C "/work/object-$mode" -j2
+              gmake -C "/work/object-$mode" install DESTDIR="/work/stage-$mode"
+              mv "/work/stage-$mode" "/work/relocated-$mode"
+            done
+            cd /work/candidate
+            ref=/work/relocated-reference/usr/local/bin/bk
+            candidate=/work/relocated-candidate/usr/local/bin/bk
+            sh scripts/test-native-object-provider.sh /work/candidate-object-source /work/object-reference /work/object-candidate "$ref" "$candidate"
+            sh scripts/check-provider-needed.sh readelf "$ref" "$candidate"
+            sh scripts/test-legacy-digest-provider.sh "$ref" "$candidate"
+            sh scripts/test-rootid-provider-compat.sh "$ref" "$candidate"
+            echo 'PASS: actual FreeBSD 15.2 isolated in-tree and object OpenSSL migration qualification'
+            SH
+            mkdir "$jroot/work/reference-object-source" "$jroot/work/candidate-object-source"
+            # Exact clean independent source copies, before any build.
+            cp -Rp "$jroot/work/reference/." "$jroot/work/reference-object-source"
+            cp -Rp "$jroot/work/candidate/." "$jroot/work/candidate-object-source"
+            chown -R 1001:1001 "$jroot/work" "$jroot/home/bkci"
+            jexec -U bkci "$jailname" /usr/bin/env HOME=/home/bkci PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin LD_LIBRARY_PATH=/usr/local/lib PKG_CONFIG_PATH=/usr/local/libdata/pkgconfig /bin/sh /work/run.sh
+            # Repeat the proven containment guard after actual test execution.
+            test "$(jexec "$jailname" sysctl -n security.jail.jailed)" = 1
+            test "$(jexec "$jailname" ifconfig -l | awk '{$1=$1;print}')" = lo0
+            if jexec "$jailname" route -n get -inet 192.0.2.1; then exit 1; fi
+            if jexec "$jailname" route -n get -inet6 2001:db8::1; then exit 1; fi
+            echo 'PASS: FreeBSD VNET isolation retained after tests'
