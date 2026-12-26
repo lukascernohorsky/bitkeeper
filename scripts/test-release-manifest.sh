@@ -19,6 +19,64 @@ verify() { sh "$root/scripts/verify-release-manifest.sh" "$@"; }
 verify "$tmp/one" "$revision" "$b" "$a"
 # Checkout-independent verification, from a directory containing only files.
 (cd "$tmp" && verify one "$revision" "$a" "$b")
+
+# Real command availability profiles, without changing the existing system.
+# The restricted PATH contains all non-checksum commands used by the two
+# scripts, and no sha256sum/sha256. Exercise actual shasum when available.
+mkdir "$tmp/tools"
+for cmd in git grep mktemp rm sort awk wc tr cat cmp; do
+    tool=$(command -v "$cmd")
+    test -x "$tool"
+    ln -s "$tool" "$tmp/tools/$cmd"
+done
+if tool=$(command -v shasum); then
+    test -x "$tool"
+    ln -s "$tool" "$tmp/tools/shasum"
+    PATH="$tmp/tools" /bin/sh scripts/release-manifest.sh "$a" "$b" > "$tmp/shasum"
+    cmp "$tmp/one" "$tmp/shasum"
+    (cd "$tmp" && PATH="$tmp/tools" /bin/sh "$root/scripts/verify-release-manifest.sh" one "$revision" "$b" "$a")
+    rm "$tmp/tools/shasum"
+    echo 'PASS: actual shasum-only manifest and standalone verifier'
+else
+    echo 'SKIP: actual shasum executable unavailable'
+fi
+for mode in emitter verifier; do
+    rc=0
+    case "$mode" in
+        emitter) PATH="$tmp/tools" /bin/sh scripts/release-manifest.sh "$a" "$b" > "$tmp/nohash.out" 2> "$tmp/nohash.err" || rc=$?;;
+        verifier) PATH="$tmp/tools" /bin/sh "$root/scripts/verify-release-manifest.sh" "$tmp/one" "$revision" "$a" "$b" > "$tmp/nohash.out" 2> "$tmp/nohash.err" || rc=$?;;
+    esac
+    test "$rc" -eq 2
+    test ! -s "$tmp/nohash.out"
+    grep -F 'No SHA-256 checksum command available' "$tmp/nohash.err"
+done
+echo 'PASS: both release manifest entrypoints reject missing checksum backend'
+
+# A provider can fail or emit a malformed line; never publish partial TSV
+# or a successful verifier result. These are inert tool-output fixtures.
+cat > "$tmp/tools/shasum" <<'TOOL'
+#!/bin/sh
+case "$BK_HASH_FIXTURE" in
+    short) printf '%063d  -\n' 0;;
+    malformed) printf 'z%063d  -\n' 0;;
+    failed) printf '%064d  -\n' 0; exit 7;;
+    *) exit 99;;
+esac
+TOOL
+chmod +x "$tmp/tools/shasum"
+for fixture in short malformed failed; do
+    for mode in emitter verifier; do
+        rc=0
+        case "$mode" in
+            emitter) BK_HASH_FIXTURE="$fixture" PATH="$tmp/tools" /bin/sh scripts/release-manifest.sh "$a" "$b" > "$tmp/badhash.out" 2> "$tmp/badhash.err" || rc=$?;;
+            verifier) BK_HASH_FIXTURE="$fixture" PATH="$tmp/tools" /bin/sh "$root/scripts/verify-release-manifest.sh" "$tmp/one" "$revision" "$a" "$b" > "$tmp/badhash.out" 2> "$tmp/badhash.err" || rc=$?;;
+        esac
+        case "$fixture" in failed) test "$rc" -eq 7;; *) test "$rc" -eq 2; grep -F 'Invalid SHA-256 checksum' "$tmp/badhash.err" >/dev/null;; esac
+        test ! -s "$tmp/badhash.out"
+    done
+done
+rm "$tmp/tools/shasum"
+echo 'PASS: six malformed or failed checksum-provider cases rejected'
 reject_verify() {
     if verify "$@" > "$tmp/out" 2>&1; then
         echo 'Accepted inconsistent release evidence' >&2; exit 1

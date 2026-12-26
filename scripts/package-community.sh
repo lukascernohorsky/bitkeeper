@@ -78,5 +78,5 @@ case "$target" in
     alpine) sh scripts/verify-source-archive.sh "$work/input/bitkeeper-$rev-core.tar.gz" "$commit" "$rev" "$epoch"; sh -n "$work/input/APKBUILD";;
     gentoo) sh scripts/verify-source-archive.sh "$work/input/distfiles/bitkeeper-$rev-core.tar.gz" "$commit" "$rev" "$epoch"; bash -n "$work"/input/overlay/dev-vcs/bitkeeper/*.ebuild;;
 esac
-mv "$work/input" "$out"
+sh scripts/package-publish-dir.sh "$work/input" "$out"
 printf '%s\n' "$out"

@@ -1,7 +1,7 @@
 # Debian 13+ testing packages
 
 Run these commands from a reviewed Git revision on Debian 13 with Git,
-GNU Make, dpkg-dev, gzip and xz-utils installed. The binary build also
+GNU Make, GNU coreutils, dpkg-dev, gzip and xz-utils installed. The binary build also
 needs the Build-Depends from `packaging/debian/control`.
 
 ## Prepare unsigned sources for OBS

@@ -1,6 +1,6 @@
 # Alpine x86_64 testing recipe
 
-Prepare local inputs with Git, Python 3, GNU date and tar from a reviewed
+Prepare local inputs with Git, Python 3, GNU coreutils (including GNU mv) and tar from a reviewed
 checkout. Use a new output directory for each snapshot.
 
 ```sh

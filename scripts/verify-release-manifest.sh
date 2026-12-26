@@ -33,9 +33,17 @@ for file do
     if command -v sha256sum >/dev/null 2>&1; then
         hash=$(sha256sum < "$file")
         hash=${hash%% *}
-    else
+    elif command -v sha256 >/dev/null 2>&1; then
         hash=$(sha256 -q < "$file")
+    elif command -v shasum >/dev/null 2>&1; then
+        hash=$(shasum -a 256 < "$file")
+        hash=${hash%% *}
+    else
+        echo 'No SHA-256 checksum command available (sha256sum, sha256, shasum)' >&2
+        exit 2
     fi
+    case "$hash" in ''|*[!0-9a-f]*) echo 'Invalid SHA-256 checksum output' >&2; exit 2;; esac
+    test "${#hash}" -eq 64 || { echo 'Invalid SHA-256 checksum length' >&2; exit 2; }
     size=$(wc -c < "$file" | tr -d '[:space:]')
     printf '%s\t%s\t%s\n' "$name" "$size" "$hash" >> "$work/actual"
 done

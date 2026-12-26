@@ -1,7 +1,7 @@
 name: Alpine and Gentoo source recipes
 on:
   pull_request:
-    paths: ['packaging/alpine/**', 'packaging/gentoo/**', 'scripts/package-community.sh', 'scripts/test-community-*.sh', 'scripts/snapshot-version.sh', 'scripts/dist.sh', 'scripts/verify-source-archive.sh', 'vendor/sources.lock', '.github/workflows/community-recipes.yml']
+    paths: ['packaging/alpine/**', 'packaging/gentoo/**', 'scripts/package-community.sh', 'scripts/package-publish-dir.sh', 'scripts/test-community-*.sh', 'scripts/snapshot-version.sh', 'scripts/dist.sh', 'scripts/verify-source-archive.sh', 'vendor/sources.lock', '.github/workflows/community-recipes.yml']
   workflow_dispatch:
 permissions:
   contents: read

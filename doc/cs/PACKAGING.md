@@ -57,7 +57,7 @@ instalaci. Podrobnosti viz [nativní balení FreeBSD](../../packaging/freebsd/RE
 
 - Debian: `make package-deb-source` vytváří unsigned zdrojovou sadu pro testy v `build/debian-source/<SHA>`. Není to schválené vydání.
 - [Arch Linux](../../packaging/arch/README.md), [Ubuntu LTS](../../packaging/ubuntu/README.md), [RPM](../../packaging/rpm/README.md), [Alpine](../../packaging/alpine/README.md) a [Gentoo](../../packaging/gentoo/README.md) mají samostatné recepty a testovací postupy.
-- [Manifest](../../packaging/release-manifest.md) spojuje artefakty, revizi a kontrolní součty; samotný hash nepotvrzuje původ vydavatele.
+- [Manifest](../../packaging/release-manifest.md) spojuje artefakty, revizi a kontrolní součty; samotný hash nepotvrzuje původ vydavatele. Vytvoření i samostatné ověření podporují systémové `sha256sum`, BSD `sha256 -q` a `shasum -a 256` (včetně macOS); bez dostupného nástroje skončí chybou.
 
 ## Open Build Service – budoucí integrace
 
@@ -67,3 +67,9 @@ Používejte jediný aktuální [návod pro vzdálené build služby](../../pack
 
 - https://github.com/lukascernohorsky/bitkeeper/blob/master/packaging/README.md
 - https://github.com/lukascernohorsky/bitkeeper/blob/master/README.md
+
+Generátory lokálních receptů pro Arch, RPM, Debian source, Alpine a Gentoo
+publikují připravený adresář přes GNU `mv -nT` bez přepsání existujícího
+výstupu. Kontrolují i případ, kdy přesun skončil bez provedení; souběžný
+výstup se nesmí vnořit do cizího adresáře. Lokální test
+`sh scripts/test-package-publish-dir.sh` používá pouze dočasná data.

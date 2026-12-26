@@ -5,6 +5,7 @@ set -eu
 umask 022
 export LC_ALL=C TZ=UTC
 cd "$(dirname "$0")/.."
+root=$PWD
 . ./scripts/snapshot-version.sh
 export SOURCE_DATE_EPOCH="$epoch"
 upstream=$snapshot
@@ -60,5 +61,5 @@ cmp "$tree/.bk-source-epoch" extracted/.bk-source-epoch
 diff -r "$tree/debian" extracted/debian
 test -x extracted/debian/rules
 test -x extracted/configure
-mv -T output "$out"
+sh "$root/scripts/package-publish-dir.sh" output "$out"
 printf 'Unsigned Debian testing sources: %s\n' "$out"

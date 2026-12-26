@@ -33,5 +33,5 @@ sed -e "s/@BASE_VERSION@/$base_version/g" -e "s/@COMMIT@/$commit/g" -e "s/@REV@/
     -e "s/@EPOCH@/$epoch/g" -e "s/@STAMP@/$stamp/g" \
     -e "s/@SHA256@/$digest/g" "$work/template" > "$work/input/PKGBUILD"
 bash -n "$work/input/PKGBUILD"
-mv -T "$work/input" "$out"
+sh scripts/package-publish-dir.sh "$work/input" "$out"
 printf '%s\n' "$out"

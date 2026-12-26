@@ -15,6 +15,9 @@ files from the same commit, after signing where applicable. Use separate
 manifests for identical basenames on different systems. The first four TSV
 rows give the format, full revision, epoch and canonical snapshot version.
 The table contains sorted basenames, byte counts and SHA-256 digests.
+Both scripts support the system `sha256sum` (GNU), `sha256 -q` (BSD),
+or `shasum -a 256` (including macOS). If none is installed, both fail
+without reporting a manifest or successful verification.
 No host paths, build user, key material or environment dump is recorded.
 The revision identifies the selected checkout. It cannot prove the origin
 of arbitrary binaries. Transfer the manifest through a trusted channel.
@@ -48,3 +51,12 @@ committed snapshot and generates its package recipe/checksum separately.
 This check is not a signature, complete source-tree comparison or native
 package qualification. The standalone `sh scripts/test-source-archive.sh`
 uses inert local archives and does not build or execute BitKeeper.
+
+The local Linux recipe generators use `scripts/package-publish-dir.sh`
+with GNU coreutils `mv -nT` to publish the complete staged directory at
+the exact output path. A stale or competing output is not replaced or
+used as a parent for a nested input directory, and a skipped move cannot
+be reported as a successful publication. Keep the staging and output
+under the same local build directory; shared/network filesystems are not
+qualified by this check. `sh scripts/test-package-publish-dir.sh` exercises
+only temporary inert directory fixtures, including competing publishers.

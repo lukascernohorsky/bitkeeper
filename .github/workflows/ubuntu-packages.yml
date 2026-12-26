@@ -7,6 +7,7 @@ on:
       - 'scripts/package-deb-source.sh'
       - 'scripts/dist.sh'
       - 'scripts/verify-source-archive.sh'
+      - 'scripts/package-publish-dir.sh'
       - 'scripts/install.sh'
       - '.github/workflows/ubuntu-packages.yml'
   workflow_dispatch:
