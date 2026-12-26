@@ -11,7 +11,9 @@ proc writeFixture {p s} {
 set sha [string repeat a 40]
 set tree [string repeat b 40]
 set receipt [file join $work receipt]
+set checks 0
 proc audit {src out expected {action --check} {run 123} {attempt 1} {checkout ""} {layout in-tree}} {
+    incr ::checks
     if {$checkout eq ""} {set checkout $::sha}
     set failed [catch {exec [info nameofexecutable] [file join $::root check-regression-evidence.tcl] $action $src $out $::receipt $run $attempt $checkout $::tree $layout 2>@1} result]
     if {$failed != $expected} {error "unexpected verifier result: $result"}
@@ -21,11 +23,14 @@ try {
     set src [file join $work source]
     set out [file join $work output]
     file mkdir $src $out
-    audit $src $out 0 --begin
     set finish "All requested tests passed, must be my lucky day"
+    foreach name {Makefile setup doit.sh i.fixture} {writeFixture [file join $src $name] "inert input $name"}
+    file mkdir [file join $src win32]
+    writeFixture [file join $src win32 common] {inert nested fixture}
     foreach name {pass partial skip silent fail missing} {
         writeFixture [file join $src t.$name] fixture
     }
+    audit $src $out 0 --begin
     writeFixture [file join $out OUT.t.pass] "ordinary check...OK\n$finish"
     writeFixture [file join $out OUT.t.partial] "check...OK\noptional...skipped\n$finish"
     writeFixture [file join $out OUT.t.skip] "optional...skipped\n$finish"
@@ -36,6 +41,12 @@ try {
         if {[string first "t.$test\t$status\t" $report] < 0} {error "missing $test classification"}
     }
     file delete [file join $src t.fail] [file join $src t.missing] [file join $out OUT.t.fail]
+    set changed [audit $src $out 1]
+    if {[string first {Regression source inputs changed since begin} $changed] < 0} {error "Source removal was not refused"}
+    foreach name {fail missing} {
+        writeFixture [file join $src t.$name] fixture
+        writeFixture [file join $out OUT.t.$name] "ordinary check...OK\n$finish"
+    }
     audit $src $out 0
     writeFixture [file join $out BAD.t.pass] "fixture failed"
     audit $src $out 1
@@ -62,10 +73,118 @@ try {
     audit $src $out 1 --check 123 1 [string repeat c 40]
     audit $src $out 1 --check 123 1 $sha object
     audit $src $out 1 --begin
+    # Actual source contents, not timestamps, bind the expected suite.
+    set path [file join $src t.pass]
+    set stamp [file mtime $path]
+    writeFixture $path altered
+    file mtime $path $stamp
+    set changed [audit $src $out 1]
+    if {[string first {Regression source inputs changed} $changed] < 0} {error "Changed same-time test accepted"}
+    writeFixture $path fixture
+    audit $src $out 0
+    writeFixture [file join $src t.added] fixture
+    audit $src $out 1
+    file delete [file join $src t.added]
+    foreach name {setup i.fixture win32/common} {
+        set path [file join $src $name]
+        set fd [open $path rb]; set original [read $fd]; close $fd
+        set stamp [file mtime $path]
+        writeFixture $path altered
+        file mtime $path $stamp
+        audit $src $out 1
+        set fd [open $path wb]; puts -nonewline $fd $original; close $fd
+    }
+    audit $src $out 0
+    # Evidence output must be an actual file, not a redirected marker.
+    set linked [file join $work redirected-log]
+    file rename [file join $out OUT.t.pass] $linked
+    file link -symbolic [file join $out OUT.t.pass] $linked
+    set rejected [audit $src $out 1]
+    if {[string first {Unexpected output type} $rejected] < 0} {error "Redirected result accepted"}
+    file delete [file join $out OUT.t.pass]
+    file rename $linked [file join $out OUT.t.pass]
+    audit $src $out 0
+    # Object-layout evidence uses the actual copied test inputs next to
+    # the output directory, not only the still-clean source checkout.
+    set originalReceipt $receipt
+    set receipt [file join $work object-receipt]
+    set copy [file join $work obj src t]
+    set objout [file join $copy output]
+    file mkdir [file dirname $copy]
+    audit $src $objout 0 --begin 42 1 $sha object
+    file copy -- $src $copy
+    file mkdir $objout
+    foreach path [glob -directory $out OUT.t.*] {
+        set fd [open $path rb]; set bytes [read $fd]; close $fd
+        set fd [open [file join $objout [file tail $path]] wb]
+        puts -nonewline $fd $bytes; close $fd
+    }
+    audit $src $objout 0 --check 42 1 $sha object
+    file delete [file join $copy t.pass]
+    set rejected [audit $src $objout 1 --check 42 1 $sha object]
+    if {[string first {Object regression input copy does not match} $rejected] < 0} {error "Incomplete object test copy accepted"}
+    file copy -- [file join $src t.pass] [file join $copy t.pass]
+    writeFixture [file join $copy win32 common] {different nested input}
+    audit $src $objout 1 --check 42 1 $sha object
+    file copy -force -- [file join $src win32 common] [file join $copy win32 common]
+    audit $src $objout 0 --check 42 1 $sha object
+    set receipt $originalReceipt
+    # Beginning an empty suite is an error and does not create a receipt.
+    set receipt [file join $work empty-receipt]
+    set rejected [audit [file join $work empty] [file join $work empty-output] 1 --begin]
+    if {[file exists $receipt] || [string first {No CLI tests selected} $rejected] < 0} {error "Empty suite received a receipt"}
+    set receipt $originalReceipt
+    # A provider that prints a plausible digest and exits unsuccessfully
+    # must not create even a partial qualification receipt.
+    set receipt [file join $work provider-receipt]
+    set provider [file join $work provider-bin]
+    file mkdir $provider
+    set fake [file join $provider sha256sum]
+    writeFixture $fake "#!/bin/sh\nprintf '%s  -\\n' [string repeat a 64]\nexit 9"
+    file attributes $fake -permissions 0755
+    set oldPath $env(PATH)
+    set env(PATH) "$provider:$oldPath"
+    try {
+        set refused [audit $src [file join $work provider-output] 1 --begin]
+        if {[file exists $receipt] || [string first {Unable to hash regression input} $refused] < 0} {
+            error "Failed hash producer was accepted"
+        }
+    } finally {set env(PATH) $oldPath}
+    file delete $fake
+    writeFixture $fake "#!/bin/sh\nprintf '%s\\n' not-a-digest"
+    file attributes $fake -permissions 0755
+    set env(PATH) "$provider:$oldPath"
+    try {
+        set refused [audit $src [file join $work provider-output] 1 --begin]
+        if {[file exists $receipt] || [string first {Invalid regression input digest} $refused] < 0} {
+            error "Malformed hash producer was accepted"
+        }
+    } finally {set env(PATH) $oldPath}
+    set receipt [file join $work invalid-input-receipt]
+    file link -symbolic [file join $src t.redirected] [file join $src t.pass]
+    set rejected [audit $src [file join $work invalid-input-output] 1 --begin]
+    if {[file exists $receipt] || [string first {Invalid CLI test input} $rejected] < 0} {
+        error "Redirected test input received a receipt"
+    }
+    file delete [file join $src t.redirected]
+    file rename [file join $src setup] [file join $work stored-setup]
+    set rejected [audit $src [file join $work invalid-input-output] 1 --begin]
+    if {[file exists $receipt] || [string first {Missing regression harness input: setup} $rejected] < 0} {
+        error "Incomplete harness received a receipt"
+    }
+    file rename [file join $work stored-setup] [file join $src setup]
+    # Old receipt schemas cannot be promoted by a new checker.
+    set receipt [file join $work old-format]
+    writeFixture $receipt [linsert [list [file normalize $src] [file normalize $out] 123 1 $sha $tree in-tree] 0 [clock seconds]]
+    set rejected [audit $src $out 1]
+    if {[string first {version 2 required} $rejected] < 0} {error "Old evidence receipt accepted"}
+    set receipt $originalReceipt
+    puts "PASS: failed/malformed SHA256 providers rejected; old receipt format cannot qualify a new run"
+    puts "PASS: immutable source/fixture SHA256 inventories, actual object-copy checks, redirected-log rejection and empty-suite refusal"
     file delete $receipt
     audit $src $out 1 --check
     audit $src $out 1 --begin
-    puts "PASS: six classifications and fourteen evidence-integrity cases"
+    puts "PASS: six classifications and $checks actual verifier scenarios"
 } finally {
     file delete -force $work
 }

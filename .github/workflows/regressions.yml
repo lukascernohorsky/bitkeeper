@@ -30,6 +30,7 @@ jobs:
         if: matrix.layout == 'in-tree'
         run: |
           tclsh scripts/test-check-documentation.tcl
+          tclsh scripts/test-regression-evidence.tcl
           tclsh scripts/check-documentation.tcl
       - name: Bind CLI evidence to a fresh checkout and run
         run: |

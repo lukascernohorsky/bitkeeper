@@ -127,7 +127,17 @@ Skript musí najít přesně očekávané testy,
 za PASS. Výsledky PARTIAL, SKIP a NO_ASSERTIONS se evidují odděleně;
 vhodnost každé výjimky je třeba vyhodnotit pro platformu. FAIL/MISSING
 vrací chybu. Samotný úspěch kontroly evidence neznamená nulové skipy.
-Počet aktuálních t.* se odvozuje ze zdrojů, není pevně zakódován.
+Verze 2 záznamu ukládá už před během přesný inventář názvů t.* a
+SHA-256 skutečných vstupů testů, společného harnessu a kopírovaných
+fixture souborů (včetně vnořených). Po běhu se nesmí změnit obsah
+ani seznam. U objektového layoutu se samostatně kontroluje shodná
+kopie vedle skutečného output. Změnu stejné délky/mtime, odebraný
+test, odlišnou kopii, přesměrovaný log či prázdnou sadu nelze
+zaměnit za platný výsledek. Starý formát receipt vyžaduje nový běh.
+Jde o kontrolu lokální evidence, nikoli podpis, nepřetržité
+sledování vstupů ani doklad jejich skutečného vykonání.
+Počet není pevně zakódován; aktuální statický inventář zachytil
+382 názvů CLI testů a 490 skutečných kopírovaných vstupů.
 
 ## Kvalifikační evidence celé matice
 

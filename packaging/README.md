@@ -91,3 +91,18 @@ compression thread (-T 1). The
 reproducibility workflow compares complete .deb and .pkg files from two
 independent build directories, not .buildinfo or .changes metadata. A
 matching toolchain, package set and compression software are required.
+
+### Regression evidence input snapshot
+
+The CLI evidence checker records the exact selected test names and
+SHA-256 of copied test files, common harness and fixtures at the
+beginning of a run. At the end, the source inventory must still match,
+and the actual object-tree copy next to its output must independently
+match the same receipt. Missing, added or modified inputs, redirected
+result files and empty suites cannot count as completed evidence.
+Version 2 receipts intentionally require a fresh run; prior-format
+receipts cannot qualify a new candidate. The snapshot is local
+integrity evidence, not a signature or proof that these inputs
+were executed. Partial/skipped/no-assertion logs remain distinct.
+The current offline source inventory has 382 CLI test names and
+490 copied inputs; the count is derived rather than hard-coded.
