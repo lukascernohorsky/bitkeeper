@@ -47,6 +47,22 @@ upstream release metadata, copyright notices, generated file lists and the
 distribution's policy before submitting a package. A core source tarball is
 suitable as the upstream source; a full tarball is for standalone builds.
 
+**Open release gate: artifact-specific license metadata.** The current RPM,
+Arch, Alpine and Gentoo recipe license fields and the local/reference FreeBSD
+metadata describe the primary Apache-2.0 project license only. They are not an
+approved inventory of the terms of each distributed artifact. The core archive
+includes tracked GNU diffutils, GNU patch and WinCtl source under GPL-2.0-or-later
+(`src/gnu/diffutils/diff.c`, `src/gnu/patch/patch.c`,
+`src/win32/pub/winctl/LICENSE`); the full archive adds third-party sources and
+nested terms listed in [the vendor license audit](../vendor/LICENSES.md).
+Unix and Windows staging also retains the GNU COPYING notices. Retaining those
+notices does not establish that the GNU source is linked into a native binary.
+Before publishing, review each source archive/SRPM separately from the actual
+binary and installer inventories, including linked dependencies; correct the
+respective package license metadata and complete Debian DEP-5. Do not treat
+successful build or notice checks as approval to distribute, or change the
+project's primary license based on this incomplete inventory.
+
 ## Local binary packages
 
 From a clean Git checkout on Debian, install the Build-Depends from
