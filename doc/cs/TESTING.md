@@ -39,6 +39,41 @@ Uchovávejte logy a BAD.t.* artefakty; neignorujte selhání.
 
 [PR #207](https://github.com/lukascernohorsky/bitkeeper/pull/207), commit [`57904f16f162a0f6e83ceea7ae18d4e1fe6c76e1`](https://github.com/lukascernohorsky/bitkeeper/commit/57904f16f162a0f6e83ceea7ae18d4e1fe6c76e1): všech 11 workflow a 64 úloh úspěšných. Rozsah a odkazy na jednotlivé běhy jsou v [matici platformní podpory](DOC-55-SUPPORT-MATRIX.md). Výsledky platí pro tento SHA, nikoli automaticky pro pozdější změny dokumentace nebo kódu.
 
+## Izolovaná kvalifikace migrace na libcrypto (26. 12. 2026)
+
+- Kandidát [PR #280, commit `4bf2bb6`](https://github.com/lukascernohorsky/bitkeeper/commit/4bf2bb6ecbf076120201d6287755cc0a19d934d3):
+  [Linux, 2/2 úlohy](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52013251806)
+  a [FreeBSD 15.2-RELEASE, 1/1 úloha](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52017784593).
+  Nativní sestavení, oddělené objekty a přemístěná instalace; 576 historických
+  tvarů kořenových identifikátorů proti referenční aritmetice, devět
+  zmrazených příkladů, obousměrná kompatibilita RANDSEED a repozitářů,
+  šest vybraných regresí na obou variantách. Přímé dynamické závislosti
+  nepřidávají libssl ani vyřazené LibTomCrypt/LibTomMath.
+- [PR #281](https://github.com/lukascernohorsky/bitkeeper/pull/281),
+  [izolované Linux CI](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52020046394):
+  t.bam2 (52), t.bam3 (13), t.nested-urllist (35), celkem 100 úspěšných
+  kontrolních řádků. Nové lokální případy nahrazují původní veřejné servery;
+  podmíněné kontroly vyžadující jiné než loopback rozhraní nejsou tímto
+  během kvalifikovány.
+- [PR #282](https://github.com/lukascernohorsky/bitkeeper/pull/282),
+  [izolované Linux CI](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52020463104):
+  Tcltest 9/9 a t.upgrade 6 kontrolních řádků, z toho pět povinných
+  HTTP případů. Ověřen je lokální INDEX, nová a již aktuální verze,
+  stažení a porovnání inertního souboru, skutečná absolutní forma požadavku
+  přes lokální proxy-fixture a ukončení serveru. Proxy nic nepřeposílá;
+  stažený soubor se nespouští. Podmíněný historický trial a starý instalační
+  strom nejsou tímto během kvalifikovány.
+
+Pro účely těchto běhů měl proces BitKeeperu k dispozici výhradně loopback;
+Linux používal vlastní síťový namespace a FreeBSD vlastní VNET jail.
+Kontrola izolace proběhla před i po testech. #281 a #282 jsou samostatné
+vývojové návrhy, nikoli automaticky součást kandidáta #280 nebo masteru.
+Výsledky nejsou náhradou kompletní CI matice. Další historické testy mají
+vstupy vázané na staré vzdálené služby, včetně t.proxy, t.proxy-win32,
+t.compat-6.0 a t.compat-7.1. Nezapočítávejte je jako splněné bez doloženého
+lokálního fixture nebo dostupného ověřeného referenčního materiálu.
+Plná Windows, GUI, balíčková a úplná regresní kvalifikace stále čeká.
+
 ## Historicky doložená matice
 
 Dokument build-portability.md uvádí 22 úspěšných jobů pro commit c31c009ebfef5b488dd232c6d4f4152d5ef24d0c: Linux AMD64/ARM64, FreeBSD 15.0 CLI a 15.1 GUI, systémové a privátní závislosti, oddělené objekty, cross-buildy a reprodukovatelné balíčky. Nejde o kontrolu posledního CI ani důkaz funkčnosti všech pozdějších commitů.
@@ -73,6 +108,6 @@ Windows workflow; na jiném hostu není nativně ověřen.
 Od 25. 12. 2026 je minimum pro nové testy FreeBSD 15.2-RELEASE nebo
 novější RELEASE, včetně patchlevelu. Kontroluje se běžící jádro i
 instalovaný userland. Historické výsledky pro 15.0/15.1 nejsou ověřením
-15.2; nové nativní a cross CI zatím čeká.
+15.2; izolovaná nativní migrace výše již prošla, kompletní nativní a cross matice čeká.
 
 Podrobnosti kompletní kvalifikační matice: [FULL-QUALIFICATION](FULL-QUALIFICATION.md).
