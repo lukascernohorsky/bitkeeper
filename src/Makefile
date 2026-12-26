@@ -325,8 +325,11 @@ ifneq ($(BK_NATIVE_WINDOWS),)
 version: ../scripts/gen-version.tcl FORCE
 	$(Q)"$(BUILD_TCLSH)" ../scripts/gen-version.tcl "$@"
 else
-version: version.sh $(NATIVE_LEGACY_BK) FORCE
-	$(SHELL) version.sh > $@
+version: version.sh ../scripts/gen-version.tcl $(NATIVE_LEGACY_BK) FORCE
+	$(Q)set -e; trap 'rm -f "$@.tmp"' 0; trap 'exit 1' HUP INT TERM; \
+	    BUILD_TCLSH="$(BUILD_TCLSH)" $(SHELL) version.sh > "$@.tmp"; \
+	    test -s "$@.tmp"; \
+	    if ! cmp -s "$@.tmp" "$@"; then mv -f "$@.tmp" "$@"; fi
 endif
 
 %: %.sh

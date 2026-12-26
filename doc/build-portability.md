@@ -896,3 +896,19 @@ entries. It does not execute the package, inspect production directories,
 or follow symlinks while walking the tree. Portable fixture tests cover
 complete and incomplete metadata, gzip handling and permission checks.
 This is package layout evidence, not proof of all OS access-control policy.
+
+### Plain-source version metadata
+
+Native Windows and the Unix plain-source wrapper use the same Tcl
+generator for `version`. Explicit `SOURCE_DATE_EPOCH` values use
+canonical decimal seconds and a checked UTC conversion; an invalid epoch
+is an error even when the export already has `bkvers.txt`. Historical
+source revision fields and unknown record values are preserved while old
+`BUILD_USER` records are replaced by one current builder field. Unix
+retains its local Git timestamp fallback when no explicit or exported
+epoch is present. Both Make layouts publish only completed nonempty
+metadata, keep valid previous output on failure and avoid rewriting
+identical content. `tclsh scripts/test-version-metadata.tcl` covers the
+actual generator and Unix wrapper and isolated production Make recipes
+without building or running BitKeeper. Full native and binary
+reproducibility qualification remains separate.

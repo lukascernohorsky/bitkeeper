@@ -72,9 +72,11 @@ bkver.c: $(BK_OBJECT_SRCDIR)/utils/bk_version $(BK_OBJECT_SRCDIR)/../scripts/gen
 	"$(BUILD_TCLSH)" "$(BK_OBJECT_SRCDIR)/../scripts/gen-bkver.tcl" "$(BK_TARGET_PLATFORM)" "$(TRIAL)" "$(BK_HOST_OS)" "$(BUILD_CC)" "$(BK_OBJECT_SRCDIR)/utils/bk_version"
 
 
-version: $(BK_OBJECT_SRCDIR)/version.sh FORCE
-	(cd "$(BK_OBJECT_SRCDIR)" && sh version.sh) > "$@.tmp"
-	mv "$@.tmp" "$@"
+version: $(BK_OBJECT_SRCDIR)/version.sh $(BK_OBJECT_SRCDIR)/../scripts/gen-version.tcl FORCE
+	set -e; trap 'rm -f "$@.tmp"' 0; trap 'exit 1' HUP INT TERM; \
+	    (cd "$(BK_OBJECT_SRCDIR)" && BUILD_TCLSH="$(BUILD_TCLSH)" sh version.sh) > "$@.tmp"; \
+	    test -s "$@.tmp"; \
+	    if ! cmp -s "$@.tmp" "$@"; then mv -f "$@.tmp" "$@"; fi
 
 bkhelp.txt: version FORCE
 	mkdir -p help
