@@ -31,7 +31,7 @@ Po standardním sestavení lze přidat kontrolu skutečného vygenerovaného sou
 tclsh scripts/check-documentation.tcl --help-file /cesta/k/bkhelp.txt
 ```
 
-Tato kontrola ověří unikátnost aliasů, ukončovací značky jednotlivých záznamů a přítomnost aliasů ze zdrojových manuálů. Nenahrazuje generování přes [man2help.tcl](../../man/man2help/man2help.tcl) a [help2sum.tcl](../../man/man2help/help2sum.tcl), ani vizuální a funkční test `bk help`.
+Tato kontrola ověří unikátnost aliasů, ukončovací značky jednotlivých záznamů a přesnou skupinu všech aliasů přiřazených jednomu zdrojovému manuálu. Skupiny přehledů odpovídají samostatnému seznamu SUM v produkčním Makefile a aliasům All z generátoru. Nenahrazuje generování přes [man2help.tcl](../../man/man2help/man2help.tcl) a [help2sum.tcl](../../man/man2help/help2sum.tcl), ani vizuální a funkční test `bk help`.
 
 ## Výsledek kontroly navržené změny
 
@@ -70,3 +70,7 @@ Automatická kontrola byla doplněna o samostatný Tcl testovací skript [test-c
 - V prostředí s groff a sestaveným BitKeeperem ověřit nový manuál pomocí `bk help crypto` a příklady ze skutečného binárního programu.
 - Projít zbývající možnosti příkazů proti implementaci v navazujících tematických revizích (historie, server, nested, GUI).
 - Integrovat kontrolu do CI až po schválení; nevyžaduje nový balík mimo stávající Tcl.
+
+### Ověření vlastnictví skupin aliasů (26. prosince 2026)
+
+Původní kontrola pouze porovnávala globální množinu aliasů; přesun aliasu mezi dvěma jinak platnými záznamy proto prošel. Nová kontrola odmítá přesunutý alias, rozdělení jednoho manuálu do více záznamů, sloučení různých manuálů i smíchání s přehledem. Ověřuje též neznámou nebo neúplnou skupinu přehledu. V izolovaných textových fixture datech prošlo všech 17 scénářů. Dříve vygenerovaný soubor nápovědy s 893 unikátními aliasy a aktuální statická kontrola 101 Markdown dokumentů, 487 odkazů, 166 manuálů a 448 odkazů .SA prošly bez chyb. Nejde o nové sestavení, běh BitKeeperu ani ověření samotného textu nápovědy.
