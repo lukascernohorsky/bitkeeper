@@ -85,6 +85,12 @@ výstup se nesmí vnořit do cizího adresáře. Lokální test
 `sh scripts/test-package-publish-dir.sh` používá pouze dočasná data.
 
 
+Generátory Arch/RPM vyžadují úspěšný výpočet SHA-256 vlastní kopie (64
+malých hexadecimálních znaků). Chybějící povinné nebo neznámé položky
+šablony zastaví přípravu před publikací adresáře. Lokální test
+`scripts/test-package-recipe-outputs.sh` používá skutečné generátory
+a malý testovací Git repozitář, nikoli sestavení balíčků.
+
 ### Zdrojový archiv
 
 `archive=$(sh scripts/dist.sh core)` vrací přesnou cestu k ověřenému

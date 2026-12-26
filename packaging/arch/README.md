@@ -27,6 +27,12 @@ commit time and abbreviated revision. The recipe checks the full embedded
 Git revision and source epoch. Review the selected commit before running
 makepkg. A digest generated from the same checkout only verifies consistency.
 
+The recipe generator requires a successful SHA-256 command and exactly 64
+lowercase hexadecimal digits from the copied archive. Missing required or
+unresolved template fields stop preparation before publishing the directory.
+The offline `scripts/test-package-recipe-outputs.sh` exercises both actual
+generators with a small local Git fixture, without building either package.
+
 ## Build in a disposable Arch environment
 
 Install the tools in a fresh, fully updated Arch VM or container.

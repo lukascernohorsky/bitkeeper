@@ -4,6 +4,7 @@ on:
     paths:
       - 'packaging/rpm/**'
       - 'scripts/package-rpm.sh'
+      - 'scripts/render-package-recipe.sh'
       - 'scripts/dist.sh'
       - 'scripts/verify-source-archive.sh'
       - 'scripts/package-publish-dir.sh'

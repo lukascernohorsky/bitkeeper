@@ -38,6 +38,12 @@ Treat the result as specific to AlmaLinux 10. Other Enterprise Linux variants
 need separate validation. Preserve the target name in artifact storage,
 especially when different distributions produce identical RPM filenames.
 
+The recipe generator requires a successful SHA-256 command and exactly 64
+lowercase hexadecimal digits from the copied archive. Missing required or
+unresolved template fields stop preparation before publishing the directory.
+The offline `scripts/test-package-recipe-outputs.sh` exercises both actual
+generators with a small local Git fixture, without building either package.
+
 ## Source and binary builds
 
 Run as a regular user from a reviewed Git checkout. Use a short absolute
