@@ -1,0 +1,78 @@
+name: FreeBSD 15.2 isolated migration preflight
+on:
+  push:
+    branches: ['tests/bitkeeper-freebsd-isolation-*']
+permissions:
+  contents: read
+jobs:
+  vnet-preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 4bf2bb6ecbf076120201d6287755cc0a19d934d3
+          persist-credentials: false
+      - name: Confirm candidate and install VM dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 4bf2bb6ecbf076120201d6287755cc0a19d934d3
+          test "$(git rev-parse 'HEAD^{tree}')" = 232fb69a8b962d64fb8205b80ef2e6549bc5b418
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-utils qemu-system-x86 ovmf
+      - uses: vmactions/freebsd-vm@ce0e1b31d546d0c27ad43c9ec18f10bca2487915
+        with:
+          release: '15.2'
+          copyback: false
+          run: |
+            set -eu
+            sh scripts/check-freebsd-test-release.sh --native-host
+            jroot=$(mktemp -d /tmp/bk-vnet-preflight.XXXXXX)
+            jailname=bkqual
+            trap 'jail -r "$jailname" 2>/dev/null || true' EXIT
+            mkdir -p "$jroot/usr" "$jroot/etc" "$jroot/dev" "$jroot/tmp" "$jroot/var/run" "$jroot/root"
+            # Copy only guest base system directories; no host accounts, keys,
+            # resolver, user data or shared writable mounts. No BK is executed.
+            for d in bin sbin lib libexec; do cp -Rp "/$d" "$jroot/"; done
+            for d in bin sbin lib libexec; do cp -Rp "/usr/$d" "$jroot/usr/"; done
+            printf '%s\n' 'root:*:0:0::0:0:root:/root:/bin/sh' > "$jroot/etc/master.passwd"
+            printf '%s\n' 'wheel:*:0:root' > "$jroot/etc/group"
+            pwd_mkdb -p -d "$jroot/etc" "$jroot/etc/master.passwd"
+            printf '127.0.0.1 localhost bkqual.invalid\n::1 localhost\n' > "$jroot/etc/hosts"
+            chmod 1777 "$jroot/tmp"
+            # No epair, bridge, NIC transfer, host route changes or shared IP.
+            jail -c name="$jailname" path="$jroot" host.hostname=bkqual.invalid vnet persist allow.raw_sockets=0 mount.devfs devfs_ruleset=4
+            jls -j "$jailname" -n jid path vnet allow.raw_sockets > "$jroot/jail-status"
+            cat "$jroot/jail-status"
+            grep -F 'vnet=new' "$jroot/jail-status"
+            grep -F "$jroot" "$jroot/jail-status"
+            test "$(jexec "$jailname" sysctl -n security.jail.jailed)" = 1
+            jexec "$jailname" uname -r | grep -E '^15\.2-RELEASE'
+            test ! -e "$jroot/dev/mem"
+            test ! -e "$jroot/dev/kmem"
+            test "$(jexec "$jailname" ifconfig -l | awk '{$1=$1;print}')" = lo0
+            jexec "$jailname" ifconfig lo0 inet 127.0.0.1 netmask 255.0.0.0 up
+            if ! jexec "$jailname" ifconfig lo0 | grep -F 'inet6 ::1 '; then
+              jexec "$jailname" ifconfig lo0 inet6 ::1 prefixlen 128
+            fi
+            jexec "$jailname" ifconfig lo0
+            jexec "$jailname" route -n get -inet 127.0.0.1 > "$jroot/v4-local"
+            grep -E 'interface: *lo0$' "$jroot/v4-local"
+            jexec "$jailname" route -n get -inet6 ::1 > "$jroot/v6-local"
+            grep -E 'interface: *lo0$' "$jroot/v6-local"
+            # Route table lookups only, no external packets.
+            if jexec "$jailname" route -n get -inet 192.0.2.1; then exit 1; fi
+            if jexec "$jailname" route -n get -inet6 2001:db8::1; then exit 1; fi
+            for fam in inet inet6; do
+              jexec "$jailname" netstat -rn -f "$fam" > "$jroot/routes-$fam"
+              cat "$jroot/routes-$fam"
+              awk '
+                /^Destination/ {for(i=1;i<=NF;i++) if($i=="Netif") idx=i; next}
+                idx && NF>=idx && $idx!="lo0" {bad=1}
+                $1=="default" {bad=1}
+                END {if(!idx || bad) exit 1}
+              ' "$jroot/routes-$fam"
+            done
+            test "$(jexec "$jailname" ifconfig -l | awk '{$1=$1;print}')" = lo0
+            echo 'PASS: actual FreeBSD 15.2 VNET loopback-only preflight; no BitKeeper execution'
