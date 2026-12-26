@@ -55,7 +55,9 @@ On FreeBSD, install the build dependencies listed in freebsd/Makefile,
 then run `gmake package-pkg`. Both targets build from a fresh core archive
 and put unsigned packages in build/packages. Move previous Debian .deb,
 .changes and .buildinfo outputs aside before a new binary build; the
-builder checks the expected binary metadata and archive contents. They do not install anything
+builder verifies the copied source metadata, binary archive contents and
+the exact SHA256 artifact inventories in unsigned changes/buildinfo records.
+They do not install anything
 into the running system. Set PACKAGE_VERSION and PACKAGE_MAINTAINER to
 override the local development snapshot metadata. For system Tcl/Tk 9.x
 on FreeBSD use the matching TCLSH, WISH, TCL_PACKAGE and TK_PACKAGE

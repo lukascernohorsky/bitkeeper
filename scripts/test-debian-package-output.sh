@@ -33,19 +33,52 @@ build() {
     printf 'fixture\n' > "$work/tree/usr/share/doc/fixture/data"
     dpkg-deb --build --root-owner-group "$work/tree" "$1" >/dev/null
 }
-verify() { bk_debian_binary_output "$work/out" "$version" "$arch"; }
+# Real Debian metadata for tiny inert packages. The empty isolated dpkg
+# database is intentional: this fixture has no declared build dependencies.
+mkdir -p "$work/meta/debian" "$work/db"
+: > "$work/db/status"
+cat > "$work/meta/control.primary" <<'CONTROL'
+Source: bitkeeper
+Section: devel
+Priority: optional
+Maintainer: Test <test@example.invalid>
+Standards-Version: 4.7.0
+
+Package: bitkeeper
+Architecture: any
+Description: inert fixture
+CONTROL
+printf 'bitkeeper (%s) UNRELEASED; urgency=medium\n\n  * Inert fixture.\n\n -- Test <test@example.invalid>  Sat, 26 Dec 2026 00:00:00 +0000\n' "$version" > "$work/meta/debian/changelog"
+metadata() (
+    cd "$work/meta"
+    cp control.primary debian/control
+    printf '%s devel optional\n' "${primary##*/}" > debian/files
+    if test -f "$debug"; then
+        printf '\nPackage: bitkeeper-dbgsym\nSection: debug\nArchitecture: any\nDescription: inert debug fixture\n' >> debian/control
+        printf '%s debug optional\n' "${debug##*/}" >> debian/files
+    fi
+    dpkg-genbuildinfo --build=binary --admindir="$work/db" -u"$work/out" -O"$info"
+    dpkg-genchanges -b -u"$work/out" > "$changes"
+)
+verify() { bk_debian_binary_output "$work/out" "$version" "$arch" "$root/scripts/check-debian-binary-metadata.pl"; }
 pass bk_debian_fresh_output "$work/out"
 reject verify
 build "$primary" bitkeeper "$version" "$arch"
 reject verify
-printf 'fixture changes\n' > "$changes"
+metadata
+mv "$info" "$work/stash/info"
 reject verify
-printf 'fixture buildinfo\n' > "$info"
+mv "$work/stash/info" "$info"
 pass test "$(verify)" = "$primary"
 reject bk_debian_fresh_output "$work/out"
 build "$debug" bitkeeper-dbgsym "$version" "$arch"
+reject verify
+metadata
 pass test "$(verify)" = "$primary"
 rm "$debug"
+reject verify
+metadata
+pass test "$(verify)" = "$primary"
 cp "$primary" "$work/out/unexpected.deb"
 reject verify
 rm "$work/out/unexpected.deb"
@@ -81,6 +114,47 @@ ln -s "$work/stash/info" "$info"
 reject verify
 rm "$info"
 mv "$work/stash/info" "$info"
+pass test "$(verify)" = "$primary"
+# Preserve the genuine files and mutate one metadata record at a time.
+for document in "$changes" "$info"; do
+    cp "$document" "$work/stash/document"
+    for field in Source Version Architecture Binary; do
+        sed "s/^$field: .*/$field: wrong-value/" "$work/stash/document" > "$document"
+        reject verify
+    done
+    # Change one SHA256 checksum or byte count without changing any archive.
+    awk '/^Checksums-Sha256:/{insha=1; print; next}
+         insha && /^ /&&!done {$1=sprintf("%064d",0); $0=" " $0; done=1} {print}' \
+         "$work/stash/document" > "$document"
+    reject verify
+    awk '/^Checksums-Sha256:/{insha=1; print; next}
+         insha && /^ /&&!done {$2=$2+1; $0=" " $0; done=1} {print}' \
+         "$work/stash/document" > "$document"
+    reject verify
+    awk '/^Checksums-Sha256:/{insha=1; print; next}
+         insha && /^ /&&!done {done=1; next} {print}' \
+         "$work/stash/document" > "$document"
+    reject verify
+    awk '/^Checksums-Sha256:/{insha=1; print; next}
+         insha && /^ /&&!done {print; done=1} {print}' \
+         "$work/stash/document" > "$document"
+    reject verify
+    awk '/^Checksums-Sha256:/{insha=1; print; next}
+         insha && /^ /&&!done {$3="unrelated.deb"; $0=" " $0; done=1} {print}' \
+         "$work/stash/document" > "$document"
+    reject verify
+    cat "$work/stash/document" > "$document"
+    printf '\nSource: unrelated\n' >> "$document"
+    reject verify
+    cp "$work/stash/document" "$document"
+done
+# Same control metadata but different package payload is not the same build.
+mv "$primary" "$work/stash/original.deb"
+build "$primary" bitkeeper "$version" "$arch"
+printf 'changed payload\n' > "$work/tree/usr/share/doc/fixture/data"
+dpkg-deb --build --root-owner-group "$work/tree" "$primary" >/dev/null
+reject verify
+mv "$work/stash/original.deb" "$primary"
 pass test "$(verify)" = "$primary"
 mv "$primary" "$changes" "$info" "$work/stash/"
 pass bk_debian_fresh_output "$work/out"

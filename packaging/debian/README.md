@@ -45,10 +45,16 @@ rebuilding. The builder requires exactly the expected BitKeeper binary
 (and permits the corresponding optional debug-symbol package), checks the
 actual package name, full version including epoch, host architecture and
 readable archive contents, and requires one corresponding nonempty
-`.changes` and `.buildinfo`. It rechecks the copied output. This does
-not verify signatures or the contents of the build metadata files.
+`.changes` and `.buildinfo`. Both unsigned Deb822 records must report
+the same source, full version, architecture and exact binary inventory;
+their SHA256 entries must identify every expected artifact with its
+actual size and digest (including the buildinfo file in changes).
+The builder verifies the copied committed core archive before extraction
+and rechecks the binary output after publication. This does not verify
+signatures or qualify a native build.
 The offline fixture check `sh scripts/test-debian-package-output.sh`
-uses real tiny Debian packages, not BitKeeper or a package installation.
+uses real tiny Debian packages and metadata from dpkg-genbuildinfo and
+dpkg-genchanges, not BitKeeper or a package installation.
 CI also rebuilds the .dsc in a temporary directory on Debian 13.
 
 ## Review before transfer

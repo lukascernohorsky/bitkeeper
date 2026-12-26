@@ -20,8 +20,16 @@ bk_debian_fresh_output build/packages
 work=$(mktemp -d "${TMPDIR:-/tmp}/bk-package-deb.XXXXXX")
 trap 'rm -rf "$work"' 0
 trap 'exit 1' HUP INT TERM
+git show "$commit:scripts/dist.sh" > "$work/dist.sh"
+cmp -s "$work/dist.sh" scripts/dist.sh || {
+    echo 'Commit changes to scripts/dist.sh before preparing a snapshot.' >&2
+    exit 1
+}
 archive=$(sh scripts/dist.sh core)
-tar -xzf "$archive" -C "$work"
+test "$archive" = "build/dist/bitkeeper-$rev-core.tar.gz"
+cp "$archive" "$work/core.tar.gz"
+sh scripts/verify-source-archive.sh "$work/core.tar.gz" "$commit" "$rev" "$epoch"
+tar -xzf "$work/core.tar.gz" -C "$work"
 tree="$work/bitkeeper-$rev"
 SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(cat "$tree/.bk-source-epoch")}
 case "$SOURCE_DATE_EPOCH" in ''|*[!0-9]*) echo "Invalid SOURCE_DATE_EPOCH" >&2; exit 2;; esac
@@ -48,7 +56,7 @@ fi
     if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then exit 1; fi
     dpkg-buildpackage -b -us -uc
 )
-primary=$(bk_debian_binary_output "$work" "$version" "$architecture") || {
+primary=$(bk_debian_binary_output "$work" "$version" "$architecture" "$root/scripts/check-debian-binary-metadata.pl") || {
     echo "Missing or inconsistent Debian binary output" >&2
     exit 1
 }
@@ -57,6 +65,6 @@ bk_debian_fresh_output "$root/build/packages"
 for f in "$work"/*.deb "$work"/*.changes "$work"/*.buildinfo; do
     cp "$f" "$root/build/packages/"
 done
-published=$(bk_debian_binary_output "$root/build/packages" "$version" "$architecture")
+published=$(bk_debian_binary_output "$root/build/packages" "$version" "$architecture" "$root/scripts/check-debian-binary-metadata.pl")
 test "${published##*/}" = "${primary##*/}"
 printf '%s\n' "Debian package output: $published"

@@ -16,8 +16,12 @@ Před opakováním sestavení přesuňte všechny předchozí `.deb`,
 chybějící či neočekávaný binární balíček, ověřuje skutečné jméno,
 úplnou verzi (včetně epochy), architekturu a čitelnost obsahu.
 Případný odpovídající dbgsym balíček je volitelný.
-Doprovodné metadata musí mít správný název a být neprázdná;
-tato kontrola neověřuje jejich podpisy ani vnitřní kontrolní součty.
+Doprovodné nepodepsané záznamy Deb822 musí uvádět stejný zdroj,
+úplnou verzi, architekturu a přesný inventář binárních balíčků. Ověřují se
+velikosti a SHA256 všech očekávaných artefaktů včetně buildinfo
+v souboru changes. Před extrakcí se ověří také zkopírovaný zdrojový
+archiv; publikovaný výstup se kontroluje znovu. Nejde o ověření podpisů
+ani kvalifikaci nativního sestavení.
 
 Výsledný .deb lze po kontrole nainstalovat příkazem `sudo apt install ./cesta-k-balicku.deb` (nahraďte skutečnou cestou). Metadata lze před instalací zkontrolovat `dpkg-deb --info` a `dpkg-deb --contents`.
 

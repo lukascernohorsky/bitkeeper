@@ -20,6 +20,7 @@ bk_debian_binary_output()
     directory=$1
     version=$2
     architecture=$3
+    checker=$4
     case "$architecture" in ''|*[!a-z0-9-]*) return 1;; esac
     dpkg --validate-version "$version" >/dev/null 2>&1 || return 1
     suffix="${version#*:}_$architecture"
@@ -41,8 +42,8 @@ bk_debian_binary_output()
         test "$actual" = "$architecture" || return 1
         dpkg-deb --contents "$file" >/dev/null || return 1
     done
-    # The binary build produces one corresponding .changes and .buildinfo.
-    # This is an existence/name check, not a signature or checksum audit.
+    # The binary build produces one corresponding unsigned .changes and
+    # .buildinfo. Verify their actual SHA256 inventories, not just filenames.
     for extension in changes buildinfo; do
         expected="$directory/bitkeeper_$suffix.$extension"
         bk_debian_regular "$expected" || return 1
@@ -50,5 +51,9 @@ bk_debian_binary_output()
             test "$file" = "$expected" || return 1
         done
     done
+    set -- "${primary##*/}"
+    if test -f "$debug"; then set -- "$@" "${debug##*/}"; fi
+    perl "$checker" "$directory" "$version" "$architecture" \
+        "bitkeeper_$suffix.changes" "bitkeeper_$suffix.buildinfo" "$@" || return 1
     printf '%s\n' "$primary"
 }
