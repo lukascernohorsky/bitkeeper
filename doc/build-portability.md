@@ -231,6 +231,17 @@ have independent CI jobs.
 The generated object-tree Makefile also accepts test-regression,
 REGRESSION_JOBS and TESTS. It first generates the install image, then
 creates a writable copy of the test scenarios and fixtures in src/t.
+Each preparation now copies the current inputs into a private staging
+directory and verifies the exact CLI-test inventory before publishing it.
+Removed or renamed tests and nested fixtures cannot survive into the next
+run. A previous recognized prepared tree is retained under
+`src/.bk-test-history/run.*/t` (including any local output), not reused as
+the new input tree. An older or unrecognized `src/t` without the marker
+is left untouched: preserve it and use a clean object directory. Do not
+run concurrent regressions against the same object directory; the lock
+only serializes preparation. Keep the history until its evidence is no
+longer needed, and remove it explicitly if desired. The inert preparation
+regression does not run BitKeeper or qualify the actual legacy test suite.
 The C sources and developer Tcl generators are read directly from the
 original source via BK_TEST_SOURCE. No source C files are copied or
 symlinked into the object directory. The test binary uses the generated

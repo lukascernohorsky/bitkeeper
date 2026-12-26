@@ -17,6 +17,16 @@ Pro objektový strom:
 make -C /tmp/bk-objects test-regression REGRESSION_JOBS=2
 ```
 
+Příprava objektového stromu nově vytváří přesnou pracovní kopii aktuálních
+testů a fixture souborů v soukromém adresáři. Odstraněné či přejmenované
+vstupy se nepřenášejí do dalšího běhu. Předchozí označený strom zůstane
+uchován v `src/.bk-test-history/run.*/t`, včetně případných místních
+výstupů. Starší neoznačený `src/t` se nepřepisuje; zachovejte jej a použijte
+čistý objektový adresář. Nespouštějte souběžné regrese v jednom objektovém
+stromu (zámek chrání pouze přípravu). Historii odstraňte výslovně až po
+uchování potřebných důkazů. Offline test `scripts/test-prepare-object-tests.sh`
+ověřuje tuto přípravu na inertních datech, nikoli spuštění BitKeeperu.
+
 Na FreeBSD použijte gmake. Běžící jádro i instalovaný userland musí mít
 15.2-RELEASE nebo novější RELEASE. Obě varianty `test-regression`,
 `test-build` a nativní balení kontrolují skutečný host před sestavením
