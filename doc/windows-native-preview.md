@@ -23,6 +23,23 @@ or aarch64 for Windows 11 ARM64. The packaged Tcl/Tk and zlib use a static
 C runtime. No separate Visual C++ Redistributable is required. The native
 launcher and CLI use the Windows 10+ inbox Universal CRT.
 
+## Distribution packaging checks
+
+The direct distribution packager assembles the setup and portable ZIP
+in a private sibling directory. It verifies the portable ledger (including
+the required portable launcher and absence of maintenance files), then
+reopens the ZIP and validates the same inventory before publishing the
+two artifacts together. An existing output directory is refused; place
+the new output outside the verified input stage. These are consistency
+checks, not a signature or execution test.
+
+The Windows-only `scripts/test-windows-package-metadata.ps1` prepares
+inert file and header fixtures for a complete pair and rejection of an
+occupied destination, a portable stage missing the required launcher,
+and output under the input stage. It never launches the produced files.
+This fixture is prepared for the existing native Windows workflow;
+its execution remains unqualified on non-Windows hosts.
+
 ## Portable or installed
 
 For portable use, extract the complete ZIP to a writable drive and run

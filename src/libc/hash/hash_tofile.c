@@ -26,10 +26,6 @@ private	int binaryField(u8 *data, int len);
 private	int goodkey(u8 *key, int len);
 private	void writeField(FILE *f, char *key, u8 *data, int len);
 
-/* These are from tomcrypt... */
-extern int base64_decode(const unsigned char *in,  unsigned long inlen,
-    unsigned char *out, unsigned long *outlen);
-
 /*
  * write the hash files to a file named by path.
  * returns -1 on error, or 0
@@ -119,11 +115,18 @@ hash_fromStream(hash *h, FILE *f)
 {
 	char	*line;
 	hashpl	state = {0};
+	int allocated = !h, rc;
 
 	assert(f);
 	while (line = fgetline(f)) {
 		unless (h) h = hash_new(HASH_MEMHASH);
-		if (hash_parseLine(line, h, &state) == 1) break;
+		rc = hash_parseLine(line, h, &state);
+		if (rc < 0) {
+			hash_parseLine(0, 0, &state);
+			if (allocated) hash_free(h);
+			return (0);
+		}
+		if (rc == 1) break;
 	}
 	if (h) hash_parseLine(0, h, &state);
 	return (h);
@@ -183,7 +186,7 @@ hash_parseLine(char *line, hash *h, hashpl *s)
 
 			/* Current writers emit canonical lines. Accept ordinary
 			 * alternate wrapping with the same native decoder used
-			 * by the CLI, preserving the old provider for other
+			 * by the CLI, preserving relaxed decoding for other
 			 * historically accepted layouts. */
 			native_len = bk_base64_decode_line(line, strlen(line),
 			    (unsigned char *)data, sizeof(data));
@@ -194,8 +197,9 @@ hash_parseLine(char *line, hash *h, hashpl *s)
 			if (native_len >= 0) {
 				len = native_len;
 			} else {
-				len = sizeof(data);
-				base64_decode((const unsigned char *)line, strlen(line), (unsigned char *)data, (unsigned long *)&len);
+				len = bk_base64_legacy(line, strlen(line),
+				    (unsigned char *)data, sizeof(data));
+				if (len < 0) return (-1);
 			}
 			if (len) fwrite(data, 1, len, s->val);
 		} else {

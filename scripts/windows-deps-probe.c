@@ -1,12 +1,12 @@
 /* SPDX-License-Identifier: Apache-2.0 */
-/* Check actual APIs from all five manifest-built static archives. */
+/* Check actual APIs from three static archives and Windows CNG. */
 #include <stdio.h>
 #include <string.h>
 #define PCRE2_CODE_UNIT_WIDTH 8
 #define PCRE2_STATIC
 #include <pcre2.h>
-#include <tomcrypt.h>
-#include <tommath.h>
+#include <windows.h>
+#include <bcrypt.h>
 #include <lz4.h>
 #include <zlib.h>
 
@@ -26,21 +26,20 @@ int main(void)
     };
     unsigned char sha[32], zipped[64], unzipped[sizeof input];
     char lz[64], plain[sizeof input];
-    hash_state state;
-    mp_int number;
+    BCRYPT_ALG_HANDLE alg = NULL;
+    BCRYPT_HASH_HANDLE hash = NULL;
     int err, n;
     PCRE2_SIZE offset;
     pcre2_code *pattern;
     pcre2_match_data *match;
     uLongf zipped_len = sizeof zipped, plain_len = sizeof unzipped;
 
-    CHECK(mp_init(&number) == MP_OKAY);
-    mp_set_u32(&number, 42);
-    CHECK(mp_get_u32(&number) == 42);
-    mp_clear(&number);
-    CHECK(sha256_init(&state) == CRYPT_OK);
-    CHECK(sha256_process(&state, (const unsigned char *)input, 3) == CRYPT_OK);
-    CHECK(sha256_done(&state, sha) == CRYPT_OK);
+    CHECK(BCryptOpenAlgorithmProvider(&alg, BCRYPT_SHA256_ALGORITHM, NULL, 0) >= 0);
+    CHECK(BCryptCreateHash(alg, &hash, NULL, 0, NULL, 0, 0) >= 0);
+    CHECK(BCryptHashData(hash, (PUCHAR)input, 3, 0) >= 0);
+    CHECK(BCryptFinishHash(hash, sha, sizeof sha, 0) >= 0);
+    CHECK(BCryptDestroyHash(hash) >= 0);
+    CHECK(BCryptCloseAlgorithmProvider(alg, 0) >= 0);
     CHECK(memcmp(sha, expected_sha, sizeof sha) == 0);
 
     pattern = pcre2_compile((PCRE2_SPTR)"^abc$", 5, 0, &err, &offset, NULL);

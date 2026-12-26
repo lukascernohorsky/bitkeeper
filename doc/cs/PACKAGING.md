@@ -11,18 +11,50 @@ make package-deb
 ls -l build/packages
 ```
 
+Před opakováním sestavení přesuňte všechny předchozí `.deb`,
+`.changes` a `.buildinfo` mimo výstupní adresář. Skript odmítne
+chybějící či neočekávaný binární balíček, ověřuje skutečné jméno,
+úplnou verzi (včetně epochy), architekturu a čitelnost obsahu.
+Případný odpovídající dbgsym balíček je volitelný.
+Doprovodné nepodepsané záznamy Deb822 musí uvádět stejný zdroj,
+úplnou verzi, architekturu a přesný inventář binárních balíčků. Ověřují se
+velikosti a SHA256 všech očekávaných artefaktů včetně buildinfo
+v souboru changes. Před extrakcí se ověří také zkopírovaný zdrojový
+archiv; publikovaný výstup se kontroluje znovu. Nejde o ověření podpisů
+ani kvalifikaci nativního sestavení.
+
 Výsledný .deb lze po kontrole nainstalovat příkazem `sudo apt install ./cesta-k-balicku.deb` (nahraďte skutečnou cestou). Metadata lze před instalací zkontrolovat `dpkg-deb --info` a `dpkg-deb --contents`.
 
 ## FreeBSD
 
+Pro kvalifikaci testů požadujeme FreeBSD 15.2-RELEASE nebo novější RELEASE
+pro běžící jádro i instalovaný userland. Recept před přípravou zdrojů
+ověří, že oba skutečné příkazy zjištění verze skončily úspěšně.
 Nainstalujte závislosti podle [packaging/freebsd/Makefile](../../packaging/freebsd/Makefile).
+Použijte samostatný čistý checkout pro každou kombinaci ABI a Tcl/Tk;
+stejný commit má pro oba profily totožné jméno balíčku. Starý výstup
+BitKeeperu se odmítne, nikoli přepíše.
 
 ```sh
+export TCL_PACKAGE=tcl86 TK_PACKAGE=tk86
+export TCLSH=/usr/local/bin/tclsh8.6 WISH=/usr/local/bin/wish8.6
 gmake package-pkg
-ls -l build/packages
+set -- build/packages/bitkeeper-*.pkg
+test "$#" -eq 1 && test -s "$1" && test -f "$1" && test ! -L "$1" || exit 1
+sh scripts/freebsd-repo.sh "$1" 8.6 build/pkg-repo
 ```
 
-Výsledný balíček instalujte pomocí `pkg add` se skutečnou cestou k souboru. Pro Tcl/Tk 9.x použijte odpovídající TCLSH, WISH, TCL_PACKAGE a TK_PACKAGE. Lokální metadata lze upravit pomocí PACKAGE_VERSION a PACKAGE_MAINTAINER.
+Výsledný balíček instalujte pomocí `pkg add` se skutečnou cestou k souboru. Pro Tcl/Tk 9.1 použijte přesně `TCL_PACKAGE=tcl`, `TK_PACKAGE=tk`,
+`TCLSH=/usr/local/bin/tclsh9.1`, `WISH=/usr/local/bin/wish9.1` a argument
+`9.1` pro tvorbu repozitáře. Konfigurace a seznam závislostí musí souhlasit
+s vybraným profilem; příkazy musí patřit odpovídajícím nainstalovaným
+balíčkům. Kombinace řad nelze míchat. Kontrola metadat
+`sh scripts/test-freebsd-package-profile.sh` a
+`sh scripts/test-freebsd-repo-metadata.sh` nenahrazují skutečnou instalaci.
+Druhá kontrola používá inertní data a model příkazu pkg. Recept vyžaduje
+úspěšné dotazy na identitu a verzi balíčku, kontroluje shodu verze
+lokálního katalogu, skutečnou kopii a kontrolní součet. Existující či
+souběžně připravovaný výstup spolupracujícího generátoru se odmítne. Podrobnosti viz [nativní balení FreeBSD](../../packaging/freebsd/README.md). Lokální metadata lze upravit pomocí PACKAGE_VERSION a PACKAGE_MAINTAINER.
 
 ## Zásady balení
 
@@ -35,7 +67,7 @@ Výsledný balíček instalujte pomocí `pkg add` se skutečnou cestou k souboru
 
 - Debian: `make package-deb-source` vytváří unsigned zdrojovou sadu pro testy v `build/debian-source/<SHA>`. Není to schválené vydání.
 - [Arch Linux](../../packaging/arch/README.md), [Ubuntu LTS](../../packaging/ubuntu/README.md), [RPM](../../packaging/rpm/README.md), [Alpine](../../packaging/alpine/README.md) a [Gentoo](../../packaging/gentoo/README.md) mají samostatné recepty a testovací postupy.
-- [Manifest](../../packaging/release-manifest.md) spojuje artefakty, revizi a kontrolní součty; samotný hash nepotvrzuje původ vydavatele.
+- [Manifest](../../packaging/release-manifest.md) spojuje artefakty, revizi a kontrolní součty; samotný hash nepotvrzuje původ vydavatele. Vytvoření i samostatné ověření podporují systémové `sha256sum`, BSD `sha256 -q` a `shasum -a 256` (včetně macOS); bez dostupného nástroje skončí chybou.
 
 ## Open Build Service – budoucí integrace
 
@@ -45,3 +77,27 @@ Používejte jediný aktuální [návod pro vzdálené build služby](../../pack
 
 - https://github.com/lukascernohorsky/bitkeeper/blob/master/packaging/README.md
 - https://github.com/lukascernohorsky/bitkeeper/blob/master/README.md
+
+Generátory lokálních receptů pro Arch, RPM, Debian source, Alpine a Gentoo
+publikují připravený adresář přes GNU `mv -nT` bez přepsání existujícího
+výstupu. Kontrolují i případ, kdy přesun skončil bez provedení; souběžný
+výstup se nesmí vnořit do cizího adresáře. Lokální test
+`sh scripts/test-package-publish-dir.sh` používá pouze dočasná data.
+
+
+Generátory Arch/RPM vyžadují úspěšný výpočet SHA-256 vlastní kopie (64
+malých hexadecimálních znaků). Chybějící povinné nebo neznámé položky
+šablony zastaví přípravu před publikací adresáře. Lokální test
+`scripts/test-package-recipe-outputs.sh` používá skutečné generátory
+a malý testovací Git repozitář, nikoli sestavení balíčků.
+
+### Zdrojový archiv
+
+`archive=$(sh scripts/dist.sh core)` vrací přesnou cestu k ověřenému
+archivu. Shodný výstup se znovu použije, odlišný soubor, adresář nebo
+symbolický odkaz na jeho místě se odmítne. Pro lokální plný archiv lze
+nastavit absolutní cestu `BK_VENDOR_ARCHIVES`; kontroluje se skutečná
+soukromá kopie závislostí, nikoliv jiná mezipaměť. Také FreeBSD recept
+ověřuje vlastní kopii zdrojového archivu před rozbalením.
+Lokální test používá jen dočasný Git repozitář a neprovádí síťové
+stahování ani sestavení BitKeeperu. Viz [identita archivů](../../packaging/release-manifest.md).

@@ -7,14 +7,17 @@ OS-specific date(1) options are required. Debian and Arch use +git, RPM uses .gi
 uses .g. Distribution revisions and explicit local PACKAGE_VERSION overrides
 remain separate. Equal timestamps do not define chronological order.
 
-    sh scripts/dist.sh core
-    sh scripts/release-manifest.sh build/dist/*-core.tar.gz > release.tsv
+    archive=$(sh scripts/dist.sh core)
+    sh scripts/release-manifest.sh "$archive" > release.tsv
 
 Use a fresh input directory per revision and platform. Pass only reviewed
 files from the same commit, after signing where applicable. Use separate
 manifests for identical basenames on different systems. The first four TSV
 rows give the format, full revision, epoch and canonical snapshot version.
 The table contains sorted basenames, byte counts and SHA-256 digests.
+Both scripts support the system `sha256sum` (GNU), `sha256 -q` (BSD),
+or `shasum -a 256` (including macOS). If none is installed, both fail
+without reporting a manifest or successful verification.
 No host paths, build user, key material or environment dump is recorded.
 The revision identifies the selected checkout. It cannot prove the origin
 of arbitrary binaries. Transfer the manifest through a trusted channel.
@@ -23,3 +26,54 @@ of arbitrary binaries. Transfer the manifest through a trusted channel.
     cmp release.tsv check.tsv
 
 Keep manifests outside the candidate directory. No signing or upload occurs.
+
+When inspecting downloaded packages without the source checkout, use the
+standalone verifier and the expected full Git revision from a trusted source:
+
+    sh scripts/verify-release-manifest.sh release.tsv EXPECTED_FULL_SHA candidates/*
+
+It compares the exact selected artifact inventory, sizes and SHA-256 digests
+against the manifest, without extracting or executing the files. A valid
+manifest is not a signature and does not by itself establish the origin of
+the packages or the trustworthiness of the revision.
+
+## Source input consistency
+
+Arch, RPM, Debian source and binary, FreeBSD, Alpine and Gentoo packaging
+validate the actual local source archive copy before packaging (and before
+extraction by the Debian and FreeBSD binary builders):
+
+    sh scripts/verify-source-archive.sh ARCHIVE FULL_GIT_SHA SHORT_REV EPOCH
+
+The helper checks gzip integrity, successful tar listing, exactly one
+revision and epoch entry under the expected snapshot directory, and exact
+metadata bytes including the final newline. The caller still selects a
+committed snapshot and generates its package recipe/checksum separately.
+This check is not a signature, complete source-tree comparison or native
+package qualification. The standalone `sh scripts/test-source-archive.sh`
+uses inert local archives and does not build or execute BitKeeper.
+
+The local Linux recipe generators use `scripts/package-publish-dir.sh`
+with GNU coreutils `mv -nT` to publish the complete staged directory at
+the exact output path. A stale or competing output is not replaced or
+used as a parent for a nested input directory, and a skipped move cannot
+be reported as a successful publication. Keep the staging and output
+under the same local build directory; shared/network filesystems are not
+qualified by this check. `sh scripts/test-package-publish-dir.sh` exercises
+only temporary inert directory fixtures, including competing publishers.
+
+
+The direct archive builder also validates its generated archive before
+publication. An identical existing snapshot is reused; a different file,
+directory or symlink at the expected archive path is rejected. A short-lived
+per-output directory lock coordinates publishers using the same local build
+directory; it is not a distributed lock. After an interrupted process,
+remove a remaining lock only after confirming no publisher is active.
+
+For a full archive, `BK_VENDOR_ARCHIVES` selects an absolute local cache.
+The builder copies the specified dependency archives and verifies the private
+copies against the pinned metadata, not a separate cache. Standard output
+contains only the resulting archive path, with verification messages on
+standard error. `sh scripts/test-dist-outputs.sh` exercises both actual
+archive modes on an inert local Git fixture, without fetching or building
+BitKeeper.

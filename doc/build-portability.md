@@ -231,6 +231,17 @@ have independent CI jobs.
 The generated object-tree Makefile also accepts test-regression,
 REGRESSION_JOBS and TESTS. It first generates the install image, then
 creates a writable copy of the test scenarios and fixtures in src/t.
+Each preparation now copies the current inputs into a private staging
+directory and verifies the exact CLI-test inventory before publishing it.
+Removed or renamed tests and nested fixtures cannot survive into the next
+run. A previous recognized prepared tree is retained under
+`src/.bk-test-history/run.*/t` (including any local output), not reused as
+the new input tree. An older or unrecognized `src/t` without the marker
+is left untouched: preserve it and use a clean object directory. Do not
+run concurrent regressions against the same object directory; the lock
+only serializes preparation. Keep the history until its evidence is no
+longer needed, and remove it explicitly if desired. The inert preparation
+regression does not run BitKeeper or qualify the actual legacy test suite.
 The C sources and developer Tcl generators are read directly from the
 original source via BK_TEST_SOURCE. No source C files are copied or
 symlinked into the object directory. The test binary uses the generated
@@ -278,7 +289,7 @@ The historical artifact targeted FreeBSD 15.0 and was executed on 15.0 (CLI) and
 additional cross-OS pairs remain outside this workflow.
 
 ```sh
-make fetch-deps COMPONENTS="libtommath libtomcrypt pcre2 lz4 zlib"
+make fetch-deps COMPONENTS="pcre2 lz4 zlib"
 TARGET_TCLSH=tclsh8.6 TARGET_WISH=wish8.6 \
     ./configure --objectdir=/tmp/bk-freebsd \
     --host=x86_64-unknown-freebsd15.2 --with-sysroot=/opt/freebsd15.2-sysroot \
@@ -851,3 +862,53 @@ default remains TomCrypt, the alternate still retains the necessary
 legacy TomCrypt/TomMath dependencies, and Tcl's bigint library is separate.
 The native FreeBSD 15.2 workflow includes the same qualification next;
 cross builds, Windows, macOS and LibreSSL remain outside this mode.
+
+## Defensive artifact qualification (Linux)
+
+The offline `scripts/check-elf-hardening.sh READELF EXECUTABLE` check
+inspects a dynamically linked Linux CLI executable without running it.
+It requires an ELF DYN executable with an interpreter and the PIE flag,
+a non-executable stack and a RELRO segment. Reader errors, empty results
+and missing required evidence fail the check. It separately reports
+immediate binding and a stack-protector runtime reference; neither is
+proof of comprehensive memory safety. A RELRO segment alone is not full
+RELRO. The Debian AMD64 package job checks the installed executable
+before the existing functional smoke test. The portable `make test-build`
+fixture exercises the reader's error handling and missing-property cases.
+
+This is the initial static artifact gate, not a penetration test or a
+complete security qualification. Further acceptance work includes
+normal regression cases under supported sanitizers, installed-file
+permissions, dependency and notice inventories, package integrity, and
+ordinary HTTP transport smoke using a disposable local repository and
+loopback-only service. HTTP fixtures must not depend on external hosts
+or real credentials. Report platform-specific unsupported checks as
+not run; never count a missing test as a pass. FreeBSD 15.2-RELEASE or
+later is the minimum for new FreeBSD tests; native FreeBSD, Windows and
+macOS binary hardening require their own platform-specific evidence.
+
+The same Debian AMD64 job now inspects the extracted package's file
+metadata before installation. `scripts/check-staged-permissions.sh STAGE
+usr|usr/local` checks the minimum executable, help and notice layout,
+including valid gzip-compressed notices, and rejects group-/world-writable
+ordinary package entries, unexpected set-ID files and special filesystem
+entries. It does not execute the package, inspect production directories,
+or follow symlinks while walking the tree. Portable fixture tests cover
+complete and incomplete metadata, gzip handling and permission checks.
+This is package layout evidence, not proof of all OS access-control policy.
+
+### Plain-source version metadata
+
+Native Windows and the Unix plain-source wrapper use the same Tcl
+generator for `version`. Explicit `SOURCE_DATE_EPOCH` values use
+canonical decimal seconds and a checked UTC conversion; an invalid epoch
+is an error even when the export already has `bkvers.txt`. Historical
+source revision fields and unknown record values are preserved while old
+`BUILD_USER` records are replaced by one current builder field. Unix
+retains its local Git timestamp fallback when no explicit or exported
+epoch is present. Both Make layouts publish only completed nonempty
+metadata, keep valid previous output on failure and avoid rewriting
+identical content. `tclsh scripts/test-version-metadata.tcl` covers the
+actual generator and Unix wrapper and isolated production Make recipes
+without building or running BitKeeper. Full native and binary
+reproducibility qualification remains separate.

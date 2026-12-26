@@ -24,7 +24,7 @@ include $(BK_OBJECT_SRCDIR)/objects.mk
 CFLAGS ?= $(CC_DEBUG)
 export CFLAGS BUILD_TCLSH BUILD_CC TCLSH
 override CPPFLAGS += -I. -Ilibc -I$(BK_OBJECT_SRCDIR) -I$(BK_OBJECT_SRCDIR)/libc \
-    $(TOMCRYPT_CPPFLAGS) $(TOMMATH_CPPFLAGS) $(PCRE_CPPFLAGS) $(LZ4_CPPFLAGS) $(ZLIB_CPPFLAGS) $(LEGACY_DIGEST_CPPFLAGS)
+    $(PCRE_CPPFLAGS) $(LZ4_CPPFLAGS) $(ZLIB_CPPFLAGS) $(LEGACY_DIGEST_CPPFLAGS)
 ifeq ($(TCL_ORIGIN),bundled)
 override CPPFLAGS += -DBK_PRIVATE_TCL
 endif
@@ -72,9 +72,11 @@ bkver.c: $(BK_OBJECT_SRCDIR)/utils/bk_version $(BK_OBJECT_SRCDIR)/../scripts/gen
 	"$(BUILD_TCLSH)" "$(BK_OBJECT_SRCDIR)/../scripts/gen-bkver.tcl" "$(BK_TARGET_PLATFORM)" "$(TRIAL)" "$(BK_HOST_OS)" "$(BUILD_CC)" "$(BK_OBJECT_SRCDIR)/utils/bk_version"
 
 
-version: $(BK_OBJECT_SRCDIR)/version.sh FORCE
-	(cd "$(BK_OBJECT_SRCDIR)" && sh version.sh) > "$@.tmp"
-	mv "$@.tmp" "$@"
+version: $(BK_OBJECT_SRCDIR)/version.sh $(BK_OBJECT_SRCDIR)/../scripts/gen-version.tcl FORCE
+	set -e; trap 'rm -f "$@.tmp"' 0; trap 'exit 1' HUP INT TERM; \
+	    (cd "$(BK_OBJECT_SRCDIR)" && BUILD_TCLSH="$(BUILD_TCLSH)" sh version.sh) > "$@.tmp"; \
+	    test -s "$@.tmp"; \
+	    if ! cmp -s "$@.tmp" "$@"; then mv -f "$@.tmp" "$@"; fi
 
 bkhelp.txt: version FORCE
 	mkdir -p help
@@ -102,7 +104,7 @@ bkver.o: bkver.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) -c "$<" -o "$@"
 bk: bk.o $(OBJ) libc/libc.a
 	$(LD) $(LDFLAGS) -o $@ bk.o $(OBJ) libc/libc.a \
-	    $(TOMCRYPT_LDFLAGS) $(TOMMATH_LDFLAGS) $(PCRE_LDFLAGS) \
+	    $(PCRE_LDFLAGS) \
 	    $(LZ4_LDFLAGS) $(ZLIB_LDFLAGS) $(LEGACY_DIGEST_LDFLAGS) $(XLIBS)
 clean:
 	$(RM) $(OBJ) legacy_digest.o bk.o bk cmd.c cmd.h kw2val_lookup.c bkver.c bk.v version bkhelp.txt bk.script import $(SHELL_WRAPPERS) bkmsg.txt

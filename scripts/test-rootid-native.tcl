@@ -44,3 +44,25 @@ foreach bits {1 4 16 32 64 68 128 256} {
     }
 }
 puts "PASS: $count independently computed ordinary Tcl bignum fixtures"
+
+# The previous attach code ignored invalid radix conversion and treated
+# invalid operands as zero. Check signed XOR and base36 carry separately.
+set cases 0
+foreach a {-65536 -1296 -36 -11 -1 0 1 9 10 35 36 1295 65535} {
+    foreach b {-65535 -36 -1 0 1 10 35 255 65536} {
+        set left [hex [expr {abs($a)}]]
+        set right [hex [expr {abs($b)}]]
+        if {$a < 0} {set left -$left}
+        if {$b < 0} {set right -$right}
+        set v [expr {$a ^ $b}]
+        set want [base36 [expr {abs($v)}]]
+        if {$v < 0} {set want -$want}
+        exec -- $native --legacy $left $right $want
+        incr cases
+    }
+}
+foreach {a b expected} [list {} 1 1 -0 1 1 "A\rrest" 0 a "10\n" 0 g bad-key zz 0] {
+    exec -- $native --legacy $a $b $expected
+    incr cases
+}
+puts "PASS: $cases legacy root identifier forms including signed XOR"

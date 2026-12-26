@@ -14,8 +14,8 @@ trap 'exit 1' HUP INT TERM
 git show "$commit:scripts/dist.sh" > "$work/dist.sh"
 cmp scripts/dist.sh "$work/dist.sh"
 archive=$(sh scripts/dist.sh core)
-test "$(tar -xOzf "$archive" "bitkeeper-$rev/.bk-source-revision")" = "$commit"
-test "$(tar -xOzf "$archive" "bitkeeper-$rev/.bk-source-epoch")" = "$epoch"
+test "$archive" = "build/dist/bitkeeper-$rev-core.tar.gz"
+sh scripts/verify-source-archive.sh "$archive" "$commit" "$rev" "$epoch"
 export commit rev epoch base_version stamp
 python3 - "$target" "$work" "$archive" <<'PY'
 import hashlib, os, pathlib, shutil, subprocess, sys
@@ -42,19 +42,6 @@ if target == 'alpine':
     recipe = work/'APKBUILD'
     names = [src.name]
     shutil.copyfile(src, work/src.name)
-    cache = pathlib.Path(env.get('BK_VENDOR_ARCHIVES', 'vendor/archives'))
-    for line in committed('vendor/sources.lock').splitlines():
-        if line.startswith(('libtommath|','libtomcrypt|')):
-            component, _, name, sha, _ = line.split('|')
-            if pathlib.Path(name).name != name or name in names:
-                sys.exit('Unsafe dependency filename')
-            shutil.copyfile(cache/name, work/name)
-            if checksum(work/name, 'sha256') != sha:
-                sys.exit('Invalid dependency: ' + name)
-            names.append(name)
-            fields[component[6:].upper()] = name
-    if len(names) != 3:
-        sys.exit('Missing pinned components')
     fields['SUMS'] = '\n'.join(checksum(work/n, 'sha512') + '  ' + n for n in names)
 else:
     template = committed('packaging/gentoo/bitkeeper.ebuild.in')
@@ -75,8 +62,8 @@ if '@' in template:
 write(recipe, template)
 PY
 case "$target" in
-    alpine) sh -n "$work/input/APKBUILD";;
-    gentoo) bash -n "$work"/input/overlay/dev-vcs/bitkeeper/*.ebuild;;
+    alpine) sh scripts/verify-source-archive.sh "$work/input/bitkeeper-$rev-core.tar.gz" "$commit" "$rev" "$epoch"; sh -n "$work/input/APKBUILD";;
+    gentoo) sh scripts/verify-source-archive.sh "$work/input/distfiles/bitkeeper-$rev-core.tar.gz" "$commit" "$rev" "$epoch"; bash -n "$work"/input/overlay/dev-vcs/bitkeeper/*.ebuild;;
 esac
-mv "$work/input" "$out"
+sh scripts/package-publish-dir.sh "$work/input" "$out"
 printf '%s\n' "$out"

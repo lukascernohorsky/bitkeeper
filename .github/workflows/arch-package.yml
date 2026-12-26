@@ -4,7 +4,10 @@ on:
     paths:
       - 'packaging/arch/**'
       - 'scripts/package-arch.sh'
+      - 'scripts/render-package-recipe.sh'
       - 'scripts/dist.sh'
+      - 'scripts/verify-source-archive.sh'
+      - 'scripts/package-publish-dir.sh'
       - 'scripts/install.sh'
       - '.github/workflows/arch-package.yml'
   workflow_dispatch:
@@ -19,7 +22,7 @@ jobs:
       - name: Install native build and test dependencies
         run: |
           pacman -Syu --needed --noconfirm base-devel git gperf groff ghostscript perl \
-            libtommath libtomcrypt pcre2 lz4 zlib tcl tk diffutils patch gzip \
+            openssl pcre2 lz4 zlib tcl tk diffutils patch gzip \
             xorg-server-xvfb xorg-xauth ttf-dejavu
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:

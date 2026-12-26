@@ -38,7 +38,7 @@ jobs:
         run: |
           apt-get update
           apt-get install -y python3 build-essential pkgconf gperf groff ghostscript bison flex \
-            tcl tk libtommath-dev libtomcrypt-dev libpcre2-dev liblz4-dev zlib1g-dev \
+            tcl tk libssl-dev libpcre2-dev liblz4-dev zlib1g-dev \
             git curl xz-utils ca-certificates file perl xvfb xauth libx11-dev libxext-dev \
             libxrender-dev libxft-dev libxss-dev libfontconfig1-dev libharfbuzz-dev
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -156,10 +156,10 @@ jobs:
           copyback: false
           prepare: |
             pkg install -y gmake pkgconf gperf groff ghostscript10 bison flex \
-              libtommath libtomcrypt pcre2 liblz4 tcl86 tk86 git
+              pcre2 liblz4 tcl86 tk86 git
           run: |
             set -eu
-            sh scripts/check-freebsd-test-release.sh "$(freebsd-version -r)" "$(freebsd-version -u)"
+            sh scripts/check-freebsd-test-release.sh --native-host
             pw useradd bkci -m -s /bin/sh
             chown -R bkci:bkci .
             su -m bkci -c '
@@ -178,17 +178,11 @@ jobs:
               sh scripts/smoke-installed.sh "$PWD/build/stage/usr/local/bin/bk" cli "$PWD/build/stage/usr/local/libexec/bitkeeper" "$PWD/build/stage/usr/local/share/bitkeeper"
               work=$(mktemp -d)
               trap "chmod -R u+w \"$work\"; rm -rf \"$work\"" 0
-              # Same native VM, distinct source/output tree. Test the experimental
-              # system OpenSSL provider without changing the default install.
-              mkdir "$work/evp"
-              git archive HEAD | tar -xf - -C "$work/evp"
-              (
-                cd "$work/evp"
-                TCLSH=/usr/local/bin/tclsh8.6 \
-                  ./configure --with-deps=system --disable-gui --with-legacy-digest=libcrypto
-                gmake -j2
-              )
-              sh scripts/test-legacy-digest-provider.sh "$PWD/src/bk" "$work/evp/src/bk"
+              # Cross-version comparison runs in native-libcrypto-freebsd.
+              grep -qx LEGACY_DIGEST_PROVIDER=libcrypto src/conf.mk
+              readelf -d src/bk > "$work/dynamic"
+              grep -E "NEEDED.*libcrypto[.]so" "$work/dynamic"
+              if grep -E "NEEDED.*lib(tommath|tomcrypt|ssl)[.]so" "$work/dynamic"; then exit 1; fi
               mkdir "$work/source"
               git archive HEAD | tar -xf - -C "$work/source"
               chmod -R a-w "$work/source"
@@ -211,13 +205,14 @@ jobs:
         run: |
           apt-get update
           apt-get install -y build-essential dpkg-dev debhelper pkgconf gperf groff \
-            ghostscript bison flex tcl tk libtommath-dev libtomcrypt-dev \
+            ghostscript bison flex tcl tk libssl-dev \
             libpcre2-dev liblz4-dev zlib1g-dev git file perl xvfb xauth
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Build from clean core archive
         run: |
           useradd -m -s /bin/sh bkci
           chown -R bkci:bkci .
+          runuser -u bkci -- sh scripts/test-debian-package-output.sh
           runuser -u bkci -- env BK_NONET=YES make package-deb
       - name: Rebuild the unsigned Debian source package outside Git
         run: |
@@ -245,7 +240,12 @@ jobs:
           set -- build/packages/bitkeeper_*.deb
           test "$#" -eq 1
           dpkg-deb -I "$1"
+          metadata_stage=$(mktemp -d)
+          trap 'rm -rf "$metadata_stage"' EXIT
+          dpkg-deb -x "$1" "$metadata_stage"
+          sh scripts/check-staged-permissions.sh "$metadata_stage" usr
           dpkg -i "$1"
+          sh scripts/check-elf-hardening.sh readelf /usr/bin/bk
           runuser -u bkci -- xvfb-run -a sh scripts/smoke-installed.sh /usr/bin/bk gui
           dpkg -r bitkeeper
           test ! -e /usr/bin/bk
@@ -289,10 +289,10 @@ jobs:
             printf '%s\n' 'FreeBSD-ports: { url: "pkg+https://pkg.FreeBSD.org/${ABI}/latest" }' > /usr/local/etc/pkg/repos/FreeBSD-ports.conf
             pkg update -f
             pkg install -y gmake pkgconf gperf groff ghostscript10 bison flex \
-              libtommath libtomcrypt pcre2 liblz4 ${{ matrix.tcl }} ${{ matrix.tk }} git xorg-vfbserver xauth
+              pcre2 liblz4 ${{ matrix.tcl }} ${{ matrix.tk }} git xorg-vfbserver xauth
           run: |
             set -eu
-            sh scripts/check-freebsd-test-release.sh "$(freebsd-version -r)" "$(freebsd-version -u)"
+            sh scripts/check-freebsd-test-release.sh --native-host
             pw useradd bkci -m -s /bin/sh
             chown -R bkci:bkci .
             su -m bkci -c '
@@ -310,11 +310,12 @@ jobs:
             conf=$(mktemp -d)
             printf 'bk_local: { url: "file://%s/build/pkg-repo", enabled: yes }\n' "$PWD" > "$conf/bk_local.conf"
             pkg -R "$conf" update -f -r bk_local
-            test "$(pkg -R "$conf" rquery -r bk_local '%v' bitkeeper)" = "$(pkg query -F "$1" '%v')"
+            sh scripts/check-freebsd-repo-version.sh "$conf" "$1"
             pkg -R "$conf" install -y -r bk_local bitkeeper
             pkg check -s bitkeeper
             pkg check -d bitkeeper
-            test "$(pkg which -qo /usr/local/bin/bk)" = devel/bitkeeper
+            installed_origin=$(pkg which -qo /usr/local/bin/bk)
+            test "$installed_origin" = devel/bitkeeper
             test -s /usr/local/share/licenses/bitkeeper/LICENSE
             test -s /usr/local/share/licenses/bitkeeper/NOTICE
             Xvfb :99 -screen 0 1024x768x24 &
@@ -346,7 +347,7 @@ jobs:
         run: |
           apt-get update
           apt-get install -y build-essential pkgconf gperf groff ghostscript bison flex \
-            tcl git curl xz-utils ca-certificates file perl xvfb xauth libx11-dev libxext-dev \
+            libssl-dev tcl git curl xz-utils ca-certificates file perl xvfb xauth libx11-dev libxext-dev \
             libxrender-dev libxft-dev libxss-dev libfontconfig1-dev libharfbuzz-dev
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Build private runtime without writing into the original source
@@ -365,7 +366,7 @@ jobs:
             "$work/source/configure" --objectdir="$work/private" --with-deps=bundled \
               --prefix=/usr --libexecdir=/usr/lib/bitkeeper --disable-compat-links
             make -C "$work/private" config-summary
-            test "$(grep -c "_ORIGIN=bundled" "$work/private/src/conf.mk")" -eq 5
+            test "$(grep -c "_ORIGIN=bundled" "$work/private/src/conf.mk")" -eq 3
             test -d "$work/private/build/sources"
             test -d "$work/private/build/vendor"
             test -d "$work/private/build/deps"
@@ -373,7 +374,7 @@ jobs:
             make -C "$work/private" -j2
             make -C "$work/private" install DESTDIR="$work/stage"
             test ! -L "$work/stage/usr/lib/bitkeeper/gui"
-            test -d "$work/stage/usr/lib/bitkeeper/licenses/libtommath"
+            test -d "$work/stage/usr/lib/bitkeeper/licenses/lz4"
             test -d "$work/stage/usr/lib/bitkeeper/runtime/licenses/tcl"
             sh scripts/check-no-private-needed.sh readelf "$work/private/src/bk"
             xvfb-run -a sh "$work/source/scripts/test-installed-relocation.sh" "$work/stage" usr gui bundled

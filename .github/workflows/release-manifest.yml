@@ -1,7 +1,7 @@
 name: Snapshot manifest
 on:
   pull_request:
-    paths: ['packaging/VERSION', 'scripts/*manifest.sh', 'scripts/snapshot-version.sh', 'scripts/package-*.sh', '.github/workflows/release-manifest.yml']
+    paths: ['packaging/VERSION', 'scripts/*manifest.sh', 'scripts/verify-source-archive.sh', 'scripts/test-source-archive.sh', 'scripts/dist.sh', 'scripts/vendor.sh', 'scripts/test-dist-outputs.sh', 'scripts/test-package-publish-dir.sh', 'scripts/freebsd-repo.sh', 'scripts/check-freebsd-repo-version.sh', 'scripts/test-freebsd-repo-metadata.sh', 'scripts/snapshot-version.sh', 'scripts/package-*.sh', 'scripts/render-package-recipe.sh', 'scripts/test-package-recipe-outputs.sh', 'scripts/prepare-object-tests.sh', 'scripts/test-prepare-object-tests.sh', '.github/workflows/release-manifest.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,11 +14,19 @@ jobs:
           persist-credentials: false
       - run: |
           set -eu
+          sh scripts/test-workflow-inventory.sh
           sh scripts/test-release-manifest.sh
+          sh scripts/test-source-archive.sh
+          sh scripts/test-dist-outputs.sh
+          sh scripts/test-package-publish-dir.sh
+          sh scripts/test-package-recipe-outputs.sh
+          sh scripts/test-freebsd-repo-metadata.sh
+          sh scripts/test-prepare-object-tests.sh
           file=$(sh scripts/dist.sh core)
           sh scripts/release-manifest.sh "$file" > build/release.tsv
           sh scripts/release-manifest.sh "$file" | cmp build/release.tsv -
           sha256sum "$file" | cut -d' ' -f1 | grep -Ff - build/release.tsv
+          sh scripts/verify-release-manifest.sh build/release.tsv "$(git rev-parse HEAD)" "$file"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: bitkeeper-core-snapshot

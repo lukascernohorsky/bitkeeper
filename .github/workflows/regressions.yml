@@ -23,14 +23,31 @@ jobs:
         run: |
           apt-get update
           apt-get install -y build-essential pkgconf gperf groff ghostscript bison flex \
-            tcl tk libtommath-dev libtomcrypt-dev libpcre2-dev liblz4-dev zlib1g-dev \
+            tcl tk libssl-dev libpcre2-dev liblz4-dev zlib1g-dev \
             git file perl rcs openssh-client netcat-openbsd net-tools openssh-server tini gdb diffutils patch gzip
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Check documentation and checker regression cases
         if: matrix.layout == 'in-tree'
         run: |
           tclsh scripts/test-check-documentation.tcl
+          tclsh scripts/test-regression-evidence.tcl
+          tclsh scripts/test-version-metadata.tcl
+          tclsh scripts/test-stage-gui-images.tcl scripts/stage-gui.tcl
+          tclsh scripts/test-run-generator.tcl scripts/run-generator.tcl
+          sh scripts/check-workflow-inventory.sh "$PWD" packaging/qualification/workflow-source.tsv
           tclsh scripts/check-documentation.tcl
+      - name: Bind CLI evidence to a fresh checkout and run
+        run: |
+          set -eu
+          output=src/t/output
+          if [ "${{ matrix.layout }}" = object ]; then
+            output=/tmp/bk-regression-objects/src/t/output
+          fi
+          checkout=$(git rev-parse HEAD)
+          tree=$(git rev-parse 'HEAD^{tree}')
+          tclsh scripts/check-regression-evidence.tcl --begin src/t "$output" \
+            "$RUNNER_TEMP/bk-regression-receipt" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" \
+            "$checkout" "$tree" "${{ matrix.layout }}"
       - name: Run full CLI suite
         run: |
           useradd -m -s /bin/sh bkci
@@ -68,15 +85,29 @@ jobs:
             tini -s -- runuser -u bkci -- env BK_NONET=YES sh -ec '
               ./configure --objectdir=/tmp/bk-regression-objects --with-deps=system
               make -C /tmp/bk-regression-objects -j2
+              tclsh scripts/check-documentation.tcl --help-file /tmp/bk-regression-objects/src/bkhelp.txt
               make -C /tmp/bk-regression-objects test-regression REGRESSION_JOBS=2
             '
           else
             tini -s -- runuser -u bkci -- env BK_NONET=YES sh -ec '
               ./configure --with-deps=system
               make -j2
+              tclsh scripts/check-documentation.tcl --help-file "$PWD/src/bkhelp.txt"
               make test-regression REGRESSION_JOBS=2
             '
           fi
+      - name: Inventory actual CLI regression evidence
+        run: |
+          set -eu
+          output=src/t/output
+          if [ "${{ matrix.layout }}" = object ]; then
+            output=/tmp/bk-regression-objects/src/t/output
+          fi
+          checkout=$(git rev-parse HEAD)
+          tree=$(git rev-parse 'HEAD^{tree}')
+          tclsh scripts/check-regression-evidence.tcl --check src/t "$output" \
+            "$RUNNER_TEMP/bk-regression-receipt" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" \
+            "$checkout" "$tree" "${{ matrix.layout }}" > regression-evidence.tsv
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
@@ -84,5 +115,7 @@ jobs:
           path: |
             src/t/output/
             src/t/test_output.log
+            regression-evidence.tsv
+            ${{ runner.temp }}/bk-regression-receipt
             /tmp/bk-regression-objects/src/t/output/
           if-no-files-found: warn

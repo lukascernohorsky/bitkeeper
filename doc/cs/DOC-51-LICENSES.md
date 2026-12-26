@@ -11,15 +11,13 @@ Projektové LICENSE (Apache-2.0) a NOTICE zachovat; tyto dokumenty neznamenají,
 
 | Komponenta | Verze | Oznámená hlavní licence podle existujícího auditu |
 |---|---|---|
-| LibTomMath | 1.3.0 | Unlicense |
-| LibTomCrypt | 1.18.2 | Public-domain dedication nebo WTFPL-2.0 (dle upstream textu) |
 | PCRE2 | 10.49 | BSD-3-Clause WITH PCRE2-exception; JIT/SLJIT odlišné podmínky |
 | LZ4 | 1.11.1 | BSD-2-Clause pro lib/; mimo lib/ GPL-2.0-or-later, není-li uvedeno jinak |
 | zlib | 1.4 | Zlib |
 | Tcl | 9.1.0 | Tcl license terms, další výjimky a nested komponenty |
 | Tk | 9.1.0 | Tcl license terms, další výjimky a nested komponenty |
 
-Původní audit odlišuje licence všech sedmi upstream primárních komponent a pojmenované nested notice soubory. Při distribuci přiložit originální texty z přesných archivů. Nevyrobit z této souhrnné tabulky univerzální license file. Audit zahrnuje mimo jiné Tcl utf8proc, Unicode texty, bundled zlib/LibTomMath a Tk SheenBidi; seznam je v vendor/LICENSES.md.
+Manifest obsahuje pět komponent. Oznámení pro knihovny přibalené k Tcl zůstávají povinná. Při distribuci přiložit originální texty z přesných archivů. Nevyrobit z této souhrnné tabulky univerzální license file. Audit zahrnuje mimo jiné Tcl utf8proc, Unicode texty, bundled zlib/LibTomMath a Tk SheenBidi; seznam je v vendor/LICENSES.md.
 
 ## 3. Vztah k formě distribuce
 
@@ -72,11 +70,14 @@ Dále podle existujícího auditu: GNU diffutils/patch a WinCtl mají doložené
 - [ ] Povinné originální licence v přesných výsledných artefaktech.
 - [ ] Shoda notice ledgeru, architektur a inventáře Windows runtime.
 - [ ] Přezkum statických/dynamických knihoven a licence compiler runtime.
+- [ ] Samostatný přezkum licenčních metadat každého zdrojového a binárního balíčku v RPM, Arch, Alpine, Gentoo a FreeBSD.
 - [ ] Debian DEP-5, skutečných maintainer údajů, changelog a policy checks.
 - [ ] Případné oprávnění pro podpis, installer a redistribuci všech součástí.
 - [ ] Schválený release konkrétních artefaktů; žádné publikování při otevřené licenční bráně.
 
 Přítomnost SHA-256, pozitivní build test a shoda notice ledgeru neposuzují právní kompatibilitu všech souborů. Jsou pouze důkazy integrity a propagace známých notice souborů.
+
+Konkrétní otevřený bod: současné recepty RPM, Arch, Alpine a Gentoo a místní/referenční metadata FreeBSD uvádějí pouze primární licenci projektu Apache-2.0. Zdrojový core archiv přitom obsahuje sledované zdroje GNU diffutils, GNU patch a WinCtl s GPL-2.0-or-later (`src/gnu/diffutils/diff.c`, `src/gnu/patch/patch.c`, `src/win32/pub/winctl/LICENSE`). Full archiv navíc obsahuje třetí strany a jejich vnořené podmínky. Zachování GNU COPYING při instalaci samo o sobě neprokazuje, že je GNU kód zlinkován do nativní binárky. Před publikováním je nutné odděleně prověřit skutečné obsahové inventáře zdrojových archivů, SRPM, binárních balíčků, instalátorů a linkovaných závislostí a podle výsledku upravit metadata; neměníme tím primární licenci projektu a netvrdíme, že je právní inventář kompletní. Viz [balíčkování](../../packaging/README.md).
 
 ## Podklady
 

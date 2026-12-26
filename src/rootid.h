@@ -12,10 +12,13 @@ enum bk_rootid_status {
 /*
  * Convert the XOR of two non-negative hexadecimal identifiers to the
  * historical lowercase base36 form. Non-hexadecimal historic inputs
- * are outside this helper's contract; a caller may use the old provider.
+ * are outside this helper's contract; use bk_rootid_legacy for those.
  * The output is empty on failure when space is available.
  */
 enum bk_rootid_status bk_rootid_xor_base36(const char *a, const char *b,
+    char *out, size_t outlen);
+
+enum bk_rootid_status bk_rootid_legacy(const char *a, const char *b,
     char *out, size_t outlen);
 
 #endif

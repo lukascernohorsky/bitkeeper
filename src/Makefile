@@ -82,7 +82,7 @@ ALL	= PCRE $(LIBS) $(BINS) $(SCRIPTS) $(PSCR) $(XTRA) \
 
 CFLAGS	?= $(CC_DEBUG)
 export CFLAGS
-override CPPFLAGS += -I. -Ilibc $(TOMCRYPT_CPPFLAGS) $(TOMMATH_CPPFLAGS) \
+override CPPFLAGS += -I. -Ilibc \
 	$(PCRE_CPPFLAGS) $(LZ4_CPPFLAGS) $(ZLIB_CPPFLAGS) $(LEGACY_DIGEST_CPPFLAGS)
 ifeq ($(TCL_ORIGIN),bundled)
 override CPPFLAGS += -DBK_PRIVATE_TCL
@@ -257,19 +257,9 @@ libc/mtst$(EXE): libc/libc.a FORCE
 
 include windows-resource.mk
 
-ifneq ($(TOMCRYPT_SYSTEM),1)
-# add dependency on building libraries first
-$(BK): $(TOMCRYPT_LDFLAGS)
-endif
-ifneq ($(TOMMATH_SYSTEM),1)
-# add dependency on building libraries first
-$(BK): $(TOMMATH_LDFLAGS)
-endif
-
 $(BK): $(LIBS) bk.o $(RESOURCE) $(OBJ)
 	$(if $(Q),@echo LINKING $(BK),)
 	$(Q)$(LD) $(LDFLAGS) -o $@ bk.o $(OBJ) $(RESOURCE) $(LIBS) \
-		$(TOMCRYPT_LDFLAGS) $(TOMMATH_LDFLAGS) \
 		$(PCRE_LDFLAGS) $(LZ4_LDFLAGS) $(ZLIB_LDFLAGS) $(LEGACY_DIGEST_LDFLAGS) $(XLIBS)
 
 # Windows only rule, BKGUI should be blank on other platforms
@@ -325,8 +315,11 @@ ifneq ($(BK_NATIVE_WINDOWS),)
 version: ../scripts/gen-version.tcl FORCE
 	$(Q)"$(BUILD_TCLSH)" ../scripts/gen-version.tcl "$@"
 else
-version: version.sh $(NATIVE_LEGACY_BK) FORCE
-	$(SHELL) version.sh > $@
+version: version.sh ../scripts/gen-version.tcl $(NATIVE_LEGACY_BK) FORCE
+	$(Q)set -e; trap 'rm -f "$@.tmp"' 0; trap 'exit 1' HUP INT TERM; \
+	    BUILD_TCLSH="$(BUILD_TCLSH)" $(SHELL) version.sh > "$@.tmp"; \
+	    test -s "$@.tmp"; \
+	    if ! cmp -s "$@.tmp" "$@"; then mv -f "$@.tmp" "$@"; fi
 endif
 
 %: %.sh
@@ -372,7 +365,7 @@ endif
 ifeq ($(TCL_ORIGIN),bundled)
 	sh ../scripts/stage-runtime.sh "$(IMGDIR)/runtime" "$(GUI_ENABLED)"
 endif
-	@for component in $(if $(filter bundled,$(TOMMATH_ORIGIN)),libtommath) $(if $(filter bundled,$(TOMCRYPT_ORIGIN)),libtomcrypt) $(if $(filter bundled,$(PCRE_ORIGIN)),pcre2) $(if $(filter bundled,$(LZ4_ORIGIN)),lz4) $(if $(filter bundled,$(ZLIB_ORIGIN)),zlib); do \
+	@for component in $(if $(filter bundled,$(PCRE_ORIGIN)),pcre2) $(if $(filter bundled,$(LZ4_ORIGIN)),lz4) $(if $(filter bundled,$(ZLIB_ORIGIN)),zlib); do \
 	    mkdir -p "$(IMGDIR)/licenses"; \
 	    version=$$(awk -F '|' -v n="$$component" '$$1==n {print $$2}' ../vendor/sources.lock); \
 	    cp -R -P "../build/deps/$$component-$$version/licenses/$$component" "$(IMGDIR)/licenses/" || exit 1; \

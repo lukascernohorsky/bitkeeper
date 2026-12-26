@@ -5,7 +5,7 @@ set -eu
 name=$1 version=$2 archive=$3 digest=$4 url=$5
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 lock="$root/vendor/sources.lock"
-case "$name" in libtommath|libtomcrypt|pcre2|lz4|zlib|tcl|tk) ;; *) exit 2;; esac
+case "$name" in pcre2|lz4|zlib|tcl|tk) ;; *) exit 2;; esac
 case "$version" in ''|*[!0-9.]*) exit 2;; esac
 case "$archive" in ''|*[!A-Za-z0-9._-]*|*..*) exit 2;; esac
 case "$digest" in *[!0-9a-f]*) exit 2;; esac

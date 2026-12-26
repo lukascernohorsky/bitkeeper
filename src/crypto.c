@@ -15,19 +15,16 @@
  */
 
 #include "sccs.h"
-#include <tomcrypt.h>
 #include "randseed.h"
 #include "digestfmt.h"
-#ifdef BK_LEGACY_DIGEST_LIBCRYPTO
 #include "legacy_digest.h"
-#endif
 
 private	int	use_sha1_hash = 0;
 private	int	hex_output = 0;
 
 /*
- * -h <data> [<key>]
- *    # hash data with an optional key
+ * -h <data>
+ *    # hash data or read stdin for "-"
  *
  * -S
  *    # use sha1 instead of md5 for -h
@@ -42,12 +39,8 @@ crypto_main(int ac, char **av)
 	int	mode = 0;
 	int	args, optargs;
 	int	ret = 1;
-#ifdef BK_LEGACY_DIGEST_LIBCRYPTO
 	char	text[BK_DIGEST_TEXT_SIZE];
 	enum bk_legacy_digest_kind kind;
-#else
-	char	*hash;
-#endif
 
 	while ((c = getopt(ac, av, "hSX", 0)) != -1) {
 		switch (c) {
@@ -71,13 +64,9 @@ crypto_main(int ac, char **av)
 	}
 
 	setmode(0, _O_BINARY);
-#ifndef BK_LEGACY_DIGEST_LIBCRYPTO
-	register_hash(&md5_desc);
-#endif
 
 	switch (mode) {
 	    case 'h':
-#ifdef BK_LEGACY_DIGEST_LIBCRYPTO
 		kind = use_sha1_hash ? BK_LEGACY_CONTENT_SHA1 : BK_LEGACY_CONTENT_MD5;
 		if (streq(av[optind], "-")) {
 			ret = bk_legacy_content_digest_fd(kind, 0, hex_output,
@@ -87,15 +76,10 @@ crypto_main(int ac, char **av)
 			    strlen(av[optind]), hex_output, text, sizeof(text));
 		}
 		if (ret) {
-			fprintf(stderr, "crypto: selected libcrypto content digest unavailable or failed\n");
+			fprintf(stderr, "crypto: content digest unavailable or failed\n");
 			return (1);
 		}
 		puts(text);
-#else
-		hash = hashstr(av[optind], strlen(av[optind]));
-		puts(hash);
-		free(hash);
-#endif
 		ret = 0;
 		break;
 	    default:
@@ -107,7 +91,7 @@ crypto_main(int ac, char **av)
 int
 base64_main(int ac, char **av)
 {
-	int	c, err;
+	int	c;
 	int	unpack = 0;
 	long	len, outlen;
 	char	buf[BK_BASE64_CLI_LINE_SIZE], out[BK_BASE64_CLI_LINE_SIZE];
@@ -129,10 +113,10 @@ base64_main(int ac, char **av)
 				fwrite(out, 1, outlen, stdout);
 				continue;
 			}
-			outlen = sizeof(out);
-			if (err = base64_decode((const unsigned char *)buf, len, (unsigned char *)out, (unsigned long *)&outlen)) {
-				fprintf(stderr, "base64: %s\n",
-				    error_to_string(err));
+			outlen = bk_base64_legacy(buf, len,
+			    (unsigned char *)out, sizeof(out));
+			if (outlen < 0) {
+				fprintf(stderr, "base64: invalid input\n");
 				return (1);
 			}
 			fwrite(out, 1, outlen, stdout);
@@ -153,66 +137,32 @@ base64_main(int ac, char **av)
 	return (0);
 }
 
-private int
-hash_fd(int hash, int fd, unsigned char *out, unsigned long *outlen)
-{
-    hash_state md;
-    unsigned char buf[8192];
-    size_t x;
-    int err;
-
-    if ((err = hash_is_valid(hash)) != CRYPT_OK) {
-        return err;
-    }
-
-    if (*outlen < hash_descriptor[hash].hashsize) {
-       *outlen = hash_descriptor[hash].hashsize;
-       return CRYPT_BUFFER_OVERFLOW;
-    }
-    if ((err = hash_descriptor[hash].init(&md)) != CRYPT_OK) {
-       return err;
-    }
-
-    *outlen = hash_descriptor[hash].hashsize;
-    while ((x = read(fd, buf, sizeof(buf))) > 0) {
-        if ((err = hash_descriptor[hash].process(&md, buf, x)) != CRYPT_OK) {
-           return err;
-        }
-    }
-    err = hash_descriptor[hash].done(&md, out);
-
-    return err;
-}
-
 char *
 hashstr(char *str, int len)
 {
-	int	hash = register_hash(use_sha1_hash ? &sha1_desc : &md5_desc);
-	unsigned long md5len;
-	unsigned char md5[32];
 	char text[BK_DIGEST_TEXT_SIZE];
+	enum bk_legacy_digest_kind kind = use_sha1_hash ?
+	    BK_LEGACY_CONTENT_SHA1 : BK_LEGACY_CONTENT_MD5;
+	int rc;
 
-	md5len = sizeof(md5);
-	if ((len == 1) && streq(str, "-")) {
-		if (hash_fd(hash, 0, md5, &md5len)) return (0);
+	if (!str || len < 0) return (0);
+	if (len == 1 && str[0] == '-') {
+		rc = bk_legacy_content_digest_fd(kind, 0, hex_output,
+		    text, sizeof(text));
 	} else {
-		if (hash_memory(hash, (const unsigned char *)str, len, md5, &md5len)) return (0);
+		rc = bk_legacy_content_digest_bytes(kind, str, len, hex_output,
+		    text, sizeof(text));
 	}
-	if (bk_digest_format(md5, md5len, hex_output, text, sizeof(text))) return (0);
-	return (strdup(text));
+	return (rc ? 0 : strdup(text));
 }
 
 char *
 hashstream(int fd)
 {
-	int	hash = register_hash(&md5_desc);
-	unsigned long md5len;
-	unsigned char md5[32];
 	char text[BK_DIGEST_TEXT_SIZE];
 
-	md5len = sizeof(md5);
-	if (hash_fd(hash, fd, md5, &md5len)) return (0);
-	if (bk_digest_format(md5, md5len, 0, text, sizeof(text))) return (0);
+	if (bk_legacy_content_digest_fd(BK_LEGACY_CONTENT_MD5, fd, 0,
+	    text, sizeof(text))) return (0);
 	return (strdup(text));
 }
 
@@ -277,31 +227,16 @@ findhashdup_main(int ac, char **av)
 char *
 file_fanout(char *base)
 {
-#ifdef BK_LEGACY_DIGEST_LIBCRYPTO
 	char	text[BK_DIGEST_TEXT_SIZE];
-#else
-	int	hash = register_hash(&md5_desc);
-	unsigned long md5len;
-	char	md5[32];
-#endif
 
 	/* make sure it really is a basename */
 	assert(!strchr(base, '/'));
 
-#ifdef BK_LEGACY_DIGEST_LIBCRYPTO
 	/* Historical storage directory prefix, not an authentication hash. */
 	if (bk_legacy_content_digest_bytes(BK_LEGACY_CONTENT_MD5, base,
 	    strlen(base), 1, text, sizeof(text))) {
-		fprintf(stderr, "file_fanout: selected libcrypto content digest unavailable\n");
+		fprintf(stderr, "file_fanout: content digest unavailable\n");
 		exit(1);
 	}
 	return (aprintf("%.2s/%s", text, base));
-#else
-	md5len = sizeof(md5);
-	hash_memory(hash, (const unsigned char *)base, strlen(base), (unsigned char *)md5, (unsigned long *)&md5len);
-
-	return (aprintf("%1x%1x/%s",
-		((md5[0] >> 4) & 0xf), (md5[0] & 0xf),
-		base));
-#endif
 }

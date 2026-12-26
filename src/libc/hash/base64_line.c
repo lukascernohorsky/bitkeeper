@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 #include "../../digestfmt.h"
 #include <string.h>
+#include <limits.h>
 
 int
 bk_base64_line(const unsigned char *data, size_t len, char *out, size_t outlen)
@@ -90,7 +91,7 @@ bk_base64_decode_formatted_line(const char *text, size_t len, unsigned char *out
     /* Historical ordinary unpadded input can have two or three final
      * symbols. Add only the omitted terminal padding, leaving canonical
      * bit validation to the existing decoder. Other legacy layouts
-     * (including partial or embedded padding) still use the old provider. */
+     * (including partial or embedded padding) use bk_base64_legacy. */
     if (n % 4) {
         if (n % 4 == 1 || memchr(canonical, '=', n)) return -1;
         while (n % 4) canonical[n++] = '=';
@@ -110,4 +111,26 @@ bk_base64_decode_formatted_line(const char *text, size_t len, unsigned char *out
     if (used > outlen) return -1;
     memcpy(out, decoded, used);
     return (int)used;
+}
+
+/* Match the 1.18.2 relaxed reader: ignore separators and padding,
+ * accept incomplete final groups of two or three symbols. */
+int
+bk_base64_legacy(const char *text, size_t len, unsigned char *out, size_t capacity)
+{
+    size_t i, n = 0;
+    unsigned bits = 0, pending = 0;
+    if (!text || !out) return -1;
+    for (i = 0; i < len; ++i) {
+        int digit = base64_value((unsigned char)text[i]);
+        if (digit < 0) continue;
+        pending = (pending << 6) | (unsigned)digit;
+        bits += 6;
+        if (bits >= 8) {
+            if (n == capacity || n == INT_MAX) return -1;
+            bits -= 8;
+            out[n++] = (unsigned char)(pending >> bits);
+        }
+    }
+    return bits == 6 ? -1 : (int)n;
 }

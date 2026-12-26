@@ -1,6 +1,6 @@
 # Gentoo amd64 local overlay
 
-Use Git, Python 3, Bash, GNU date and tar in a reviewed checkout.
+Use Git, Python 3, Bash, GNU coreutils (including GNU mv) and tar in a reviewed checkout.
 
 ```sh
 out=$(sh scripts/package-community.sh gentoo)

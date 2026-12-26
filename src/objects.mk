@@ -81,6 +81,4 @@ OBJ =	bkver.o cmd.o \
 	xfile.o xflags.o \
 	zone.o
 
-ifeq ($(LEGACY_DIGEST_PROVIDER),libcrypto)
 OBJ += legacy_digest.o
-endif

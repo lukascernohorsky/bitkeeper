@@ -7,7 +7,7 @@ pkgdesc='Distributed source control system with Tcl/Tk graphical tools'
 arch=('x86_64')
 url='https://github.com/lukascernohorsky/bitkeeper'
 license=('Apache-2.0')
-depends=('glibc' 'libtommath' 'libtomcrypt' 'pcre2' 'lz4' 'zlib'
+depends=('glibc' 'openssl' 'pcre2' 'lz4' 'zlib'
          'tcl>=8.6' 'tk>=8.6' 'diffutils' 'patch' 'gzip')
 makedepends=('gperf' 'groff>=1.23' 'ghostscript' 'perl' 'pkgconf' 'bison' 'flex' 'file')
 options=('!lto')

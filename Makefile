@@ -49,8 +49,10 @@ package-pkg:
 REGRESSION_JOBS ?= 2
 TESTS ?=
 .PHONY: test-regression
-test-regression: all
+test-regression:
 	@test "$(BK_CROSS)" != yes || { echo 'Run regression tests on the target system.' >&2; exit 1; }
+	sh scripts/check-freebsd-test-release.sh --if-freebsd
+	+$(MAKE) all
 	+cd src/t && MAKE="$(MAKE)" ./doit -i -j$(REGRESSION_JOBS) -t "$(CURDIR)/build/regression-full" $(TESTS)
 
 .PHONY: native-tools

@@ -32,7 +32,15 @@ main(int argc, char **argv)
         if (bk_rootid_xor_base36("10000000000000000", "0", out, sizeof(out))
             != BK_ROOTID_OK || strcmp(out, "3w5e11264sgsg"))
             return 1;
+        if (bk_rootid_legacy("-1", "23", exact, sizeof(exact)) != BK_ROOTID_ERROR ||
+            exact[0] != 0) return 1;
+        if (bk_rootid_legacy("bad-key", "A", exact, sizeof(exact)) != BK_ROOTID_OK ||
+            strcmp(exact, "a")) return 1;
         return 0;
+    }
+    if (argc == 5 && !strcmp(argv[1], "--legacy")) {
+        status = bk_rootid_legacy(argv[2], argv[3], out, sizeof(out));
+        return status != BK_ROOTID_OK || strcmp(argv[4], out) != 0;
     }
     if (argc != 4)
         return 2;

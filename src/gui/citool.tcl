@@ -632,8 +632,8 @@ proc citool::toggleNew {} {
 
 proc citool::click {x y} {
     variable tree
-    if {[$tree identify region $x $y] eq "tree" && [$tree identify element $x $y] eq "image"} {
-        toggle [$tree identify row $y]
+    if {[$tree identify region $x $y] eq "tree" && [$tree identify element $x $y] in {image Treeitem.image}} {
+        toggle [$tree identify row $x $y]
         return -code break
     }
 }

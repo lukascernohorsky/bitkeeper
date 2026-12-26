@@ -48,6 +48,11 @@ main(int argc, char **argv)
         CHECK(bk_base64_decode_line("Zg==", 4, digest, sizeof(digest)) == 1 && digest[0] == 'f');
         CHECK(bk_base64_decode_line("Zm8=", 4, digest, sizeof(digest)) == 2 && !memcmp(digest, "fo", 2));
         CHECK(bk_base64_decode_line("Zm9v", 4, digest, sizeof(digest)) == 3 && !memcmp(digest, "foo", 3));
+        CHECK(bk_base64_legacy("Z=m!9v", 6, digest, sizeof(digest)) == 3 &&
+            !memcmp(digest, "foo", 3));
+        CHECK(bk_base64_legacy("Zg=", 3, digest, sizeof(digest)) == 1 && digest[0] == 'f');
+        CHECK(bk_base64_legacy("Z", 1, digest, sizeof(digest)) == -1);
+        CHECK(bk_base64_legacy("Zm9v", 4, digest, 2) == -1);
         CHECK(bk_base64_decode_formatted_line(" Z m 9 v \n", 10, digest, sizeof(digest)) == 3 && !memcmp(digest, "foo", 3));
         CHECK(bk_base64_decode_formatted_line("\tZ\tm9\tv\r\n", 9, digest, sizeof(digest)) == 3 && !memcmp(digest, "foo", 3));
         CHECK(bk_base64_decode_formatted_line(" \t\r\n", 4, digest, sizeof(digest)) == 0);

@@ -16,7 +16,7 @@ jobs:
         run: |
           apt-get update
           apt-get install -y build-essential pkgconf gperf groff ghostscript bison flex \
-            tcl tk libtommath-dev libtomcrypt-dev libpcre2-dev liblz4-dev zlib1g-dev git file perl
+            tcl tk libssl-dev libpcre2-dev liblz4-dev zlib1g-dev git file perl
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Compare two independent builds
         run: |
@@ -110,7 +110,7 @@ jobs:
         run: |
           apt-get update
           apt-get install -y build-essential dpkg-dev debhelper pkgconf gperf groff ghostscript bison flex \
-            tcl tk libtommath-dev libtomcrypt-dev libpcre2-dev liblz4-dev zlib1g-dev git file perl
+            tcl tk libssl-dev libpcre2-dev liblz4-dev zlib1g-dev git file perl
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Compare Debian binary packages
         run: |
@@ -122,7 +122,7 @@ jobs:
             trap "rm -rf \"$work\"" 0
             mkdir "$work/one" "$work/two" "$work/first"
             TMPDIR="$work/one" make package-deb
-            for f in build/packages/*.deb; do
+            for f in build/packages/*.deb build/packages/*.changes build/packages/*.buildinfo; do
               mv "$f" "$work/first/"
             done
             TMPDIR="$work/two" make package-deb
@@ -158,10 +158,10 @@ jobs:
             mkdir -p /usr/local/etc/pkg/repos
             printf '%s\n' 'FreeBSD-ports: { url: "pkg+https://pkg.FreeBSD.org/${ABI}/latest" }' > /usr/local/etc/pkg/repos/FreeBSD-ports.conf
             pkg update -f
-            pkg install -y gmake pkgconf gperf groff ghostscript10 bison flex libtommath libtomcrypt pcre2 liblz4 tcl tk git
+            pkg install -y gmake pkgconf gperf groff ghostscript10 bison flex pcre2 liblz4 tcl tk git
           run: |
             set -eu
-            sh scripts/check-freebsd-test-release.sh "$(freebsd-version -r)" "$(freebsd-version -u)"
+            sh scripts/check-freebsd-test-release.sh --native-host
             pw useradd bkci -m -s /bin/sh
             chown -R bkci:bkci .
             su -m bkci -c '
@@ -203,7 +203,7 @@ jobs:
         run: |
           apt-get update
           apt-get install -y build-essential pkgconf gperf groff ghostscript bison flex \
-            tcl tk libtommath-dev libtomcrypt-dev libpcre2-dev liblz4-dev zlib1g-dev git file perl xvfb xauth
+            tcl tk libssl-dev libpcre2-dev liblz4-dev zlib1g-dev git file perl xvfb xauth
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Build bk from read-only source paths
         run: |

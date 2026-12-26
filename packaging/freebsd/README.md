@@ -1,8 +1,14 @@
 # FreeBSD 15.2-RELEASE or later native package and local repository
 
-For test qualification require FreeBSD 15.2-RELEASE or a later RELEASE. Build from a reviewed commit in a fresh jail with the dependencies used
+For test qualification require both running kernel and installed userland
+to be FreeBSD 15.2-RELEASE or a later RELEASE. The native package recipe
+checks both actual version commands before source preparation or testing.
+Build from a reviewed commit in a fresh jail with the dependencies used
 by the freebsd-package matrix in .github/workflows/build-deps.yml.
-Keep separate build directories and repositories for each ABI and Tcl/Tk pair.
+Use separate clean reviewed checkouts and repositories for each ABI and Tcl/Tk pair.
+The binary package filename for the same commit is identical across both
+Tcl/Tk profiles, so never reuse a checkout with existing BitKeeper packages.
+Existing BitKeeper output is refused, not silently overwritten.
 The historical Ports Makefile is independent of this binary snapshot path.
 
 ```sh
@@ -10,13 +16,28 @@ export TCL_PACKAGE=tcl86 TK_PACKAGE=tk86
 export TCLSH=/usr/local/bin/tclsh8.6 WISH=/usr/local/bin/wish8.6
 gmake package-pkg
 set -- build/packages/bitkeeper-*.pkg
-test "$#" -eq 1 || exit 1
+test "$#" -eq 1 && test -s "$1" && test -f "$1" && test ! -L "$1" || exit 1
 sh scripts/freebsd-repo.sh "$1" 8.6 build/pkg-repo
 ```
 
 For 9.1 use tcl and tk, tclsh9.1 and wish9.1 and pass 9.1 to the script.
-The script checks the package origin, prefix and dependencies before
-indexing a copy. Existing repository directories are refused. Distribute
+Only the exact supported package pairs are accepted: `tcl86:tk86`
+(8.6) and `tcl:tk` (9.1). The configured system commands must match
+the selected series and be owned by the corresponding installed package
+origin. The script checks the package origin, prefix and exact
+dependency list before indexing a copy, rejecting mixed, missing or duplicate
+entries. Each query must actually succeed, including the comparison of the
+package version with the selected local catalogue. The catalogue generator
+checks the copied archive, a successful checksum command and the actual
+output directory; it refuses existing or concurrently prepared outputs
+from cooperating generators. Record the chosen profile alongside the
+package and repository.
+Run the offline metadata fixtures with
+`sh scripts/test-freebsd-package-profile.sh` and
+`sh scripts/test-freebsd-repo-metadata.sh`; the latter uses inert package
+bytes and modeled pkg commands, including valid-looking failing outputs.
+They do not prove a native
+FreeBSD build or installation. Existing repository directories are refused. Distribute
 only within a controlled test environment. This repository is unsigned.
 
 In a disposable jail with matching dependencies already installed, run as

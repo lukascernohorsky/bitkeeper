@@ -49,7 +49,7 @@ Core je vhodný pro systémové balíčky; full zahrnuje ověřené upstream arc
 Dokumentovaný Linux AMD64 → ARM64 používá nativní generátory a oddělený cílový toolchain. Pro nové testy FreeBSD je minimem 15.2-RELEASE, s konkrétním sysrootem (nové CI čeká na ověření):
 
 ```sh
-make fetch-deps COMPONENTS="libtommath libtomcrypt pcre2 lz4 zlib"
+make fetch-deps COMPONENTS="pcre2 lz4 zlib"
 TARGET_TCLSH=tclsh8.6 TARGET_WISH=wish8.6 \
   ./configure --objectdir=/tmp/bk-freebsd \
   --host=x86_64-unknown-freebsd15.2 --with-sysroot=/opt/freebsd15.2-sysroot \
@@ -63,3 +63,17 @@ Vyžaduje připravený Clang/LLD, sysroot a cílové Tcl/Tk. Uvedené názvy odp
 
 - https://github.com/lukascernohorsky/bitkeeper/blob/master/README.md
 - https://github.com/lukascernohorsky/bitkeeper/blob/master/doc/build-portability.md
+
+## Kontrola inkrementálních generátorů
+
+Generování `cmd.h`, `cmd.c` a `kw2val_lookup.c` probíhá v samostatném
+dočasném adresáři sestavení. Neprázdné soubory z předchozího běhu nemohou
+zakrýt chybějící nový výstup. Celá očekávaná sada se zkontroluje před
+publikací; při neúspěchu se staré či částečné výstupy odstraní stejně jako
+v dřívějším make pravidle. Beze změny obsahu zůstane čas souboru zachován.
+
+Lokální offline fixture používá výhradně umělé textové generátory:
+
+```sh
+tclsh scripts/test-run-generator.tcl scripts/run-generator.tcl
+```

@@ -1,10 +1,9 @@
 # Alpine x86_64 testing recipe
 
-Prepare local inputs with Git, Python 3, GNU date and tar from a reviewed
+Prepare local inputs with Git, Python 3, GNU coreutils (including GNU mv) and tar from a reviewed
 checkout. Use a new output directory for each snapshot.
 
 ```sh
-sh scripts/vendor.sh fetch libtommath libtomcrypt
 out=$(sh scripts/package-community.sh alpine)
 cd "$out"
 ```
@@ -15,11 +14,9 @@ enabled, alpine-sdk and a configured unprivileged abuild account. Run
 keys, personal configuration or a home directory into the source inputs.
 Do not regenerate checksums to work around a verification failure.
 
-This experimental recipe overrides the system-library policy for the two
-Tom libraries to avoid assuming Alpine has matching binary packages. Both
-archives are checked against the committed SHA-256 lock before generating
-abuild SHA-512 entries. Their notices are included. Tcl/Tk, PCRE2, LZ4
-and zlib use system packages.
+The recipe verifies a single source archive and uses system OpenSSL 3,
+Tcl/Tk, PCRE2, LZ4 and zlib.
+
 
 ## Native CI
 

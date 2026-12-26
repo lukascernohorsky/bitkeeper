@@ -22,11 +22,10 @@ append data "CC = \"$compiler\" -DWINVER=0x0A00 -D_WIN32_WINNT=0x0A00\nexport CC
 append data "LD = \"$compiler\" -Wl,--stack,33554432\nexport LD\n"
 append data "BK_WINDRES = $rc\n"
 append data "RANLIB = llvm-ranlib\nAR = llvm-ar\n"
-append data "XLIBS = -lws2_32 -lole32 -luuid -lpsapi -ladvapi32 -luser32 -lshell32\n"
+append data "LEGACY_DIGEST_PROVIDER=cng\n"
+append data "XLIBS = -lbcrypt -lws2_32 -lole32 -luuid -lpsapi -ladvapi32 -luser32 -lshell32\n"
 foreach {name archive header} {
     PCRE pcre2-8 pcre2.h
-    TOMCRYPT tomcrypt tomcrypt.h
-    TOMMATH tommath tommath.h
     LZ4 lz4 lz4.h
     ZLIB z zlib.h
 } {

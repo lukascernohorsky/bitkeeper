@@ -25,14 +25,9 @@ test "$archive" = "build/dist/bitkeeper-$rev-core.tar.gz"
 mkdir "$work/input"
 file="$work/input/bitkeeper-$rev-core.tar.gz"
 cp "$archive" "$file"
-test "$(tar -xOzf "$file" "bitkeeper-$rev/.bk-source-revision")" = "$commit"
-test "$(tar -xOzf "$file" "bitkeeper-$rev/.bk-source-epoch")" = "$epoch"
-digest=$(sha256sum "$file")
-digest=${digest%% *}
+sh scripts/verify-source-archive.sh "$file" "$commit" "$rev" "$epoch"
 git show "$commit:packaging/arch/PKGBUILD.in" > "$work/template"
-sed -e "s/@BASE_VERSION@/$base_version/g" -e "s/@COMMIT@/$commit/g" -e "s/@REV@/$rev/g" \
-    -e "s/@EPOCH@/$epoch/g" -e "s/@STAMP@/$stamp/g" \
-    -e "s/@SHA256@/$digest/g" "$work/template" > "$work/input/PKGBUILD"
+sh scripts/render-package-recipe.sh "$work/template" "$file" "$base_version" "$commit" "$rev" "$epoch" "$stamp" "$work/input/PKGBUILD"
 bash -n "$work/input/PKGBUILD"
-mv -T "$work/input" "$out"
+sh scripts/package-publish-dir.sh "$work/input" "$out"
 printf '%s\n' "$out"

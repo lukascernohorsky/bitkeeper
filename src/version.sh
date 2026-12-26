@@ -17,21 +17,9 @@
 # generate the `bk bin`/version file for the current directory
 
 if [ ! -d ../BitKeeper/etc ] && [ ! -d ../.bk ]; then
-	if [ -f bkvers.txt ]; then
-		cat bkvers.txt
-	else
-		stamp=${SOURCE_DATE_EPOCH:-}
-		if [ -z "$stamp" ] && [ -f ../.bk-source-epoch ]; then
-		    stamp=$(cat ../.bk-source-epoch)
-		fi
-		stamp=${stamp:-$(git log -1 --format=%ct 2>/dev/null)}
-		stamp=${stamp:-$(date +%s)}
-		utc=$(BK_BUILD_EPOCH="$stamp" "${BUILD_TCLSH:-${TCLSH:-tclsh}}" <<'EOF'
-puts [clock format $::env(BK_BUILD_EPOCH) -gmt 1 -format %Y%m%d%H%M%S]
-EOF
-		) || exit 1
-		printf '@VERS\nnone\n@UTC\n%s\n@TIME\n%s\n@TAG\nnone\n' "$utc" "$stamp"
-	fi
+    # Same checked plain-source generator as native Windows. In particular,
+    # invoke a script file so a Tcl error cannot be masked by stdin mode.
+    exec "${BUILD_TCLSH:-${TCLSH:-tclsh}}" ../scripts/gen-version.tcl --stdout --git-fallback
 
 else
 	echo @VERS

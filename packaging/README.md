@@ -47,13 +47,33 @@ upstream release metadata, copyright notices, generated file lists and the
 distribution's policy before submitting a package. A core source tarball is
 suitable as the upstream source; a full tarball is for standalone builds.
 
+**Open release gate: artifact-specific license metadata.** The current RPM,
+Arch, Alpine and Gentoo recipe license fields and the local/reference FreeBSD
+metadata describe the primary Apache-2.0 project license only. They are not an
+approved inventory of the terms of each distributed artifact. The core archive
+includes tracked GNU diffutils, GNU patch and WinCtl source under GPL-2.0-or-later
+(`src/gnu/diffutils/diff.c`, `src/gnu/patch/patch.c`,
+`src/win32/pub/winctl/LICENSE`); the full archive adds third-party sources and
+nested terms listed in [the vendor license audit](../vendor/LICENSES.md).
+Unix and Windows staging also retains the GNU COPYING notices. Retaining those
+notices does not establish that the GNU source is linked into a native binary.
+Before publishing, review each source archive/SRPM separately from the actual
+binary and installer inventories, including linked dependencies; correct the
+respective package license metadata and complete Debian DEP-5. Do not treat
+successful build or notice checks as approval to distribute, or change the
+project's primary license based on this incomplete inventory.
+
 ## Local binary packages
 
 From a clean Git checkout on Debian, install the Build-Depends from
 debian/control (as well as dpkg-dev), then run `make package-deb`.
 On FreeBSD, install the build dependencies listed in freebsd/Makefile,
 then run `gmake package-pkg`. Both targets build from a fresh core archive
-and put unsigned packages in build/packages. They do not install anything
+and put unsigned packages in build/packages. Move previous Debian .deb,
+.changes and .buildinfo outputs aside before a new binary build; the
+builder verifies the copied source metadata, binary archive contents and
+the exact SHA256 artifact inventories in unsigned changes/buildinfo records.
+They do not install anything
 into the running system. Set PACKAGE_VERSION and PACKAGE_MAINTAINER to
 override the local development snapshot metadata. For system Tcl/Tk 9.x
 on FreeBSD use the matching TCLSH, WISH, TCL_PACKAGE and TK_PACKAGE
@@ -71,3 +91,18 @@ compression thread (-T 1). The
 reproducibility workflow compares complete .deb and .pkg files from two
 independent build directories, not .buildinfo or .changes metadata. A
 matching toolchain, package set and compression software are required.
+
+### Regression evidence input snapshot
+
+The CLI evidence checker records the exact selected test names and
+SHA-256 of copied test files, common harness and fixtures at the
+beginning of a run. At the end, the source inventory must still match,
+and the actual object-tree copy next to its output must independently
+match the same receipt. Missing, added or modified inputs, redirected
+result files and empty suites cannot count as completed evidence.
+Version 2 receipts intentionally require a fresh run; prior-format
+receipts cannot qualify a new candidate. The snapshot is local
+integrity evidence, not a signature or proof that these inputs
+were executed. Partial/skipped/no-assertion logs remain distinct.
+The current offline source inventory has 382 CLI test names and
+490 copied inputs; the count is derived rather than hard-coded.

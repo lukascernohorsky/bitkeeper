@@ -1,21 +1,24 @@
 # DOC-07 — Závislosti BitKeeperu
 
-**Podklad:** master, revize `a53249c945e8eaef36de2e6226aea58e9b6fb6b5`; 20. 12. 2026.  
-**Stav:** manifest a rozhraní configure ověřeny čtením repozitáře; nejde o analýzu aktuálních CVE ani minimálních verzí všech systémových knihoven.
+**Aktualizováno 26. 12. 2026 pro migrační větev.**
+
+BitKeeper na Unixu používá systémovou knihovnu OpenSSL 3.x libcrypto i při
+`--with-deps=bundled`. Na FreeBSD se využívá základní systém. Nativní
+Windows používají CNG přes bcrypt.dll. Identifikátory kořenů zpracovává
+přímo BitKeeper. Odstraňte volby `--with-tomcrypt` a `--with-tommath`.
+Samostatná závislost Tcl na LibTomMath zůstává zachována.
 
 ## Připnuté privátní komponenty
 
 | Komponenta | Verze | Úloha knihovny (obecně) | Override configure |
 |---|---|---|---|
-| LibTomMath | 1.3.0 | Vícepřesnostní aritmetika | --with-tommath |
-| LibTomCrypt | 1.18.2 | Kryptografické primitivy a algoritmy | --with-tomcrypt |
 | PCRE2 | 10.49 | Regulární výrazy | --with-pcre2 |
 | LZ4 | 1.11.1 | Rychlá komprese a dekomprese | --with-lz4 |
 | zlib | 1.4 | Komprese DEFLATE a související formáty | --with-zlib |
 | Tcl | 9.1.0 | Skripty, generátory a runtime nástrojů | --with-tcl |
 | Tk | 9.1.0 | Grafické rozhraní | --with-tk |
 
-Jedná se o přesné verze v `vendor/sources.lock`; systémové verze se mohou lišit. Tabulka popisuje roli komponent, ne úplnou mapu všech volání a kryptografických protokolů. Tcl/Tk mohou obsahovat vlastní dílčí upstream závislosti; jejich verze a ABI nejsou z této sedmipoložkové tabulky odvoditelné. Zejména privátní Tcl LibTomMath DLL ve Windows není zaměnitelná se samostatnou systémovou knihovnou.
+Jedná se o přesné verze v `vendor/sources.lock`; systémové verze se mohou lišit. Tabulka popisuje roli komponent, ne úplnou mapu všech volání a kryptografických protokolů. Tcl/Tk mohou obsahovat vlastní dílčí upstream závislosti; jejich verze a ABI nejsou z této pětipoložkové tabulky odvoditelné. Zejména privátní Tcl LibTomMath DLL ve Windows není zaměnitelná se samostatnou systémovou knihovnou.
 
 ## Rozhodování o poskytovateli
 
@@ -36,8 +39,8 @@ Na FreeBSD použít `gmake`. Při změně poskytovatelů nebo toolchainu založi
 Příklad potřebných privátních knihoven s nativním Tcl/Tk:
 
 ```sh
-make fetch-deps COMPONENTS="libtommath libtomcrypt pcre2 lz4 zlib"
-make check-deps COMPONENTS="libtommath libtomcrypt pcre2 lz4 zlib"
+make fetch-deps COMPONENTS="pcre2 lz4 zlib"
+make check-deps COMPONENTS="pcre2 lz4 zlib"
 ./configure --with-deps=bundled --with-tcl=system --with-tk=system
 make config-summary
 make -j4

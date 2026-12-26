@@ -216,7 +216,7 @@ osc buildlog "$REPO" aarch64
 
 A commit schedules remote builds. The results can also be viewed at the OBS
 package page. If a job is unresolvable, inspect missing Build-Depends in the
-target repository (e.g. Tcl/Tk, libtomcrypt, groff). Do not silently substitute
+target repository (e.g. Tcl/Tk, OpenSSL 3, groff). Do not silently substitute
 bundled libraries in distro packages or relax required tests. If the
 build itself fails, read the full build log and correct the recipe or code.
 

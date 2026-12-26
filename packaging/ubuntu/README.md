@@ -11,7 +11,7 @@ Install the build dependencies in the disposable system.
 ```sh
 sudo apt-get update
 sudo apt-get install -y build-essential dpkg-dev debhelper pkgconf gperf groff \
-  ghostscript bison flex tcl tk libtommath-dev libtomcrypt-dev libpcre2-dev \
+  ghostscript bison flex tcl tk libssl-dev libpcre2-dev \
   liblz4-dev zlib1g-dev git file perl xvfb xauth fonts-dejavu-core
 ```
 

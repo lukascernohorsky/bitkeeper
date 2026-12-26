@@ -1,7 +1,7 @@
 name: Alpine and Gentoo source recipes
 on:
   pull_request:
-    paths: ['packaging/alpine/**', 'packaging/gentoo/**', 'scripts/package-community.sh', 'scripts/test-community-*.sh', 'scripts/snapshot-version.sh', 'scripts/dist.sh', 'vendor/sources.lock', '.github/workflows/community-recipes.yml']
+    paths: ['packaging/alpine/**', 'packaging/gentoo/**', 'scripts/package-community.sh', 'scripts/package-publish-dir.sh', 'scripts/test-community-*.sh', 'scripts/snapshot-version.sh', 'scripts/dist.sh', 'scripts/verify-source-archive.sh', 'vendor/sources.lock', '.github/workflows/community-recipes.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -21,9 +21,6 @@ jobs:
         run: |
           set -eu
           distro=${{ matrix.distro }}
-          if [ "$distro" = alpine ]; then
-            sh scripts/vendor.sh fetch libtommath libtomcrypt
-          fi
           out=$(sh scripts/package-community.sh "$distro")
           test "$out" = "build/$distro/$(git rev-parse HEAD)"
           if sh scripts/package-community.sh "$distro"; then exit 1; fi
@@ -32,7 +29,7 @@ jobs:
             srcdir="$PWD"
             . ./APKBUILD
             printf '%s\n' "$sha512sums" | sha512sum -c -
-            test "$(printf '%s\n' "$source" | wc -w)" -eq 3
+            test "$(printf '%s\n' "$source" | wc -w)" -eq 1
           else
             read -r tag name bytes algo b2 algo2 sha < overlay/dev-vcs/bitkeeper/Manifest
             test "$tag $algo $algo2" = 'DIST BLAKE2B SHA512'
@@ -62,9 +59,6 @@ jobs:
         shell: bash
         run: |
           set -eu
-          if [ "${{ matrix.distro }}" = alpine ]; then
-            sh scripts/vendor.sh fetch libtommath libtomcrypt
-          fi
           out=$(sh scripts/package-community.sh "${{ matrix.distro }}")
           test "$out" = "build/${{ matrix.distro }}/$(git rev-parse HEAD)"
           mkdir -p "$RUNNER_TEMP/bk-native/scripts"
