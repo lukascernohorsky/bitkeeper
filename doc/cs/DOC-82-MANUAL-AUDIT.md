@@ -74,3 +74,15 @@ Automatická kontrola byla doplněna o samostatný Tcl testovací skript [test-c
 ### Ověření vlastnictví skupin aliasů (26. prosince 2026)
 
 Původní kontrola pouze porovnávala globální množinu aliasů; přesun aliasu mezi dvěma jinak platnými záznamy proto prošel. Nová kontrola odmítá přesunutý alias, rozdělení jednoho manuálu do více záznamů, sloučení různých manuálů i smíchání s přehledem. Ověřuje též neznámou nebo neúplnou skupinu přehledu. V izolovaných textových fixture datech prošlo všech 17 scénářů. Dříve vygenerovaný soubor nápovědy s 893 unikátními aliasy a aktuální statická kontrola 101 Markdown dokumentů, 487 odkazů, 166 manuálů a 448 odkazů .SA prošly bez chyb. Nejde o nové sestavení, běh BitKeeperu ani ověření samotného textu nápovědy.
+
+### Napojení kontroly na skutečný výstup sestavení
+
+Existující legacy CI nyní po sestavení, ještě před regresní sadou,
+spouští kontrolu konkrétního vygenerovaného `src/bkhelp.txt` v obou
+layoutech (in-tree i objektovém). Není to další sestavení ani nový
+runner. V rámci téže existující PR úlohy probíhá kontrola přesného
+SHA-256 inventáře definic workflow a matice; není závislá pouze na
+filtru cest workflow Snapshot manifest. Tato změna je připravená
+k ověření nativním CI, nikoli jeho úspěšný výsledek. Offline kontrola
+dříve uloženého artefaktu nápovědy ověřuje 893 unikátních aliasů;
+neznamená nové generování, vizuální test ani spuštění BitKeeperu.

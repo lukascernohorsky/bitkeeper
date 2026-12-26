@@ -31,6 +31,7 @@ jobs:
         run: |
           tclsh scripts/test-check-documentation.tcl
           tclsh scripts/test-regression-evidence.tcl
+          sh scripts/check-workflow-inventory.sh "$PWD" packaging/qualification/workflow-source.tsv
           tclsh scripts/check-documentation.tcl
       - name: Bind CLI evidence to a fresh checkout and run
         run: |
@@ -81,12 +82,14 @@ jobs:
             tini -s -- runuser -u bkci -- env BK_NONET=YES sh -ec '
               ./configure --objectdir=/tmp/bk-regression-objects --with-deps=system
               make -C /tmp/bk-regression-objects -j2
+              tclsh scripts/check-documentation.tcl --help-file /tmp/bk-regression-objects/src/bkhelp.txt
               make -C /tmp/bk-regression-objects test-regression REGRESSION_JOBS=2
             '
           else
             tini -s -- runuser -u bkci -- env BK_NONET=YES sh -ec '
               ./configure --with-deps=system
               make -j2
+              tclsh scripts/check-documentation.tcl --help-file "$PWD/src/bkhelp.txt"
               make test-regression REGRESSION_JOBS=2
             '
           fi
