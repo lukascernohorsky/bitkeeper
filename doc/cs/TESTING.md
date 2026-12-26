@@ -37,6 +37,14 @@ Dokument build-portability.md uvádí 22 úspěšných jobů pro commit c31c009e
 
 Testujte Setup a Portable odděleně, včetně přemístění aplikace i `.data`. Ověřte CLI, GUI, repozitářové operace a nepřítomnost MSYS/Cygwin. Pro čistou první instalaci použijte odpovídající validační sadu z téhož CI, na jednorázovém čistém klientu bez cílového sdíleného VC runtime. Runtime musí zůstat nepřítomný; redistributable neinstalujte. Viz [Windows preview](../windows-native-preview.md#clean-desktop-test-with-the-two-release-packages). `strict=0` z hosted CI není clean-desktop důkaz.
 
+Přímý generátor Setup/Portable sestavuje oba výstupy do soukromého
+adresáře a před publikací ověřuje portable inventář i skutečný rozbalený
+ZIP. Chybějící portable.exe, obsazený výstup nebo výstup uvnitř
+zdrojového stage se odmítnou. Offline test
+`scripts/test-windows-package-metadata.ps1` používá inertní soubory,
+nikoli spouštění sestavených programů. Je připraven pro stávající
+Windows workflow; na jiném hostu není nativně ověřen.
+
 ## Navržená release brána
 
 - Zaznamenat přesný commit a konfiguraci sestavení.

@@ -19,6 +19,7 @@ on:
       - 'scripts/test-windows-distributions.ps1'
       - 'scripts/windows-test-fileops.ps1'
       - 'scripts/package-windows.ps1'
+      - 'scripts/test-windows-package-metadata.ps1'
       - '.github/workflows/windows-toolchain.yml'
   workflow_dispatch:
 permissions:
@@ -870,6 +871,9 @@ jobs:
           } catch [UnauthorizedAccessException] {
             if ($state.attempts -ne 1) { throw 'Retried with an occupied destination' }
           }
+      - name: Validate inert Windows distribution metadata
+        shell: pwsh
+        run: ./scripts/test-windows-package-metadata.ps1
       - name: Assemble portable ZIP and standalone setup
         id: assemble
         shell: pwsh
