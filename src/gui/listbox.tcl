@@ -45,6 +45,7 @@ proc ListBox_init {pathName args} {
     grid rowconfigure $self 0 -weight 1
     grid columnconfigure $self 0 -weight 1
 
+    bind $self <Destroy> [list ListBox::_forget $self]
     bind $w_table <<TreeviewSelect>> [list ListBox::_handleSelect $self %W]
     bind $w_table <ButtonRelease-1> [list ListBox::_handleClick $self %W %x %y]
 
@@ -54,6 +55,18 @@ proc ListBox_init {pathName args} {
     set data($self,w_hscroll) $w_hscroll
 
     return $self
+}
+
+proc ListBox::_forget {self} {
+    variable ::ListBoxState::data
+    foreach id $data($self,itemList) {
+        foreach key {text image bg fg font data} {
+            unset -nocomplain data($self,item,$id,$key)
+        }
+    }
+    foreach key {rowCount itemList state redraw selected w_path w_table w_vscroll w_hscroll} {
+        unset -nocomplain data($self,$key)
+    }
 }
 
 proc ListBox_bind {self args} {
@@ -76,7 +89,10 @@ proc ListBox_configure {self args} {
     foreach {option value} $args {
         switch -- $option {
             -redraw {set data($self,redraw) [expr {$value ? 1 : 0}]}
-            -state {set data($self,state) $value}
+            -state {
+                set data($self,state) $value
+                if {$value eq "disabled"} {ListBox_selectionClear $self}
+            }
             default {
                 set w_table $data($self,w_table)
                 catch {$w_table configure $option $value}
@@ -98,13 +114,12 @@ proc ListBox_grid {self args} {
 proc ListBox_itemDelete {self args} {
     variable ::ListBoxState::data
     set w_table $data($self,w_table)
-    set low [llength $data($self,itemList)]
     foreach itemName $args {
         set idx [ListBox_index $self $itemName]
         if {$idx < 0} continue
-        if {$idx < $low} {set low $idx}
+        $w_table delete [list $itemName]
         set data($self,itemList) [lreplace $data($self,itemList) $idx $idx]
-        catch {$w_table delete $itemName}
+        set data($self,selected) [lindex [$w_table selection] 0]
         foreach key {text image bg fg font data redraw} {
             catch {unset data($self,item,$itemName,$key)}
         }
@@ -130,24 +145,24 @@ proc ListBox_itemInsert {self idx args} {
     if {[llength $args]} {
         array set opts $args
     }
-    incr data($self,rowCount)
+    set next [expr {$data($self,rowCount) + 1}]
     set id $opts(-id)
-    if {$id eq ""} {set id "item$data($self,rowCount)"}
-
-    if {$idx eq "end"} {
-        lappend data($self,itemList) $id
-        set where end
-    } else {
-        set data($self,itemList) [linsert $data($self,itemList) $idx $id]
-        set where $idx
+    if {$id eq ""} {
+        while {[$w_table exists item$next]} {incr next}
+        set id item$next
+    }
+    foreach {short long} {-bg -background -fg -foreground} {
+        if {[info exists opts($short)]} {set opts($long) $opts($short)}
     }
 
-    foreach key {text image bg fg font data} {
-        set data($self,item,$id,$key) $opts(-[string trimleft $key])
+    # Let Tk validate the ID, index and image before publishing the row.
+    set tags [ListBox::_tags $self $opts(-background) $opts(-foreground) $opts(-font)]
+    $w_table insert {} $idx -id $id -text $opts(-text) -image $opts(-image) -tags $tags
+    set data($self,rowCount) $next
+    set data($self,itemList) [$w_table children {}]
+    foreach {key option} {text -text image -image bg -background fg -foreground font -font data -data} {
+        set data($self,item,$id,$key) $opts($option)
     }
-
-    set tags [ListBox::_applyTags $self $id]
-    $w_table insert {} $where -iid $id -text $data($self,item,$id,text) -image $data($self,item,$id,image) -tags $tags
 
     return $id
 }
@@ -225,7 +240,7 @@ proc ListBox_select {self itemName} {
     if {![ListBox_exists $self $itemName]} {return}
     set data($self,selected) $itemName
     set w_table $data($self,w_table)
-    $w_table selection set $itemName
+    $w_table selection set [list $itemName]
     ListBox_see $self $itemName
 }
 
@@ -283,12 +298,9 @@ proc ListBox_ImageTag {i} {return ""}
 proc ListBox_GetRowTag {i} {return ""}
 proc ListBox_Redraw {} {return}
 
-proc ListBox::_applyTags {self itemName} {
+proc ListBox::_tags {self bg fg font} {
     variable ::ListBoxState::data
     set tags {}
-    set bg $data($self,item,$itemName,bg)
-    set fg $data($self,item,$itemName,fg)
-    set font $data($self,item,$itemName,font)
     if {$bg ne "" || $fg ne "" || $font ne ""} {
         set tag "lb-[string map {:: _} $self]-$bg-$fg-$font"
         set w_table $data($self,w_table)
@@ -303,7 +315,8 @@ proc ListBox::_applyTags {self itemName} {
 proc ListBox::_updateItem {self itemName} {
     variable ::ListBoxState::data
     set w_table $data($self,w_table)
-    set tags [ListBox::_applyTags $self $itemName]
+    set tags [ListBox::_tags $self $data($self,item,$itemName,bg) \
+        $data($self,item,$itemName,fg) $data($self,item,$itemName,font)]
     $w_table item $itemName -text $data($self,item,$itemName,text) \
         -image $data($self,item,$itemName,image) -tags $tags
 }
@@ -314,9 +327,9 @@ proc ListBox::_handleSelect {self widget} {
         return
     }
     set sel [$widget selection]
+    set data($self,selected) [lindex $sel 0]
     if {[llength $sel]} {
         set item [lindex $sel 0]
-        set data($self,selected) $item
         event generate $widget <<SelectItem>> -data $item
     }
 }
@@ -326,11 +339,11 @@ proc ListBox::_handleClick {self widget x y} {
     if {$data($self,state) eq "disabled"} {
         return
     }
-    set row [$widget identify row $y]
+    set row [$widget identify row $x $y]
     if {$row eq ""} {return}
     set data($self,selected) $row
     set element [$widget identify element $x $y]
-    if {$element eq "image"} {
+    if {$element in {image Treeitem.image}} {
         event generate $widget <<ClickIcon>> -data $row
     } else {
         event generate $widget <<SelectItem>> -data $row

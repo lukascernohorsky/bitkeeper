@@ -82,6 +82,30 @@ make -C /tmp/bk-freebsd -j4
 
 This example requires target Tcl/Tk and the toolchain prerequisites described in the portability notes. Verify target ABI and run tests on the target OS or a suitable VM. Cross-build success alone does not establish runtime compatibility.
 
+## Tcl migration and focused regression tests
+
+The fork replaced Little with Tcl. The historical commands `bk little` and
+`bk little_gui` are absent. The shell function behind `bk L` now invokes
+`bk _tclsh` without Little mode. Port Little sources before running them.
+Use `bk tclsh` for Tcl scripts. The old `bk-little.1.pfmt` describes the
+historical language. The new `git2bk` shell wrapper runs the Tcl converter.
+
+From the repository root, run these checks in separate processes with Tcl
+8.6 or newer and tcltest 2. Neither check requires a compiled bk executable.
+
+```sh
+tclsh scripts/test-command-compat.tcl
+xvfb-run -a tclsh scripts/test-tk-widgets.tcl
+```
+
+The first test needs Git history including the upstream commit `0524ffb3f`.
+It compares command declarations and generated names. Runtime behavior still
+requires the installed regression suite. The second test needs Tk and a
+display. On a desktop omit `xvfb-run -a`. It exercises the check-in icon
+handler, preview search, the standalone ListBox port and the Setup window.
+Setup uses a simulated transaction and leaves the host installation alone.
+The current check-in tool uses a direct ttk treeview, independently of ListBox.
+
 ## Test workflow
 
 Run as a non-root user. Provide a resolvable fully qualified hostname, localhost SSH and required network utilities; use a disposable test environment.

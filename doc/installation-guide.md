@@ -37,7 +37,7 @@ Use `gmake` on FreeBSD. For a known installed pair, set `TCLSH` and `WISH` to th
 
 The normal stable installation above continues to require the existing
 TomCrypt and TomMath dependencies. A separate experimental native Linux or
-FreeBSD **in-tree** development build that includes the legacy digest
+FreeBSD development build that includes the legacy digest
 migration may select the system OpenSSL 3.x `libcrypto` backend. Install
 the appropriate OpenSSL development package (e.g. `libssl-dev` on Debian)
 if the compatible base/system library is not already available; configure
@@ -51,6 +51,15 @@ make config-summary
 ```
 
 Use `gmake` on FreeBSD. The `LEGACY_DIGEST_PROVIDER=libcrypto` line must be distinguished from the separate `TOMCRYPT_ORIGIN`, `TOMMATH_ORIGIN` and Tcl/Tk selection lines. These are configuration records, not proof of actual dynamic imports or bundled contents. The option is not qualified for cross builds, Windows, macOS or LibreSSL.
+For a separate object tree, start from a clean source tree and use a fresh
+directory outside it. Run the following commands instead of the in-tree build.
+
+```sh
+./configure --objectdir=/tmp/bk-crypto-objects --with-deps=system --disable-gui --with-legacy-digest=libcrypto
+make -C /tmp/bk-crypto-objects -j4
+make -C /tmp/bk-crypto-objects config-summary
+```
+
 Native Linux separate object builds and staged CLI installation have been locally verified. FreeBSD 15.2 qualification of this mode is pending. It preserves historical MD5,
 SHA-1 and Base64 identifiers for selected ordinary content/storage
 operations; other legacy paths still use the existing providers. It does
