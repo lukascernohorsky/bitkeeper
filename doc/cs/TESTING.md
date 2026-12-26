@@ -17,7 +17,13 @@ Pro objektový strom:
 make -C /tmp/bk-objects test-regression REGRESSION_JOBS=2
 ```
 
-Na FreeBSD použijte gmake. Historická sada je v src/t. Uchovávejte logy a BAD.t.* artefakty; neignorujte selhání.
+Na FreeBSD použijte gmake. Běžící jádro i instalovaný userland musí mít
+15.2-RELEASE nebo novější RELEASE. Obě varianty `test-regression`,
+`test-build` a nativní balení kontrolují skutečný host před sestavením
+nebo spuštěním testu. Selhání příkazu freebsd-version se odmítne i v případě,
+že vypíše zdánlivě správnou verzi. Při přímém spuštění historické sady
+v src/t nejprve použijte `sh scripts/check-freebsd-test-release.sh --if-freebsd`.
+Uchovávejte logy a BAD.t.* artefakty; neignorujte selhání.
 
 ## Ověřený checkpoint 21. 12. 2026
 

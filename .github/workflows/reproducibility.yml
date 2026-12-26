@@ -161,7 +161,7 @@ jobs:
             pkg install -y gmake pkgconf gperf groff ghostscript10 bison flex libtommath libtomcrypt pcre2 liblz4 tcl tk git
           run: |
             set -eu
-            sh scripts/check-freebsd-test-release.sh "$(freebsd-version -r)" "$(freebsd-version -u)"
+            sh scripts/check-freebsd-test-release.sh --native-host
             pw useradd bkci -m -s /bin/sh
             chown -R bkci:bkci .
             su -m bkci -c '

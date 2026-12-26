@@ -205,7 +205,15 @@ make test-regression REGRESSION_JOBS=2
 make -C /tmp/bk-objects test-regression REGRESSION_JOBS=2
 ```
 
-The historical harness can also be run directly:
+On FreeBSD, use gmake and a running kernel and installed userland at
+15.2-RELEASE or a newer RELEASE. The configured test frontends and
+native package recipe verify the actual host before test-related build
+or installation steps. Failure to query either FreeBSD version rejects
+qualification. For the historical harness, check the host first:
+
+	sh scripts/check-freebsd-test-release.sh --if-freebsd
+
+The historical harness can then be run directly:
 
 	cd src
 	make p

@@ -116,7 +116,7 @@ jobs:
             fi
           run: |
             set -eu
-            sh scripts/check-freebsd-test-release.sh "$(freebsd-version -r)" "$(freebsd-version -u)"
+            sh scripts/check-freebsd-test-release.sh --native-host
             pw useradd bkci -m -s /bin/sh
             # Repository creation requires a resolvable fully qualified hostname.
             hostname bkci.example.test

@@ -27,7 +27,9 @@ Výsledný .deb lze po kontrole nainstalovat příkazem `sudo apt install ./cest
 
 ## FreeBSD
 
-Pro kvalifikaci testů požadujeme FreeBSD 15.2-RELEASE nebo novější RELEASE.
+Pro kvalifikaci testů požadujeme FreeBSD 15.2-RELEASE nebo novější RELEASE
+pro běžící jádro i instalovaný userland. Recept před přípravou zdrojů
+ověří, že oba skutečné příkazy zjištění verze skončily úspěšně.
 Nainstalujte závislosti podle [packaging/freebsd/Makefile](../../packaging/freebsd/Makefile).
 Použijte samostatný čistý checkout pro každou kombinaci ABI a Tcl/Tk;
 stejný commit má pro oba profily totožné jméno balíčku. Starý výstup

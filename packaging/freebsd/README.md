@@ -1,6 +1,9 @@
 # FreeBSD 15.2-RELEASE or later native package and local repository
 
-For test qualification require FreeBSD 15.2-RELEASE or a later RELEASE. Build from a reviewed commit in a fresh jail with the dependencies used
+For test qualification require both running kernel and installed userland
+to be FreeBSD 15.2-RELEASE or a later RELEASE. The native package recipe
+checks both actual version commands before source preparation or testing.
+Build from a reviewed commit in a fresh jail with the dependencies used
 by the freebsd-package matrix in .github/workflows/build-deps.yml.
 Use separate clean reviewed checkouts and repositories for each ABI and Tcl/Tk pair.
 The binary package filename for the same commit is identical across both

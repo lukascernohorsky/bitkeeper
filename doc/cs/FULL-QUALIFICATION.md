@@ -195,3 +195,13 @@ Manifest musí pocházet z důvěryhodného zdroje, není sám o sobě podpisem.
 
 Stav tohoto dokumentu: příprava a lokální ověření mechanismu evidence;
 není záznamem provedení celé matice.
+
+### Kontrola hosta FreeBSD před testem
+
+Přímé vstupy `test-build`, `test-regression` (oba typy stromu) a
+nativní FreeBSD balení kontrolují host před sestavením nebo spuštěním
+testu. FreeBSD VM kroky vyžadují skutečný FreeBSD host; nestačí text
+verze získaný z neúspěšného příkazu. Offline `test-freebsd-release.sh`
+obsahuje i model odmítnutí selhávajících příkazů a nepodporované verze
+v inertních stromech Make bez spuštění BitKeeperu. Tento model neověřuje
+nativní FreeBSD 15.2-RELEASE ani skutečný průchod balení/regrese.

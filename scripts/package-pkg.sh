@@ -3,9 +3,9 @@
 set -eu
 umask 022
 export LC_ALL=C TZ=UTC
-[ "$(uname -s)" = FreeBSD ] || { echo "Run on FreeBSD." >&2; exit 2; }
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$root"
+sh scripts/check-freebsd-test-release.sh --native-host
 . ./scripts/snapshot-version.sh
 . ./scripts/freebsd-package-profile.sh
 version=${PACKAGE_VERSION:-$base_version.g$stamp.$rev}

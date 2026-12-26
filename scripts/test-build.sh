@@ -2,9 +2,7 @@
 # Offline unit/smoke tests for the build infrastructure.
 set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-if [ "$(uname -s)" = FreeBSD ]; then
-    sh "$root/scripts/check-freebsd-test-release.sh" "$(freebsd-version -r)" "$(freebsd-version -u)"
-fi
+sh "$root/scripts/check-freebsd-test-release.sh" --if-freebsd
 sh "$root/scripts/test-freebsd-release.sh"
 sh "$root/scripts/test-private-needed-check.sh"
 sh "$root/scripts/test-elf-hardening-check.sh"
