@@ -1,0 +1,198 @@
+name: Isolated exact Debian 13 package qualification after runtime selection correction
+on:
+  push:
+    branches: ['tests/bitkeeper-isolated-debian-package-*']
+permissions:
+  contents: read
+jobs:
+  debian-package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 12cc481581348aa87c0ddf76090a9e1f98d396bc
+          fetch-depth: 0
+          persist-credentials: false
+          path: candidate
+      - name: Record candidate and provision Debian 13 without candidate inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C candidate rev-parse HEAD)" = 12cc481581348aa87c0ddf76090a9e1f98d396bc
+          test "$(git -C candidate rev-parse 'HEAD^{tree}')" = 91d2fd8f3fbaf6575ff59f6b54639761e35e5b5f
+          git -C candidate show -s --format='%H %T'
+          git -C candidate bundle create "$RUNNER_TEMP/bk-candidate.bundle" HEAD
+          # Only trusted package-manager provisioning uses networking.
+          # The candidate bundle is not in this context or image.
+          mkdir "$RUNNER_TEMP/bk-package-context"
+          cat > "$RUNNER_TEMP/bk-package-context/Dockerfile" <<'DOCKER'
+          FROM public.ecr.aws/docker/library/debian:trixie
+          RUN apt-get update && apt-get install -y --no-install-recommends \
+              build-essential dpkg-dev debhelper fakeroot pkgconf gperf groff ghostscript \
+              bison flex tcl tk libssl-dev libpcre2-dev liblz4-dev zlib1g-dev \
+              git file perl xvfb xauth xfonts-base binutils iproute2 util-linux diffutils patch gzip \
+              ca-certificates && rm -rf /var/lib/apt/lists/*
+          RUN useradd -m -s /bin/sh bkci && mkdir -p /input /work /evidence \
+              && chown bkci:bkci /work /evidence
+          DOCKER
+          docker build --tag bk-debian-package-test "$RUNNER_TEMP/bk-package-context"
+          docker image inspect --format '{{.Id}}' bk-debian-package-test
+      - name: Build, repeat, rebuild source, install and remove Debian package offline
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir packaging-evidence
+          cat > "$RUNNER_TEMP/bk-package-build.sh" <<'SH'
+          #!/bin/bash
+          set -euo pipefail
+          test "$(id -un)" = bkci
+          export BK_NONET=YES DO_REMOTE=NO BK_NEVER_NAG=1 LC_ALL=C TZ=UTC
+          export BK_DOTBK=/work/dotbk BK_TMP=/work/bktmp XDG_CONFIG_HOME=/work/config
+          mkdir -p "$BK_DOTBK" "$BK_TMP" "$XDG_CONFIG_HOME"
+          git clone --no-checkout /input/source.bundle /work/candidate
+          cd /work/candidate
+          git checkout --detach 12cc481581348aa87c0ddf76090a9e1f98d396bc
+          test "$(git rev-parse HEAD)" = 12cc481581348aa87c0ddf76090a9e1f98d396bc
+          test "$(git rev-parse 'HEAD^{tree}')" = 91d2fd8f3fbaf6575ff59f6b54639761e35e5b5f
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git show -s --format='%H %T'
+          sh scripts/test-debian-package-output.sh
+          CC=cc sh scripts/test-interpreter-selection.sh
+          make package-deb
+          mkdir /evidence/first
+          cp build/packages/*.deb build/packages/*.changes build/packages/*.buildinfo /evidence/first/
+          # Repeat with fresh package output (the production entrypoint uses
+          # a fresh committed source archive and fresh private work tree).
+          rm build/packages/*.deb build/packages/*.changes build/packages/*.buildinfo
+          make package-deb
+          mkdir /evidence/second
+          cp build/packages/*.deb build/packages/*.changes build/packages/*.buildinfo /evidence/second/
+          (cd /evidence/first; printf '%s\n' *.deb | LC_ALL=C sort) > /evidence/first.debs
+          (cd /evidence/second; printf '%s\n' *.deb | LC_ALL=C sort) > /evidence/second.debs
+          cmp /evidence/first.debs /evidence/second.debs
+          while IFS= read -r name; do
+              cmp "/evidence/first/$name" "/evidence/second/$name"
+              sha256sum "/evidence/second/$name"
+          done < /evidence/first.debs
+          echo 'PASS: byte-identical Debian binary package artifacts from independent native builds'
+          make package-deb-source
+          commit=$(git rev-parse HEAD)
+          set -- "$PWD/build/debian-source/$commit"/bitkeeper_*.dsc
+          test "$#" -eq 1
+          test -s "$1"
+          mkdir /evidence/debian-source
+          cp "$PWD/build/debian-source/$commit/"* /evidence/debian-source/
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          cd "$work"
+          dpkg-source -x "$1" bitkeeper
+          cd bitkeeper
+          test ! -d .git
+          test "$(cat .bk-source-revision)" = "$commit"
+          dpkg-buildpackage -b -us -uc
+          set -- ../bitkeeper_*.deb
+          test "$#" -eq 1
+          test "$(dpkg-deb -f "$1" Package)" = bitkeeper
+          test "$(dpkg-deb -f "$1" Version)" = "$(dpkg-parsechangelog -S Version)"
+          version=$(dpkg-parsechangelog -S Version)
+          architecture=$(dpkg-architecture -qDEB_HOST_ARCH)
+          . /work/candidate/scripts/debian-package-output.sh
+          bk_debian_binary_output "$work" "$version" "$architecture" /work/candidate/scripts/check-debian-binary-metadata.pl
+          mkdir /evidence/source-rebuild
+          cp ../*.deb ../*.changes ../*.buildinfo /evidence/source-rebuild/
+          echo 'PASS: verified Debian source package rebuild outside Git'
+          SH
+          cat > "$RUNNER_TEMP/bk-package-container.sh" <<'SH'
+          #!/bin/bash
+          set -euo pipefail
+          guard() {
+              test "$(ip -o link show | wc -l)" -eq 1
+              ip link show lo
+              test -z "$(ip route show)"
+              test -z "$(ip -6 route show default)"
+          }
+          guard
+          echo 'PASS: container loopback-only before candidate execution'
+          . /etc/os-release
+          test "$ID" = debian
+          test "$VERSION_ID" = 13
+          printf 'Actual Debian %s\n' "$VERSION_ID"
+          # Read trusted distro interpreter versions before any candidate
+          # execution. Assert the GUI pair agrees with the CLI default.
+          profiles=$(mktemp -d)
+          trap 'rm -rf "$profiles"' EXIT
+          printf 'puts [info patchlevel]\nexit 0\n' > "$profiles/tcl.tcl"
+          printf 'puts [info patchlevel]\nputs [package require Tk]\nexit 0\n' > "$profiles/tk.tcl"
+          tcl_version=$(/usr/bin/tclsh "$profiles/tcl.tcl")
+          tcl_series=$(printf '%s\n' "$tcl_version" | awk -F. '
+              {n++; if (NF!=3 || $1 !~ /^[0-9]+$/ || $2 !~ /^[0-9]+$/ || $3 !~ /^[0-9]+$/) bad=1}
+              END {if(n!=1 || bad) exit 1; print $1 "." $2}')
+          test -n "$tcl_series"
+          test -x "/usr/bin/wish$tcl_series"
+          wish_versions=$(xvfb-run -a "/usr/bin/wish$tcl_series" "$profiles/tk.tcl")
+          # Patchlevels need not be identical; both major/minor series must.
+          printf '%s\n' "$wish_versions" | awk -F. -v series="$tcl_series" '
+              {n++; if (NF!=3 || $1 !~ /^[0-9]+$/ || $2 !~ /^[0-9]+$/ || $3 !~ /^[0-9]+$/ || $1 "." $2 != series) bad=1}
+              END {exit bad || n!=2}'
+          printf 'Trusted Debian Tcl patchlevel %s; expected Tcl/Tk series %s; Wish Tcl and Tk: %s\n' "$tcl_version" "$tcl_series" "$wish_versions" | tee /evidence/trusted-runtime-profile.txt
+          rm -rf "$profiles"
+          trap - EXIT
+          dpkg-query -W -f='${Package}\t${Version}\n' > /evidence/debian-dependencies.tsv
+          chown -R bkci:bkci /work /evidence
+          status=0
+          runuser -u bkci -- env -i HOME=/home/bkci USER=bkci LOGNAME=bkci PATH=/usr/local/bin:/usr/bin:/bin \
+              bash /input/build.sh || status=$?
+          guard
+          test "$status" -eq 0
+          export BK_NONET=YES DO_REMOTE=NO BK_NEVER_NAG=1
+          cd /work/candidate
+          set -- /evidence/second/bitkeeper_*.deb
+          test "$#" -eq 1
+          dpkg-deb -I "$1"
+          stage=$(mktemp -d)
+          trap 'rm -rf "$stage"' EXIT
+          dpkg-deb -x "$1" "$stage"
+          sh scripts/check-staged-permissions.sh "$stage" usr
+          dpkg -i "$1"
+          test "$(dpkg-query -W -f='${Status}' bitkeeper)" = 'install ok installed'
+          sh scripts/check-elf-hardening.sh readelf /usr/bin/bk
+          readelf -d /usr/bin/bk > /evidence/debian-dynamic.txt
+          grep -E 'NEEDED.*libcrypto[.]so' /evidence/debian-dynamic.txt
+          if grep -E 'NEEDED.*lib(tommath|tomcrypt|ssl)[.]so' /evidence/debian-dynamic.txt; then exit 1; fi
+          status=0
+          runuser -u bkci -- env -i HOME=/home/bkci USER=bkci LOGNAME=bkci PATH=/usr/local/bin:/usr/bin:/bin \
+              BK_NONET=YES DO_REMOTE=NO BK_NEVER_NAG=1 BK_DOTBK=/work/dotbk BK_TMP=/work/bktmp XDG_CONFIG_HOME=/work/config \
+              BK_SMOKE_EXPECT_TCL_SERIES="$tcl_series" xvfb-run -a sh scripts/smoke-installed.sh /usr/bin/bk gui /usr/lib/bitkeeper /usr/share/bitkeeper || status=$?
+          guard
+          test "$status" -eq 0
+          dpkg -r bitkeeper
+          test ! -e /usr/bin/bk
+          test ! -L /usr/bin/bk
+          guard
+          echo 'PASS: Debian 13 installed package metadata, ELF hardening, GUI repository and removal; network remained isolated'
+          SH
+          name="bk-debian-package-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          trap 'docker rm -f "$name" >/dev/null 2>&1 || :' EXIT
+          docker create --name "$name" --hostname bkqual.example.test --network none --cap-drop NET_ADMIN --cap-drop NET_RAW \
+              --security-opt no-new-privileges bk-debian-package-test bash /input/container.sh
+          test "$(docker inspect -f '{{.HostConfig.NetworkMode}}' "$name")" = none
+          test "$(docker inspect -f '{{.HostConfig.Privileged}}' "$name")" = false
+          test "$(docker inspect -f '{{len .Mounts}}' "$name")" -eq 0
+          docker cp "$RUNNER_TEMP/bk-candidate.bundle" "$name":/input/source.bundle
+          docker cp "$RUNNER_TEMP/bk-package-build.sh" "$name":/input/build.sh
+          docker cp "$RUNNER_TEMP/bk-package-container.sh" "$name":/input/container.sh
+          set +e
+          docker start -a "$name" 2>&1 | tee packaging-evidence/debian.log
+          status=$?
+          set -e
+          docker cp "$name":/evidence/. packaging-evidence/
+          test "$status" -eq 0
+          test "$(docker inspect -f '{{.State.ExitCode}}' "$name")" -eq 0
+          grep -F 'PASS: Debian 13 installed package metadata, ELF hardening, GUI repository and removal; network remained isolated' packaging-evidence/debian.log
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: isolated-debian-13-packages
+          path: packaging-evidence/
+          if-no-files-found: warn
