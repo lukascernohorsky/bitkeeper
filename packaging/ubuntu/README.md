@@ -4,7 +4,11 @@ The shared [Debian rules](../debian/rules) export native `dpkg-buildflags`,
 retain the distribution policy and request `hardening=+bindnow`. The actual
 staged CLI ELF must satisfy PIE, interpreter, NX, RELRO, immediate binding
 and stack-protector reference checks before packaging. Native Ubuntu testing
-is distinct from Debian evidence.
+is distinct from Debian evidence. Ubuntu's native LTO policy is retained;
+the compiler-driver link receives the actual compile-time prefix maps so that
+link-generated DWARF does not include different private build directories.
+The focused regression uses independent real GCC LTO builds; complete native
+package reproducibility must still be verified by the Ubuntu lane.
 
 Build separately on Ubuntu 24.04 and 26.04 amd64 with Universe enabled.
 Use a fresh disposable container for each release. The Ubuntu workflow

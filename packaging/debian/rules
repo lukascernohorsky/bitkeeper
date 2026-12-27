@@ -4,6 +4,13 @@
 export DEB_BUILD_MAINT_OPTIONS += reproducible=+fixfilepath hardening=+bindnow
 DPKG_EXPORT_BUILDFLAGS = 1
 include /usr/share/dpkg/buildflags.mk
+# LTO emits additional DWARF compilation units at link time. Preserve the
+# native LTO policy, but pass the actual compile-time prefix maps to the
+# compiler-driver link as well; otherwise the private build path leaks into
+# the artificial unit and changes the ELF Build ID across fresh builds.
+ifneq ($(filter -flto -flto=%,$(CFLAGS) $(LDFLAGS)),)
+LDFLAGS += $(filter -ffile-prefix-map=% -fdebug-prefix-map=% -fmacro-prefix-map=%,$(CFLAGS))
+endif
 %:
 	dh $@
 

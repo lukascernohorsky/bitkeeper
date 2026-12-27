@@ -9,6 +9,11 @@ flags and reproducible path mapping. Before packaging, the actual staged CLI
 ELF must pass PIE, interpreter, NX and RELRO checks and show immediate binding
 and a stack protector runtime reference. This gate also runs when the normal
 test target is disabled; it does not execute the inspected ELF.
+When native `dpkg-buildflags` enable LTO, the rules also carry the actual
+compile-time file/debug/macro prefix maps into the compiler-driver link.
+LTO creates additional DWARF units at link time; without the maps those
+units can embed private build paths and alter the executable and dbgsym
+Build IDs. Native builds without LTO retain their existing linker flags.
 
 ## Prepare unsigned sources for OBS
 
