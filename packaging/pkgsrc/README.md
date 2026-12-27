@@ -1,4 +1,5 @@
 # MINIX pkgsrc preparation (CLI system dependencies)
+[Česká verze](README.cs.md)
 
 This is the BitKeeper-side preparation for the shared
 [MINIX pkgsrc overlay](https://github.com/lukascernohorsky/minix3_upgrade/pull/526).
@@ -114,3 +115,34 @@ import modes. Use the existing `cli-only` installed smoke with exact paths:
 The CLI contrib Emacs integration is an ordinary installed contrib asset,
 not evidence of an installed GUI tree. Tk and GUI assets remain a separate
 profile; actual native MINIX PLIST is still outstanding.
+
+## Offline system command compatibility check
+
+Before enabling the shared native MINIX pkgsrc recipe, run the preflight
+against the **trusted runtime PATH** in the offline guest (do not prepend
+the BitKeeper build or installed private executable directory):
+
+    sh scripts/check-pkgsrc-cli-tools.sh
+
+This resolves the actual absolute `diff`, `patch`, `gzip` and `tar`
+command paths, records their real first version line and requires GNU
+diffutils and GNU patch under the names used by the CLI profile. The
+ordinary generated text fixture verifies diff's status and unified
+format, applies the patch to an isolated temporary file, exercises the
+bare stdin/stdout gzip and gzip -d pair used by the wrappers, and checks
+compressed tar creation, exact member listing and extraction. No
+BitKeeper executable, user repository, network service or external
+archive is used. A missing command or failed operation is a real
+failure, not a skipped check. FreeBSD test hosts use the existing
+actual 15.2-RELEASE-or-newer gate.
+
+The success output includes the actual host, executable paths and
+versions, and `BK_PKGSRC_CLI_TOOLS_OK`. Archive this alongside the
+native package origin/version inventory (the script does not identify
+pkgsrc package ownership or prove installed BitKeeper behavior). The
+separate regression `sh scripts/test-pkgsrc-cli-tools.sh` uses installed
+system commands and inert shell fixtures for missing tool, wrong
+implementation and false-success rejection. Both were checked on a
+Linux host with GNU diffutils 3.10, GNU patch 2.8, gzip 1.13 and GNU tar
+1.35 under sh/dash/bash. This is host-only compatibility evidence; the
+native MINIX package and offline dependency bootstrap are still pending.
