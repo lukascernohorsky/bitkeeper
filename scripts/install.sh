@@ -24,8 +24,48 @@ target="$dest$bindir/bk"
 if [ -e "$target" ] && [ ! -L "$target" ]; then
     die "refusing to overwrite existing non-symlink $target"
 fi
-if [ ! -d "$img/runtime" ] && [ -e "$dest$bkdir/runtime" ]; then
+# Installation profiles are not interchangeable by copying over existing
+# files. Validate the incoming and installed GUI/runtime layouts before
+# creating any directory or copying any bytes. Never delete stale assets:
+# a package manager or an explicit migration owns the prior installation.
+present() { [ -e "$1" ] || [ -L "$1" ]; }
+real_directory_or_absent() {
+    if present "$1"; then
+        [ -d "$1" ] && [ ! -L "$1" ] || die "invalid $2 directory: $1"
+    fi
+}
+no_private_tk() {
+    for entry in "$1/bin/bk-wish" "$1/bin"/wish* "$1/lib"/tk* "$1/licenses/tk"; do
+        if present "$entry"; then
+            die "$2 contains private Tk asset $entry; use a clean staging directory or migrate explicitly"
+        fi
+    done
+}
+real_directory_or_absent "$img/gui" "staged GUI"
+real_directory_or_absent "$img/runtime" "staged runtime"
+real_directory_or_absent "$dest$bkdir/runtime" "existing runtime"
+if [ ! -d "$img/runtime" ] && present "$dest$bkdir/runtime"; then
     die "existing private Tcl/Tk runtime: use a clean staging directory or remove the old runtime explicitly"
+fi
+if [ -d "$img/runtime" ]; then
+    for part in bin lib licenses; do
+        real_directory_or_absent "$img/runtime/$part" "staged runtime"
+        real_directory_or_absent "$dest$bkdir/runtime/$part" "existing runtime"
+    done
+fi
+if [ -d "$img/gui" ]; then
+    real_directory_or_absent "$dest$datadir/gui" "existing GUI data"
+    if [ -L "$dest$bkdir/gui" ] && [ ! -d "$dest$datadir/gui" ]; then
+        die "existing GUI compatibility link has no GUI data directory; migrate explicitly"
+    fi
+else
+    no_private_tk "$img/runtime" "CLI-only staging image"
+    for entry in "$dest$datadir/gui" "$dest$bkdir/gui"; do
+        if present "$entry"; then
+            die "CLI-only install would retain existing GUI asset $entry; use a clean staging directory or migrate explicitly"
+        fi
+    done
+    no_private_tk "$dest$bkdir/runtime" "existing private runtime"
 fi
 relative() {
     awk -v from="$1" -v to="$2" 'BEGIN {

@@ -210,7 +210,8 @@ make install DESTDIR="$PWD/pkgroot"
 sh scripts/smoke-installed.sh "$PWD/pkgroot/usr/local/bin/bk" cli
 ```
 
-Substitute `gmake` on FreeBSD. The default prefix here is `/usr/local`. Use `--disable-gui` at configure time for a CLI-only build; native Tcl generators remain necessary, but GUI libraries are not required for that configuration. Bundled does not imply a fully static executable or absence of platform runtime dependencies. See [vendor instructions](../vendor/README.md).
+Substitute `gmake` on FreeBSD. The default prefix here is `/usr/local`. Use `--disable-gui` at configure time for a CLI-only build; native Tcl generators remain necessary, but GUI libraries are not required for that configuration.
+Use a fresh `DESTDIR` or installation prefix when changing from a GUI build to a CLI-only build. Direct `make install` refuses existing GUI data, compatibility links or private Wish/Tk assets before modifying the installation; it also rejects invalid GUI/runtime directories. It does not silently delete existing files. A compatible CLI-only-to-GUI addition and normal same-profile reinstallation remain supported. Use the package manager's upgrade/removal procedure for a managed installation, or review the old installation explicitly before migrating. Bundled does not imply a fully static executable or absence of platform runtime dependencies. See [vendor instructions](../vendor/README.md).
 
 ## Verify and install
 
