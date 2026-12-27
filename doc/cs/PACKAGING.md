@@ -78,6 +78,8 @@ Používejte jediný aktuální [návod pro vzdálené build služby](../../pack
 - https://github.com/lukascernohorsky/bitkeeper/blob/master/packaging/README.md
 - https://github.com/lukascernohorsky/bitkeeper/blob/master/README.md
 
+Recept RPM pro openSUSE zachovává distribuční `optflags` a politiku linkeru a výslovně vyžaduje PIE, ochranu zásobníku, NX a okamžité vyhodnocování relokací (plné RELRO). Před zabalením se kontroluje skutečný připravený spustitelný soubor CLI.
+
 Generátory lokálních receptů pro Arch, RPM, Debian source, Alpine a Gentoo
 publikují připravený adresář přes GNU `mv -nT` bez přepsání existujícího
 výstupu. Kontrolují i případ, kdy přesun skončil bez provedení; souběžný

@@ -26,7 +26,7 @@ elif command -v dnf >/dev/null; then
         redhat-rpm-config perl-core dejavu-sans-fonts
 else
     zypper --non-interactive refresh
-    zypper --non-interactive install "${common[@]}" xorg-x11-server-Xvfb shadow pkg-config groff-full ghostscript dejavu-fonts
+    zypper --non-interactive install "${common[@]}" xorg-x11-server-Xvfb shadow pkg-config groff-full ghostscript dejavu-fonts binutils
 fi
 ```
 
@@ -67,7 +67,11 @@ rpm -qpl "$1"
 ```
 
 The build verifies the archive SHA-256, full Git revision and timestamp,
-uses system libraries and runs make test-build. Review the .src.rpm and
+uses system libraries and runs make test-build. On openSUSE, the recipe
+retains distribution `optflags` and linker policy and explicitly builds PIE
+with stack protection, non-executable stack and immediate binding/RELRO.
+The staged CLI ELF must satisfy those properties before the package is accepted.
+Review the .src.rpm and
 binary package separately. The snapshot package uses the project's
 top-level license and preserves the installed third-party notices. Complete
 the license inventory before release. Local RPM metadata can contain the

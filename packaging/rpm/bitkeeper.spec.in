@@ -16,6 +16,9 @@ BuildRequires:  /usr/bin/gs
 BuildRequires:  /usr/bin/groff
 BuildRequires:  /usr/bin/pkg-config
 BuildRequires:  diffutils patch gzip tar
+%if 0%{?suse_version}
+BuildRequires:  binutils
+%endif
 Requires:       tcl >= 8.6
 Requires:       tk >= 8.6
 Requires:       diffutils patch gzip
@@ -32,6 +35,12 @@ test "$(cat .bk-source-epoch)" = '@EPOCH@'
 
 %build
 export BK_NONET=YES SOURCE_DATE_EPOCH=@EPOCH@
+%if 0%{?suse_version}
+# This package's custom configure does not invoke RPM's standard configure macro.
+# Retain the distro optimization/debug policy and require hardened CLI ELF.
+export CFLAGS="%{optflags} -fPIE -fstack-protector-strong"
+export LDFLAGS="%{?build_ldflags} -pie -Wl,-z,relro,-z,now,-z,noexecstack"
+%endif
 ./configure --prefix=%{_prefix} --bindir=%{_bindir} \
     --libexecdir=%{_libexecdir}/bitkeeper --datadir=%{_datadir}/bitkeeper \
     --mandir=%{_mandir} --docdir=%{_docdir}/bitkeeper --with-deps=system
@@ -46,6 +55,17 @@ export BK_NONET=YES SOURCE_DATE_EPOCH=@EPOCH@
 make test-build
 test -x "%{buildroot}%{_bindir}/bk"
 test -s "%{buildroot}%{_datadir}/bitkeeper/bkhelp.txt"
+%if 0%{?suse_version}
+# Inspect the actual staged executable, not a compiler probe or public link.
+if hardening=$(sh scripts/check-elf-hardening.sh readelf "%{buildroot}%{_libexecdir}/bitkeeper/bk"); then
+    printf '%s\n' "$hardening"
+else
+    printf '%s\n' "$hardening" >&2
+    exit 1
+fi
+printf '%s\n' "$hardening" | grep -Fx 'OBSERVED: immediate binding' || exit 1
+printf '%s\n' "$hardening" | grep -Fx 'OBSERVED: stack protector runtime reference' || exit 1
+%endif
 
 %files
 %license LICENSE NOTICE
