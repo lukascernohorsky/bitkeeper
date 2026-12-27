@@ -45,14 +45,28 @@ done
 if smoke cli "$tmp/other-data" "$BK_DATA" > "$tmp/rejected" 2>&1; then
     echo "Smoke accepted unexpected executable directory" >&2; exit 1
 fi
-actual_tcl_library=$(printf 'puts [info library]\n' | "$TCLSH")
-BK_SMOKE_EXPECT_TCL_LIBRARY="$actual_tcl_library" BK_SMOKE_EXPECT_TCL_MIN=8.6 smoke cli
-if BK_SMOKE_EXPECT_TCL_LIBRARY="$tmp/other-data" smoke cli > "$tmp/rejected" 2>&1; then
+# Invoke a script file for the real library path; stdin Tcl can mask
+# errors. Pass smoke overrides via env to the external command, not a
+# temporary assignment before a shell function (FreeBSD sh differs).
+printf 'puts [info library]\n' > "$tmp/library.tcl"
+actual_tcl_library=$("$TCLSH" "$tmp/library.tcl")
+test -n "$actual_tcl_library" && test -d "$actual_tcl_library"
+env BK_SMOKE_EXPECT_TCL_LIBRARY="$actual_tcl_library" BK_SMOKE_EXPECT_TCL_MIN=8.6 \
+    sh "$root/scripts/smoke-installed.sh" "$tmp/bk" cli
+ln -s "$actual_tcl_library" "$tmp/tcl-library-link"
+env BK_SMOKE_EXPECT_TCL_LIBRARY="$tmp/tcl-library-link" \
+    sh "$root/scripts/smoke-installed.sh" "$tmp/bk" cli
+if env BK_SMOKE_EXPECT_TCL_LIBRARY="$tmp/other-data" \
+    sh "$root/scripts/smoke-installed.sh" "$tmp/bk" cli > "$tmp/rejected" 2>&1; then
     echo "Smoke accepted unrelated Tcl library" >&2; exit 1
 fi
-if BK_SMOKE_EXPECT_TCL_MIN=99.0 smoke cli > "$tmp/rejected" 2>&1; then
+grep -q 'Unexpected Tcl library directory' "$tmp/rejected"
+if env BK_SMOKE_EXPECT_TCL_MIN=99.0 \
+    sh "$root/scripts/smoke-installed.sh" "$tmp/bk" cli > "$tmp/rejected" 2>&1; then
     echo "Smoke accepted wrong Tcl minimum" >&2; exit 1
 fi
+grep -q 'Unexpected Tcl version' "$tmp/rejected"
+printf '%s\n' 'PASS: exact/symlink Tcl library accepted; unrelated library and incorrect minimum rejected'
 # Private Tcl (including its script/library and notice trees) is permitted.
 mkdir -p "$BK_BIN/runtime/lib/tcl9.1" "$BK_BIN/runtime/licenses/tcl"
 touch "$BK_BIN/runtime/bin/bk-tclsh"
@@ -72,7 +86,7 @@ for entry in "$BK_BIN/gui" "$BK_DATA/gui" "$BK_BIN/runtime/bin/bk-wish" \
 done
 if smoke invalid > "$tmp/rejected" 2>&1; then exit 1; fi
 grep -q 'Unknown smoke test mode' "$tmp/rejected"
-if BK_SMOKE_FAIL_MSGCAT=yes smoke cli > "$tmp/rejected" 2>&1; then
+if env BK_SMOKE_FAIL_MSGCAT=yes sh "$root/scripts/smoke-installed.sh" "$tmp/bk" cli > "$tmp/rejected" 2>&1; then
     echo "CLI smoke masked Tcl failure" >&2; exit 1
 fi
 grep -q "fixture missing msgcat" "$tmp/rejected"

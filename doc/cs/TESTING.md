@@ -106,6 +106,34 @@ ready-for-review je znovu vyhodnocen. Skutečné workflow draftu #286
 byly přeskočeny; explicitní izolovaná kvalifikace proběhla samostatně.
 Úspěch izolovaného testu neopravňuje k povýšení stable/master.
 
+## Nativní opravy sestavení a testovacího prostředí (#287)
+
+Kandidát `f7c8c458201247669ff40161c1dc5e9e2b68af27`, strom
+`3aa7f2092d55955293778726121e7d3bccd3a49b`, řeší čtyři skutečně
+pozorované příčiny selhání: odstraněnou volbu Tcl 9.1 `-encoding binary`
+při tvorbě metadat (nahrazena binárním přenosem), chybný export
+testovacího přepsání prostředí ve FreeBSD sh, soukromý adresář
+a kontrolu výsledku GUI předběžného testu a přesně omezené ověření
+identity vlastního Git checkoutu při jiném vlastnictví v kontejneru.
+Test produkčního Make pravidla navíc nevnáší zděděné příznaky jobserveru.
+
+[Izolovaný nativní běh 52040814865](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52040814865)
+ověřil skutečný kernel i userland FreeBSD 15.2-RELEASE, Tcl 8.6.18
+a 9.1.0, 48/48 kontrol metadat a Make pravidla **na každém**
+interpretu (96 celkem), kontroly soukromé Tcl knihovny, CLI layoutu
+a odmítnutí šesti chybných GUI layoutů pro oba interprety, čtyři
+případy GUI preflightu a přesnou identitu Git checkoutu. VNET izolace
+byla potvrzena před i po testech. Jde o skutečné nativní ověření
+zdrojových/testovacích fixture, nikoli plný běh spustitelného BitKeeperu,
+nativní GUI nebo kompletní balíček.
+
+Předchozí pokus o izolovaný test skončil při přípravě neúplného
+userlandu před spuštěním fixture. Byl opraven použitím ověřeného
+oficiálního archivu base.txz. Dva starší Debian joby nepřešly ani
+k sestavení: veřejný registr ECR vrátil `Data limit exceeded`.
+Toto nejsou doložené chyby samotného BitKeeperu. Plná matice a release
+zůstávají nekvalifikované.
+
 ## Historicky doložená matice
 
 Dokument build-portability.md uvádí 22 úspěšných jobů pro commit c31c009ebfef5b488dd232c6d4f4152d5ef24d0c: Linux AMD64/ARM64, FreeBSD 15.0 CLI a 15.1 GUI, systémové a privátní závislosti, oddělené objekty, cross-buildy a reprodukovatelné balíčky. Nejde o kontrolu posledního CI ani důkaz funkčnosti všech pozdějších commitů.
