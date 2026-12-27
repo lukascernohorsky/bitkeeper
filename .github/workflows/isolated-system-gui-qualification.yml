@@ -66,7 +66,7 @@ jobs:
               ./doit -g -t "$work/gui-regression" g.wish g.tkextensions g._guitest g.helptool g.gui-prompt) \
               > "$work/gui-regression.log" 2>&1 || { cat "$work/gui-regression.log"; exit 1; }
           cat "$work/gui-regression.log"
-          grep -Fx 'All requested tests passed, must be my lucky day' "$work/gui-regression.log"
+          grep -Fx 'All GUI tests passed, tell ob@linkedin.com' "$work/gui-regression.log"
           test "$(grep -c '\.OK$' "$work/gui-regression.log")" -eq 12
           for heading in 'Run a Tcl script with bk wish' 'Check the system Tcl and Tk versions' 'Load the extensions used by the GUI' 'Load the BitKeeper theme and test inactive menu tooltips' 'Create some data' 'click a button by name' 'click a button by widget path' 'click a button with a wildcard pattern' 'click a button and wait for a timeout' 'Simple startup and exit' 'Create dotbk/help.rc' 'Show the problem that gui prompt fix was fixing'; do
               grep -E "^$heading.*\\.OK$" "$work/gui-regression.log"
@@ -87,11 +87,13 @@ jobs:
             test -z "$(ip route show)"
             test -z "$(ip -6 route show default)"
             echo "PASS: loopback-only namespace"
-            runuser -u bkci -- env -i HOME=/home/bkci USER=bkci LOGNAME=bkci PATH=/usr/local/bin:/usr/bin:/bin bash "$1/run.sh" "$1"
+            fixture_status=0
+            runuser -u bkci -- env -i HOME=/home/bkci USER=bkci LOGNAME=bkci PATH=/usr/local/bin:/usr/bin:/bin bash "$1/run.sh" "$1" || fixture_status=$?
             test "$(ip -o link show | wc -l)" -eq 1
             test -z "$(ip route show)"
             test -z "$(ip -6 route show default)"
             echo "PASS: loopback-only namespace after tests"
+            exit "$fixture_status"
           ' bash "$work" 2>&1 | tee "$RUNNER_TEMP/local-fixtures.log"
           status=$?
           set -e
