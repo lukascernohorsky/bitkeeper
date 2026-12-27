@@ -124,6 +124,8 @@ done
 rm "$tmp/NOTICE"
 if sh "$tmp/scripts/install.sh" "$tmp/image" "$tmp/no-notice" /usr/bin /usr/lib/bitkeeper /usr/share/bitkeeper /usr/share/man /usr/share/doc/bitkeeper; then exit 1; fi
 test ! -e "$tmp/no-notice"
+# An inert installer fixture verifies profile transitions and preflight atomicity.
+sh "$root/scripts/test-install-profile.sh"
 # Native Tcl filters must preserve bytes and match the legacy formats.
 tcl=${BUILD_TCLSH:-${TCLSH:-}}
 if [ -z "$tcl" ]; then
