@@ -1,6 +1,9 @@
 #!/usr/bin/make -f
-# dpkg-buildflags supplies file-prefix-map flags for debug and __FILE__.
-export DEB_BUILD_MAINT_OPTIONS += reproducible=+fixfilepath
+# Use dpkg's distribution policy, with deterministic source paths and full RELRO.
+# The custom configure does not run dh_auto_configure's standard build system.
+export DEB_BUILD_MAINT_OPTIONS += reproducible=+fixfilepath hardening=+bindnow
+DPKG_EXPORT_BUILDFLAGS = 1
+include /usr/share/dpkg/buildflags.mk
 %:
 	dh $@
 
@@ -14,6 +17,14 @@ override_dh_auto_configure:
 
 override_dh_auto_install:
 	$(MAKE) install DESTDIR="$(CURDIR)/debian/bitkeeper"
+	@set -e; \
+	    if hardening=$$(sh scripts/check-elf-hardening.sh readelf "$(CURDIR)/debian/bitkeeper/usr/lib/bitkeeper/bk"); then \
+	        printf '%s\n' "$$hardening"; \
+	    else \
+	        printf '%s\n' "$$hardening" >&2; exit 1; \
+	    fi; \
+	    printf '%s\n' "$$hardening" | grep -Fx 'OBSERVED: immediate binding'; \
+	    printf '%s\n' "$$hardening" | grep -Fx 'OBSERVED: stack protector runtime reference'
 
 override_dh_auto_test:
 	$(MAKE) test-build

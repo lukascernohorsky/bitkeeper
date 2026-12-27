@@ -4,6 +4,8 @@ Původní podklad: 19. 12. 2026. Aktualizace 21. 12. 2026 podle [matice ověřen
 
 ## Debian 13+
 
+Společná pravidla Debian/Ubuntu poskytují vlastnímu configure skutečné distribuční `dpkg-buildflags`, zachovávají reprodukovatelné mapování cest a výslovně přidávají `hardening=+bindnow`. Před vytvořením balíčku kontrolují skutečný připravený CLI ELF: PIE, interpreter, NX, RELRO, okamžité vázání symbolů a odkaz na ochranu zásobníku. Kontrola se provádí i při vypnutých běžných testech a kontrolovaný ELF se nespouští.
+
 Nainstalujte Build-Depends z [packaging/debian/control](../../packaging/debian/control) a dpkg-dev. V čistém commitnutém checkoutu:
 
 ```sh

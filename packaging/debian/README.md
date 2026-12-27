@@ -3,6 +3,12 @@
 Run these commands from a reviewed Git revision on Debian 13 with Git,
 GNU Make, GNU coreutils, dpkg-dev, gzip and xz-utils installed. The binary build also
 needs the Build-Depends from `packaging/debian/control`.
+The shared Debian/Ubuntu rules export actual `dpkg-buildflags` to the
+custom configure and add `hardening=+bindnow` while retaining the distribution
+flags and reproducible path mapping. Before packaging, the actual staged CLI
+ELF must pass PIE, interpreter, NX and RELRO checks and show immediate binding
+and a stack protector runtime reference. This gate also runs when the normal
+test target is disabled; it does not execute the inspected ELF.
 
 ## Prepare unsigned sources for OBS
 
