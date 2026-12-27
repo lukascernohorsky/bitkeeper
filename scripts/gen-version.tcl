@@ -84,7 +84,7 @@ append data "\n@BUILD_USER\n" [encoding convertto utf-8 $user] "\n"
 if {$terminated} {append data "@\n"}
 set output [lindex $argv 0]
 if {$output eq "--stdout"} {
-    fconfigure stdout -translation binary -encoding binary
+    fconfigure stdout -translation binary
     puts -nonewline stdout $data
     exit 0
 }
@@ -92,7 +92,7 @@ if {[file isfile $output] && [readBytes $output] eq $data} {exit 0}
 set f [file tempfile tmp [file join [file dirname [file normalize $output]] .version.XXXXXX]]
 try {
     try {
-        fconfigure $f -translation binary -encoding binary
+        fconfigure $f -translation binary
         puts -nonewline $f $data
     } finally {close $f}
     file rename -force -- $tmp $output
