@@ -1,0 +1,426 @@
+name: Isolated exact Alpine and Gentoo package qualification
+on:
+  push:
+    branches: ['tests/bitkeeper-isolated-community-*']
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        target: [alpine-3.23, gentoo-amd64]
+    env:
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 4d5b3e93a1b5b79086a6da5bf3f3867717167963
+          fetch-depth: 0
+          persist-credentials: false
+          path: candidate
+      - name: Record exact candidate and provision trusted native dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C candidate rev-parse HEAD)" = 4d5b3e93a1b5b79086a6da5bf3f3867717167963
+          test "$(git -C candidate rev-parse 'HEAD^{tree}')" = e343654bcfc28ec07fcf87991b01579e1f1eef3f
+          git -C candidate show -s --format='%H %T'
+          git -C candidate bundle create "$RUNNER_TEMP/bk-candidate.bundle" HEAD
+          # Network only provisions trusted distribution packages; the candidate
+          # bundle and repository scripts are absent from this context.
+          context="$RUNNER_TEMP/bk-native-context"
+          mkdir "$context"
+          case "$TARGET" in
+            alpine-3.23)
+              cat > "$context/Dockerfile" <<'DOCKER'
+          FROM alpine:3.23
+          RUN apk add --no-cache build-base bash perl git pkgconf gperf groff ghostscript \
+              bison flex file openssl-dev pcre2-dev lz4-dev zlib-dev tar xz coreutils \
+              tcl tk diffutils patch gzip findutils linux-headers python3 binutils \
+              iproute2 runuser xvfb font-dejavu
+          RUN adduser -D -s /bin/bash bkci
+          DOCKER
+              ;;
+            gentoo-amd64)
+              cat > "$context/Dockerfile" <<'DOCKER'
+          FROM gentoo/portage:latest AS portage
+          FROM gentoo/stage3:amd64-openrc
+          COPY --from=portage /var/db/repos/gentoo /var/db/repos/gentoo
+          RUN mkdir -p /etc/portage/package.use && \
+              printf '%s\n' 'x11-base/xorg-server xvfb -xorg -xephyr -xnest' > /etc/portage/package.use/bk-qualification
+          RUN emerge --oneshot --getbinpkg --jobs=2 \
+              dev-build/make virtual/pkgconfig dev-util/gperf '>=sys-apps/groff-1.23' \
+              app-text/ghostscript-gpl dev-lang/perl sys-devel/bison sys-devel/flex \
+              sys-apps/file dev-vcs/git dev-libs/openssl:0/3 dev-libs/libpcre2 app-arch/lz4 \
+              sys-libs/zlib '>=dev-lang/tcl-8.6' '>=dev-lang/tk-8.6' \
+              sys-apps/diffutils sys-devel/patch app-arch/gzip sys-apps/iproute2 \
+              sys-apps/util-linux sys-devel/binutils sys-apps/coreutils sys-apps/findutils \
+              app-arch/tar app-arch/xz-utils x11-base/xorg-server media-fonts/dejavu
+          RUN useradd -m -s /bin/bash bkci
+          DOCKER
+              ;;
+            *) exit 2;;
+          esac
+          printf '%s\n' 'RUN mkdir -p /input /work /evidence && chown bkci /work' >> "$context/Dockerfile"
+          test "$(find "$context" -type f | wc -l)" -eq 1
+          docker build --pull --tag "bk-native-$TARGET" "$context"
+          docker image inspect --format '{{.Id}}' "bk-native-$TARGET"
+      - name: Build, install, exercise and remove package in disconnected container
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir package-evidence
+          cat > "$RUNNER_TEMP/bk-native-build.sh" <<'SH'
+          #!/bin/bash
+          set -euo pipefail
+          test "$#" -eq 1
+          target=$1
+          test "$(id -un)" = bkci
+          export BK_NONET=YES DO_REMOTE=NO BK_NEVER_NAG=1 LC_ALL=C TZ=UTC
+          export BK_DOTBK=/work/dotbk BK_TMP=/work/bktmp XDG_CONFIG_HOME=/work/config
+          mkdir -p "$BK_DOTBK" "$BK_TMP" "$XDG_CONFIG_HOME"
+          git clone --no-checkout /input/source.bundle /work/candidate
+          cd /work/candidate
+          git checkout --detach 4d5b3e93a1b5b79086a6da5bf3f3867717167963
+          test "$(git rev-parse HEAD)" = 4d5b3e93a1b5b79086a6da5bf3f3867717167963
+          test "$(git rev-parse 'HEAD^{tree}')" = e343654bcfc28ec07fcf87991b01579e1f1eef3f
+          test -z "$(git status --porcelain --untracked-files=no)"
+          CC=cc sh scripts/test-interpreter-selection.sh
+          out=$(sh scripts/package-community.sh "$target")
+          test "$out" = "build/$target/$(git rev-parse HEAD)"
+          if sh scripts/package-community.sh "$target"; then exit 1; fi
+          case "$target" in
+            alpine)
+              cd "$out"
+              startdir=$PWD
+              srcdir=$PWD/src
+              pkgdir=$PWD/stage
+              mkdir "$srcdir" "$pkgdir"
+              . ./APKBUILD
+              test "$pkgname:$pkgver:$pkgrel:$arch:$license" = 'bitkeeper:7.3.3_p20261227135850:0:x86_64:Apache-2.0'
+              test "$source" = 'bitkeeper-4d5b3e93a1b5-core.tar.gz'
+              printf '%s\n' "$sha512sums" | sha512sum -c -
+              cp "$source" /work/tampered
+              printf x >> /work/tampered
+              digest=$(printf '%s\n' "$sha512sums" | awk -v file="$source" '$2==file{n++; d=$1} END{if(n!=1 || length(d)!=128 || d !~ /^[0-9a-f]+$/) exit 1; print d}')
+          if printf '%s  %s\n' "$digest" /work/tampered | sha512sum -c -; then exit 1; fi
+              rm /work/tampered
+              tar -xzf "$source" -C "$srcdir"
+              cd "$builddir"
+              default_prepare() { test -f .bk-source-revision; }
+              export MAKEFLAGS=-j2
+              prepare
+              build
+              check
+              package
+              sh /work/candidate/scripts/check-staged-permissions.sh "$pkgdir" usr
+              test -f "$pkgdir/usr/lib/bitkeeper/bk"
+              test -x "$pkgdir/usr/lib/bitkeeper/bk"
+              cp "$startdir/APKBUILD" "$startdir/$source" /evidence/packages/
+              printf 'PASS: Alpine exact source SHA512, tamper rejection, native recipe prepare/build/check/package\n'
+              ;;
+            gentoo)
+              cp -R "$out" /work/gentoo-input
+              ;;
+            *) exit 2;;
+          esac
+          SH
+          cat > "$RUNNER_TEMP/bk-native-display.sh" <<'SH'
+          #!/bin/bash
+          set -euo pipefail
+          test "$(id -un)" = bkci
+          work=$(mktemp -d)
+          server=
+          cleanup() {
+              rc=$?
+              if [ -n "$server" ]; then kill "$server" 2>/dev/null || :; wait "$server" 2>/dev/null || :; fi
+              if [ "$rc" -ne 0 ] && [ -f "$work/xvfb.log" ]; then cat "$work/xvfb.log" >&2; fi
+              rm -rf "$work"
+              exit "$rc"
+          }
+          trap cleanup EXIT
+          Xvfb -displayfd 3 -screen 0 1280x1024x24 -nolisten tcp -extension MIT-SHM 3>"$work/display" > "$work/xvfb.log" 2>&1 &
+          server=$!
+          for i in {1..100}; do
+              if [ -s "$work/display" ]; then break; fi
+              if ! kill -0 "$server"; then cat "$work/xvfb.log" >&2; exit 1; fi
+              sleep 0.1
+          done
+          test -s "$work/display"
+          display=$(cat "$work/display")
+          [[ "$display" =~ ^[0-9]+$ ]]
+          export DISPLAY=":$display"
+          mode=$1
+          case "$mode" in
+            profile)
+              test "$#" -eq 1
+              printf 'puts [info patchlevel]\nexit 0\n' > "$work/tcl.tcl"
+              printf 'puts [info patchlevel]\nputs [package require Tk]\nexit 0\n' > "$work/tk.tcl"
+              tcl_version=$(/usr/bin/tclsh "$work/tcl.tcl")
+              tcl_series=$(printf '%s\n' "$tcl_version" | awk -F. '
+                  {n++; if (NF!=3 || $1 !~ /^[0-9]+$/ || $2 !~ /^[0-9]+$/ || $3 !~ /^[0-9]+$/) bad=1}
+                  END {if(n!=1 || bad) exit 1; print $1 "." $2}')
+              wish="/usr/bin/wish$tcl_series"
+              if [ ! -x "$wish" ]; then wish=/usr/bin/wish; fi
+              test -x "$wish"
+              wish_versions=$("$wish" "$work/tk.tcl")
+              printf '%s\n' "$wish_versions" | awk -F. -v series="$tcl_series" '
+                  {n++; if (NF!=3 || $1 !~ /^[0-9]+$/ || $2 !~ /^[0-9]+$/ || $3 !~ /^[0-9]+$/ || $1 "." $2 != series) bad=1}
+                  END {exit bad || n!=2}'
+              printf 'Trusted Tcl %s, Wish at %s reports Tcl/Tk:\n%s\n' "$tcl_version" "$wish" "$wish_versions" >&2
+              printf '%s\n' "$tcl_series"
+              ;;
+            smoke)
+              test "$#" -eq 4
+              series=$2
+              expected_bin=$3
+              expected_data=$4
+              export BK_NONET=YES DO_REMOTE=NO BK_NEVER_NAG=1 LC_ALL=C TZ=UTC
+              export BK_DOTBK=/work/dotbk BK_TMP=/work/bktmp XDG_CONFIG_HOME=/work/config
+              export BK_SMOKE_EXPECT_TCL_SERIES="$series"
+              cd /work/candidate
+              sh scripts/smoke-installed.sh /usr/bin/bk gui "$expected_bin" "$expected_data"
+              ;;
+            *) exit 2;;
+          esac
+          SH
+          cat > "$RUNNER_TEMP/bk-native-container.sh" <<'SH'
+          #!/bin/bash
+          set -euo pipefail
+          test "$#" -eq 1
+          target=$1
+          export LC_ALL=C TZ=UTC
+          guard() {
+              test "$(ip -o link show | wc -l)" -eq 1
+              ip link show lo
+              test -z "$(ip route show)"
+              test -z "$(ip -6 route show default)"
+          }
+          guard
+          . /etc/os-release
+          test "$(uname -m)" = x86_64
+          case "$target" in
+            alpine-3.23)
+              test "$ID" = alpine
+              case "$VERSION_ID" in 3.23|3.23.*) ;; *) exit 1;; esac
+              native=alpine
+              private=/usr/lib/bitkeeper
+              apk info -v > /evidence/native-dependencies.txt
+              ;;
+            gentoo-amd64)
+              test "$ID" = gentoo
+              native=gentoo
+              private=/usr/libexec/bitkeeper
+              find /var/db/pkg -mindepth 2 -maxdepth 2 -type d -print > /evidence/native-dependencies.txt
+              test -f /var/db/repos/gentoo/profiles/repo_name
+              ;;
+            *) exit 2;;
+          esac
+          cp /etc/os-release /evidence/os-release
+          pkg-config --exists 'libcrypto >= 3.0' 'libcrypto < 4'
+          pkg-config --modversion libcrypto
+          # A small trusted preflight establishes that the distribution's
+          # selected headers and shared runtime really are OpenSSL 3.
+          probe=$(mktemp -d)
+          trap 'rm -rf "$probe"' EXIT
+          cat > "$probe/provider.c" <<'C'
+          #include <openssl/opensslv.h>
+          #include <openssl/evp.h>
+          #if OPENSSL_VERSION_MAJOR != 3
+          #error unexpected OpenSSL major
+          #endif
+          int main(void) {
+              EVP_MD *md = EVP_MD_fetch(0, "SHA256", 0);
+              if (!md) return 1;
+              EVP_MD_free(md);
+              return 0;
+          }
+          C
+          cc $(pkg-config --cflags libcrypto) "$probe/provider.c" $(pkg-config --libs libcrypto) -o "$probe/provider"
+          readelf -d "$probe/provider" > /evidence/trusted-provider-needed.txt
+          grep -E 'NEEDED.*\[libcrypto[.]so[.]3\]' /evidence/trusted-provider-needed.txt
+          "$probe/provider"
+          rm -rf "$probe"
+          trap - EXIT
+          echo 'PASS: actual trusted OpenSSL 3 development headers, linker and runtime'
+          test ! -e /usr/bin/bk && test ! -L /usr/bin/bk || exit 1
+          actual_series=$(runuser -u bkci -- env -i HOME=/home/bkci USER=bkci LOGNAME=bkci PATH=/usr/local/bin:/usr/bin:/bin \
+              bash /input/display.sh profile)
+          [[ "$actual_series" =~ ^[0-9]+\.[0-9]+$ ]]
+          printf '%s\n' "$actual_series" > /evidence/trusted-runtime-series.txt
+          guard
+          mkdir /evidence/packages
+          chown bkci /evidence/packages
+          chown -R bkci /work
+          status=0
+          runuser -u bkci -- env -i HOME=/home/bkci USER=bkci LOGNAME=bkci PATH=/usr/local/bin:/usr/bin:/bin \
+              bash /input/build.sh "$native" || status=$?
+          guard
+          test "$status" -eq 0
+          case "$native" in
+            alpine)
+              stage=/work/candidate/build/alpine/4d5b3e93a1b5b79086a6da5bf3f3867717167963/stage
+              test -d "$stage" && test ! -L "$stage" || exit 1
+              # Root packaging consumes only a checked inert install tree and
+              # fixed metadata; the APKBUILD was evaluated by bkci, not root.
+              python3 - "$stage" <<'PY'
+          import os,stat,sys,pathlib
+          stage=pathlib.Path(sys.argv[1]).resolve(strict=True)
+          for root,dirs,files in os.walk(stage,followlinks=False):
+              for name in dirs+files:
+                  p=pathlib.Path(root)/name
+                  m=p.lstat().st_mode
+                  if stat.S_ISLNK(m):
+                      assert not os.path.isabs(os.readlink(p))
+                      assert p.resolve(strict=True).is_relative_to(stage)
+                  else:
+                      assert stat.S_ISDIR(m) or stat.S_ISREG(m)
+                      assert not m & 0o6022
+          PY
+              chown -R root:root "$stage"
+              version=7.3.3_p20261227135850-r0
+              apkfile="/evidence/packages/bitkeeper-$version.apk"
+              apk mkpkg --files "$stage" --output "$apkfile" \
+                  --info 'name:bitkeeper' --info "version:$version" \
+                  --info 'arch:x86_64' --info 'license:Apache-2.0' \
+                  --info 'url:https://github.com/lukascernohorsky/bitkeeper' \
+                  --info 'description:Distributed version control with Tcl/Tk tools' \
+                  --info 'depends:tcl>=8.6 tk>=8.6 diffutils patch gzip libcrypto3 lz4-libs pcre2 zlib'
+              test -f "$apkfile" && test -s "$apkfile" && test ! -L "$apkfile" || exit 1
+              (cd /evidence/packages; sha256sum -- *.apk > SHA256SUMS; sha256sum -c SHA256SUMS)
+              # Only this actual, newly generated unsigned local package.
+              apk add --no-network --allow-untrusted "$apkfile"
+              apk info -e "bitkeeper=$version"
+              apk info -L bitkeeper > /evidence/installed-inventory.txt
+              ;;
+            gentoo)
+              input=/work/gentoo-input
+              find "$input" ! -type f ! -type d -print > /work/nonregular
+              test ! -s /work/nonregular
+              version=7.3.3_p20261227135850
+              name="bitkeeper-4d5b3e93a1b5-core.tar.gz"
+              recipe="$input/overlay/dev-vcs/bitkeeper/bitkeeper-$version.ebuild"
+              manifest="$input/overlay/dev-vcs/bitkeeper/Manifest"
+              archive="$input/distfiles/$name"
+              python3 - "$manifest" "$archive" <<'PY'
+          import hashlib,pathlib,sys
+          p,q=map(pathlib.Path,sys.argv[1:])
+          def verify(data):
+              expected=['DIST',q.name,str(len(data)),'BLAKE2B',hashlib.blake2b(data).hexdigest(),
+                        'SHA512',hashlib.sha512(data).hexdigest()]
+              return p.read_text().split()==expected
+          data=q.read_bytes()
+          assert verify(data)
+          assert not verify(data+b'x')
+          print('PASS: exact Gentoo DIST inventory, size, BLAKE2B and SHA512; tampered bytes rejected')
+          PY
+              test -f "$recipe"
+              cp "$recipe" "$manifest" "$archive" /evidence/packages/
+              mkdir -p /etc/portage/repos.conf /etc/portage/package.accept_keywords
+              test ! -e /var/db/repos/bitkeeper-local
+              cp -R "$input/overlay" /var/db/repos/bitkeeper-local
+              cat > /etc/portage/repos.conf/bitkeeper-local.conf <<'REPO'
+          [bitkeeper-local]
+          location = /var/db/repos/bitkeeper-local
+          auto-sync = no
+          REPO
+              atom="=dev-vcs/bitkeeper-$version::bitkeeper-local"
+              printf '%s ~amd64\n' "$atom" > /etc/portage/package.accept_keywords/bitkeeper-local
+              distdir=$(portageq envvar DISTDIR)
+              test -n "$distdir"
+              mkdir -p "$distdir"
+              cp "$archive" "$distdir/$name"
+              export MAKEOPTS=-j2 BK_NONET=YES DO_REMOTE=NO PKGDIR=/var/tmp/bitkeeper-packages BINPKG_FORMAT=gpkg
+              # All dependencies were provisioned with the unmodified trusted
+              # Portage snapshot, before the candidate bundle was ever copied.
+              emerge --pretend --verbose --color=n --getbinpkg=n "$atom" > /work/portage-plan
+              cat /work/portage-plan
+              awk '/^\[ebuild/{n++; if($0 !~ /dev-vcs\/bitkeeper-/) bad=1}
+                   /^\[binary/{bad=1} END{exit bad || n!=1}' /work/portage-plan
+              # Preserve the trusted profile's sandbox features rather than
+              # replacing the feature list. Fail closed if normal sandboxing
+              # or unprivileged build support is unavailable.
+              features=$(portageq envvar FEATURES)
+              case " $features " in *" sandbox "*) ;; *) exit 1;; esac
+              FEATURES="$features test userpriv" emerge --oneshot --buildpkgonly --usepkg=n --getbinpkg=n "$atom"
+              guard
+              find "$PKGDIR/dev-vcs" -type f -name 'bitkeeper-*.gpkg.tar' -print > /work/binary-inventory
+              test "$(wc -l < /work/binary-inventory)" -eq 1
+              pkg=$(cat /work/binary-inventory)
+              test -f "$pkg" && test -s "$pkg" && test ! -L "$pkg" || exit 1
+              cp "$pkg" /evidence/packages/
+              (cd /evidence/packages; sha256sum -- *.gpkg.tar > SHA256SUMS; sha256sum -c SHA256SUMS)
+              emerge --oneshot --usepkgonly --getbinpkg=n "$atom"
+              test "$(portageq best_version / dev-vcs/bitkeeper)" = "dev-vcs/bitkeeper-$version"
+              test "$(cat "/var/db/pkg/dev-vcs/bitkeeper-$version/repository")" = bitkeeper-local
+              cp "/var/db/pkg/dev-vcs/bitkeeper-$version/CONTENTS" /evidence/installed-inventory.txt
+              ;;
+          esac
+          guard
+          cd /work/candidate
+          test -x /usr/bin/bk && test -x "$private/bk" || exit 1
+          sh scripts/check-elf-hardening.sh readelf /usr/bin/bk
+          readelf -d /usr/bin/bk > /evidence/installed-dynamic.txt
+          awk '
+              /NEEDED/ && /\[libcrypto[.]so/ {n++; if ($0 !~ /\[libcrypto[.]so[.]3\]/) bad=1}
+              /NEEDED/ && /\[lib(tommath|tomcrypt|ssl)/ {bad=1}
+              END {exit bad || n!=1}' /evidence/installed-dynamic.txt
+          grep -E 'NEEDED.*\[libcrypto[.]so[.]3\]' /evidence/installed-dynamic.txt
+          guard
+          status=0
+          runuser -u bkci -- env -i HOME=/home/bkci USER=bkci LOGNAME=bkci PATH=/usr/local/bin:/usr/bin:/bin \
+              bash /input/display.sh smoke "$actual_series" "$private" /usr/share/bitkeeper || status=$?
+          guard
+          test "$status" -eq 0
+          case "$native" in
+            alpine)
+              apk del --no-network bitkeeper
+              if apk info -e bitkeeper; then exit 1; fi
+              ;;
+            gentoo)
+              emerge --unmerge --ask=n dev-vcs/bitkeeper
+              test -z "$(portageq best_version / dev-vcs/bitkeeper)"
+              ;;
+          esac
+          test ! -e /usr/bin/bk && test ! -L /usr/bin/bk || exit 1
+          test ! -e "$private/bk" || exit 1
+          guard
+          find /evidence ! -type f ! -type d -print > /evidence/nonregular-evidence
+          test ! -s /evidence/nonregular-evidence
+          echo "PASS: $target native package, installed exact Tcl/Tk series $actual_series, GUI repository and removal; network remained isolated"
+          SH
+          name="bk-native-$TARGET-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          trap 'docker rm -f "$name" >/dev/null 2>&1 || :' EXIT
+          docker create --name "$name" --hostname bkqual.example.test --network none --cap-drop NET_ADMIN --cap-drop NET_RAW \
+              --security-opt no-new-privileges "bk-native-$TARGET" bash /input/container.sh "$TARGET"
+          test "$(docker inspect -f '{{.HostConfig.NetworkMode}}' "$name")" = none
+          test "$(docker inspect -f '{{.HostConfig.Privileged}}' "$name")" = false
+          test "$(docker inspect -f '{{len .Mounts}}' "$name")" -eq 0
+          docker cp "$RUNNER_TEMP/bk-candidate.bundle" "$name":/input/source.bundle
+          docker cp "$RUNNER_TEMP/bk-native-build.sh" "$name":/input/build.sh
+          docker cp "$RUNNER_TEMP/bk-native-display.sh" "$name":/input/display.sh
+          docker cp "$RUNNER_TEMP/bk-native-container.sh" "$name":/input/container.sh
+          set +e
+          docker start -a "$name" 2>&1 | tee package-evidence/native.log
+          status=$?
+          set -e
+          test "$status" -eq 0
+          test "$(docker inspect -f '{{.State.ExitCode}}' "$name")" -eq 0
+          mkdir package-evidence/native
+          docker cp "$name":/evidence/. package-evidence/native/
+          find package-evidence/native ! -type f ! -type d -print > "$RUNNER_TEMP/nonregular-evidence"
+          if [ -s "$RUNNER_TEMP/nonregular-evidence" ]; then
+              rm -rf package-evidence/native
+              exit 1
+          fi
+          grep -F "PASS: $TARGET native package, installed exact Tcl/Tk series " package-evidence/native.log
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: isolated-bitkeeper-${{ matrix.target }}-package
+          path: package-evidence/
+          if-no-files-found: warn
