@@ -1,0 +1,233 @@
+name: Isolated exact FreeBSD package qualification retry
+on:
+  push:
+    branches: ['tests/bitkeeper-isolated-freebsd-package-*']
+permissions:
+  contents: read
+jobs:
+  freebsd-package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 3d696734ad83149dbf25219be95346df567698a6
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Record exact candidate and prepare VM dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 3d696734ad83149dbf25219be95346df567698a6
+          test "$(git rev-parse 'HEAD^{tree}')" = 81ba203ba1af0086db8e7ff7ed218ae43e68af8c
+          git show -s --format='%H %T'
+          test -s /etc/apt/sources.list.d/ubuntu.sources
+          sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=3 -o APT::Update::Error-Mode=any update
+          sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=3 install -y --no-install-recommends qemu-utils qemu-system-x86 ovmf
+      - uses: vmactions/freebsd-vm@ce0e1b31d546d0c27ad43c9ec18f10bca2487915
+        with:
+          release: '15.2'
+          copyback: true
+          prepare: |
+            mkdir -p /usr/local/etc/pkg/repos
+            printf '%s\n' 'FreeBSD-ports: { url: "pkg+https://pkg.FreeBSD.org/${ABI}/latest" }' > /usr/local/etc/pkg/repos/FreeBSD-ports.conf
+            pkg update -f
+            pkg install -y gmake pkgconf gperf groff ghostscript10 bison flex \
+              pcre2 liblz4 tcl86 tk86 tcl tk git xorg-vfbserver xauth
+          run: |
+            set -eu
+            release152() { printf '%s\n' "$1" | grep -Eq '^15\.2-RELEASE(-p[0-9]+)?$'; }
+            host_running=$(freebsd-version -r)
+            host_uname=$(uname -r)
+            host_userland=$(freebsd-version -u)
+            release152 "$host_running"
+            release152 "$host_userland"
+            test "$host_running" = "$host_uname"
+            printf 'Actual FreeBSD host running kernel %s, userland %s\n' "$host_running" "$host_userland"
+            mkdir -p package-evidence
+            evidence="$PWD/package-evidence"
+            pkg query '%n %o %v' > "$evidence/native-dependencies.txt"
+            jroot=$(mktemp -d /tmp/bk-vnet-package.XXXXXX)
+            jailname=bkqual
+            trap 'jail -r "$jailname" 2>/dev/null || true' EXIT
+            basefile=$(mktemp /tmp/bk-freebsd152-base.XXXXXX)
+            # Trusted OS provisioning only, before candidate enters the jail.
+            fetch -o "$basefile" https://download.freebsd.org/releases/amd64/amd64/15.2-RELEASE/base.txz
+            test "$(sha256 -q "$basefile")" = 832a89c513861f73a8e5c13ef36be481dc06e4d3375c82c306ec76c239437a17
+            tar -xpf "$basefile" -C "$jroot"
+            rm "$basefile"
+            chflags -R noschg,nouchg "$jroot"
+            mkdir -p "$jroot/etc" "$jroot/dev" "$jroot/tmp" "$jroot/var/run" "$jroot/root"
+            rm -f "$jroot/etc/resolv.conf"
+            printf '%s\n' 'root:*:0:0::0:0:root:/root:/bin/sh' 'bkci:*:1001:1001::0:0:BK CI:/home/bkci:/bin/sh' > "$jroot/etc/master.passwd"
+            printf '%s\n' 'wheel:*:0:root' 'bkci:*:1001:' > "$jroot/etc/group"
+            pwd_mkdb -p -d "$jroot/etc" "$jroot/etc/master.passwd"
+            printf '127.0.0.1 localhost bkqual.invalid\n::1 localhost\n' > "$jroot/etc/hosts"
+            chmod 1777 "$jroot/tmp"
+            # Copy package-managed files and local installed package database,
+            # never guest credentials, repository configs, host routes, or
+            # any writable shared mount. All candidate work is VNET-local.
+            mkdir -p "$jroot/usr/local" "$jroot/home/bkci" "$jroot/work" "$jroot/var/db/pkg"
+            for d in bin sbin lib libdata include share libexec; do
+              if [ -d "/usr/local/$d" ]; then cp -Rp "/usr/local/$d" "$jroot/usr/local/"; fi
+            done
+            for d in fonts X11; do
+              if [ -d "/usr/local/etc/$d" ]; then
+                mkdir -p "$jroot/usr/local/etc"
+                cp -Rp "/usr/local/etc/$d" "$jroot/usr/local/etc/"
+              fi
+            done
+            test -s /var/db/pkg/local.sqlite
+            cp -p /var/db/pkg/local.sqlite "$jroot/var/db/pkg/"
+            if [ -f /var/run/ld-elf.so.hints ]; then cp /var/run/ld-elf.so.hints "$jroot/var/run/"; fi
+            jail -c name="$jailname" path="$jroot" host.hostname=bkqual.invalid vnet persist allow.raw_sockets=0 mount.devfs devfs_ruleset=4
+            jls -j "$jailname" -n jid path vnet allow.raw_sockets > "$evidence/jail-status"
+            grep -F 'vnet=new' "$evidence/jail-status"
+            grep -F "$jroot" "$evidence/jail-status"
+            test ! -e "$jroot/dev/mem"
+            test ! -e "$jroot/dev/kmem"
+            jexec "$jailname" ifconfig lo0 inet 127.0.0.1 netmask 255.0.0.0 up
+            if ! jexec "$jailname" ifconfig lo0 | grep -F 'inet6 ::1 '; then
+              jexec "$jailname" ifconfig lo0 inet6 ::1 prefixlen 128
+            fi
+            guard() {
+              test "$(jexec "$jailname" sysctl -n security.jail.jailed)" = 1
+              interfaces=$(jexec "$jailname" ifconfig -l)
+              test "$(printf '%s\n' "$interfaces" | awk '{$1=$1;print}')" = lo0
+              jexec "$jailname" route -n get -inet 127.0.0.1 > "$jroot/v4-local"
+              grep -E 'interface: *lo0$' "$jroot/v4-local"
+              jexec "$jailname" route -n get -inet6 ::1 > "$jroot/v6-local"
+              grep -E 'interface: *lo0$' "$jroot/v6-local"
+              if jexec "$jailname" route -n get -inet 192.0.2.1; then exit 1; fi
+              if jexec "$jailname" route -n get -inet6 2001:db8::1; then exit 1; fi
+              for fam in inet inet6; do
+                jexec "$jailname" netstat -rn -f "$fam" > "$jroot/routes-$fam"
+                awk '
+                  /^Destination/ {for(i=1;i<=NF;i++) if($i=="Netif") idx=i; next}
+                  idx && NF>=idx && $idx!="lo0" {bad=1}
+                  $1=="default" {bad=1}
+                  END {if(!idx || bad) exit 1}
+                ' "$jroot/routes-$fam"
+              done
+            }
+            guard
+            jail_running=$(jexec "$jailname" uname -r)
+            jail_version_r=$(jexec "$jailname" freebsd-version -r)
+            jail_userland=$(jexec "$jailname" freebsd-version -u)
+            release152 "$jail_running"
+            release152 "$jail_userland"
+            test "$jail_running" = "$host_running"
+            test "$jail_version_r" = "$jail_running"
+            printf 'Actual FreeBSD jail running kernel %s (host-shared), userland %s\n' "$jail_running" "$jail_userland"
+            echo 'PASS: FreeBSD 15.2 VNET loopback-only before candidate execution'
+            test "$(git -c safe.directory="$PWD" rev-parse HEAD)" = 3d696734ad83149dbf25219be95346df567698a6
+            test "$(git -c safe.directory="$PWD" rev-parse 'HEAD^{tree}')" = 81ba203ba1af0086db8e7ff7ed218ae43e68af8c
+            git -c safe.directory="$PWD" bundle create "$jroot/work/source.bundle" HEAD
+            cat > "$jroot/work/build-package.sh" <<'SH'
+            #!/bin/sh
+            set -eu
+            series=$1
+            case "$series" in 8.6) TCL_PACKAGE=tcl86 TK_PACKAGE=tk86;; 9.1) TCL_PACKAGE=tcl TK_PACKAGE=tk;; *) exit 2;; esac
+            export TCL_PACKAGE TK_PACKAGE
+            export TCLSH=/usr/local/bin/tclsh$series WISH=/usr/local/bin/wish$series
+            test -x "$TCLSH"
+            test -x "$WISH"
+            export BK_NONET=YES DO_REMOTE=NO BK_NEVER_NAG=1 LC_ALL=C TZ=UTC
+            src="/work/candidate-$series"
+            git clone --no-checkout /work/source.bundle "$src"
+            cd "$src"
+            git checkout --detach 3d696734ad83149dbf25219be95346df567698a6
+            test "$(git rev-parse HEAD)" = 3d696734ad83149dbf25219be95346df567698a6
+            test "$(git rev-parse 'HEAD^{tree}')" = 81ba203ba1af0086db8e7ff7ed218ae43e68af8c
+            test -z "$(git status --porcelain --untracked-files=no)"
+            sh scripts/check-freebsd-test-release.sh --native-host
+            printf 'puts [info patchlevel]\n' > "/work/tcl-version-$series.tcl"
+            version=$("$TCLSH" "/work/tcl-version-$series.tcl")
+            case "$version" in "$series".*) ;; *) exit 1;; esac
+            pkg query '%n %o %v' "$TCL_PACKAGE"
+            pkg query '%n %o %v' "$TK_PACKAGE"
+            gmake package-pkg
+            set -- build/packages/bitkeeper-*.pkg
+            test "$#" -eq 1
+            test -s "$1"
+            pkg info -F "$1"
+            pkg query -F "$1" '%dn' > "/work/deps-$series"
+            grep -Fx "$TCL_PACKAGE" "/work/deps-$series"
+            grep -Fx "$TK_PACKAGE" "/work/deps-$series"
+            sh scripts/freebsd-repo.sh "$1" "$series" build/pkg-repo
+            SH
+            cat > "$jroot/root/install-package.sh" <<'SH'
+            #!/bin/sh
+            set -eu
+            series=$1
+            cd "/work/candidate-$series"
+            export BK_NONET=YES DO_REMOTE=NO BK_NEVER_NAG=1
+            set -- build/packages/bitkeeper-*.pkg
+            test "$#" -eq 1
+            conf=$(mktemp -d)
+            printf 'bk_local: { url: "file://%s/build/pkg-repo", enabled: yes }\n' "$PWD" > "$conf/bk_local.conf"
+            pkg -R "$conf" update -f -r bk_local
+            sh scripts/check-freebsd-repo-version.sh "$conf" "$1"
+            pkg -R "$conf" install -y -r bk_local bitkeeper
+            pkg check -s bitkeeper
+            pkg check -d bitkeeper
+            test "$(pkg which -qo /usr/local/bin/bk)" = devel/bitkeeper
+            test -s /usr/local/share/licenses/bitkeeper/LICENSE
+            test -s /usr/local/share/licenses/bitkeeper/NOTICE
+            readelf -d /usr/local/bin/bk > "/work/dynamic-$series.txt"
+            grep -E 'NEEDED.*libcrypto[.]so' "/work/dynamic-$series.txt"
+            if grep -E 'NEEDED.*lib(tommath|tomcrypt|ssl)[.]so' "/work/dynamic-$series.txt"; then exit 1; fi
+            Xvfb :99 -screen 0 1024x768x24 -nolisten tcp -extension MIT-SHM > "/work/xvfb-$series.log" 2>&1 &
+            xpid=$!
+            cleanup() { rc=$?; kill "$xpid" 2>/dev/null || :; wait "$xpid" 2>/dev/null || :; rm -rf "$conf"; exit "$rc"; }
+            trap cleanup EXIT
+            for try in 1 2 3 4 5; do
+              test -S /tmp/.X11-unix/X99 && break
+              kill -0 "$xpid"
+              sleep 1
+            done
+            test -S /tmp/.X11-unix/X99
+            export DISPLAY=:99 BK_SMOKE_EXPECT_TCL_MIN="$series" HOME=/home/bkci USER=bkci LOGNAME=bkci
+            export BK_DOTBK="/home/bkci/dotbk-$series" BK_TMP="/home/bkci/bktmp-$series"
+            mkdir -p "$BK_DOTBK" "$BK_TMP"
+            chown -R 1001:1001 "$BK_DOTBK" "$BK_TMP"
+            su -m bkci -c "sh scripts/smoke-installed.sh /usr/local/bin/bk gui /usr/local/libexec/bitkeeper /usr/local/share/bitkeeper"
+            actual=$(su -m bkci -c "/usr/local/bin/bk tclsh /work/tcl-version-$series.tcl")
+            case "$actual" in "$series".*) ;; *) exit 1;; esac
+            printf 'Actual installed Tcl %s\n' "$actual"
+            printf 'puts [package require Tk]\nexit 0\n' > "/work/tk-version-$series.tcl"
+            actual=$(su -m bkci -c "/usr/local/bin/bk wish /work/tk-version-$series.tcl")
+            case "$actual" in "$series".*) ;; *) exit 1;; esac
+            printf 'Actual installed Tk %s\n' "$actual"
+            pkg delete -y bitkeeper
+            test ! -e /usr/local/bin/bk
+            test ! -L /usr/local/bin/bk
+            echo "PASS: FreeBSD 15.2 actual package, local catalogue, installed CLI/GUI and removal Tcl/Tk $series"
+            SH
+            chown -R 1001:1001 "$jroot/work" "$jroot/home/bkci"
+            chown root:wheel "$jroot/root/install-package.sh"
+            chmod 0400 "$jroot/root/install-package.sh"
+            for series in 8.6 9.1; do
+              status=0
+              jexec -U bkci "$jailname" /usr/bin/env -i HOME=/home/bkci USER=bkci LOGNAME=bkci PATH=/usr/local/sbin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin \
+                /bin/sh /work/build-package.sh "$series" || status=$?
+              guard
+              test "$status" -eq 0
+              status=0
+              jexec "$jailname" /usr/bin/env -i HOME=/root PATH=/usr/local/sbin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin \
+                /bin/sh /root/install-package.sh "$series" || status=$?
+              guard
+              test "$status" -eq 0
+              mkdir -p "$evidence/$series"
+              cp -Rp "$jroot/work/candidate-$series/build/packages" "$evidence/$series/"
+              cp -Rp "$jroot/work/candidate-$series/build/pkg-repo" "$evidence/$series/"
+              cp "$jroot/work/deps-$series" "$jroot/work/dynamic-$series.txt" "$jroot/work/xvfb-$series.log" "$evidence/$series/"
+            done
+            guard
+            echo 'PASS: FreeBSD 15.2 actual package qualification both Tcl/Tk profiles; VNET isolation retained'
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: isolated-freebsd-15-2-packages
+          path: package-evidence/
+          if-no-files-found: warn
