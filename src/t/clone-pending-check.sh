@@ -4,7 +4,7 @@
 # Confirm the independently checked underlying gfiles query as well.
 set -eu
 [ "$#" -eq 1 ] || exit 2
-case "$1" in 0|18) expected=$1;; *) exit 2;; esac
+case "$1" in 0|15|18) expected=$1;; *) exit 2;; esac
 work=$(mktemp -d)
 trap 'rm -rf "$work"' 0
 trap 'exit 1' HUP INT TERM

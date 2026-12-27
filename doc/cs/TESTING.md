@@ -212,6 +212,29 @@ pozitivní lokální DNS a negativní NXDOMAIN, **žádný DNS dotaz na
 adresy rodičů**. Nejde o kompletní historickou regresi ani kvalifikaci
 Windows či celého release.
 
+## Lokální pull/push regrese (#292)
+
+Přesný kandidát `d1328e3bf7fd9d998ff943fcc3ff5b20290f8ae2`, strom
+`7f3dff3d21e4ba5733befae50774e68f76ff7caa`, prošel
+[izolovaným CI 52071066767](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52071066767):
+30/30 skutečných lokálních kontrol `t.pull-push`, včetně pull/push,
+konfliktu a jeho řešení, uzamčeného repozitáře, chyb DNS a obou
+inertních scénářů `BK_RSH`. Pět volitelných scénářů skutečného SSH
+bylo explicitně přeskočeno; externí sada TESTDATA nebyla přítomna.
+Historické adresy byly nahrazeny rezervovanými `.invalid` názvy;
+původní nekomunikující příkaz `bk _usleep 1000` zůstal zachován a
+ověřuje se jeho skutečný výběr. Lokální DNS potvrdilo NXDOMAIN pro
+negativní testy, na adresu inertního shellu neproběhl DNS dotaz.
+Privátní síť s pouze loopbackem byla ověřena před i po testech.
+
+Kontroly pending a počtů revizí vyžadují skutečné návratové stavy,
+ne jen počet řádků; porovnání klíčů odmítá prázdný výstup. Přesný
+návratový stav push chyby připojení (4) a read-lock konfliktu (2)
+se kontroluje spolu s očekávaným hlášením. Inertní testy přímo
+prošly 22/22 v každém sh/dash/bash (66 celkem). Dřívější chybný
+příkaz mohl vrátit očekávaný počet řádků i nenulový stav a test
+prošel. Nejde o kompletní historickou matici, SSH ani release.
+
 ## Historicky doložená matice
 
 Dokument build-portability.md uvádí 22 úspěšných jobů pro commit c31c009ebfef5b488dd232c6d4f4152d5ef24d0c: Linux AMD64/ARM64, FreeBSD 15.0 CLI a 15.1 GUI, systémové a privátní závislosti, oddělené objekty, cross-buildy a reprodukovatelné balíčky. Nejde o kontrolu posledního CI ani důkaz funkčnosti všech pozdějších commitů.
