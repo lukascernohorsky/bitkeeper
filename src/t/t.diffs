@@ -214,9 +214,16 @@ bk diffs -r+ Mydiffs > D || fail
 if [ -s D ]; then echo Failed to get correct diffs.; cat D; exit 1; fi
 echo OK
 
-echo $N Checking diffs -r+ with readonly wrong gfile ................$NL
+echo $N Checking diffs -r+ with readonly wrong gfile ..............$NL
 bk _get $Q -kr1.1 Mydiffs || fail
-bk diffs --normal -r+ Mydiffs > D || fail
+# Default single-revision comparison uses the stored tip, not stale gfile.
+bk diffs --normal -r+ Mydiffs > D || fail -f D
+test ! -s D || fail -f D unexpected working-file comparison without -f
+echo OK
+
+echo $N Checking forced -r+ with readonly wrong gfile .............$NL
+# Historical bug 2002-02-08-004: -f must explicitly select read-only gfile.
+bk diffs --normal -f -r+ Mydiffs > D || fail -f D
 bk undos > W <<EOF
 ===== Mydiffs 1.10 vs ? =====
 3,11d2
@@ -230,11 +237,34 @@ bk undos > W <<EOF
 < 1.9
 < 1.10
 EOF
-cmp -s D W
-if [ $? -ne 0 ] 
-then 	echo 'failed (bug 2002-02-08-004)'
-else	echo 'bug 2002-02-08-004 passing!  update testcase.'
-fi
+cmpfiles W D
+echo OK
+
+echo $N Checking forced -r1.8 with readonly wrong gfile ...........$NL
+bk diffs --normal -f -r1.8 Mydiffs > D || fail -f D
+bk undos > W <<EOF
+===== Mydiffs 1.8 vs ? =====
+3,9d2
+< 1.2
+< 1.3
+< 1.4
+< 1.5
+< 1.6
+< 1.7
+< 1.8
+EOF
+cmpfiles W D
+echo OK
+
+echo $N Checking forced two revisions ignores readonly gfile ......$NL
+bk diffs --normal -f -r1.8 -r1.9 Mydiffs > D || fail -f D
+bk undos > W <<EOF
+===== Mydiffs 1.8 vs 1.9 =====
+9a10
+> 1.9
+EOF
+cmpfiles W D
+echo OK
 
 echo $N Checking diffs with readonly wrong gfile - want nothing .....$NL
 test -w Mydiffs && {

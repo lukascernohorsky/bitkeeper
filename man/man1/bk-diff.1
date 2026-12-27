@@ -76,10 +76,13 @@ specified by the date (see
 .BR "help bk range" ).
 .tp
 .B \-f
-Normally, bk diff does not bother to diff against a checked out, read only
-file (unless a revision was specified).
-This option forces bk diff to ignore the read only hint and to do the
-diff against all specified files.
+Without a revision, bk diff normally skips read-only working files.
+With one revision, it compares that revision to the stored tip when
+the working file is read-only or absent.
+This option forces bk diff to compare an existing read-only working
+file, also when a single revision is supplied. With no working file,
+revision comparisons still use the stored tip. Two explicit revisions
+are unaffected.
 .tp
 .tp
 .B \-F regex
@@ -187,7 +190,12 @@ When only one revision is supplied with
 .QR \-r ,
 then that revision is
 compared to the working file or the top of trunk if the file is not
-edited.
+edited. Use
+.QR "\-f \-r+"
+to compare the stored tip with an existing read-only working file.
+The default
+.QR "\-r+"
+skips such a file because the stored tip is compared to itself.
 .LP
 A fairly useful thing is to show the differences introduced by a 
 specific revision or changeset:

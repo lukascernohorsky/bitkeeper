@@ -255,6 +255,28 @@ kontrola, nikoli jako PASS. Zelený izolovaný běh tuto chybu neopravuje.
 Kompletní historická regresní sada, plná meziplatformní matice a release
 zůstávají nekvalifikované.
 
+## Oprava explicitního porovnání read-only souboru (#294)
+
+Přesný kandidát `da23315b6824f1a208b7f828c1f673912438a092`, strom
+`ab18162b9e5f48b5aa0dba3bde34a92808ae8ed8`, prošel
+[izolovaným CI 52083319299](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52083319299):
+38/38 povinných skutečných kontrol `t.diffs` a 2/2 kontrol
+`t.diffstat`. Předchozí historický scénář 2002-02-08-004 nyní
+rozlišuje výchozí a výslovně vynucené porovnání. Výchozí
+`bk diffs -r+ soubor` u read-only kopie zachovává porovnání
+uloženého vrcholu historie se sebou samým. Pokud má být porovnán
+skutečný obsah této kopie, použijte `bk diffs -f -r+ soubor`.
+Dříve se `-f` ignorovalo při jedné zadané revizi; nyní stejný
+příznak platí i pro konkrétní revizi, např. `-f -r1.8`.
+Při chybějícím pracovním souboru a při dvou výslovných revizích
+zůstává chování nezměněno. Nový test využívá skutečnou funkci
+výběru revizí `mapRev` s inertními metadaty: původní verze
+selhala ve dvou případech, oprava prošla 11/11 v sh/dash/bash
+(33 kontrol); předchozích 57 testů zachycení výstupu rovněž prošlo.
+Nativní izolovaný Linux běh ověřil skutečné nové i dosavadní
+porovnání repozitáře bez vnější sítě. Historické chování starších
+verzí je doloženo výše; plná meziplatformní kvalifikace čeká.
+
 ## Historicky doložená matice
 
 Dokument build-portability.md uvádí 22 úspěšných jobů pro commit c31c009ebfef5b488dd232c6d4f4152d5ef24d0c: Linux AMD64/ARM64, FreeBSD 15.0 CLI a 15.1 GUI, systémové a privátní závislosti, oddělené objekty, cross-buildy a reprodukovatelné balíčky. Nejde o kontrolu posledního CI ani důkaz funkčnosti všech pozdějších commitů.
