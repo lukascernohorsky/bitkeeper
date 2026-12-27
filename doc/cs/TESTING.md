@@ -235,6 +235,26 @@ prošly 22/22 v každém sh/dash/bash (66 celkem). Dřívější chybný
 příkaz mohl vrátit očekávaný počet řádků i nenulový stav a test
 prošel. Nejde o kompletní historickou matici, SSH ani release.
 
+## Regrese diff a diffstat (#293)
+
+Přesný kandidát `7be9762f752500b3d2d84e1385343ced01b6611a`, strom
+`8dfaf2f2ece559e5e5232333d13be4f4e3b02aca`, prošel
+[izolovaným CI 52077602985](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52077602985):
+34 povinných kontrol skutečného `t.diffs` a 2 kontroly `t.diffstat`.
+Dřívější pipeline mohla při nenulovém stavu příkazu přijmout správně
+vypadající výstup. Nyní se samostatně ověřují stav producentu, filtry,
+seznam vstupních souborů i počty výstupních řádků a očekávaná cesta.
+17 inertních kontrol skutečných testovacích bloků a 2 reprodukce
+historických falešných úspěchů prošly v každém sh/dash/bash (57 celkem).
+Skutečný Linux běh proběhl v privátní síti pouze s loopbackem, bez
+vnější trasy a bez upstream resolveru.
+
+Historický scénář `diffs -r+` s nesprávným read-only gfile stále
+hlásí `failed (bug 2002-02-08-004)`; je veden jako nepovinná historická
+kontrola, nikoli jako PASS. Zelený izolovaný běh tuto chybu neopravuje.
+Kompletní historická regresní sada, plná meziplatformní matice a release
+zůstávají nekvalifikované.
+
 ## Historicky doložená matice
 
 Dokument build-portability.md uvádí 22 úspěšných jobů pro commit c31c009ebfef5b488dd232c6d4f4152d5ef24d0c: Linux AMD64/ARM64, FreeBSD 15.0 CLI a 15.1 GUI, systémové a privátní závislosti, oddělené objekty, cross-buildy a reprodukovatelné balíčky. Nejde o kontrolu posledního CI ani důkaz funkčnosti všech pozdějších commitů.

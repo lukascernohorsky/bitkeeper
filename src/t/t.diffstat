@@ -21,7 +21,7 @@ do
 	bk edit $Q $f
 	echo "foo" > $f
 done
-bk -Uc diffs --stats-only >GOT
+bk -Uc diffs --stats-only >GOT || fail -f GOT
 cat <<EOF >WANT
 gcc/afile | 1 +
 gdb/afile | 1 +
