@@ -46,7 +46,10 @@ rebuilding. The builder requires exactly the expected BitKeeper binary
 actual package name, full version including epoch, host architecture and
 readable archive contents, and requires one corresponding nonempty
 `.changes` and `.buildinfo`. Both unsigned Deb822 records must report
-the same source, full version, architecture and exact binary inventory.
+the same source, full version and architecture. The buildinfo Binary field
+lists every binary package; dpkg-genchanges omits the `.ddeb` identity
+from its Binary field but still includes the debug artifact in its checksum
+ledger. Both views must match the corresponding actual package inventory.
 A debug-symbol package may use `.deb` on Debian or `.ddeb` on Ubuntu;
 both forms are validated and preserved, but never both for one build.
 Their SHA256 entries must identify every expected artifact with its

@@ -34,18 +34,77 @@ _system_crypto() {
     case "$version" in 3.*) ;; *) return 1;; esac
 }
 
+# The image stays on the unprivileged source tree, with a content/mode/link
+# digest made before fakeroot. Owners and times are normalized because they
+# are packaging metadata, not build-image identity; hardlinks are read as
+# separate regular files. GNU tar and sha256sum are Arch base tools.
+_image_digest() (
+    set -o pipefail
+    local image="$PWD/src/tmp/bitkeeper" digest canonical links link target invalid
+    [[ -d "$image" && ! -L "$image" ]] || return 1
+    canonical=$(realpath -e "$image") || return 1
+    invalid=$(find "$image" \( ! -type f ! -type d ! -type l \) -o \
+        \( \( -type f -o -type d \) \( -perm -020 -o -perm -002 \) \) -o \
+        \( -type f \( -perm -4000 -o -perm -2000 \) \)) || return 1
+    [[ -z "$invalid" ]] || return 1
+    links=$(mktemp "$srcdir/.bk-image-links.XXXXXX") || return 1
+    trap 'rm -f "$links"' EXIT
+    find "$image" -type l -print0 > "$links" || return 1
+    while IFS= read -r -d '' link; do
+        target=$(readlink "$link") || return 1
+        case "$target" in /*) return 1;; esac
+        target=$(realpath -e "$link") || return 1
+        case "$target" in "$canonical"/*) ;; *) return 1;; esac
+    done < "$links"
+    digest=$(LC_ALL=C tar --sort=name --format=gnu --owner=0 --group=0 \
+        --numeric-owner --mtime=@0 --hard-dereference -C "$image" -cf - . | sha256sum) || return 1
+    digest=${digest%% *}
+    [[ "$digest" =~ ^[0-9a-f]{64}$ ]] || return 1
+    printf '%s\n' "$digest"
+)
+_check_prepared_image() {
+    local image="$PWD/src/tmp/bitkeeper" artifact expected actual
+    [[ -d "$image" && ! -L "$image" ]] || return 1
+    for artifact in bk bk.script import git2bk; do
+        [[ -f "$image/$artifact" && ! -L "$image/$artifact" && -x "$image/$artifact" ]] || return 1
+        cmp "src/$artifact" "$image/$artifact" || return 1
+    done
+    [[ -f "$image/bkhelp.txt" && ! -L "$image/bkhelp.txt" && -s "$image/bkhelp.txt" ]] || return 1
+    cmp src/bkhelp.txt "$image/bkhelp.txt" || return 1
+    for artifact in images lib; do
+        [[ -d "$image/gui/$artifact" && ! -L "$image/gui/$artifact" ]] || return 1
+        diff -r --no-dereference "src/gui/$artifact" "$image/gui/$artifact" || return 1
+    done
+    [[ -s "$image/gui/images/bklogo.gif" && -s "$image/gui/lib/citool" ]] || return 1
+    [[ -f "$srcdir/bk-prepared-image.sha256" && ! -L "$srcdir/bk-prepared-image.sha256" ]] || return 1
+    expected=$(cat "$srcdir/bk-prepared-image.sha256") || return 1
+    [[ "$expected" =~ ^[0-9a-f]{64}$ ]] || return 1
+    actual=$(_image_digest) || return 1
+    [[ "$actual" == "$expected" ]] || { echo "Prepared install image differs from the unprivileged build" >&2; return 1; }
+    printf 'PASS: prepared install image verified SHA256 %s\n' "$actual"
+}
+
 build() {
     _system_crypto || return 1
     cd "$srcdir/$_snapshot"
     export SOURCE_DATE_EPOCH=@EPOCH@ BK_NONET=YES
     ./configure --prefix=/usr --libexecdir=/usr/lib/bitkeeper --with-deps=system
-    make
+    # Build and prepare the entire install image as an ordinary user.
+    # Do not rerun Tcl generators under makepkg's later fakeroot phase.
+    rm -f "$srcdir/bk-prepared-image.sha256"
+    make prepare-install || return 1
+    _image_digest > "$srcdir/bk-prepared-image.sha256" || return 1
+    _check_prepared_image || return 1
 }
 
 check() {
     _system_crypto || return 1
     cd "$srcdir/$_snapshot"
     BK_NONET=YES make test-build || return 1
+    # The image must contain the same executable, help and complete GUI
+    # inventories produced by the actual normal build.
+    _check_prepared_image || return 1
+    bash scripts/test-arch-prepared-image.sh || return 1
     readelf -d src/bk > "$srcdir/crypto-needed" || return 1
     awk '
         /NEEDED/ && /\[libcrypto[.]so/ {n++; if ($0 !~ /\[libcrypto[.]so[.]3\]/) bad=1}
@@ -57,7 +116,9 @@ package() {
     _system_crypto || return 1
     cd "$srcdir/$_snapshot"
     export SOURCE_DATE_EPOCH=@EPOCH@ BK_NONET=YES
-    make install DESTDIR="$pkgdir"
+    # Copy the already verified image with normal fakeroot ownership handling.
+    _check_prepared_image || return 1
+    make install-prepared DESTDIR="$pkgdir" || return 1
     install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
     install -Dm644 NOTICE "$pkgdir/usr/share/licenses/$pkgname/NOTICE"
     test -x "$pkgdir/usr/bin/bk"

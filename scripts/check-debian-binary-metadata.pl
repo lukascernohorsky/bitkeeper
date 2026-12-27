@@ -11,12 +11,16 @@ use Digest::SHA;
 my ($directory, $version, $architecture, $changes, $buildinfo, @debs) = @ARGV;
 @debs or die "Missing binary package inventory\n";
 
-my %binaries;
+my (%binaries, %changes_binaries);
 foreach my $deb (@debs) {
     $deb =~ /\A(bitkeeper)_[^\/]+\.deb\z/ ||
     $deb =~ /\A(bitkeeper-dbgsym)_[^\/]+\.d?deb\z/
         or die "Unexpected binary package name: $deb\n";
-    die "Duplicate binary package: $1\n" if $binaries{$1}++;
+    my $package = $1;
+    die "Duplicate binary package: $package\n" if $binaries{$package}++;
+    # dpkg-genchanges lists only deb/udeb package names in Binary; it
+    # still hashes every .ddeb. dpkg-genbuildinfo lists all named artifacts.
+    $changes_binaries{$package} = 1 unless $deb =~ /\.ddeb\z/;
 }
 die "Missing primary binary package\n" unless $binaries{bitkeeper};
 
@@ -36,8 +40,15 @@ sub verify_control {
             unless defined $control->{$field} && $control->{$field} eq $fields{$field};
     }
     my @actual_binaries = sort split /\s+/, ($control->{Binary} // '');
-    die "Wrong Binary inventory in $filename\n"
-        unless join(' ', @actual_binaries) eq join(' ', sort keys %binaries);
+    my @expected_binaries = $type == CTRL_FILE_CHANGES
+        ? sort keys %changes_binaries : sort keys %binaries;
+    if (join(' ', @actual_binaries) ne join(' ', @expected_binaries)) {
+        # Only bounded package identifiers, never unrelated metadata values.
+        my @safe = map { /\A[a-z0-9+.-]{1,100}\z/ ? $_ : '<invalid>' } @actual_binaries;
+        splice @safe, 8, @safe - 8, '<more>' if @safe > 8;
+        die "Wrong Binary inventory in $filename (expected [" .
+            join(' ', @expected_binaries) . "], got [" . join(' ', @safe) . "])\n";
+    }
 
     my %remaining = map { $_ => 1 } @expected;
     my $checksums = $control->{'Checksums-Sha256'} // die "Missing SHA256 in $filename\n";

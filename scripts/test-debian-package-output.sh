@@ -54,39 +54,21 @@ metadata() (
     cd "$work/meta"
     cp control.primary debian/control
     printf '%s devel optional\n' "${primary##*/}" > debian/files
-    # Debian's dpkg-genchanges does not recognize Ubuntu's .ddeb suffix.
-    # Generate genuine .deb metadata with the actual tools, then model
-    # Ubuntu debhelper's rename and recompute the changed buildinfo ledger.
-    ubuntu_debug=no
+    # Use actual artifact names with the genuine tools. dpkg-genchanges
+    # hashes .ddeb but excludes it from Binary; dpkg-genbuildinfo includes
+    # both the debug package identity and its hash.
+    debug_file=
+    if test -f "$debug"; then debug_file=$debug; fi
     if test -f "$ddeb"; then
-        test ! -e "$debug" && test ! -L "$debug"
-        mv "$ddeb" "$debug"
-        ubuntu_debug=yes
+        test -z "$debug_file" || exit 1
+        debug_file=$ddeb
     fi
-    if test -f "$debug"; then
+    if [ -n "$debug_file" ]; then
         printf '\nPackage: bitkeeper-dbgsym\nSection: debug\nArchitecture: any\nDescription: inert debug fixture\n' >> debian/control
-        printf '%s debug optional\n' "${debug##*/}" >> debian/files
+        printf '%s debug optional\n' "${debug_file##*/}" >> debian/files
     fi
     dpkg-genbuildinfo --build=binary --admindir="$work/db" -u"$work/out" -O"$info"
     dpkg-genchanges -b -u"$work/out" > "$changes"
-    if [ "$ubuntu_debug" = yes ]; then
-        mv "$debug" "$ddeb"
-        OLD_DEBUG="${debug##*/}" NEW_DEBUG="${ddeb##*/}" perl -pi -e '
-            s/\Q$ENV{OLD_DEBUG}\E/$ENV{NEW_DEBUG}/g' "$info" "$changes"
-        md5=$(md5sum "$info"); md5=${md5%% *}
-        sha1=$(sha1sum "$info"); sha1=${sha1%% *}
-        sha256=$(sha256sum "$info"); sha256=${sha256%% *}
-        size=$(wc -c < "$info")
-        awk -v file="${info##*/}" -v md5="$md5" -v sha1="$sha1" -v sha256="$sha256" -v size="$size" '
-            /^Files:/{hash=md5}
-            /^Checksums-Sha1:/{hash=sha1}
-            /^Checksums-Sha256:/{hash=sha256}
-            /^[^ ]/ && !/^(Files|Checksums-Sha1|Checksums-Sha256):/{hash=""}
-            /^ / && $NF==file && hash!="" {$1=hash; $2=size; $0=" " $0; n++}
-            {print}
-            END {if(n!=3) exit 1}' "$changes" > "$changes.new"
-        mv "$changes.new" "$changes"
-    fi
 )
 verify() { bk_debian_binary_output "$work/out" "$version" "$arch" "$root/scripts/check-debian-binary-metadata.pl"; }
 pass bk_debian_fresh_output "$work/out"
@@ -111,6 +93,19 @@ pass test "$(verify)" = "$primary"
 build "$ddeb" bitkeeper-dbgsym "$version" "$arch"
 reject verify
 metadata
+pass grep -Fxq "Binary: bitkeeper bitkeeper-dbgsym" "$info"
+pass grep -Fxq "Binary: bitkeeper" "$changes"
+pass test "$(verify)" = "$primary"
+# The two genuine Binary views differ only for .ddeb; their checksum ledgers
+# must still list every actual artifact. Swapping either Binary view fails.
+cp "$changes" "$work/stash/changes"
+sed "s/^Binary: .*/Binary: bitkeeper bitkeeper-dbgsym/" "$work/stash/changes" > "$changes"
+reject verify
+mv "$work/stash/changes" "$changes"
+cp "$info" "$work/stash/info"
+sed "s/^Binary: .*/Binary: bitkeeper/" "$work/stash/info" > "$info"
+reject verify
+mv "$work/stash/info" "$info"
 pass test "$(verify)" = "$primary"
 cp "$ddeb" "$debug"
 reject verify

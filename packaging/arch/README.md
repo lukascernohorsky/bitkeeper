@@ -58,8 +58,12 @@ makepkg --verifysource
 makepkg --cleanbuild --clean --noconfirm --nosign
 ```
 
-The check phase runs make test-build. The package phase stages under
-pkgdir and preserves notices. For a clean Arch chroot, install devtools
+The build phase runs `make prepare-install` as the ordinary user, including
+all native GUI, help and image generation. The check phase runs
+`make test-build` and compares the prepared image against the built
+executable, help and complete GUI inventories. The fakeroot package phase
+runs `make install-prepared` only to copy this already verified image into
+pkgdir and preserves notices. It does not rerun generators under fakeroot. For a clean Arch chroot, install devtools
 and run `extra-x86_64-build` from the generated directory. Keep the
 resulting .SRCINFO and local archive together when reviewing the recipe.
 Review the full bundled license inventory before public distribution.
