@@ -11,15 +11,15 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 872b9eeab1f196035e808e81406131fc22971ff4
+          ref: f7c8c458201247669ff40161c1dc5e9e2b68af27
           persist-credentials: false
           fetch-depth: 0
       - name: Confirm candidate and install VM dependencies
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = 872b9eeab1f196035e808e81406131fc22971ff4
-          test "$(git rev-parse 'HEAD^{tree}')" = f946da62e00fd30b386f67455bb5baaf26a05bc5
+          test "$(git rev-parse HEAD)" = f7c8c458201247669ff40161c1dc5e9e2b68af27
+          test "$(git rev-parse 'HEAD^{tree}')" = 3aa7f2092d55955293778726121e7d3bccd3a49b
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends qemu-utils qemu-system-x86 ovmf
       - uses: vmactions/freebsd-vm@ce0e1b31d546d0c27ad43c9ec18f10bca2487915
@@ -37,11 +37,19 @@ jobs:
             jroot=$(mktemp -d /tmp/bk-vnet-build-fixtures.XXXXXX)
             jailname=bkqual
             trap 'jail -r "$jailname" 2>/dev/null || true' EXIT
-            mkdir -p "$jroot/usr" "$jroot/etc" "$jroot/dev" "$jroot/tmp" "$jroot/var/run" "$jroot/root"
-            # Copy only guest base system directories; no host accounts, keys,
-            # resolver, user data or shared writable mounts. No BK is executed.
-            for d in bin sbin lib libexec; do cp -Rp "/$d" "$jroot/"; done
-            for d in bin sbin lib libexec; do cp -Rp "/usr/$d" "$jroot/usr/"; done
+            # The prior successful native VNET qualification used this
+            # exact verified official 15.2 base archive. Partial guest copies
+            # can lose executable/interpreter links; do not inherit them.
+            basefile=$(mktemp /tmp/bk-freebsd152-base.XXXXXX)
+            fetch -o "$basefile" https://download.freebsd.org/releases/amd64/amd64/15.2-RELEASE/base.txz
+            test "$(sha256 -q "$basefile")" = 832a89c513861f73a8e5c13ef36be481dc06e4d3375c82c306ec76c239437a17
+            tar -xpf "$basefile" -C "$jroot"
+            rm "$basefile"
+            chflags -R noschg,nouchg "$jroot"
+            mkdir -p "$jroot/etc" "$jroot/dev" "$jroot/tmp" "$jroot/var/run" "$jroot/root"
+            test -x "$jroot/bin/sh"
+            test -x "$jroot/usr/bin/env"
+            rm -f "$jroot/etc/resolv.conf"
             printf '%s\n' 'root:*:0:0::0:0:root:/root:/bin/sh' 'bkci:*:1001:1001::0:0:BK CI:/home/bkci:/bin/sh' > "$jroot/etc/master.passwd"
             printf '%s\n' 'wheel:*:0:root' 'bkci:*:1001:' > "$jroot/etc/group"
             pwd_mkdb -p -d "$jroot/etc" "$jroot/etc/master.passwd"
@@ -85,25 +93,16 @@ jobs:
             # Provision independent native userland and system-library dependencies
             # from the guest before entering the isolated test. No host /etc,
             # credential paths, source remotes or writable shared mounts.
-            for d in include share libdata; do cp -Rp "/usr/$d" "$jroot/usr/"; done
             mkdir -p "$jroot/usr/local" "$jroot/home/bkci" "$jroot/work/candidate"
             for d in bin sbin lib libdata include share libexec; do
               if [ -d "/usr/local/$d" ]; then cp -Rp "/usr/local/$d" "$jroot/usr/local/"; fi
             done
             if [ -f /var/run/ld-elf.so.hints ]; then cp /var/run/ld-elf.so.hints "$jroot/var/run/"; fi
-            # Materialize the native env utility in the isolated root, even
-            # when the guest distribution supplies it through a symlink.
-            envbin=$(command -v env)
-            test -x "$envbin"
-            test -d "$jroot/usr/bin"
-            test ! -L "$jroot/usr/bin"
-            rm -f "$jroot/usr/bin/env"
-            cp -L "$envbin" "$jroot/usr/bin/env"
             jexec "$jailname" /usr/bin/env /bin/sh -c 'test "$(sysctl -n security.jail.jailed)" = 1'
             # Only exact candidate source scripts and extracted Make recipes;
             # never copy or execute a BitKeeper binary in this proof.
-            test "$(git -c safe.directory="$PWD" rev-parse HEAD)" = 872b9eeab1f196035e808e81406131fc22971ff4
-            test "$(git -c safe.directory="$PWD" rev-parse 'HEAD^{tree}')" = f946da62e00fd30b386f67455bb5baaf26a05bc5
+            test "$(git -c safe.directory="$PWD" rev-parse HEAD)" = f7c8c458201247669ff40161c1dc5e9e2b68af27
+            test "$(git -c safe.directory="$PWD" rev-parse 'HEAD^{tree}')" = 3aa7f2092d55955293778726121e7d3bccd3a49b
             git -c safe.directory="$PWD" archive HEAD \
               scripts/check-freebsd-test-release.sh scripts/gen-version.tcl \
               scripts/test-version-metadata.tcl scripts/test-smoke-layout.sh \
@@ -131,7 +130,7 @@ jobs:
               actual=$("$tcl" /work/patchlevel.tcl)
               case "$actual" in "$version".*) ;; *) exit 1;; esac
               printf 'Actual native FreeBSD Tcl %s\n' "$actual"
-              env MAKE=/usr/local/bin/gmake "$tcl" scripts/test-version-metadata.tcl
+              env MAKE=/usr/local/bin/gmake MAKEFLAGS="--jobserver-auth=3,4 -j2" MAKELEVEL=2 "$tcl" scripts/test-version-metadata.tcl
               env TCLSH="$tcl" sh scripts/test-smoke-layout.sh
             done
             sh scripts/test-gui-probe.sh
