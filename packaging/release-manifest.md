@@ -15,6 +15,12 @@ files from the same commit, after signing where applicable. Use separate
 manifests for identical basenames on different systems. The first four TSV
 rows give the format, full revision, epoch and canonical snapshot version.
 The table contains sorted basenames, byte counts and SHA-256 digests.
+For Debian/Ubuntu include all emitted `.deb` and `.ddeb` binaries and the
+corresponding `.changes` and `.buildinfo` records; include the `.dsc` and
+source archives for a source package. The manifest covers every explicitly
+selected file; it does not infer a complete distribution-specific inventory.
+Run the native package metadata checker first. A failed or malformed byte-count
+provider is rejected rather than being hidden by normalizing its output.
 Both scripts support the system `sha256sum` (GNU), `sha256 -q` (BSD),
 or `shasum -a 256` (including macOS). If none is installed, both fail
 without reporting a manifest or successful verification.

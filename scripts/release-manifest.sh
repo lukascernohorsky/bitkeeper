@@ -12,7 +12,7 @@ for file do
     name=${file##*/}
     case "$name" in ''|.*|*[!A-Za-z0-9.+_~-]*) exit 2;; esac
     case "$name" in
-        bitkeeper*.tar.gz|bitkeeper*.tar.xz|bitkeeper*.tar.zst|bitkeeper*.pkg|bitkeeper*.rpm|bitkeeper*.deb|bitkeeper*.dsc|bitkeeper*.apk|bitkeeper*.gpkg.tar|BitKeeper-Setup-*.exe|BitKeeper-Portable-*.zip) ;;
+        bitkeeper*.tar.gz|bitkeeper*.tar.xz|bitkeeper*.tar.zst|bitkeeper*.pkg|bitkeeper*.rpm|bitkeeper*.deb|bitkeeper*.ddeb|bitkeeper*.changes|bitkeeper*.buildinfo|bitkeeper*.dsc|bitkeeper*.apk|bitkeeper*.gpkg.tar|BitKeeper-Setup-*.exe|BitKeeper-Portable-*.zip) ;;
         *) echo "Unsupported release artifact" >&2; exit 2;;
     esac
     [ -f "$file" ] && [ -s "$file" ] && [ ! -L "$file" ] || exit 2
@@ -30,7 +30,13 @@ for file do
     fi
     case "$hash" in ''|*[!0-9a-f]*) echo 'Invalid SHA-256 checksum output' >&2; exit 2;; esac
     test "${#hash}" -eq 64 || { echo 'Invalid SHA-256 checksum length' >&2; exit 2; }
-    size=$(wc -c < "$file" | tr -d '[:space:]')
+    # Keep wc's status separate from normalization (a pipeline can mask it).
+    raw_size=$(wc -c < "$file") || exit "$?"
+    size=$(printf '%s\n' "$raw_size" | awk '
+        NR!=1 || NF!=1 || $1 !~ /^[1-9][0-9]*$/ {bad=1}
+        NR==1 {value=$1}
+        END {if(NR!=1 || bad) exit 1; print value}
+    ') || { echo 'Invalid artifact byte count' >&2; exit 2; }
     printf '%s\t%s\t%s\n' "$name" "$size" "$hash" >> "$tmp/rows"
 done
 sort "$tmp/rows" > "$tmp/sorted"
