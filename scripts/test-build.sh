@@ -130,6 +130,9 @@ if [ -z "$tcl" ]; then
     tcl=$(command -v tclsh || command -v tclsh9.1 || command -v tclsh9.0 || command -v tclsh8.6)
 fi
 TCLSH="$tcl" sh "$root/scripts/test-smoke-layout.sh"
+MAKE="$makecmd" "$tcl" "$root/scripts/test-version-metadata.tcl"
+sh "$root/scripts/test-gui-probe.sh"
+sh "$root/scripts/test-ci-checkout-evidence.sh"
 "$tcl" "$root/scripts/test-regression-evidence.tcl"
 "$tcl" "$root/scripts/test-workflow-evidence.tcl"
 sh "$root/scripts/test-provider-needed.sh"

@@ -45,8 +45,11 @@ jobs:
           if [ "${{ matrix.layout }}" = object ]; then
             output=/tmp/bk-regression-objects/src/t/output
           fi
-          checkout=$(git rev-parse HEAD)
-          tree=$(git rev-parse 'HEAD^{tree}')
+          identity=$(sh scripts/ci-checkout-evidence.sh "$GITHUB_WORKSPACE")
+          set -- $identity
+          test "$#" -eq 2
+          checkout=$1
+          tree=$2
           tclsh scripts/check-regression-evidence.tcl --begin src/t "$output" \
             "$RUNNER_TEMP/bk-regression-receipt" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" \
             "$checkout" "$tree" "${{ matrix.layout }}"
@@ -105,8 +108,11 @@ jobs:
           if [ "${{ matrix.layout }}" = object ]; then
             output=/tmp/bk-regression-objects/src/t/output
           fi
-          checkout=$(git rev-parse HEAD)
-          tree=$(git rev-parse 'HEAD^{tree}')
+          identity=$(sh scripts/ci-checkout-evidence.sh "$GITHUB_WORKSPACE")
+          set -- $identity
+          test "$#" -eq 2
+          checkout=$1
+          tree=$2
           tclsh scripts/check-regression-evidence.tcl --check src/t "$output" \
             "$RUNNER_TEMP/bk-regression-receipt" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" \
             "$checkout" "$tree" "${{ matrix.layout }}" > regression-evidence.tsv

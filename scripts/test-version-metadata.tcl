@@ -3,12 +3,24 @@
 # executable, build, install or network activity is needed.
 set root [file dirname [file dirname [file normalize [info script]]]]
 set native [info nameofexecutable]
+if {[info exists env(MAKE)] && $env(MAKE) ne ""} {
+    set makeCommand [list $env(MAKE)]
+} else {
+    set makeCommand [auto_execok gmake]
+    if {$makeCommand eq {}} {set makeCommand [auto_execok make]}
+}
+if {$makeCommand eq {}} {error "No make available for extracted recipe test"}
 set old [pwd]
 set f [file tempfile work]
 close $f
 file delete $work
 file mkdir $work
 set checks 0
+# The local Git fixture must not read user signing or hook configuration.
+set env(GIT_CONFIG_GLOBAL) [file join $work empty-gitconfig]
+set env(GIT_CONFIG_NOSYSTEM) 1
+close [open $env(GIT_CONFIG_GLOBAL) w]
+file mkdir [file join $work empty-template]
 proc put {path value} {
     set f [open $path wb]
     try {puts -nonewline $f $value} finally {close $f}
@@ -26,6 +38,9 @@ proc expected {stamp utc} {
 }
 proc nativeVersion {output} {
     exec -- $::native ../scripts/gen-version.tcl $output
+}
+proc nativeStdout {output} {
+    exec -- $::native ../scripts/gen-version.tcl --stdout > $output
 }
 proc shellVersion {output} {
     exec -- sh version.sh > $output
@@ -63,6 +78,8 @@ try {
         shellVersion shell-version
         check "canonical epoch $spelling" {[get version] eq [expected $stamp $utc]}
         check "Unix/Tcl parity $spelling" {[get shell-version] eq [get version]}
+        nativeStdout stdout-version
+        check "native stdout/file binary parity $spelling" {[get stdout-version] eq [get version]}
     }
     set env(SOURCE_DATE_EPOCH) 123
     nativeVersion version
@@ -78,7 +95,7 @@ try {
     # Legacy source identity and unknown records are preserved byte for
     # byte except newline normalization and the obsolete BUILD_USER field.
     set legacy "@VERS\nbk-legacy\n@UTC\n20160702000000\n@TIME\n1467417600\n@TAG\nlegacy\n@EXTRA\n"
-    append legacy [binary format H* ff80] "\n@@escaped\n"
+    append legacy [binary format H* ff8000] "\n@@escaped\n"
     set archive "$legacy@BUILD_USER\nold@builder\n@BUILD_USER\nolder@builder\n@\n"
     put bkvers.txt [string map [list "\n" "\r\n"] $archive]
     set env(SOURCE_DATE_EPOCH) 000123
@@ -87,6 +104,8 @@ try {
     set archiveExpected "$legacy@BUILD_USER\nreproducible@build\n@\n"
     check "source identity and unknown byte records" {[get version] eq $archiveExpected}
     check "archive Unix/Tcl parity" {[get shell-version] eq $archiveExpected}
+    nativeStdout stdout-version
+    check "archive direct stdout preserves high and NUL octets" {[get stdout-version] eq $archiveExpected}
     check "exactly one builder" {[regexp -all -line {^@BUILD_USER$} [get version]] == 1}
     set env(SOURCE_DATE_EPOCH) invalid
     check "archive still rejects invalid explicit epoch" {[catch {nativeVersion version}] && [get version] eq $archiveExpected}
@@ -111,10 +130,10 @@ try {
     check "explicit epoch takes precedence" {[get version] eq [expected 123 19700101000203]}
     file delete ../.bk-source-epoch
     # A local Git history fixture tests exactly the historical Unix fallback.
-    exec git -C .. init -q
+    exec git -C .. init -q --template=[file join $work empty-template]
     set env(GIT_AUTHOR_DATE) "2020-01-02T03:04:05+00:00"
     set env(GIT_COMMITTER_DATE) $env(GIT_AUTHOR_DATE)
-    exec git -C .. -c user.name=fixture -c user.email=fixture@example.invalid commit --allow-empty -qm fixture
+    exec git -C .. -c commit.gpgsign=false -c user.name=fixture -c user.email=fixture@example.invalid commit --allow-empty -qm fixture
     unset env(GIT_AUTHOR_DATE) env(GIT_COMMITTER_DATE) env(SOURCE_DATE_EPOCH)
     set commitEpoch [exec git -C .. show -s --format=%ct HEAD]
     shellVersion shell-version
@@ -127,15 +146,15 @@ try {
     recipe [file join $root src Makefile.objects] {version: $(BK_OBJECT_SRCDIR)/version.sh } [file join $object fixture.mk]
     foreach dir [list $source $object] {
         set env(SOURCE_DATE_EPOCH) 000123
-        exec make -s -C $dir -f fixture.mk "BUILD_TCLSH=$native" "BK_OBJECT_SRCDIR=$source" version
+        exec {*}$makeCommand -s -C $dir -f fixture.mk "BUILD_TCLSH=$native" "BK_OBJECT_SRCDIR=$source" version
         set output [file join $dir version]
         set valid [expected 123 19700101000203]
         check "actual version recipe output $dir" {[get $output] eq $valid}
         file mtime $output 100
-        exec make -s -C $dir -f fixture.mk "BUILD_TCLSH=$native" "BK_OBJECT_SRCDIR=$source" version
+        exec {*}$makeCommand -s -C $dir -f fixture.mk "BUILD_TCLSH=$native" "BK_OBJECT_SRCDIR=$source" version
         check "actual recipe leaves unchanged output" {[file mtime $output] == 100}
         set env(SOURCE_DATE_EPOCH) invalid
-        check "actual recipe rejects invalid metadata" {[catch {exec make -s -C $dir -f fixture.mk "BUILD_TCLSH=$native" "BK_OBJECT_SRCDIR=$source" version}]}
+        check "actual recipe rejects invalid metadata" {[catch {exec {*}$makeCommand -s -C $dir -f fixture.mk "BUILD_TCLSH=$native" "BK_OBJECT_SRCDIR=$source" version}]}
         check "actual recipe preserves previous output and cleans temp" {[get $output] eq $valid && ![file exists "$output.tmp"]}
     }
     puts "PASS: $checks native Tcl/Unix plain version metadata and production Make-recipe checks"
