@@ -1,0 +1,96 @@
+name: Isolated local missing-repository pull fixture
+on:
+  push:
+    branches: ['tests/bitkeeper-local-pull-error-*']
+permissions:
+  contents: read
+jobs:
+  local-fixtures:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 9bde33d17148da2ad972cc95401a4e40b30f72ec
+          fetch-depth: 0
+          persist-credentials: false
+          path: candidate
+      - name: Verify the exact candidate and prepare system test dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C candidate rev-parse HEAD)" = 9bde33d17148da2ad972cc95401a4e40b30f72ec
+          test "$(git -C candidate rev-parse 'HEAD^{tree}')" = 4fa8fcfa221afcd76bf1dccc437cd6318f77270f
+          git -C candidate show -s --format='%H %T'
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkgconf gperf groff ghostscript bison flex tcl tk libssl-dev libpcre2-dev liblz4-dev zlib1g-dev git file perl rcs openssh-client netcat-openbsd net-tools iproute2 util-linux binutils diffutils patch gzip
+      - name: Run the selected local missing-repository regression within a private network namespace
+        shell: bash
+        run: |
+          set -euo pipefail
+          work=$(mktemp -d /tmp/bk-local-fixtures.XXXXXX)
+          sudo useradd -m -s /bin/sh bkci
+          short=$(hostname)
+          fqdn=bkci.example.test
+          { printf '127.0.0.1 %s %s\n' "$fqdn" "$short"; cat /etc/hosts; } > "$work/hosts"
+          sudo cp "$work/hosts" /etc/hosts
+          mkdir "$work/candidate"
+          git -C candidate archive HEAD | tar -xf - -C "$work/candidate"
+          cat > "$work/run.sh" <<'SH'
+          #!/bin/bash
+          set -euo pipefail
+          work=$1
+          export BK_NONET=YES DO_REMOTE=NO GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=init.defaultBranch GIT_CONFIG_VALUE_0=master
+          export BK_DOTBK="$work/dotbk" BK_TMP="$work/bktmp" XDG_CONFIG_HOME="$work/config"
+          mkdir -p "$BK_DOTBK" "$BK_TMP" "$XDG_CONFIG_HOME"
+          cd "$work/candidate"
+          ./configure --with-deps=system --disable-gui
+          make config-summary
+          make -j2
+          test ! -d src/t/output
+          make test-regression REGRESSION_JOBS=1 TESTS="t.pull_push_err"
+          for test in t.pull_push_err; do
+              log="src/t/output/OUT.$test"
+              test -s "$log"
+              test ! -e "src/t/output/BAD.$test"
+              grep -q '^All requested tests passed, must be my lucky day$' "$log"
+              count=$(grep -c '\.OK$' "$log")
+              test "$count" -eq 7
+              printf 'PASS: %s (%s assertion rows)\n' "$test" "$count"
+          done
+          for heading in 'Make sure pull print error if takepatch failed' 'Make sure push print error if takepatch failed' 'Make sure resolve fails if RESYNC is not complete' 'Make sure resolve fails if RESYNC is missing deltas' 'Verify isolated source tip before missing-repository pull' 'Pull from a non-existent source' 'Valid pull after missing source preserves repository health'; do
+              grep -E "^$heading.*\\.OK$" src/t/output/OUT.t.pull_push_err
+          done
+          echo "PASS: all seven mandatory pull-error fixture sections executed"
+          SH
+          sudo chown -R bkci:bkci "$work"
+          # Fail closed before any BitKeeper executable or test. No external routes/interfaces.
+          set +e
+          sudo unshare --net -- bash -euc '
+            ip link set lo up
+            test "$(ip -o link show | wc -l)" -eq 1
+            test -z "$(ip route show)"
+            test -z "$(ip -6 route show default)"
+            echo "PASS: loopback-only namespace"
+            runuser -u bkci -- env -i HOME=/home/bkci USER=bkci LOGNAME=bkci PATH=/usr/local/bin:/usr/bin:/bin bash "$1/run.sh" "$1"
+            test "$(ip -o link show | wc -l)" -eq 1
+            test -z "$(ip route show)"
+            test -z "$(ip -6 route show default)"
+            echo "PASS: loopback-only namespace after tests"
+          ' bash "$work" 2>&1 | tee "$RUNNER_TEMP/local-fixtures.log"
+          status=$?
+          set -e
+          if test -d "$work/candidate/src/t/output"; then
+              mkdir -p "$RUNNER_TEMP/fixture-output"
+              sudo cp -R "$work/candidate/src/t/output/." "$RUNNER_TEMP/fixture-output/"
+              sudo chown -R "$(id -u):$(id -g)" "$RUNNER_TEMP/fixture-output"
+          fi
+          exit "$status"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: isolated-local-pull-error
+          path: |
+            ${{ runner.temp }}/local-fixtures.log
+            ${{ runner.temp }}/fixture-output
+          if-no-files-found: warn
