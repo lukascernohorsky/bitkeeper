@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 4f4464c6f45b878b3a0d45c47a9ac993adf8fc04
+          ref: 3feadc1c7132a9045ecfed7d2338d5d573bef641
           fetch-depth: 0
           persist-credentials: false
           path: candidate
@@ -19,8 +19,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C candidate rev-parse HEAD)" = 4f4464c6f45b878b3a0d45c47a9ac993adf8fc04
-          test "$(git -C candidate rev-parse 'HEAD^{tree}')" = e337c4eeb097ab80d79fbc50f0e3d20f2296e36d
+          test "$(git -C candidate rev-parse HEAD)" = 3feadc1c7132a9045ecfed7d2338d5d573bef641
+          test "$(git -C candidate rev-parse 'HEAD^{tree}')" = 416bb737591016ae16ce8da5745357b27c08c09f
           git -C candidate show -s --format='%H %T'
           sudo apt-get update
           sudo apt-get install -y build-essential pkgconf gperf groff ghostscript bison flex tcl libssl-dev libpcre2-dev liblz4-dev zlib1g-dev git file perl rcs openssh-client netcat-openbsd net-tools iproute2 util-linux binutils diffutils patch gzip dnsmasq-base dnsutils
