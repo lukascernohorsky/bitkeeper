@@ -7,8 +7,11 @@ and stack-protector reference checks before packaging. Native Ubuntu testing
 is distinct from Debian evidence. Ubuntu's native LTO policy is retained;
 the compiler-driver link receives the actual compile-time prefix maps so that
 link-generated DWARF does not include different private build directories.
-The focused regression uses independent real GCC LTO builds; complete native
-package reproducibility must still be verified by the Ubuntu lane.
+The focused regression uses independent real GCC LTO builds. The exact
+Ubuntu 24.04 candidate passed native main/debug package reproducibility in
+the [27 December 2026 qualification record](../release-qualification-2026-12-27.md);
+that evidence applies to its recorded revision and dependencies, not all
+future Ubuntu or architecture variants.
 
 Build separately on Ubuntu 24.04 and 26.04 amd64 with Universe enabled.
 Use a fresh disposable container for each release. The Ubuntu workflow
