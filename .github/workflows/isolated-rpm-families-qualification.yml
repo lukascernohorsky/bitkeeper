@@ -1,0 +1,413 @@
+name: Isolated exact remaining RPM families package qualification
+on:
+  push:
+    branches: ['tests/bitkeeper-isolated-rpm-families-*']
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        target: [opensuse-tumbleweed, opensuse-leap-16.0, almalinux-10]
+    env:
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 178b0110d7ade34c91d91b849ea049a288d7b2f6
+          fetch-depth: 0
+          persist-credentials: false
+          path: candidate
+      - name: Record exact candidate and provision trusted native dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C candidate rev-parse HEAD)" = 178b0110d7ade34c91d91b849ea049a288d7b2f6
+          test "$(git -C candidate rev-parse 'HEAD^{tree}')" = a80ff2bd77af7019a1570e7c8cd7a310c08a8a5a
+          git -C candidate show -s --format='%H %T'
+          git -C candidate bundle create "$RUNNER_TEMP/bk-candidate.bundle" HEAD
+          # Network only provisions trusted distribution packages; the candidate
+          # bundle and repository scripts are absent from this context.
+          context="$RUNNER_TEMP/bk-native-context"
+          mkdir "$context"
+          case "$TARGET" in
+            opensuse-tumbleweed)
+              printf '%s\n' 'FROM registry.opensuse.org/opensuse/tumbleweed:latest' > "$context/Dockerfile"
+              ;;
+            opensuse-leap-16.0)
+              printf '%s\n' 'FROM registry.opensuse.org/opensuse/leap:16.0' > "$context/Dockerfile"
+              ;;
+            almalinux-10)
+              cat > "$context/Dockerfile" <<'DOCKER'
+          FROM quay.io/almalinuxorg/almalinux:10
+          RUN dnf install -y epel-release almalinux-release-devel
+          RUN dnf --enablerepo=crb install -y rpm-build gcc make git gperf bison flex file perl tar gzip \
+              openssl-devel tcl tk diffutils patch 'pkgconfig(libpcre2-8)' 'pkgconfig(liblz4)' \
+              'pkgconfig(zlib)' util-linux which findutils shadow-utils pkgconf-pkg-config \
+              groff ghostscript redhat-rpm-config perl-core dejavu-sans-fonts binutils iproute cpio
+          RUN dnf --enablerepo=crb --enablerepo=devel install -y xorg-x11-server-Xvfb && dnf clean all
+          DOCKER
+              ;;
+            *) exit 2;;
+          esac
+          case "$TARGET" in
+            opensuse-*)
+              # Explicit system OpenSSL 3 provider; do not select a 4.x ABI.
+              # Both development package and the spec's virtual requirement
+              # must be satisfied by the official distribution repositories.
+              cat >> "$context/Dockerfile" <<'DOCKER'
+          RUN zypper --non-interactive refresh
+          RUN zypper --non-interactive install rpm-build gcc make git gperf bison flex file perl tar gzip \
+              libopenssl-3-devel openssl-devel tcl tk diffutils patch 'pkgconfig(libpcre2-8)' \
+              'pkgconfig(liblz4)' 'pkgconfig(zlib)' util-linux which findutils xorg-x11-server-Xvfb \
+              shadow pkg-config groff-full ghostscript dejavu-fonts binutils iproute2 cpio
+          RUN zypper clean --all
+          DOCKER
+              ;;
+            almalinux-10) ;;
+            *) exit 2;;
+          esac
+          printf '%s\n' 'RUN useradd -m -s /bin/bash bkci' >> "$context/Dockerfile"
+          printf '%s\n' 'RUN mkdir -p /input /work /evidence && chown bkci:bkci /work' >> "$context/Dockerfile"
+          test "$(find "$context" -type f | wc -l)" -eq 1
+          docker build --pull --tag "bk-native-$TARGET" "$context"
+          docker image inspect --format '{{.Id}}' "bk-native-$TARGET"
+      - name: Build, install, exercise and remove package in disconnected container
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir package-evidence
+          cat > "$RUNNER_TEMP/bk-native-build.sh" <<'SH'
+          #!/bin/bash
+          set -euo pipefail
+          test "$#" -eq 1
+          target=$1
+          test "$(id -un)" = bkci
+          export BK_NONET=YES DO_REMOTE=NO BK_NEVER_NAG=1 LC_ALL=C TZ=UTC
+          export BK_DOTBK=/work/dotbk BK_TMP=/work/bktmp XDG_CONFIG_HOME=/work/config
+          mkdir -p "$BK_DOTBK" "$BK_TMP" "$XDG_CONFIG_HOME"
+          git clone --no-checkout /input/source.bundle /work/candidate
+          cd /work/candidate
+          git checkout --detach 178b0110d7ade34c91d91b849ea049a288d7b2f6
+          test "$(git rev-parse HEAD)" = 178b0110d7ade34c91d91b849ea049a288d7b2f6
+          test "$(git rev-parse 'HEAD^{tree}')" = a80ff2bd77af7019a1570e7c8cd7a310c08a8a5a
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git show -s --format='%H %T'
+          CC=cc sh scripts/test-interpreter-selection.sh
+          test -d /evidence/packages && test -w /evidence/packages || exit 1
+          # Existing native RPM entrypoint, committed source archive and ordinary
+          # user SRPM -> binary rebuild outside Git.
+          top=$(sh scripts/package-rpm.sh)
+          test "$top" = "$PWD/build/rpm/$(git rev-parse HEAD)"
+          if sh scripts/package-rpm.sh; then exit 1; fi
+          spec="$top/SPECS/bitkeeper.spec"
+          rpmbuild --define "_topdir $top" -bs "$spec"
+          set -- "$top"/SRPMS/bitkeeper-*.src.rpm
+          test "$#" -eq 1 && test -f "$1" && test -s "$1" && test ! -L "$1" || exit 1
+          source=$1
+          rpm --checksig --nosignature "$source"
+          test "$(rpm -qp --qf '%{NAME}' "$source")" = bitkeeper
+          version=$(rpm -qp --qf '%{VERSION}' "$source")
+          release=$(rpm -qp --qf '%{RELEASE}' "$source")
+          epoch=$(rpm -qp --qf '%{EPOCHNUM}' "$source")
+          source_name="bitkeeper-$version-$release.src.rpm"
+          test "${source##*/}" = "$source_name"
+          cp "$source" "$spec" /evidence/packages/
+          cd /home/bkci
+          test ! -d .git
+          rpmbuild --define "_topdir /home/bkci/rebuild" --rebuild "$source"
+          arch=$(rpm --eval '%{_target_cpu}')
+          case "$arch" in x86_64|x86_64_v2) ;; *) echo "Unexpected architecture $arch"; exit 1;; esac
+          # Native rebuild can produce distro-generated debug/debugsource RPMs.
+          # Validate and retain them all; no unexplained or duplicate binary.
+          find /home/bkci/rebuild/RPMS ! -type f ! -type d -print > /work/nonregular-rpm
+          test ! -s /work/nonregular-rpm
+          find /home/bkci/rebuild/RPMS -type f -name '*.rpm' -print0 > /work/rpm-inventory
+          main=0
+          debug=0
+          debugsource=0
+          while IFS= read -r -d '' f; do
+              test -f "$f" && test -s "$f" && test ! -L "$f" || exit 1
+              rpm --checksig --nosignature "$f"
+              package=$(rpm -qp --qf '%{NAME}' "$f")
+              package_arch=$(rpm -qp --qf '%{ARCH}' "$f")
+              test "$(rpm -qp --qf '%{EPOCHNUM}:%{VERSION}-%{RELEASE}' "$f")" = "$epoch:$version-$release"
+              test "$(rpm -qp --qf '%{SOURCERPM}' "$f")" = "$source_name"
+              test "${f##*/}" = "$package-$version-$release.$package_arch.rpm"
+              case "$package" in
+                  bitkeeper)
+                      main=$((main+1)); test "$main" -eq 1; test "$package_arch" = "$arch"
+                      ;;
+                  bitkeeper-debuginfo)
+                      debug=$((debug+1)); test "$debug" -eq 1; test "$package_arch" = "$arch"
+                      ;;
+                  bitkeeper-debugsource)
+                      debugsource=$((debugsource+1)); test "$debugsource" -eq 1
+                      test "$package_arch" = "$arch" || test "$package_arch" = noarch || exit 1
+                      ;;
+                  *) echo "Unexpected RPM name: $package"; exit 1;;
+              esac
+              rpm -qpl "$f" > /work/rpm-file-list
+              test -s /work/rpm-file-list
+              cp "$f" /evidence/packages/
+          done < /work/rpm-inventory
+          test "$main" -eq 1
+          (cd /evidence/packages; sha256sum -- *.rpm > SHA256SUMS)
+          printf 'PASS: %s source RPM, outside-Git native binary rebuild, inventory: main=%s debuginfo=%s debugsource=%s\n' "$target" "$main" "$debug" "$debugsource"
+          SH
+          cat > "$RUNNER_TEMP/bk-native-display.sh" <<'SH'
+          #!/bin/bash
+          set -euo pipefail
+          test "$(id -un)" = bkci
+          work=$(mktemp -d)
+          server=
+          cleanup() {
+              rc=$?
+              if [ -n "$server" ]; then kill "$server" 2>/dev/null || :; wait "$server" 2>/dev/null || :; fi
+              if [ "$rc" -ne 0 ] && [ -f "$work/xvfb.log" ]; then cat "$work/xvfb.log" >&2; fi
+              rm -rf "$work"
+              exit "$rc"
+          }
+          trap cleanup EXIT
+          Xvfb -displayfd 3 -screen 0 1280x1024x24 -nolisten tcp -extension MIT-SHM 3>"$work/display" > "$work/xvfb.log" 2>&1 &
+          server=$!
+          for i in {1..100}; do
+              if [ -s "$work/display" ]; then break; fi
+              if ! kill -0 "$server"; then cat "$work/xvfb.log" >&2; exit 1; fi
+              sleep 0.1
+          done
+          test -s "$work/display"
+          display=$(cat "$work/display")
+          [[ "$display" =~ ^[0-9]+$ ]]
+          export DISPLAY=":$display"
+          mode=$1
+          case "$mode" in
+            profile)
+              test "$#" -eq 1
+              printf 'puts [info patchlevel]\nexit 0\n' > "$work/tcl.tcl"
+              printf 'puts [info patchlevel]\nputs [package require Tk]\nexit 0\n' > "$work/tk.tcl"
+              tcl_version=$(/usr/bin/tclsh "$work/tcl.tcl")
+              tcl_series=$(printf '%s\n' "$tcl_version" | awk -F. '
+                  {n++; if (NF!=3 || $1 !~ /^[0-9]+$/ || $2 !~ /^[0-9]+$/ || $3 !~ /^[0-9]+$/) bad=1}
+                  END {if(n!=1 || bad) exit 1; print $1 "." $2}')
+              wish="/usr/bin/wish$tcl_series"
+              if [ ! -x "$wish" ]; then wish=/usr/bin/wish; fi
+              test -x "$wish"
+              wish_versions=$("$wish" "$work/tk.tcl")
+              printf '%s\n' "$wish_versions" | awk -F. -v series="$tcl_series" '
+                  {n++; if (NF!=3 || $1 !~ /^[0-9]+$/ || $2 !~ /^[0-9]+$/ || $3 !~ /^[0-9]+$/ || $1 "." $2 != series) bad=1}
+                  END {exit bad || n!=2}'
+              printf 'Trusted Tcl %s, Wish at %s reports Tcl/Tk:\n%s\n' "$tcl_version" "$wish" "$wish_versions" >&2
+              printf '%s\n' "$tcl_series"
+              ;;
+            smoke)
+              test "$#" -eq 4
+              series=$2
+              expected_bin=$3
+              expected_data=$4
+              export BK_NONET=YES DO_REMOTE=NO BK_NEVER_NAG=1 LC_ALL=C TZ=UTC
+              export BK_DOTBK=/work/dotbk BK_TMP=/work/bktmp XDG_CONFIG_HOME=/work/config
+              export BK_SMOKE_EXPECT_TCL_SERIES="$series"
+              cd /work/candidate
+              sh scripts/smoke-installed.sh /usr/bin/bk gui "$expected_bin" "$expected_data"
+              ;;
+            *) exit 2;;
+          esac
+          SH
+          cat > "$RUNNER_TEMP/bk-native-debug.sh" <<'SH'
+          #!/bin/bash
+          # Actual debug ELF validation as an ordinary user; no execution.
+          set -euo pipefail
+          test "$(id -un)" = bkci
+          test "$#" -eq 2
+          package=$1
+          build_id=$2
+          [[ "$build_id" =~ ^[0-9a-f]{3,}$ ]]
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          cd "$work"
+          rpm -qp --provides "$package" > provides
+          if grep -Fq 'debuginfo(build-id)' provides; then
+              grep -Fxq "debuginfo(build-id) = $build_id" provides
+          fi
+          mkdir stage
+          (cd stage; rpm2cpio "$package" | cpio --extract --make-directories --no-absolute-filenames --no-preserve-owner --quiet)
+          find stage -type f -name '*.debug' -print0 > files
+          matches=0
+          while IFS= read -r -d '' f; do
+              if readelf -n "$f" > notes 2>/dev/null; then
+                  if id=$(awk '/Build ID:/{n++; id=$NF} END{if(n!=1 || id !~ /^[0-9a-f]+$/ || length(id)<3) exit 1; print id}' notes); then
+                      if [ "$id" = "$build_id" ]; then matches=$((matches+1)); fi
+                  fi
+              fi
+          done < files
+          test "$matches" -ge 1
+          printf 'PASS: actual retained RPM debuginfo contains matching ELF Build ID %s\n' "$build_id"
+          SH
+          cat > "$RUNNER_TEMP/bk-native-container.sh" <<'SH'
+          #!/bin/bash
+          set -euo pipefail
+          test "$#" -eq 1
+          target=$1
+          export LC_ALL=C TZ=UTC
+          guard() {
+              test "$(ip -o link show | wc -l)" -eq 1
+              ip link show lo
+              test -z "$(ip route show)"
+              test -z "$(ip -6 route show default)"
+          }
+          guard
+          echo 'PASS: container loopback-only before candidate execution'
+          . /etc/os-release
+          test "$(uname -m)" = x86_64
+          case "$target" in
+            opensuse-tumbleweed) test "$ID" = opensuse-tumbleweed;;
+            opensuse-leap-16.0) test "$ID:$VERSION_ID" = opensuse-leap:16.0;;
+            almalinux-10) test "$ID" = almalinux; case "$VERSION_ID" in 10|10.*) ;; *) exit 1;; esac;;
+            *) exit 2;;
+          esac
+          rpm -qa --qf '%{NAME}\t%{VERSION}-%{RELEASE}\n' > /evidence/native-dependencies.txt
+          # Actual trusted system development provider, before candidate code.
+          command -v rpm2cpio
+          command -v cpio
+          rpm -q --whatprovides openssl-devel
+          for req in /usr/bin/gs /usr/bin/groff /usr/bin/pkg-config; do
+              rpm -q --whatprovides "$req"
+          done
+          pkg-config --exists 'libcrypto >= 3.0' 'libcrypto < 4'
+          printf 'Trusted system libcrypto version: '
+          pkg-config --modversion libcrypto
+          pcdir=$(pkg-config --variable=pcfiledir libcrypto)
+          test -f "$pcdir/libcrypto.pc"
+          rpm -qf "$pcdir/libcrypto.pc"
+          groff --version | sed -n '1p'
+          # A small trusted preflight establishes that the distribution's
+          # selected headers and shared runtime really are OpenSSL 3.
+          probe=$(mktemp -d)
+          trap 'rm -rf "$probe"' EXIT
+          cat > "$probe/provider.c" <<'C'
+          #include <openssl/opensslv.h>
+          #include <openssl/evp.h>
+          #if OPENSSL_VERSION_MAJOR != 3
+          #error unexpected OpenSSL major
+          #endif
+          int main(void) {
+              EVP_MD *md = EVP_MD_fetch(0, "SHA256", 0);
+              if (!md) return 1;
+              EVP_MD_free(md);
+              return 0;
+          }
+          C
+          cc $(pkg-config --cflags libcrypto) "$probe/provider.c" $(pkg-config --libs libcrypto) -o "$probe/provider"
+          readelf -d "$probe/provider" > /evidence/trusted-provider-needed.txt
+          grep -E 'NEEDED.*\[libcrypto[.]so[.]3\]' /evidence/trusted-provider-needed.txt
+          "$probe/provider"
+          rm -rf "$probe"
+          trap - EXIT
+          echo 'PASS: actual trusted OpenSSL 3 development headers, linker and runtime'
+          cp /etc/os-release /evidence/os-release
+          test ! -e /usr/bin/bk && test ! -L /usr/bin/bk || exit 1
+          actual_series=$(runuser -u bkci -- env -i HOME=/home/bkci USER=bkci LOGNAME=bkci PATH=/usr/local/bin:/usr/bin:/bin \
+              bash /input/display.sh profile)
+          [[ "$actual_series" =~ ^[0-9]+\.[0-9]+$ ]]
+          printf '%s\n' "$actual_series" > /evidence/trusted-runtime-series.txt
+          guard
+          mkdir /evidence/packages
+          chown bkci:bkci /evidence/packages
+          chown -R bkci:bkci /work
+          status=0
+          runuser -u bkci -- env -i HOME=/home/bkci USER=bkci LOGNAME=bkci PATH=/usr/local/bin:/usr/bin:/bin \
+              bash /input/build.sh "$target" || status=$?
+          guard
+          test "$status" -eq 0
+          export BK_NONET=YES DO_REMOTE=NO BK_NEVER_NAG=1
+          cd /work/candidate
+          arch=$(rpm --eval '%{_target_cpu}')
+          case "$arch" in x86_64|x86_64_v2) ;; *) exit 1;; esac
+          # Recheck the retained unsigned artifacts and exact binary inventory
+          # prior to root's local package installation. No package is fetched.
+          find /evidence/packages ! -type f ! -type d -print > /evidence/nonregular-rpm-copy
+          test ! -s /evidence/nonregular-rpm-copy
+          (cd /evidence/packages; sha256sum -- *.rpm > /evidence/observed-rpm-sha256)
+          cmp /evidence/packages/SHA256SUMS /evidence/observed-rpm-sha256
+          (cd /evidence/packages; sha256sum -c SHA256SUMS)
+          set -- /evidence/packages/bitkeeper-[0-9]*."$arch".rpm
+          test "$#" -eq 1 && test -s "$1" && test -f "$1" && test ! -L "$1" || exit 1
+          rpm --checksig --nosignature "$1"
+          test "$(rpm -qp --qf '%{NAME}' "$1")" = bitkeeper
+          test "$(rpm -qp --qf '%{ARCH}' "$1")" = "$arch"
+          rpm -qpR "$1"
+          rpm -ivh "$1"
+          rpm -V bitkeeper
+          private="$(rpm --eval '%{_libexecdir}')/bitkeeper"
+          data="$(rpm --eval '%{_datadir}')/bitkeeper"
+          guard
+          test -x /usr/bin/bk
+          sh scripts/check-elf-hardening.sh readelf /usr/bin/bk
+          readelf -d /usr/bin/bk > /evidence/installed-dynamic.txt
+          awk '
+              /NEEDED/ && /\[libcrypto[.]so/ {n++; if ($0 !~ /\[libcrypto[.]so[.]3\]/) bad=1}
+              /NEEDED/ && /\[lib(tommath|tomcrypt|ssl)/ {bad=1}
+              END {exit bad || n!=1}' /evidence/installed-dynamic.txt
+          grep -E 'NEEDED.*\[libcrypto[.]so[.]3\]' /evidence/installed-dynamic.txt
+          readelf -n /usr/bin/bk > /evidence/primary-build-id.txt
+          build_id=$(awk '/Build ID:/{n++; id=$NF} END{if(n!=1 || id !~ /^[0-9a-f]+$/ || length(id)<3) exit 1; print id}' /evidence/primary-build-id.txt)
+          set -- /evidence/packages/bitkeeper-debuginfo-*.rpm
+          if [ "$1" = '/evidence/packages/bitkeeper-debuginfo-*.rpm' ] && [ ! -e "$1" ] && [ ! -L "$1" ]; then
+              echo 'Distribution did not emit a debuginfo RPM; no debug-symbol qualification claimed'
+          else
+              test "$#" -eq 1 && test -f "$1" && test -s "$1" && test ! -L "$1" || exit 1
+              runuser -u bkci -- env -i HOME=/home/bkci USER=bkci LOGNAME=bkci PATH=/usr/local/bin:/usr/bin:/bin \
+                  bash /input/debug.sh "$1" "$build_id"
+          fi
+          guard
+          status=0
+          runuser -u bkci -- env -i HOME=/home/bkci USER=bkci LOGNAME=bkci PATH=/usr/local/bin:/usr/bin:/bin \
+              bash /input/display.sh smoke "$actual_series" "$private" "$data" || status=$?
+          guard
+          test "$status" -eq 0
+          rpm -e bitkeeper
+          if rpm -q bitkeeper; then exit 1; fi
+          test ! -e /usr/bin/bk && test ! -L /usr/bin/bk || exit 1
+          guard
+          # Never copy links or special files from the candidate's output.
+          find /evidence ! -type f ! -type d -print > /evidence/nonregular-evidence
+          test ! -s /evidence/nonregular-evidence
+          echo "PASS: $target native package, installed exact Tcl/Tk series $actual_series, GUI repository and removal; network remained isolated"
+          SH
+          name="bk-native-$TARGET-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          trap 'docker rm -f "$name" >/dev/null 2>&1 || :' EXIT
+          docker create --name "$name" --hostname bkqual.example.test --network none --cap-drop NET_ADMIN --cap-drop NET_RAW \
+              --security-opt no-new-privileges "bk-native-$TARGET" bash /input/container.sh "$TARGET"
+          test "$(docker inspect -f '{{.HostConfig.NetworkMode}}' "$name")" = none
+          test "$(docker inspect -f '{{.HostConfig.Privileged}}' "$name")" = false
+          test "$(docker inspect -f '{{len .Mounts}}' "$name")" -eq 0
+          docker cp "$RUNNER_TEMP/bk-candidate.bundle" "$name":/input/source.bundle
+          docker cp "$RUNNER_TEMP/bk-native-build.sh" "$name":/input/build.sh
+          docker cp "$RUNNER_TEMP/bk-native-display.sh" "$name":/input/display.sh
+          docker cp "$RUNNER_TEMP/bk-native-debug.sh" "$name":/input/debug.sh
+          docker cp "$RUNNER_TEMP/bk-native-container.sh" "$name":/input/container.sh
+          set +e
+          docker start -a "$name" 2>&1 | tee package-evidence/native.log
+          status=$?
+          set -e
+          test "$status" -eq 0
+          test "$(docker inspect -f '{{.State.ExitCode}}' "$name")" -eq 0
+          mkdir package-evidence/native
+          docker cp "$name":/evidence/. package-evidence/native/
+          find package-evidence/native ! -type f ! -type d -print > "$RUNNER_TEMP/nonregular-evidence"
+          if [ -s "$RUNNER_TEMP/nonregular-evidence" ]; then
+              rm -rf package-evidence/native
+              exit 1
+          fi
+          grep -F "PASS: $TARGET native package, installed exact Tcl/Tk series " package-evidence/native.log
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: isolated-bitkeeper-${{ matrix.target }}-package
+          path: package-evidence/
+          if-no-files-found: warn
