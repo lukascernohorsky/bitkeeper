@@ -66,7 +66,7 @@ or applicability to this fork is not guaranteed.
 
 The source tree has historically supported Linux, FreeBSD, Windows, Solaris
 and other Unix systems. Current build CI covers Linux AMD64 and ARM64,
-FreeBSD 15.0 and 15.1, and Tcl/Tk 8.6 and 9.1 configurations. Other platforms
+FreeBSD 15.2-RELEASE (new test baseline, qualification pending), and Tcl/Tk 8.6 and 9.1 configurations. Other platforms
 and older legacy build targets are not validated by this CI matrix. See
 [the portability notes](doc/build-portability.md) for precise coverage.
 
@@ -88,14 +88,14 @@ the command tables. For Debian 13 and newer (validate each release), install the
 ```sh
 sudo apt update
 sudo apt-get install build-essential pkgconf file perl gperf groff ghostscript bison flex tcl tk \
-    libpcre2-dev libtomcrypt-dev libtommath-dev liblz4-dev zlib1g-dev
+    libpcre2-dev libssl-dev liblz4-dev zlib1g-dev
 ```
 
 On Fedora, use `gcc make pkgconf-pkg-config gperf groff ghostscript bison flex tcl tk
-pcre2-devel libtomcrypt-devel libtommath-devel lz4-devel zlib-devel`.
+pcre2-devel openssl-devel lz4-devel zlib-devel`.
 
 On FreeBSD, use `gmake gperf groff ghostscript10 bison flex pkgconf tcl86 tk86 pcre2
-libtomcrypt libtommath liblz4`. Run `gmake` on BSD systems. The build,
+liblz4`. Run `gmake` on BSD systems. The build,
 installer and tests use POSIX `sh`. On Unix, `BK_SHELL` can select an
 alternate POSIX-compatible runtime shell.
 
@@ -113,6 +113,13 @@ make install DESTDIR="$PWD/pkgroot"
 ```
 
 Use `gmake` on FreeBSD. `DESTDIR` stages files for inspection; it is not a live system installation. For a CLI-only package use `--disable-gui`.
+
+Unix builds require system OpenSSL 3.x libcrypto, including with bundled
+dependencies. Windows uses the system CNG library. BitKeeper no longer links
+LibTomCrypt or LibTomMath. Tcl's own arithmetic runtime remains separate.
+See the [installation guide](doc/installation-guide.md#cryptography-and-repository-compatibility)
+for the provider check and migration notes.
+
 The package controls its directories:
 
 ```sh
@@ -172,9 +179,9 @@ layout; legacy third-party scripts and installer targets are not fully audited.
 The validated cross-build workflows use native Tcl generators and compile
 target binaries without executing them during the build. Linux AMD64 to ARM64
 supports system and private C libraries and private Tcl/Tk. Linux to FreeBSD
-15.0 AMD64 uses Clang/LLD, an explicit FreeBSD sysroot, private C libraries and
-system target Tcl/Tk. The FreeBSD artifact is smoke-tested on 15.0 (CLI) and
-15.1 (GUI); other target combinations are not implied. See
+15.2 AMD64 is the new CI target and uses Clang/LLD, an explicit FreeBSD sysroot, private C libraries and
+system target Tcl/Tk. The previous FreeBSD artifact was smoke-tested on 15.0 (CLI) and
+15.1 (GUI); these historical results do not qualify the new 15.2 target. See
 [the portability notes](doc/build-portability.md) for configuration examples.
 
 Run `make package-deb` on Debian or `gmake package-pkg` on FreeBSD to produce
@@ -197,7 +204,15 @@ make test-regression REGRESSION_JOBS=2
 make -C /tmp/bk-objects test-regression REGRESSION_JOBS=2
 ```
 
-The historical harness can also be run directly:
+On FreeBSD, use gmake and a running kernel and installed userland at
+15.2-RELEASE or a newer RELEASE. The configured test frontends and
+native package recipe verify the actual host before test-related build
+or installation steps. Failure to query either FreeBSD version rejects
+qualification. For the historical harness, check the host first:
+
+	sh scripts/check-freebsd-test-release.sh --if-freebsd
+
+The historical harness can then be run directly:
 
 	cd src
 	make p

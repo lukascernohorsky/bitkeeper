@@ -109,7 +109,7 @@ The five C libraries can now be compiled with the target toolchain from
 verified upstream archives. Use --with-deps=bundled --with-tcl=system
 --with-tk=system. PCRE2 receives explicit build/host triplets; the other
 libraries receive target CC, AR and RANLIB. A toolchain stamp prevents
-reusing incompatible private archives. Clean BitKeeper objects when changing
+reusing incompatible private archives. The stamp requires a successful, nonempty compiler target probe (`CC -dumpmachine`); a failed probe is a build error, not an empty target key. Clean BitKeeper objects when changing
 compilers or flags, or use independent build directories. For private target Tcl/Tk on Linux, see the cross runtime section below.
 CI verifies all five archives and
 checks that the final ELF does not dynamically depend on those libraries.
@@ -147,7 +147,7 @@ linking its input files. For example:
 
 ```sh
 mkdir -p /tmp/bk-gui-output
-make -C /tmp/bk-gui-output -f /path/to/bitkeeper/src/gui/Makefile \\
+make -C /tmp/bk-gui-output -f /path/to/bitkeeper/src/gui/Makefile \
     BUILD_TCLSH=/usr/bin/tclsh gui
 ```
 
@@ -231,6 +231,17 @@ have independent CI jobs.
 The generated object-tree Makefile also accepts test-regression,
 REGRESSION_JOBS and TESTS. It first generates the install image, then
 creates a writable copy of the test scenarios and fixtures in src/t.
+Each preparation now copies the current inputs into a private staging
+directory and verifies the exact CLI-test inventory before publishing it.
+Removed or renamed tests and nested fixtures cannot survive into the next
+run. A previous recognized prepared tree is retained under
+`src/.bk-test-history/run.*/t` (including any local output), not reused as
+the new input tree. An older or unrecognized `src/t` without the marker
+is left untouched: preserve it and use a clean object directory. Do not
+run concurrent regressions against the same object directory; the lock
+only serializes preparation. Keep the history until its evidence is no
+longer needed, and remove it explicitly if desired. The inert preparation
+regression does not run BitKeeper or qualify the actual legacy test suite.
 The C sources and developer Tcl generators are read directly from the
 original source via BK_TEST_SOURCE. No source C files are copied or
 symlinked into the object directory. The test binary uses the generated
@@ -264,8 +275,8 @@ The existing --builddir snapshot interface remains supported.
 
 ## Experimental Linux-to-FreeBSD cross toolchain
 
-Linux GNU can target x86_64-unknown-freebsd15.0 with Clang and LLD, an
-explicit FreeBSD 15.0-RELEASE sysroot, private C dependencies, and system
+Linux GNU can target x86_64-unknown-freebsd15.2 with Clang and LLD, an
+explicit FreeBSD 15.2-RELEASE sysroot, private C dependencies, and system
 target Tcl/Tk. Platform feature flags come from the target OS rather than
 the build machine. The target compiler must first link a FreeBSD C probe;
 no target program is executed during configuration. The Linux-to-FreeBSD
@@ -273,14 +284,15 @@ workflow downloads base.txz with the SHA-256 pinned from the official
 FreeBSD ports release manifest, stages an independent object build,
 verifies the ELF ABI and transfers it to a FreeBSD VM for execution.
 The build and both execution jobs passed in the validation snapshot above.
-The artifact targets FreeBSD 15.0 and was executed on 15.0 (CLI) and 15.1
+The historical artifact targeted FreeBSD 15.0 and was executed on 15.0 (CLI) and 15.1
 (GUI). Private FreeBSD Tcl/Tk, other target sysroots and architectures, and
 additional cross-OS pairs remain outside this workflow.
 
 ```sh
-make fetch-deps COMPONENTS="libtommath libtomcrypt pcre2 lz4 zlib"
-./configure --objectdir=/tmp/bk-freebsd \
-    --host=x86_64-unknown-freebsd15.0 --with-sysroot=/opt/freebsd15-sysroot \
+make fetch-deps COMPONENTS="pcre2 lz4 zlib"
+TARGET_TCLSH=tclsh8.6 TARGET_WISH=wish8.6 \
+    ./configure --objectdir=/tmp/bk-freebsd \
+    --host=x86_64-unknown-freebsd15.2 --with-sysroot=/opt/freebsd15.2-sysroot \
     --with-deps=bundled --with-tcl=system --with-tk=system
 make -C /tmp/bk-freebsd -j4
 ```
@@ -814,3 +826,89 @@ Implement a native PowerShell 7 per-user installer in the GUI archive. Stage a c
 ## W09b-01: native bootstrap and private Tcl/Tk graphical setup
 
 W09a passed all seven workflows at cbad725e, including all 23 [Windows jobs](https://github.com/lukascernohorsky/bitkeeper/actions/runs/50233505250); independent consumer logs confirm install/update/uninstall and GUI_RUNTIME_OK for AMD64/i686/ARM64 (210 staged files, first_install=False). W09b-01 precedes shell/registry integration so the setup frontend can be tested independently. Compile setup.exe with the existing target LLVM-MinGW UCRT toolchain. Stage it in each GUI archive, verify its machine and classify its imports separately from downstream Wish (no direct private Tcl/Tk or VC Redistributable imports by setup itself). Launch absolute private Wish with environment isolation and correct UTF-16 argument quoting; report loader errors using a Win32 dialog before relying on Tk. The Tk setup window calls the same W09a PowerShell 7 backend and keeps the safe inventory/transaction checks, including old W09a installations. It opens without system Tcl/Tk and does not require PowerShell to display the window, but installation operations use native PowerShell 7. A missing shared VC prerequisite still prevents Wish startup; no DLL is redistributed or downloaded implicitly. Consumer jobs trace the isolated bootstrap, verify actual private modules, reject incomplete packages and exercise the real GUI buttons. Native Windows compilation and execution remain CI-gated; clean-desktop first-install, Start menu and installed-apps registry integration remain open.
+
+## FreeBSD: versioned Tcl interpreter for provider regression
+
+The native FreeBSD build/package job on 25 December 2026 reached the
+legacy provider comparison after both builds succeeded, but its Tcl
+reference fixture could not invoke unversioned `tclsh` (exit 126).
+Export the already selected system `TCLSH=/usr/local/bin/tclsh8.6`
+and `WISH=/usr/local/bin/wish8.6` for the whole guest test shell rather
+than only the configure command. Check that both are executable before
+building. This does not add a runtime dependency or change the reference
+comparison. The separate Docker pull data-limit failures occurred before
+compilation and are not addressed by this change.
+
+## Current FreeBSD qualification baseline (25 December 2026)
+
+New native tests use FreeBSD 15.2-RELEASE (or later RELEASE, with patch
+levels), checking both running kernel and installed userland before tests.
+The VM action is pinned to [v1.6.1](https://github.com/vmactions/freebsd-vm/releases/tag/v1.6.1).
+Cross compilation targets FreeBSD 15.2 with the official
+[release manifest](https://raw.githubusercontent.com/freebsd/freebsd-ports/main/misc/freebsd-release-manifests/files/MANIFESTS/amd64-amd64-15.2-RELEASE)
+SHA-256 for base.txz; configure also checks the 15.2 sysroot version.
+The older explicit 15.0 cross option is historical manual compatibility,
+not a new CI lane. Earlier 15.0/15.1 successes remain historical evidence.
+Real native and cross 15.2 CI qualification is pending.
+
+## Native object-directory provider qualification
+
+Both native Linux configurations (default and experimental system
+libcrypto) now share the conditional production object list. Two independent
+object directories were built from one read-only source snapshot; staged
+CLI installs were moved before smoke tests. Real linked providers passed
+the ordinary compatibility and reciprocal repository/BAM tests. The
+default remains TomCrypt, the alternate still retains the necessary
+legacy TomCrypt/TomMath dependencies, and Tcl's bigint library is separate.
+The native FreeBSD 15.2 workflow includes the same qualification next;
+cross builds, Windows, macOS and LibreSSL remain outside this mode.
+
+## Defensive artifact qualification (Linux)
+
+The offline `scripts/check-elf-hardening.sh READELF EXECUTABLE` check
+inspects a dynamically linked Linux CLI executable without running it.
+It requires an ELF DYN executable with an interpreter and the PIE flag,
+a non-executable stack and a RELRO segment. Reader errors, empty results
+and missing required evidence fail the check. It separately reports
+immediate binding and a stack-protector runtime reference; neither is
+proof of comprehensive memory safety. A RELRO segment alone is not full
+RELRO. The Debian AMD64 package job checks the installed executable
+before the existing functional smoke test. The portable `make test-build`
+fixture exercises the reader's error handling and missing-property cases.
+
+This is the initial static artifact gate, not a penetration test or a
+complete security qualification. Further acceptance work includes
+normal regression cases under supported sanitizers, installed-file
+permissions, dependency and notice inventories, package integrity, and
+ordinary HTTP transport smoke using a disposable local repository and
+loopback-only service. HTTP fixtures must not depend on external hosts
+or real credentials. Report platform-specific unsupported checks as
+not run; never count a missing test as a pass. FreeBSD 15.2-RELEASE or
+later is the minimum for new FreeBSD tests; native FreeBSD, Windows and
+macOS binary hardening require their own platform-specific evidence.
+
+The same Debian AMD64 job now inspects the extracted package's file
+metadata before installation. `scripts/check-staged-permissions.sh STAGE
+usr|usr/local` checks the minimum executable, help and notice layout,
+including valid gzip-compressed notices, and rejects group-/world-writable
+ordinary package entries, unexpected set-ID files and special filesystem
+entries. It does not execute the package, inspect production directories,
+or follow symlinks while walking the tree. Portable fixture tests cover
+complete and incomplete metadata, gzip handling and permission checks.
+This is package layout evidence, not proof of all OS access-control policy.
+
+### Plain-source version metadata
+
+Native Windows and the Unix plain-source wrapper use the same Tcl
+generator for `version`. Explicit `SOURCE_DATE_EPOCH` values use
+canonical decimal seconds and a checked UTC conversion; an invalid epoch
+is an error even when the export already has `bkvers.txt`. Historical
+source revision fields and unknown record values are preserved while old
+`BUILD_USER` records are replaced by one current builder field. Unix
+retains its local Git timestamp fallback when no explicit or exported
+epoch is present. Both Make layouts publish only completed nonempty
+metadata, keep valid previous output on failure and avoid rewriting
+identical content. `tclsh scripts/test-version-metadata.tcl` covers the
+actual generator and Unix wrapper and isolated production Make recipes
+without building or running BitKeeper. Full native and binary
+reproducibility qualification remains separate.

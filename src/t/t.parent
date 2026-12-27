@@ -14,25 +14,38 @@
 
 PREFIX=file://"$HERE"
 
-# Tests for parent manipulation
+# Tests for parent manipulation. Reserved .invalid hosts are metadata only.
+# parent print() returns 1 (not 0) when that direction has no parent.
+parent_capture() {
+	parent_expected=$1
+	parent_output=$2
+	shift 2
+	printf %s "" > "$parent_output" || return 1
+	parent_status=0
+	bk parent "$@" > "$parent_output" || parent_status=$?
+	test "$parent_status" -eq "$parent_expected" && test -s "$parent_output"
+}
+
 echo $N Create initial repositories .................................$NL
 commercial project
-bk clone $Q . ../clone
+bk clone $Q . ../clone || fail
 echo OK
 cores
 
 echo $N See if we can compute normalized url from outside a repo ....$NL
 cd "$HERE"
-bk parent -N project clone > GOT
+parent_capture 0 GOT -N project clone || fail -f GOT
 cat <<EOF > WANT
 file://$HERE/project
 file://$HERE/clone
 EOF
 checkfiles WANT GOT
-printf "project\nclone\n" | bk parent -N - > GOT
+printf "project\nclone\n" > "$HERE/INPUT" || fail
+parent_capture 0 GOT -N - < "$HERE/INPUT" || fail -f GOT
 checkfiles WANT GOT
 cd project
-printf ".\n../clone\n" | bk parent -N - > ../GOT
+printf ".\n../clone\n" > "$HERE/INPUT" || fail
+parent_capture 0 ../GOT -N - < "$HERE/INPUT" || fail -f ../GOT
 cd ..
 checkfiles WANT GOT
 bk parent -N badrepo 2> ERR && fail
@@ -50,9 +63,9 @@ bk parent -iq || fail
 bk parent -oq || fail
 bk parent -q || fail
 PARENT=$PREFIX/project
-IL_PARENT="`bk parent -il`"
-OL_PARENT="`bk parent -ol`"
-L_PARENT="`bk parent -l`"
+IL_PARENT="$(bk parent -il)" || fail
+OL_PARENT="$(bk parent -ol)" || fail
+L_PARENT="$(bk parent -l)" || fail
 test "$PLATFORM" = "WIN32" && {
 	PARENT="`echo $PARENT | tr '[a-z]' '[A-Z]'`"
 	IL_PARENT="`echo $IL_PARENT | tr '[a-z]' '[A-Z]'`"
@@ -67,72 +80,80 @@ echo OK
 echo $N Make sure we have the compat single parent pointer ..........$NL
 cd "$HERE/clone"
 test -f BitKeeper/log/parent || fail
-FILE="`cat BitKeeper/log/parent`"
+FILE="$(cat BitKeeper/log/parent)" || fail
 test "$PLATFORM" = "WIN32" && FILE="`echo $FILE | tr '[a-z]' '[A-Z]'`"
 test "$PARENT" = "$FILE" || fail
 echo OK
 
 echo $N Make sure we do not have the new pull/push pointers .........$NL
-test -f BitKeeper/log/pull_parent && fail
-test -f BitKeeper/log/push_parent && fail
+test -f BitKeeper/log/pull-parent && fail
+test -f BitKeeper/log/push-parent && fail
 echo OK
 
 echo $N Test backwards compat way of setting parent pointer .........$NL
-bk parent -q bk://some.host.com || fail
-PARENT=bk://some.host.com
-test "$PARENT" = "`bk parent -il`" || fail
-test "$PARENT" = "`bk parent -ol`" || fail
-test "$PARENT" = "`bk parent -l`" || fail
-bk parent -qr
-bk parent -q bk://different.host.com || fail
-PARENT=bk://different.host.com
-test "$PARENT" = "`bk parent -il`" || fail
-test "$PARENT" = "`bk parent -ol`" || fail
-test "$PARENT" = "`bk parent -l`" || fail
+bk parent -q bk://some.host.invalid || fail
+PARENT=bk://some.host.invalid
+ACTUAL="$(bk parent -il)" || fail
+test "$PARENT" = "$ACTUAL" || fail
+ACTUAL="$(bk parent -ol)" || fail
+test "$PARENT" = "$ACTUAL" || fail
+ACTUAL="$(bk parent -l)" || fail
+test "$PARENT" = "$ACTUAL" || fail
+bk parent -qr || fail
+bk parent -q bk://different.host.invalid || fail
+PARENT=bk://different.host.invalid
+ACTUAL="$(bk parent -il)" || fail
+test "$PARENT" = "$ACTUAL" || fail
+ACTUAL="$(bk parent -ol)" || fail
+test "$PARENT" = "$ACTUAL" || fail
+ACTUAL="$(bk parent -l)" || fail
+test "$PARENT" = "$ACTUAL" || fail
 echo OK
 
 echo $N Backwards compat should only work with no or one parent .....$NL
-bk parent -aq bk://some.host.com || fail
-bk parent -q bk://host.com 1>/dev/null 2>&1 && fail
-bk parent -qsi bk://host.com
+bk parent -aq bk://some.host.invalid || fail
+bk parent -q bk://host.invalid 1>/dev/null 2>&1 && fail
+bk parent -qsi bk://host.invalid || fail
 cat > WANT <<EOF
-Pull parent: bk://host.com
+Pull parent: bk://host.invalid
 EOF
-bk parent > GOT
+parent_capture 0 GOT || fail -f GOT
 cmp -s WANT GOT || {
 	echo failed to set incoming only parent
 	cat GOT
+	exit 1
 }
 test -f BitKeeper/log/parent && fail
-bk parent -q bk://host.com 1>/dev/null 2>&1 && fail
+bk parent -q bk://host.invalid 1>/dev/null 2>&1 && fail
 echo OK
 
 echo $N Set single parent, make sure it overrides ...................$NL
-bk parent -sq bk://somewhere.org
-test `bk parent -l` = bk://somewhere.org || fail
+bk parent -sq bk://somewhere-org.invalid || fail
+ACTUAL="$(bk parent -l)" || fail
+test "$ACTUAL" = bk://somewhere-org.invalid || fail
 echo OK
 
 echo $N Set several parents, make sure they are all recorded ........$NL
 PARENT="$PREFIX/project"
-bk parent -sq "$PARENT" bozo@somewhere.com://tmp bk://ibm.com/a/b/c || fail
-bk parent -l > GOT
+bk parent -sq "$PARENT" bozo@somewhere-com.invalid://tmp bk://ibm.invalid/a/b/c || fail
+parent_capture 0 GOT -l || fail -f GOT
 cat > WANT <<EOF
-bk://ibm.com/a/b/c
-bozo@somewhere.com://tmp
+bk://ibm.invalid/a/b/c
+bozo@somewhere-com.invalid://tmp
 $PARENT
 EOF
 cmp -s GOT WANT || { echo failed; diff -ur GOT WANT; exit 1; }
 echo OK
 
 echo $N Set incoming parents, make sure they are all recorded .......$NL
-bk parent -isq bozo@somewhere.com://tmp bk://ibm.com/a/b/c || fail
-bk parent -l > GOT
+bk parent -isq bozo@somewhere-com.invalid://tmp bk://ibm.invalid/a/b/c || fail
+parent_capture 0 GOT -l || fail -f GOT
 cat > WANT <<EOF
-bk://ibm.com/a/b/c
-bozo@somewhere.com://tmp
+bk://ibm.invalid/a/b/c
+bozo@somewhere-com.invalid://tmp
 EOF
 cmp -s GOT WANT || { echo failed; diff -ur GOT WANT; exit 1; }
-bk parent -ol > GOT
+parent_capture 1 GOT -ol || fail -f GOT
 cat > WANT <<EOF
 This repository has no push parent.
 EOF
@@ -140,14 +161,14 @@ cmp -s GOT WANT || { echo failed; diff -ur GOT WANT; exit 1; }
 echo OK
 
 echo $N Set outgoing parents, make sure they are all recorded .......$NL
-bk parent -osq bozo@somewhere.com://tmp bk://ibm.com/a/b/c || fail
-bk parent -ol > GOT
+bk parent -osq bozo@somewhere-com.invalid://tmp bk://ibm.invalid/a/b/c || fail
+parent_capture 0 GOT -ol || fail -f GOT
 cat > WANT <<EOF
-bk://ibm.com/a/b/c
-bozo@somewhere.com://tmp
+bk://ibm.invalid/a/b/c
+bozo@somewhere-com.invalid://tmp
 EOF
 cmp -s GOT WANT || { echo failed; diff -ur GOT WANT; exit 1; }
-bk parent -il > GOT
+parent_capture 1 GOT -il || fail -f GOT
 cat > WANT <<EOF
 This repository has no pull parent.
 EOF
@@ -155,18 +176,19 @@ cmp -s GOT WANT || { echo failed; diff -ur GOT WANT; exit 1; }
 echo OK
 
 echo $N Set single parent, make sure it overrides ...................$NL
-bk parent -sq bk://somewhere.org
-test `bk parent -l` = bk://somewhere.org || fail
+bk parent -sq bk://somewhere-org.invalid || fail
+ACTUAL="$(bk parent -l)" || fail
+test "$ACTUAL" = bk://somewhere-org.invalid || fail
 echo OK
 
 echo $N Add several parents, make sure they are all recorded ........$NL
-bk parent -qr
+bk parent -qr || fail
 bk parent -q "$HERE/project" || fail
-bk parent -aq bozo@somewhere.com://tmp bk://ibm.com/a/b/c || fail
-bk parent -l > GOT
+bk parent -aq bozo@somewhere-com.invalid://tmp bk://ibm.invalid/a/b/c || fail
+parent_capture 0 GOT -l || fail -f GOT
 cat > WANT <<EOF
-bk://ibm.com/a/b/c
-bozo@somewhere.com://tmp
+bk://ibm.invalid/a/b/c
+bozo@somewhere-com.invalid://tmp
 $PARENT
 EOF
 cmp -s GOT WANT || {
@@ -181,12 +203,12 @@ test -f BitKeeper/log/parent && fail
 echo OK
 
 echo $N Add incoming only parent, check recording and listing .......$NL
-bk parent -aiq bk://oneway.com/incoming || fail
-bk parent -l > GOT
+bk parent -aiq bk://oneway.invalid/incoming || fail
+parent_capture 0 GOT -l || fail -f GOT
 cat > WANT <<EOF
-bk://ibm.com/a/b/c
-bk://oneway.com/incoming
-bozo@somewhere.com://tmp
+bk://ibm.invalid/a/b/c
+bk://oneway.invalid/incoming
+bozo@somewhere-com.invalid://tmp
 $PARENT
 EOF
 cmp -s GOT WANT || {
@@ -194,16 +216,16 @@ cmp -s GOT WANT || {
 	cat GOT
 	exit 1
 }
-bk parent -il > GOT
+parent_capture 0 GOT -il || fail -f GOT
 cmp -s GOT WANT || {
 	echo Failed listing of incoming
 	cat GOT
 	exit 1
 }
-bk parent -ol > GOT
+parent_capture 0 GOT -ol || fail -f GOT
 cat > WANT <<EOF
-bk://ibm.com/a/b/c
-bozo@somewhere.com://tmp
+bk://ibm.invalid/a/b/c
+bozo@somewhere-com.invalid://tmp
 $PARENT
 EOF
 cmp -s GOT WANT || {
@@ -214,17 +236,18 @@ cmp -s GOT WANT || {
 echo OK
 
 echo $N Print just the first parent .................................$NL
-test "`bk parent -1l`" = "bk://ibm.com/a/b/c" || fail
+ACTUAL="$(bk parent -1l)" || fail
+test "$ACTUAL" = "bk://ibm.invalid/a/b/c" || fail
 echo OK
 
 echo $N Add outgoing only parent, check recording and listing .......$NL
-bk parent -aoq bk://oneway.com/outgoing || fail
-bk parent -l > GOT
+bk parent -aoq bk://oneway.invalid/outgoing || fail
+parent_capture 0 GOT -l || fail -f GOT
 cat > WANT <<EOF
-bk://ibm.com/a/b/c
-bk://oneway.com/incoming
-bk://oneway.com/outgoing
-bozo@somewhere.com://tmp
+bk://ibm.invalid/a/b/c
+bk://oneway.invalid/incoming
+bk://oneway.invalid/outgoing
+bozo@somewhere-com.invalid://tmp
 $PARENT
 EOF
 cmp -s GOT WANT || {
@@ -232,11 +255,11 @@ cmp -s GOT WANT || {
 	cat GOT
 	exit 1
 }
-bk parent -il > GOT
+parent_capture 0 GOT -il || fail -f GOT
 cat > WANT <<EOF
-bk://ibm.com/a/b/c
-bk://oneway.com/incoming
-bozo@somewhere.com://tmp
+bk://ibm.invalid/a/b/c
+bk://oneway.invalid/incoming
+bozo@somewhere-com.invalid://tmp
 $PARENT
 EOF
 cmp -s GOT WANT || {
@@ -244,11 +267,11 @@ cmp -s GOT WANT || {
 	cat GOT
 	exit 1
 }
-bk parent -ol > GOT
+parent_capture 0 GOT -ol || fail -f GOT
 cat > WANT <<EOF
-bk://ibm.com/a/b/c
-bk://oneway.com/outgoing
-bozo@somewhere.com://tmp
+bk://ibm.invalid/a/b/c
+bk://oneway.invalid/outgoing
+bozo@somewhere-com.invalid://tmp
 $PARENT
 EOF
 cmp -s GOT WANT || {
@@ -259,12 +282,12 @@ cmp -s GOT WANT || {
 echo OK
 
 echo $N Check annotated listing of parents ..........................$NL
-bk parent > GOT
+parent_capture 0 GOT || fail -f GOT
 cat > WANT <<EOF
-Pull parent: bk://oneway.com/incoming
-Push parent: bk://oneway.com/outgoing
-Push/pull parent: bk://ibm.com/a/b/c
-Push/pull parent: bozo@somewhere.com://tmp
+Pull parent: bk://oneway.invalid/incoming
+Push parent: bk://oneway.invalid/outgoing
+Push/pull parent: bk://ibm.invalid/a/b/c
+Push/pull parent: bozo@somewhere-com.invalid://tmp
 Push/pull parent: $PARENT
 EOF
 cmp -s GOT WANT || {
@@ -272,11 +295,11 @@ cmp -s GOT WANT || {
 	cat GOT
 	exit 1
 }
-bk parent -i > GOT
+parent_capture 0 GOT -i || fail -f GOT
 cat > WANT <<EOF
-Pull parent: bk://oneway.com/incoming
-Push/pull parent: bk://ibm.com/a/b/c
-Push/pull parent: bozo@somewhere.com://tmp
+Pull parent: bk://oneway.invalid/incoming
+Push/pull parent: bk://ibm.invalid/a/b/c
+Push/pull parent: bozo@somewhere-com.invalid://tmp
 Push/pull parent: $PARENT
 EOF
 cmp -s GOT WANT || {
@@ -284,11 +307,11 @@ cmp -s GOT WANT || {
 	cat GOT
 	exit 1
 }
-bk parent -o > GOT
+parent_capture 0 GOT -o || fail -f GOT
 cat > WANT <<EOF
-Push parent: bk://oneway.com/outgoing
-Push/pull parent: bk://ibm.com/a/b/c
-Push/pull parent: bozo@somewhere.com://tmp
+Push parent: bk://oneway.invalid/outgoing
+Push/pull parent: bk://ibm.invalid/a/b/c
+Push/pull parent: bozo@somewhere-com.invalid://tmp
 Push/pull parent: $PARENT
 EOF
 cmp -s GOT WANT || {
@@ -300,34 +323,34 @@ echo OK
 
 echo $N Remove one parent, check recording and listing ..............$NL
 bk parent -rq "$PARENT" || fail
-bk parent -l > GOT
+parent_capture 0 GOT -l || fail -f GOT
 cat > WANT <<EOF
-bk://ibm.com/a/b/c
-bk://oneway.com/incoming
-bk://oneway.com/outgoing
-bozo@somewhere.com://tmp
+bk://ibm.invalid/a/b/c
+bk://oneway.invalid/incoming
+bk://oneway.invalid/outgoing
+bozo@somewhere-com.invalid://tmp
 EOF
 cmp -s GOT WANT || {
 	echo Failed listing of both directions
 	cat GOT
 	exit 1
 }
-bk parent -il > GOT
+parent_capture 0 GOT -il || fail -f GOT
 cat > WANT <<EOF
-bk://ibm.com/a/b/c
-bk://oneway.com/incoming
-bozo@somewhere.com://tmp
+bk://ibm.invalid/a/b/c
+bk://oneway.invalid/incoming
+bozo@somewhere-com.invalid://tmp
 EOF
 cmp -s GOT WANT || {
 	echo Failed listing of incoming
 	cat GOT
 	exit 1
 }
-bk parent -ol > GOT
+parent_capture 0 GOT -ol || fail -f GOT
 cat > WANT <<EOF
-bk://ibm.com/a/b/c
-bk://oneway.com/outgoing
-bozo@somewhere.com://tmp
+bk://ibm.invalid/a/b/c
+bk://oneway.invalid/outgoing
+bozo@somewhere-com.invalid://tmp
 EOF
 cmp -s GOT WANT || {
 	echo Failed listing of outgoing
@@ -338,33 +361,33 @@ test -f BitKeeper/log/parent && fail
 echo OK
 
 echo $N Remove incoming parent, check recording and listing .........$NL
-bk parent -rq bk://oneway.com/incoming || fail
-bk parent -l > GOT
+bk parent -rq bk://oneway.invalid/incoming || fail
+parent_capture 0 GOT -l || fail -f GOT
 cat > WANT <<EOF
-bk://ibm.com/a/b/c
-bk://oneway.com/outgoing
-bozo@somewhere.com://tmp
+bk://ibm.invalid/a/b/c
+bk://oneway.invalid/outgoing
+bozo@somewhere-com.invalid://tmp
 EOF
 cmp -s GOT WANT || {
 	echo Failed listing of both directions
 	cat GOT
 	exit 1
 }
-bk parent -il > GOT
+parent_capture 0 GOT -il || fail -f GOT
 cat > WANT <<EOF
-bk://ibm.com/a/b/c
-bozo@somewhere.com://tmp
+bk://ibm.invalid/a/b/c
+bozo@somewhere-com.invalid://tmp
 EOF
 cmp -s GOT WANT || {
 	echo Failed listing of incoming
 	cat GOT
 	exit 1
 }
-bk parent -ol > GOT
+parent_capture 0 GOT -ol || fail -f GOT
 cat > WANT <<EOF
-bk://ibm.com/a/b/c
-bk://oneway.com/outgoing
-bozo@somewhere.com://tmp
+bk://ibm.invalid/a/b/c
+bk://oneway.invalid/outgoing
+bozo@somewhere-com.invalid://tmp
 EOF
 cmp -s GOT WANT || {
 	echo Failed listing of outgoing
@@ -375,31 +398,31 @@ test -f BitKeeper/log/parent && fail
 echo OK
 
 echo $N Remove outgoing parent, check recording and listing .........$NL
-bk parent -rq bk://oneway.com/outgoing || fail
-bk parent -l > GOT
+bk parent -rq bk://oneway.invalid/outgoing || fail
+parent_capture 0 GOT -l || fail -f GOT
 cat > WANT <<EOF
-bk://ibm.com/a/b/c
-bozo@somewhere.com://tmp
+bk://ibm.invalid/a/b/c
+bozo@somewhere-com.invalid://tmp
 EOF
 cmp -s GOT WANT || {
 	echo Failed listing of both directions
 	cat GOT
 	exit 1
 }
-bk parent -il > GOT
+parent_capture 0 GOT -il || fail -f GOT
 cat > WANT <<EOF
-bk://ibm.com/a/b/c
-bozo@somewhere.com://tmp
+bk://ibm.invalid/a/b/c
+bozo@somewhere-com.invalid://tmp
 EOF
 cmp -s GOT WANT || {
 	echo Failed listing of incoming
 	cat GOT
 	exit 1
 }
-bk parent -ol > GOT
+parent_capture 0 GOT -ol || fail -f GOT
 cat > WANT <<EOF
-bk://ibm.com/a/b/c
-bozo@somewhere.com://tmp
+bk://ibm.invalid/a/b/c
+bozo@somewhere-com.invalid://tmp
 EOF
 cmp -s GOT WANT || {
 	echo Failed listing of outgoing
@@ -410,30 +433,30 @@ test -f BitKeeper/log/parent && fail
 echo OK
 
 echo $N Convert parent to incoming, check recording and listing .....$NL
-bk parent -roq bk://ibm.com/a/b/c || fail
-bk parent -l > GOT
+bk parent -roq bk://ibm.invalid/a/b/c || fail
+parent_capture 0 GOT -l || fail -f GOT
 cat > WANT <<EOF
-bk://ibm.com/a/b/c
-bozo@somewhere.com://tmp
+bk://ibm.invalid/a/b/c
+bozo@somewhere-com.invalid://tmp
 EOF
 cmp -s GOT WANT || {
 	echo Failed listing of both directions
 	cat GOT
 	exit 1
 }
-bk parent -il > GOT
+parent_capture 0 GOT -il || fail -f GOT
 cat > WANT <<EOF
-bk://ibm.com/a/b/c
-bozo@somewhere.com://tmp
+bk://ibm.invalid/a/b/c
+bozo@somewhere-com.invalid://tmp
 EOF
 cmp -s GOT WANT || {
 	echo Failed listing of incoming
 	cat GOT
 	exit 1
 }
-bk parent -ol > GOT
+parent_capture 0 GOT -ol || fail -f GOT
 cat > WANT <<EOF
-bozo@somewhere.com://tmp
+bozo@somewhere-com.invalid://tmp
 EOF
 cmp -s GOT WANT || {
 	echo Failed listing of outgoing
@@ -444,29 +467,29 @@ test -f BitKeeper/log/parent && fail
 echo OK
 
 echo $N Convert parent to outgoing, check recording and listing .....$NL
-bk parent -riq bozo@somewhere.com://tmp || fail
-bk parent -l > GOT
+bk parent -riq bozo@somewhere-com.invalid://tmp || fail
+parent_capture 0 GOT -l || fail -f GOT
 cat > WANT <<EOF
-bk://ibm.com/a/b/c
-bozo@somewhere.com://tmp
+bk://ibm.invalid/a/b/c
+bozo@somewhere-com.invalid://tmp
 EOF
 cmp -s GOT WANT || {
 	echo Failed listing of both directions
 	cat GOT
 	exit 1
 }
-bk parent -il > GOT
+parent_capture 0 GOT -il || fail -f GOT
 cat > WANT <<EOF
-bk://ibm.com/a/b/c
+bk://ibm.invalid/a/b/c
 EOF
 cmp -s GOT WANT || {
 	echo Failed listing of incoming
 	cat GOT
 	exit 1
 }
-bk parent -ol > GOT
+parent_capture 0 GOT -ol || fail -f GOT
 cat > WANT <<EOF
-bozo@somewhere.com://tmp
+bozo@somewhere-com.invalid://tmp
 EOF
 cmp -s GOT WANT || {
 	echo Failed listing of outgoing
@@ -477,17 +500,17 @@ test -f BitKeeper/log/parent && fail
 echo OK
 
 echo $N Convert to single outgoing, check recording and listing .....$NL
-bk parent -rq bk://ibm.com/a/b/c || fail
-bk parent -l > GOT
+bk parent -rq bk://ibm.invalid/a/b/c || fail
+parent_capture 0 GOT -l || fail -f GOT
 cat > WANT <<EOF
-bozo@somewhere.com://tmp
+bozo@somewhere-com.invalid://tmp
 EOF
 cmp -s GOT WANT || {
 	echo Failed listing of both directions
 	cat GOT
 	exit 1
 }
-bk parent -il > GOT
+parent_capture 1 GOT -il || fail -f GOT
 cat > WANT <<EOF
 This repository has no pull parent.
 EOF
@@ -496,9 +519,9 @@ cmp -s GOT WANT || {
 	cat GOT
 	exit 1
 }
-bk parent -ol > GOT
+parent_capture 0 GOT -ol || fail -f GOT
 cat > WANT <<EOF
-bozo@somewhere.com://tmp
+bozo@somewhere-com.invalid://tmp
 EOF
 cmp -s GOT WANT || {
 	echo Failed listing of outgoing
@@ -509,28 +532,28 @@ test -f BitKeeper/log/parent && fail
 echo OK
 
 echo $N Convert to incoming to bidirectional, check .................$NL
-bk parent -aq bozo@somewhere.com://tmp || fail
-bk parent -l > GOT
+bk parent -aq bozo@somewhere-com.invalid://tmp || fail
+parent_capture 0 GOT -l || fail -f GOT
 cat > WANT <<EOF
-bozo@somewhere.com://tmp
+bozo@somewhere-com.invalid://tmp
 EOF
 cmp -s GOT WANT || {
 	echo Failed listing of both directions
 	cat GOT
 	exit 1
 }
-bk parent -il > GOT
+parent_capture 0 GOT -il || fail -f GOT
 cat > WANT <<EOF
-bozo@somewhere.com://tmp
+bozo@somewhere-com.invalid://tmp
 EOF
 cmp -s GOT WANT || {
 	echo Failed listing of incoming
 	cat GOT
 	exit 1
 }
-bk parent -ol > GOT
+parent_capture 0 GOT -ol || fail -f GOT
 cat > WANT <<EOF
-bozo@somewhere.com://tmp
+bozo@somewhere-com.invalid://tmp
 EOF
 cmp -s GOT WANT || {
 	echo Failed listing of outgoing
@@ -569,9 +592,9 @@ echo OK
 echo $N Make sure we normalize parent pointers by default ...........$NL
 bk parent -q ../project || fail
 PARENT=$PREFIX/project
-IL_PARENT="`bk parent -il`"
-OL_PARENT="`bk parent -ol`"
-L_PARENT="`bk parent -l`"
+IL_PARENT="$(bk parent -il)" || fail
+OL_PARENT="$(bk parent -ol)" || fail
+L_PARENT="$(bk parent -l)" || fail
 test "$PLATFORM" = "WIN32" && {
 	PARENT="`echo $PARENT | tr '[a-z]' '[A-Z]'`"
 	IL_PARENT="`echo $IL_PARENT | tr '[a-z]' '[A-Z]'`"
@@ -588,9 +611,12 @@ echo $N Make sure we can force non-normalized pointers ..............$NL
 bk parent -rq || fail
 bk parent -nq ../project || fail
 PARENT=../project
-test "$PARENT" = "`bk parent -il`" || fail
-test "$PARENT" = "`bk parent -ol`" || fail
-test "$PARENT" = "`bk parent -l`" || fail
+ACTUAL="$(bk parent -il)" || fail
+test "$PARENT" = "$ACTUAL" || fail
+ACTUAL="$(bk parent -ol)" || fail
+test "$PARENT" = "$ACTUAL" || fail
+ACTUAL="$(bk parent -l)" || fail
+test "$PARENT" = "$ACTUAL" || fail
 test -f BitKeeper/log/parent || fail
 echo OK
 
@@ -600,7 +626,7 @@ cat > WANT <<EOF
 ../project
 $PREFIX/project
 EOF
-bk parent -l > GOT
+parent_capture 0 GOT -l || fail -f GOT
 test "$PLATFORM" = "WIN32" && {
 	tr '[a-z]' '[A-Z]' < WANT > WANT$$
 	bk _mv WANT$$ WANT
@@ -616,7 +642,7 @@ cat > WANT <<EOF
 Push/pull parent: ../project
 Push/pull parent: $PREFIX/project
 EOF
-bk parent > GOT
+parent_capture 0 GOT || fail -f GOT
 test "$PLATFORM" = "WIN32" && {
 	tr '[a-z]' '[A-Z]' < WANT > WANT$$
 	bk _mv WANT$$ WANT
@@ -636,7 +662,7 @@ bk parent -rq ../project || fail
 cat > WANT <<EOF
 ../project
 EOF
-bk parent -l > GOT
+parent_capture 0 GOT -l || fail -f GOT
 test "$PLATFORM" = "WIN32" && {
 	tr '[a-z]' '[A-Z]' < WANT > WANT$$
 	bk _mv WANT$$ WANT
@@ -651,7 +677,7 @@ cmp -s WANT GOT || {
 cat > WANT <<EOF
 Push/pull parent: ../project
 EOF
-bk parent > GOT
+parent_capture 0 GOT || fail -f GOT
 test "$PLATFORM" = "WIN32" && {
 	tr '[a-z]' '[A-Z]' < WANT > WANT$$
 	bk _mv WANT$$ WANT
@@ -672,7 +698,7 @@ bk parent -nrq ../project || fail
 cat > WANT <<EOF
 $PREFIX/project
 EOF
-bk parent -l > GOT
+parent_capture 0 GOT -l || fail -f GOT
 test "$PLATFORM" = "WIN32" && {
 	tr '[a-z]' '[A-Z]' < WANT > WANT$$
 	bk _mv WANT$$ WANT
@@ -687,7 +713,7 @@ cmp -s WANT GOT || {
 cat > WANT <<EOF
 Push/pull parent: $PREFIX/project
 EOF
-bk parent > GOT
+parent_capture 0 GOT || fail -f GOT
 test "$PLATFORM" = "WIN32" && {
 	tr '[a-z]' '[A-Z]' < WANT > WANT$$
 	bk _mv WANT$$ WANT
@@ -707,9 +733,10 @@ echo $N Make sure that file://relpath is treated as absolute ........$NL
 RELPATH=`echo "$HERE" | sed 's?^/??'`
 bk parent -nsq file://"$RELPATH"/project || fail
 cd ../project
-ID=`bk id -r`
+ID="$(bk id -r)" || fail
+test -n "$ID" || fail
 cd ../clone
-GOT=`bk -@ -q id -r`
+GOT="$(bk -@ -q id -r)" || fail
 test X"$ID" = X"$GOT" || {
 	echo failed
 	echo got $GOT
@@ -720,7 +747,7 @@ echo OK
 
 echo $N Make sure that file://abspath is treated as absolute ........$NL
 bk parent -nsq file://"$HERE"/project || fail
-GOT=`bk -@ -q id -r`
+GOT="$(bk -@ -q id -r)" || fail
 test X"$ID" = X"$GOT" || {
 	echo failed
 	echo got $GOT
@@ -749,8 +776,8 @@ echo OK
 if test $PLATFORM = WIN32; then
 echo $N Check that Windows paths are normalized .....................$NL
 cd "$HERE/clone"
-bk parent -q "$HERE/project"
-bk parent -ai ..\\project >OUT 2>&1
+bk parent -q "$HERE/project" || fail
+bk parent -ai ..\\project >OUT 2>&1 || fail -f OUT
 test -s OUT && fail -f OUT should not have added parent
 echo OK
 fi	# if WIN32

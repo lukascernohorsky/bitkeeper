@@ -3,21 +3,39 @@
 set -eu
 umask 022
 export LC_ALL=C TZ=UTC
-[ "$(uname -s)" = FreeBSD ] || { echo "Run on FreeBSD." >&2; exit 2; }
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$root"
+sh scripts/check-freebsd-test-release.sh --native-host
 . ./scripts/snapshot-version.sh
+. ./scripts/freebsd-package-profile.sh
 version=${PACKAGE_VERSION:-$base_version.g$stamp.$rev}
 maintainer=${PACKAGE_MAINTAINER:-maintainer@example.invalid}
 tclpkg=${TCL_PACKAGE:-tcl86}
 tkpkg=${TK_PACKAGE:-tk86}
+bk_freebsd_profile "$tclpkg" "$tkpkg"
+TCLSH="${TCLSH:-/usr/local/bin/$bk_tclsh}"
+WISH="${WISH:-/usr/local/bin/$bk_wish}"
+bk_freebsd_interpreters "$TCLSH" "$WISH"
+for kind in tcl tk; do
+    case "$kind" in tcl) interpreter=$TCLSH; dependency=$tclpkg;; tk) interpreter=$WISH; dependency=$tkpkg;; esac
+    command_path=$(command -v "$interpreter") || exit 1
+    [ -x "$command_path" ] || exit 1
+    expected_origin=$(pkg query '%o' "$dependency") || exit 1
+    actual_origin=$(pkg which -qo "$command_path") || exit 1
+    bk_freebsd_origin "$expected_origin" "$actual_origin"
+done
+export TCLSH WISH
 case "$version:$maintainer" in *[!A-Za-z0-9.+_:@-]*) echo "Invalid package metadata" >&2; exit 2;; esac
 mkdir -p build/packages
+bk_freebsd_fresh_output build/packages
 work=$(mktemp -d "${TMPDIR:-/tmp}/bk-package-pkg.XXXXXX")
 trap 'rm -rf "$work"' 0
 trap 'exit 1' HUP INT TERM
 archive=$(sh scripts/dist.sh core)
-tar -xzf "$archive" -C "$work"
+test "$archive" = "build/dist/bitkeeper-$rev-core.tar.gz"
+cp "$archive" "$work/source.tar.gz"
+sh scripts/verify-source-archive.sh "$work/source.tar.gz" "$commit" "$rev" "$epoch"
+tar -xzf "$work/source.tar.gz" -C "$work"
 tree="$work/bitkeeper-$rev"
 SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-$(cat "$tree/.bk-source-epoch")}
 case "$SOURCE_DATE_EPOCH" in ''|*[!0-9]*) echo "Invalid SOURCE_DATE_EPOCH" >&2; exit 2;; esac
@@ -29,19 +47,11 @@ mkdir -p "$stage" "$meta"
     cd "$tree"
     export GIT_CEILING_DIRECTORIES="$work"
     if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then exit 1; fi
-    case "$tclpkg:$tkpkg" in
-        tcl86:tk86) series=8.6;;
-        tcl:tk) series=9.1;;
-        *) series=;;
-    esac
-    if [ -n "$series" ]; then
-        TCLSH="${TCLSH:-/usr/local/bin/tclsh$series}"
-        WISH="${WISH:-/usr/local/bin/wish$series}"
-        export TCLSH WISH
-    fi
     CFLAGS="${CFLAGS:--O2 -g} -ffile-prefix-map=$tree=/usr/src/bitkeeper"
     export CFLAGS
-    ./configure --prefix=/usr/local --with-deps=system
+    ./configure --prefix=/usr/local --with-deps=system --with-tcl=system --with-tk=system
+    bk_freebsd_config build/config.mk
+    grep -qx LEGACY_DIGEST_PROVIDER=libcrypto src/conf.mk
     gmake -j"${JOBS:-2}"
     gmake test-build
     gmake install DESTDIR="$stage"
@@ -55,10 +65,10 @@ cp "$tree/LICENSE" "$tree/NOTICE" "$stage/usr/local/share/licenses/bitkeeper/"
     printf 'comment: "Distributed source control system"\ndesc: "BitKeeper development snapshot with command-line and Tcl/Tk graphical tools."\n'
     printf 'maintainer: "%s"\nwww: "https://github.com/lukascernohorsky/bitkeeper"\nprefix: "/usr/local"\n' "$maintainer"
     printf 'categories: ["devel"]\nlicenses: ["APACHE20"]\nlicenselogic: "single"\ndeps: {\n'
-    for dep in libtommath libtomcrypt pcre2 liblz4 "$tclpkg" "$tkpkg"; do
+    for dep in pcre2 liblz4 "$tclpkg" "$tkpkg"; do
         record=$(pkg query '%n %o %v' "$dep") || exit 1
         set -- $record
-        [ "$#" -eq 3 ] || exit 1
+        [ "$#" -eq 3 ] && [ "$1" = "$dep" ] || exit 1
         printf '  "%s": { origin: "%s", version: "%s" },\n' "$1" "$2" "$3"
     done
     printf '}\n'
@@ -68,4 +78,8 @@ cp "$tree/LICENSE" "$tree/NOTICE" "$stage/usr/local/share/licenses/bitkeeper/"
     (cd "$stage/usr/local" && find . \( -type f -o -type l \) -print | sed 's|^\./||' | LC_ALL=C sort)
 } > "$work/plist"
 pkg create -t "$SOURCE_DATE_EPOCH" -T 1 -m "$meta" -p "$work/plist" -r "$stage" -o "$root/build/packages"
-printf '%s\n' "FreeBSD package output: $root/build/packages"
+package=$(bk_freebsd_single_output "$root/build/packages")
+case "${package##*/}" in "bitkeeper-$version.pkg") ;; *) echo "Unexpected package filename: $package" >&2; exit 1;; esac
+pkg query -F "$package" '%dn' > "$work/deps"
+bk_freebsd_deps "$work/deps"
+printf '%s\n' "FreeBSD package output: $package"

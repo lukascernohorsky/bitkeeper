@@ -5,6 +5,7 @@ set -eu
 umask 022
 export LC_ALL=C TZ=UTC
 cd "$(dirname "$0")/.."
+root=$PWD
 . ./scripts/snapshot-version.sh
 export SOURCE_DATE_EPOCH="$epoch"
 upstream=$snapshot
@@ -18,11 +19,18 @@ fi
 work=$(mktemp -d "$PWD/build/debian-source/.stage.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 trap 'exit 1' HUP INT TERM
+git show "$commit:scripts/dist.sh" > "$work/dist.sh"
+cmp -s "$work/dist.sh" scripts/dist.sh || {
+    echo 'Commit changes to scripts/dist.sh before preparing a snapshot.' >&2
+    exit 1
+}
 archive=$(sh scripts/dist.sh core)
+test "$archive" = "build/dist/bitkeeper-$rev-core.tar.gz"
 orig="bitkeeper_$upstream.orig.tar.gz"
 debtar="bitkeeper_$version.debian.tar.xz"
 dsc="bitkeeper_$version.dsc"
 cp "$archive" "$work/$orig"
+sh scripts/verify-source-archive.sh "$work/$orig" "$commit" "$rev" "$epoch"
 cd "$work"
 tar -xzf "$orig"
 tree="bitkeeper-$rev"
@@ -53,5 +61,5 @@ cmp "$tree/.bk-source-epoch" extracted/.bk-source-epoch
 diff -r "$tree/debian" extracted/debian
 test -x extracted/debian/rules
 test -x extracted/configure
-mv -T output "$out"
+sh "$root/scripts/package-publish-dir.sh" output "$out"
 printf 'Unsigned Debian testing sources: %s\n' "$out"

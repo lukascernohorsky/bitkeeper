@@ -15,6 +15,7 @@
  */
 
 #include "system.h"
+#include "../../digestfmt.h"
 
 /*
  * Routines to save and restore a hash to and from a file. The format
@@ -24,12 +25,6 @@
 private	int binaryField(u8 *data, int len);
 private	int goodkey(u8 *key, int len);
 private	void writeField(FILE *f, char *key, u8 *data, int len);
-
-/* These are from tomcrypt... */
-extern int base64_decode(const unsigned char *in,  unsigned long inlen,
-    unsigned char *out, unsigned long *outlen);
-extern int base64_encode(const unsigned char *in,  unsigned long inlen,
-    unsigned char *out, unsigned long *outlen);
 
 /*
  * write the hash files to a file named by path.
@@ -120,11 +115,18 @@ hash_fromStream(hash *h, FILE *f)
 {
 	char	*line;
 	hashpl	state = {0};
+	int allocated = !h, rc;
 
 	assert(f);
 	while (line = fgetline(f)) {
 		unless (h) h = hash_new(HASH_MEMHASH);
-		if (hash_parseLine(line, h, &state) == 1) break;
+		rc = hash_parseLine(line, h, &state);
+		if (rc < 0) {
+			hash_parseLine(0, 0, &state);
+			if (allocated) hash_free(h);
+			return (0);
+		}
+		if (rc == 1) break;
 	}
 	if (h) hash_parseLine(0, h, &state);
 	return (h);
@@ -179,10 +181,26 @@ hash_parseLine(char *line, hash *h, hashpl *s)
 		if (*line == '@') ++line; /* skip escaped @ */
 		if (s->base64) {
 			long	len;
+			int	native_len;
 			char	data[256];
 
-			len = sizeof(data);
-			base64_decode((const unsigned char *)line, strlen(line), (unsigned char *)data, (unsigned long *)&len);
+			/* Current writers emit canonical lines. Accept ordinary
+			 * alternate wrapping with the same native decoder used
+			 * by the CLI, preserving relaxed decoding for other
+			 * historically accepted layouts. */
+			native_len = bk_base64_decode_line(line, strlen(line),
+			    (unsigned char *)data, sizeof(data));
+			if (native_len < 0) {
+				native_len = bk_base64_decode_formatted_line(line,
+				    strlen(line), (unsigned char *)data, sizeof(data));
+			}
+			if (native_len >= 0) {
+				len = native_len;
+			} else {
+				len = bk_base64_legacy(line, strlen(line),
+				    (unsigned char *)data, sizeof(data));
+				if (len < 0) return (-1);
+			}
 			if (len) fwrite(data, 1, len, s->val);
 		} else {
 			/* compat: ignore null key null val */
@@ -277,7 +295,8 @@ hash_keydecode(char *key)
 private void
 writeField(FILE *f, char *key, u8 *data, int len)
 {
-	unsigned long	inlen, outlen;
+	unsigned long	inlen;
+	int	outlen;
 	u8	*p;
 	char	out[128];
 
@@ -288,9 +307,9 @@ writeField(FILE *f, char *key, u8 *data, int len)
 	if (binaryField(data, len)) {
 		fputs(" base64\n", f);
 		while (len) {
-			inlen = min(48, len);
-			outlen = sizeof(out);
-			if (base64_encode((const unsigned char *)data, inlen, (unsigned char *)out, (unsigned long *)&outlen)) {
+			inlen = min(BK_BASE64_LINE_INPUT, len);
+			outlen = bk_base64_line(data, inlen, out, sizeof(out));
+			if (outlen < 0) {
 				fprintf(stderr, "writeField: base64 err\n");
 				exit(1);
 			}

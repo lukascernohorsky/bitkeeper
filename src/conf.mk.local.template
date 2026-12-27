@@ -22,11 +22,7 @@
 # PCRE_CPPFLAGS="-I/usr/local/include"
 # PCRE_LDFLAGS="-L/usr/local/lib -lpcre2-8"
 
-# TOMCRYPT_CPPFLAGS="-I/usr/local/include"
-# TOMCRYPT_LDFLAGS="-L/usr/local/lib -ltomcrypt"
 
-# TOMMATH_CPPFLAGS="-I/usr/local/include"
-# TOMMATH_LDFLAGS="-L/usr/local/lib -ltommath"
 
 # LZ4_CPPFLAGS="-I/usr/local/include"
 # LZ4_LDFLAGS="-L/usr/local/lib -llz4"

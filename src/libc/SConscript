@@ -10,6 +10,7 @@ Command(stubs + ['fslayer/fslayer.h'],
 libc = Library("libc", stubs + Split('''
 	hash/hash.c
 	hash/hash_tofile.c
+	hash/base64_line.c
 	hash/hash_tostr.c
 	hash/memhash.c
 	hash/wrapmdbm.c

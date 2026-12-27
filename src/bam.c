@@ -18,9 +18,10 @@
 #include "sccs.h"
 #include "config.h"
 #include "bkd.h"
-#include <tomcrypt.h>
 #include "range.h"
 #include "bam.h"
+#include "digestfmt.h"
+#include "legacy_digest.h"
 #include "progress.h"
 
 /*
@@ -315,20 +316,37 @@ bp_hashgfile(char *gfile, char **hashp, sum_t *sump)
 	int	fd, i;
 	u32	sum = 0;
 	char	*p;
-	int	hdesc = register_hash(&md5_desc);
-	unsigned long	b64len;
-	hash_state	md;
+	char	digest[BK_DIGEST_TEXT_SIZE];
+	bk_digest_ctx *md;
+	unsigned int rawlen = 0;
 	char	buf[8<<10];	/* what is the optimal length? */
 
 	if ((fd = open(gfile, O_RDONLY, 0)) < 0) return (-1);
-	hash_descriptor[hdesc].init(&md);
+	md = bk_digest_start(BK_LEGACY_CONTENT_MD5);
+	if (!md) {
+		bk_digest_free(md);
+		close(fd);
+		return (-1);
+	}
 	while ((i = read(fd, buf, sizeof(buf))) > 0) {
 		sum = adler32(sum, (const Bytef *)buf, i);
-		hash_descriptor[hdesc].process(&md, (const unsigned char *)buf, i);
+		if (bk_digest_update(md, buf, i) != 1) {
+			bk_digest_free(md);
+			close(fd);
+			return (-1);
+		}
 	}
-	hash_descriptor[hdesc].done(&md, (unsigned char *)buf);
 	close(fd);
+	if (i < 0 || bk_digest_final(md, (unsigned char *)buf, &rawlen) != 1 ||
+	    rawlen != 16) {
+		bk_digest_free(md);
+		return (-1);
+	}
+	bk_digest_free(md);
 
+	/* Preserve the historical MD5 + Adler32 identifier. */
+	if (bk_digest_format((const unsigned char *)buf,
+	    16, 0, digest, sizeof(digest))) return (-1);
 	*hashp = malloc(36);
 	if (p = getenv("_BK_FAKE_HASH")) {
 		strcpy(*hashp, p);
@@ -338,16 +356,7 @@ bp_hashgfile(char *gfile, char **hashp, sum_t *sump)
 	}
 	p = *hashp + strlen(*hashp);
 	*p++ = '.';
-	b64len = 64;
-	base64_encode((const unsigned char *)buf, hash_descriptor[hdesc].hashsize, (unsigned char *)p, (unsigned long *)&b64len);
-	for (; *p; p++) {
-		if (*p == '/') *p = '-';	/* dash */
-		if (*p == '+') *p = '_';	/* underscore */
-		if (*p == '=') {
-			*p = 0;
-			break;
-		}
-	}
+	strcpy(p, digest);
 	*sump = (sum_t)(strtoul(*hashp, 0, 16) & 0xffff);
 	return (0);
 }

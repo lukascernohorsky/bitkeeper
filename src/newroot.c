@@ -18,7 +18,7 @@
 #include "sccs.h"
 #include "bam.h"
 #include "progress.h"
-#include "tommath.h"
+#include "rootid.h"
 
 private int	newroot(char *ranbits, int bk4, char *comment, char *who,
 		    int xor);
@@ -208,33 +208,36 @@ getRandom(char *rootkey)
 private	void
 xorsyncroot(sccs *s, char *buf, size_t buflen)
 {
-	char	*rand;
-	mp_int	a, b;
+	char	*rand, *product_random;
+	enum bk_rootid_status status;
 	project	*p;
 
 	/* attach isn't done - so proj_product does not yet work */
 	rand = getRandom(proj_rootkey(p = proj_findProduct(s->proj)));
 	assert(p);
-	mp_init(&a);
-	mp_read_radix(&a, rand, 16);
-
+	product_random = strdup(rand);
+	if (!product_random) {
+		fprintf(stderr, "newroot: cannot convert rootkey\n");
+		exit(1);
+	}
 	rand = getRandom(proj_syncroot(s->proj));
-	mp_init(&b);
-	mp_read_radix(&b, rand, 16);
-
-	mp_xor(&a, &b, &a);
-	if (mp_to_radix(&a, buf, buflen, NULL, 36) != MP_OKAY) {
-		mp_clear(&a);
-		mp_clear(&b);
+	status = bk_rootid_xor_base36(product_random, rand, buf, buflen);
+	if (status == BK_ROOTID_OK) {
+		free(product_random);
+		return;
+	}
+	if (status == BK_ROOTID_ERROR) {
+		free(product_random);
 		fprintf(stderr, "newroot: cannot convert rootkey\n");
 		exit(1);
 	}
 
-	/* hex will be upper case; and randbits produces lower */
-	for (rand = buf; *rand; rand++) *rand = tolower(*rand);
-
-	mp_clear(&a);
-	mp_clear(&b);
+	status = bk_rootid_legacy(product_random, rand, buf, buflen);
+	free(product_random);
+	if (status != BK_ROOTID_OK) {
+		fprintf(stderr, "newroot: cannot convert legacy rootkey\n");
+		exit(1);
+	}
 }
 
 private void

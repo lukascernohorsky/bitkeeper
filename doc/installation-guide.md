@@ -33,12 +33,39 @@ make config-summary
 
 Use `gmake` on FreeBSD. For a known installed pair, set `TCLSH` and `WISH` to the actual versioned executables when running native `configure --with-deps=system`. Do not leave those overrides set when selecting a private runtime. Use a fresh build directory when changing providers. Tcl/Tk selection here is at build time. For installed Windows runtime selection, see the [Windows preview guide](windows-native-preview.md#tcltk-selection-on-windows).
 
-## FreeBSD
+### Cryptography and repository compatibility
 
-The documented native matrix covers FreeBSD 15.0 and 15.1, with GUI coverage subject to the portability notes. Install build prerequisites as administrator (example with Tcl/Tk 8.6):
+Use a fresh build tree after upgrading. Unix builds use the target system's
+OpenSSL 3.x libcrypto in all dependency modes. Install `libssl-dev` on Debian
+or `openssl-devel` on Fedora. FreeBSD uses base headers and `-lcrypto`.
+Other Unix targets need the correct target `libcrypto.pc`. For cross builds
+supply target-only pkg-config metadata and a matching target toolchain.
+Configure checks the headers and links a probe without running target code.
 
 ```sh
-pkg install git gmake gperf groff ghostscript10 bison flex pkgconf tcl86 tk86 pcre2 libtomcrypt libtommath liblz4
+./configure --objectdir=/tmp/bk-crypto-objects --with-deps=system --disable-gui
+make -C /tmp/bk-crypto-objects config-summary
+make -C /tmp/bk-crypto-objects -j4
+```
+
+Use `gmake` on FreeBSD. Expect `LEGACY_DIGEST_PROVIDER=libcrypto`.
+The explicit option `--with-legacy-digest=libcrypto` remains valid.
+Remove the old `--with-tomcrypt`, `--with-tommath` and
+`--with-legacy-digest=tomcrypt` options. Native Windows builds use CNG
+(`bcrypt.dll`) and report `LEGACY_DIGEST_PROVIDER=cng`. Keep the matching
+Tcl/Tk runtime files, including Tcl's own LibTomMath DLL where required.
+
+Historical MD5 and SHA-1 fingerprints, BK64 encoding and root identifiers
+remain part of repository compatibility. A policy that disables these
+algorithms can prevent repository operations. The build does not enable
+additional providers or change the machine's crypto policy.
+
+## FreeBSD
+
+The native test minimum is FreeBSD 15.2-RELEASE or a newer RELEASE, with GUI coverage subject to the portability notes. Historical 15.0 and 15.1 results are not qualification of 15.2. Install build prerequisites as administrator (example with Tcl/Tk 8.6):
+
+```sh
+pkg install git gmake gperf groff ghostscript10 bison flex pkgconf tcl86 tk86 pcre2 liblz4
 ```
 
 As an ordinary user:
@@ -78,7 +105,7 @@ The intended Debian package baseline is Debian 13 (trixie) and newer; validate e
 ```sh
 sudo apt update
 sudo apt install git build-essential pkgconf file perl gperf groff ghostscript bison flex tcl tk \
-    libpcre2-dev libtomcrypt-dev libtommath-dev liblz4-dev zlib1g-dev
+    libpcre2-dev libssl-dev liblz4-dev zlib1g-dev
 ./configure --prefix=/usr --libexecdir=/usr/lib/bitkeeper --with-deps=system
 make -j4
 make install DESTDIR="$PWD/pkgroot"
@@ -104,7 +131,7 @@ The following manual build is separate from the Fedora 44 RPM recipe above. Chec
 
 ```sh
 sudo dnf install git gcc make pkgconf-pkg-config file perl gperf groff ghostscript bison flex tcl tk \
-    pcre2-devel libtomcrypt-devel libtommath-devel lz4-devel zlib-devel
+    pcre2-devel openssl-devel lz4-devel zlib-devel
 ./configure --prefix=/usr/local --with-deps=system
 make -j4
 make install DESTDIR="$PWD/pkgroot"
@@ -147,7 +174,7 @@ These are build entry points, not a standalone dependency bootstrap or a finishe
 macOS is not certified by the current CI matrix. With Apple's command line developer tools and [Homebrew](https://brew.sh/) already installed, try the following native system-library build. Verify formula availability and compatible versions on the chosen macOS and architecture. The `tcl-tk` formula provides Tcl/Tk 9; use the actual matching versioned executables (example 9.1).
 
 ```sh
-brew install make groff gperf ghostscript bison flex pkgconf tcl-tk pcre2 libtomcrypt libtommath lz4 zlib
+brew install make groff gperf ghostscript bison flex pkgconf tcl-tk pcre2 openssl@3 lz4 zlib
 export PATH="$(brew --prefix bison)/bin:$(brew --prefix flex)/bin:$PATH"
 export PKG_CONFIG_PATH="$(brew --prefix zlib)/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
 TCLSH="$(brew --prefix tcl-tk)/bin/tclsh9.1" WISH="$(brew --prefix tcl-tk)/bin/wish9.1" \
@@ -195,7 +222,7 @@ sh scripts/smoke-installed.sh "$BK" cli
 xvfb-run -a sh scripts/smoke-installed.sh "$BK" gui
 ```
 
-The GUI smoke checks Tcl/Tk and executes GUI repository tests. On native macOS/other graphical desktops, use `sh scripts/smoke-installed.sh "$BK" gui` instead of Xvfb where appropriate. Skip the GUI test only for an explicitly CLI-only build and record that limitation.
+The GUI smoke checks Tcl/Tk and executes GUI repository tests. On native macOS/other graphical desktops, use `sh scripts/smoke-installed.sh "$BK" gui` instead of Xvfb where appropriate. For an explicitly CLI-only build, run `sh scripts/smoke-installed.sh "$BK" cli-only` instead. It verifies the ordinary Tcl/CLI smoke checks and rejects GUI assets or a private Tk runtime in the installed image. It does not require the system Tk package to be absent. The existing `cli` mode also works on GUI-capable installations; it does not assert a CLI-only layout.
 
 Prefer a managed package with a recipe validated for the target system. For a manual Unix installation, build and test using a dedicated `/usr/local` prefix first; then, if no package manager owns those paths, run `sudo make install` (FreeBSD: `gmake install` as administrator). Do not use this command on a build configured for `/usr` to overwrite distribution-managed paths. Verify with `command -v bk`, `bk version` and `bk helptool` in a graphical session.
 

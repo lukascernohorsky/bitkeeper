@@ -14,5 +14,5 @@ Z místního klonu uveďte v hlášení problém, klientskou verzi, očekávaný
 
 ## Kontinuita s 7.3.3
 
-- **Zachováno:** [historické pojmy](https://github.com/lukascernohorsky/bitkeeper/blob/0524ffb3f6f15ae8d3922b28da581f334475fe61/man/man1/bk-terms.1), dnešní manuál pojmů a manuál značek mají shodný obsah. Dokument odlišuje neměnnou referenci určenou manuálem od místního čísla a pojmenovaného stavu.
+- **Zachováno:** [historické pojmy](https://github.com/lukascernohorsky/bitkeeper/blob/0524ffb3f6f15ae8d3922b28da581f334475fe61/man/man1/bk-terms.1), manuál pojmů a manuál značek byly obsahově shodné na referenci `a53249c9`. Současný [manuál pojmů](../../man/man1/bk-terms.1) mění kontaktní odkaz na správce projektu, nikoli význam popsaných identifikátorů; manuál značek zůstal shodný. Dokument odlišuje neměnnou referenci určenou manuálem od místního čísla a pojmenovaného stavu.
 - **Neověřeno za běhu:** `src/range.c` a `src/changes.c` se v `a53249c9` liší, proto je u automatizace nutné ověřit konkrétní výběr a výstup na porovnávaných verzích. Hlášení přesné reference samo není zkouška kompatibility.

@@ -16,7 +16,7 @@ try {
     put $key "target=x86_64-w64-windows-gnu\n"
     set manifest [file join $work sources.lock]
     set data ""
-    foreach {name header archive} {libtommath tommath.h libtommath.a libtomcrypt tomcrypt.h libtomcrypt.a pcre2 pcre2.h libpcre2-8.a lz4 lz4.h liblz4.a zlib zlib.h libz.a} {
+    foreach {name header archive} {pcre2 pcre2.h libpcre2-8.a lz4 lz4.h liblz4.a zlib zlib.h libz.a} {
         append data "$name|1.2.3|unused|unused|unused\n"
         set src [file join $root $name-1.2.3]
         put [file join $src .complete] "1.2.3\n"
@@ -28,11 +28,11 @@ try {
     put $manifest $data
     set out [file join $work "staged prefix"]
     exec $tcl $tool $manifest $root $key $out
-    foreach name {libtommath libtomcrypt pcre2 lz4 zlib} {
+    foreach name {pcre2 lz4 zlib} {
         if {![file isfile [file join $out licenses $name LICENSE]]} {error "Lost license: $name"}
     }
-    if {[llength [glob -directory [file join $out lib] *.a]] != 5 ||
-        [llength [glob -directory [file join $out include] *.h]] != 5} {error "Wrong staged libraries or headers"}
+    if {[llength [glob -directory [file join $out lib] *.a]] != 3 ||
+        [llength [glob -directory [file join $out include] *.h]] != 3} {error "Wrong staged libraries or headers"}
     if {![catch {exec $tcl $tool $manifest $root $key $out}]} {error "Existing output overwritten"}
     set bad [file join $work rejected]
     set z [file join $root zlib-1.2.3]
@@ -42,7 +42,7 @@ try {
     file delete -- [file join $z lib libz.a]
     if {![catch {exec $tcl $tool $manifest $root $key $bad}] || [file exists $bad]} {error "Missing archive accepted"}
     put [file join $z lib libz.a] archive
-    put [file join $z include tommath.h] collision
+    put [file join $z include pcre2.h] collision
     if {![catch {exec $tcl $tool $manifest $root $key $bad}] || [file exists $bad]} {error "Header collision accepted"}
     if {[llength [glob -nocomplain -directory $work .windows-deps.*]]} {error "Temporary prefix leaked"}
     puts "Windows dependency staging fixtures passed"

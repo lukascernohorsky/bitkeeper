@@ -25,7 +25,8 @@
 #include "sccs.h"
 #include "resolve.h"
 #include "bkd.h"
-#include <tomcrypt.h>
+#include "digestfmt.h"
+#include "legacy_digest.h"
 #include "range.h"
 #include "graph.h"
 #include "bam.h"
@@ -94,6 +95,7 @@ private	void	fileRestore(char **save, int rc);
 private	int	bin_writeHeap(sccs *s, char ***save);
 private	ser_t	*scompressGraph(sccs *s);
 private	void	sccs_md5deltaCompat(sccs *s, ser_t d, char *b64);
+private char *revision_metadata_digest(char *input);
 
 private int
 wrlocked(sccs *s)
@@ -12027,21 +12029,12 @@ adjust_serials(sccs *s, ser_t d, int amount)
 private char	*
 short_random(char *str, int len)
 {
-	int	hash = register_hash(&md5_desc);
-	unsigned long md5len;
-	int	n;
-	char	md5[32];
-	char	b64[64];
+	char text[BK_DIGEST_TEXT_SIZE];
 
-	md5len = sizeof(md5);
-	if (hash_memory(hash, (const u8 *)str, len, (u8 *)md5, &md5len)) return (0);
-	assert(sizeof(b64) > md5len*2+1);
-	if (md5len > 8) md5len = 8;	/* for random, just 16 char max */
-	for (n = 0; n < md5len; n++) {
-		sprintf(b64 + 2*n,
-		    "%1x%x", (md5[n] >> 4) & 0xf, md5[n] & 0xf);
-	}
-	return (strdup(b64));
+	if (len < 0 || bk_legacy_content_digest_bytes(BK_LEGACY_CONTENT_MD5,
+	    str, len, 1, text, sizeof(text))) return (0);
+	text[16] = 0;
+	return (strdup(text));
 }
 
 /*
@@ -14662,7 +14655,7 @@ out:	fclose(diffs);
  * r1 & r2 are user specified rev; can be incomplete 
  */
 private int
-mapRev(sccs *s, char *r1, char *r2,
+mapRev(sccs *s, char *r1, char *r2, int force_working,
 			char **rev1, char **rev1M, char **rev2, pfile *pf)
 {
 	char *lrev, *lrevM = 0, *rrev;
@@ -14687,7 +14680,10 @@ mapRev(sccs *s, char *r1, char *r2,
 		rrev = "edited";
 	} else if (r1) {
 		lrev = r1;
-		rrev = WRITABLE(s) ? "?" : 0;
+		/* An explicit -f asks for the existing working file, even
+		 * when it is read-only. Without it retain stored-tip semantics. */
+		rrev = (WRITABLE(s) ||
+		    (force_working && HAS_GFILE(s))) ? "?" : 0;
 	} else {
 		unless (HAS_GFILE(s)) return (-1);
 		lrev = 0;
@@ -14844,7 +14840,8 @@ sccs_diffs(sccs *s, char *r1, char *r2, df_opt *dopt, FILE *out)
 	 * Figure out which revision the user want.
 	 * Translate r1 => lrev, r2 => rrev.
 	 */
-	if (rc = mapRev(s, r1, r2, &lrev, &lrevM, &rrev, &pf)) {
+	if (rc = mapRev(s, r1, r2, dopt->force_working,
+	    &lrev, &lrevM, &rrev, &pf)) {
 		goto done;
 	}
 
@@ -15421,7 +15418,7 @@ kw2val(FILE *out, char *kw, int len, sccs *s, ser_t d)
 	case KW_CHASH: /* CHASH */ {
 		/* comments hash */
 		unless (t = COMMENTS(s, d)) return (nullVal);
-		p = hashstr(t, strlen(t));
+		p = revision_metadata_digest(t);
 		fs(p);
 		free(p);
 		return (strVal);
@@ -17619,6 +17616,23 @@ sccs_md5delta(sccs *s, ser_t d, char *b64)
 }
 
 /*
+ * Historical revision/storage and comment fingerprints only. Keep the
+ * date prefix, component normalization and key-suffix handling in the callers.
+ */
+private char *
+revision_metadata_digest(char *input)
+{
+	char text[BK_DIGEST_TEXT_SIZE];
+
+	if (bk_legacy_content_digest_bytes(BK_LEGACY_CONTENT_MD5, input,
+	    strlen(input), 0, text, sizeof(text))) {
+		fprintf(stderr, "revision metadata: content digest unavailable\n");
+		exit(1);
+	}
+	return (strdup(text));
+}
+
+/*
  * Generate the md5key using by versions of bk before 6.0
  */
 private void
@@ -17629,7 +17643,7 @@ sccs_md5deltaCompat(sccs *s, ser_t d, char *b64)
 
 	sccs_sdelta(s, d, key);
 	if (HAS_RANDOM(s, TREE(s))) strcat(key, RANDOM(s, TREE(s)));
-	hash = hashstr(key, strlen(key));
+	hash = revision_metadata_digest(key);
 	sprintf(b64, "%08x%s", (u32)DATE(s, d), hash);
 	free(hash);
 }
@@ -17658,7 +17672,7 @@ sccs_key2md5(char *deltakey, char *b64)
 		 */
 		strcat(key, strrchr(deltakey, '|')+1);
 	}
-	hash = hashstr(key, strlen(key));
+	hash = revision_metadata_digest(key);
 
 	p = strchr(deltakey, '|');
 	p = strchr(p+1, '|');

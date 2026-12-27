@@ -1,0 +1,100 @@
+name: Native FreeBSD libcrypto qualification
+on:
+  push:
+    branches: ['tests/bitkeeper-libcrypto-freebsd-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  freebsd-native-digest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Refresh host APT indexes and install VM dependencies
+        shell: sh
+        run: |
+          set -eu
+          test -s /etc/apt/sources.list.d/ubuntu.sources
+          sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=3 -o APT::Update::Error-Mode=any update
+          sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=3 install -y --no-install-recommends qemu-utils qemu-system-x86 ovmf
+      - uses: vmactions/freebsd-vm@ce0e1b31d546d0c27ad43c9ec18f10bca2487915
+        with:
+          release: '15.2'
+          copyback: false
+          prepare: |
+            pkg install -y gmake pkgconf gperf groff ghostscript10 bison flex \
+              libtommath libtomcrypt pcre2 liblz4 tcl86 git
+          run: |
+            set -eu
+            sh scripts/check-freebsd-test-release.sh --native-host
+            pw useradd bkci -m -s /bin/sh
+            chown -R bkci:bkci .
+            su -m bkci -c '
+              set -eu
+              export BK_NONET=YES TCLSH=/usr/local/bin/tclsh8.6
+              # su -m retains the root runner environment. Use the actual
+              # unprivileged account home so Git does not read /root/.config.
+              HOME=$(getent passwd "$(id -un)" | cut -d: -f6)
+              test -n "$HOME" && test -d "$HOME" && test -w "$HOME"
+              export HOME
+              export XDG_CONFIG_HOME="$HOME/.config"
+              uname -a
+              openssl version
+              reference=a3318eaec865a6517f9b5a1d27416a5b03379656
+              work=$(mktemp -d)
+              trap "chmod -R u+w \"$work\"; rm -rf \"$work\"" 0
+              for mode in default evp; do
+                mkdir "$work/$mode"
+                revision=HEAD
+                if [ "$mode" = default ]; then revision=$reference; fi
+                git archive "$revision" | tar -xf - -C "$work/$mode"
+                (
+                  cd "$work/$mode"
+                  case "$mode" in
+                    default) ./configure --with-deps=system --disable-gui;;
+                    evp) ./configure --with-deps=system --disable-gui --with-legacy-digest=libcrypto;;
+                  esac
+                  gmake config-summary
+                  gmake -j2
+                )
+              done
+              sh scripts/test-legacy-digest-provider.sh "$work/default/src/bk" "$work/evp/src/bk"
+              # Repositories must remain readable/attachable in both
+              # directions, not only produce equal command checksums.
+              sh scripts/test-rootid-provider-compat.sh "$work/default/src/bk" "$work/evp/src/bk"
+              mkdir "$work/object-source" "$work/reference-source"
+              git archive "$reference" | tar -xf - -C "$work/reference-source"
+              chmod -R a-w "$work/reference-source"
+              git archive HEAD | tar -xf - -C "$work/object-source"
+              chmod -R a-w "$work/object-source"
+              for mode in default evp; do
+                case "$mode" in
+                  default) provider=tomcrypt; source="$work/reference-source";;
+                  evp) provider=libcrypto; source="$work/object-source";;
+                esac
+                "$source/configure" --objectdir="$work/object-$mode" --prefix=/usr/local --with-deps=system --disable-gui --with-legacy-digest="$provider"
+                gmake -C "$work/object-$mode" -j2
+                gmake -C "$work/object-$mode" install DESTDIR="$work/object-$mode-stage"
+                mv "$work/object-$mode-stage" "$work/object-$mode-relocated"
+              done
+              sh scripts/test-native-object-provider.sh "$work/object-source" "$work/object-default" "$work/object-evp" "$work/object-default-relocated/usr/local/bin/bk" "$work/object-evp-relocated/usr/local/bin/bk"
+              sh scripts/test-rootid-direct-dependency.sh "$work/default/src/bk" "$work/evp/src/bk"
+              LDFLAGS="-L/usr/local/lib" sh scripts/test-randseed-interop.sh "$work/default/src" "$work/evp/src"
+              sh scripts/check-provider-needed.sh readelf "$work/default/src/bk" "$work/evp/src/bk"
+              # Exercise repository regressions in both independently built
+              # variants, using separate private state for each.
+              # The historical fast-import fixture uses master explicitly.
+              export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=init.defaultBranch GIT_CONFIG_VALUE_0=master
+              for mode in default evp; do
+                (
+                  cd "$work/$mode"
+                  export BK_DOTBK="$work/$mode-dotbk" BK_TMP="$work/$mode-tmp" DO_REMOTE=NO
+                  mkdir "$BK_DOTBK" "$BK_TMP"
+                  gmake test-regression REGRESSION_JOBS=1 TESTS="t.crypto t.base64 t.newroot t.newroot-attach t.upgrade t.hashfile t.fast-import"
+                )
+              done
+            '

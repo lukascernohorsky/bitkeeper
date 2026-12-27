@@ -3,10 +3,12 @@ on:
   push:
     branches: [build/deps]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
 permissions:
   contents: read
 jobs:
   debian:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     # Docker Official Images via ECR Public; avoid Docker Hub auth throttling.
     container: public.ecr.aws/docker/library/debian:trixie
@@ -16,7 +18,7 @@ jobs:
         run: |
           apt-get update
           apt-get install -y build-essential pkgconf gperf groff ghostscript bison flex \
-            tcl tk libtommath-dev libtomcrypt-dev libpcre2-dev liblz4-dev zlib1g-dev git file perl
+            tcl tk libssl-dev libpcre2-dev liblz4-dev zlib1g-dev git file perl
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Compare two independent builds
         run: |
@@ -70,13 +72,19 @@ jobs:
           test ! -f "$work/source/doc/bk_refcard.ps"
           # Compile the internal C library directly from read-only sources.
           ar t "$work/one/src/libc/libc.a" > "$work/reference-members"
-          nm -g --defined-only "$work/one/src/libc/libc.a" | awk "NF==3 {print \$2,\$3}" | sort > "$work/reference-symbols"
+          nm -g --defined-only "$work/one/src/libc/libc.a" > "$work/reference-symbols.raw"
+          awk "NF==3 {print \$2,\$3}" "$work/reference-symbols.raw" > "$work/reference-symbols.names"
+          sort "$work/reference-symbols.names" > "$work/reference-symbols"
+          test -s "$work/reference-symbols"
           for name in libc-one libc-two; do
             mkdir "$work/$name"
             make -C "$work/$name" -f "$work/source/src/libc/Makefile" -j2 all \
               BK_CONFIG_FILE="$work/one/build/config.mk" LIBC_CONFIG="$work/one/src/conf.mk"
             ar t "$work/$name/libc.a" > "$work/$name/members"
-            nm -g --defined-only "$work/$name/libc.a" | awk "NF==3 {print \$2,\$3}" | sort > "$work/$name/symbols"
+            nm -g --defined-only "$work/$name/libc.a" > "$work/$name/symbols.raw"
+            awk "NF==3 {print \$2,\$3}" "$work/$name/symbols.raw" > "$work/$name/symbols.names"
+            sort "$work/$name/symbols.names" > "$work/$name/symbols"
+            test -s "$work/$name/symbols"
             cmp "$work/reference-members" "$work/$name/members"
             cmp "$work/reference-symbols" "$work/$name/symbols"
             cmp "$work/one/src/libc/string/str.cfg" "$work/$name/string/str.cfg"
@@ -95,6 +103,7 @@ jobs:
           '
 
   debian-package:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     # Docker Official Images via ECR Public; avoid Docker Hub auth throttling.
     container: public.ecr.aws/docker/library/debian:trixie
@@ -104,7 +113,7 @@ jobs:
         run: |
           apt-get update
           apt-get install -y build-essential dpkg-dev debhelper pkgconf gperf groff ghostscript bison flex \
-            tcl tk libtommath-dev libtomcrypt-dev libpcre2-dev liblz4-dev zlib1g-dev git file perl
+            tcl tk libssl-dev libpcre2-dev liblz4-dev zlib1g-dev git file perl
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Compare Debian binary packages
         run: |
@@ -116,20 +125,24 @@ jobs:
             trap "rm -rf \"$work\"" 0
             mkdir "$work/one" "$work/two" "$work/first"
             TMPDIR="$work/one" make package-deb
-            for f in build/packages/*.deb; do
+            for f in build/packages/*.deb build/packages/*.ddeb build/packages/*.changes build/packages/*.buildinfo; do
+              if [ "$f" = "build/packages/*.ddeb" ] && [ ! -e "$f" ] && [ ! -L "$f" ]; then continue; fi
               mv "$f" "$work/first/"
             done
             TMPDIR="$work/two" make package-deb
-            for f in "$work"/first/*.deb; do
+            for f in "$work"/first/*.deb "$work"/first/*.ddeb; do
+              if [ "$f" = "$work/first/*.ddeb" ] && [ ! -e "$f" ] && [ ! -L "$f" ]; then continue; fi
               second="build/packages/$(basename "$f")"
               sha256sum "$f" "$second"
               cmp "$f" "$second"
             done
-            for f in build/packages/*.deb; do
+            for f in build/packages/*.deb build/packages/*.ddeb; do
+              if [ "$f" = "build/packages/*.ddeb" ] && [ ! -e "$f" ] && [ ! -L "$f" ]; then continue; fi
               test -f "$work/first/$(basename "$f")"
             done
           '
   freebsd-package:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -144,17 +157,18 @@ jobs:
           test -s /etc/apt/sources.list.d/ubuntu.sources
           sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=3 -o APT::Update::Error-Mode=any update
           sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=3 install -y --no-install-recommends qemu-utils qemu-system-x86 ovmf
-      - uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b
+      - uses: vmactions/freebsd-vm@ce0e1b31d546d0c27ad43c9ec18f10bca2487915
         with:
-          release: "15.1"
+          release: "15.2"
           copyback: false
           prepare: |
             mkdir -p /usr/local/etc/pkg/repos
             printf '%s\n' 'FreeBSD-ports: { url: "pkg+https://pkg.FreeBSD.org/${ABI}/latest" }' > /usr/local/etc/pkg/repos/FreeBSD-ports.conf
             pkg update -f
-            pkg install -y gmake pkgconf gperf groff ghostscript10 bison flex libtommath libtomcrypt pcre2 liblz4 tcl tk git
+            pkg install -y gmake pkgconf gperf groff ghostscript10 bison flex pcre2 liblz4 tcl tk git
           run: |
             set -eu
+            sh scripts/check-freebsd-test-release.sh --native-host
             pw useradd bkci -m -s /bin/sh
             chown -R bkci:bkci .
             su -m bkci -c '
@@ -187,6 +201,7 @@ jobs:
             '
 
   external-objects:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     # Docker Official Images via ECR Public; avoid Docker Hub auth throttling.
     container: public.ecr.aws/docker/library/debian:trixie
@@ -196,7 +211,7 @@ jobs:
         run: |
           apt-get update
           apt-get install -y build-essential pkgconf gperf groff ghostscript bison flex \
-            tcl tk libtommath-dev libtomcrypt-dev libpcre2-dev liblz4-dev zlib1g-dev git file perl xvfb xauth
+            tcl tk libssl-dev libpcre2-dev liblz4-dev zlib1g-dev git file perl xvfb xauth
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Build bk from read-only source paths
         run: |

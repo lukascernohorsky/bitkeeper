@@ -12,8 +12,8 @@ DOC := $(BK_OBJECT_SOURCE)/doc
 MAN := $(BK_OBJECT_SOURCE)/man
 IMG := $(CURDIR)/image
 include $(BK_OBJECT_CONFIG)
-PRIVATE_C = $(if $(filter bundled,$(TOMMATH_ORIGIN)),libtommath) $(if $(filter bundled,$(TOMCRYPT_ORIGIN)),libtomcrypt) $(if $(filter bundled,$(PCRE_ORIGIN)),pcre2) $(if $(filter bundled,$(LZ4_ORIGIN)),lz4) $(if $(filter bundled,$(ZLIB_ORIGIN)),zlib)
-.PHONY: all native-tools objects gui docs install installdir config-summary clean
+PRIVATE_C = $(if $(filter bundled,$(PCRE_ORIGIN)),pcre2) $(if $(filter bundled,$(LZ4_ORIGIN)),lz4) $(if $(filter bundled,$(ZLIB_ORIGIN)),zlib)
+.PHONY: all native-tools objects gui docs install prepare-install install-prepared installdir config-summary clean
 all: objects gui docs
 objects:
 	+$(MAKE) -C src -f "$(SRC)/Makefile.objects" $(PASS) BK_OBJECT_CONFIG="$(BK_OBJECT_CONFIG)" all
@@ -39,11 +39,18 @@ endif
 	    cp -R -P "$(CURDIR)/build/deps/$$component-$$version/licenses/$$component" "$(IMG)/licenses/"; \
 	done
 	+$(MAKE) -C doc/nested -f "$(DOC)/nested/Makefile" $(PASS) install HTML="$(IMG)/html"
-install: installdir
+prepare-install: installdir
+install: prepare-install
+# Copy-only mode for packaging; the caller must have prepared the image.
+install install-prepared:
+	@test -x "$(IMG)/bk" && test -s "$(IMG)/bkhelp.txt"
+ifeq ($(GUI_ENABLED),yes)
+	@test -s "$(IMG)/gui/images/bklogo.gif" && test -s "$(IMG)/gui/lib/citool"
+endif
 	sh "$(BK_OBJECT_SOURCE)/scripts/install.sh" "$(IMG)" "$(DESTDIR)" "$(BINDIR)" "$(BKDIR)" "$(DATADIR)" "$(MANDIR)" "$(DOCDIR)" "$(COMPAT_LINKS)"
 config-summary:
 	@cat build/config.mk
-	@grep '_ORIGIN=' src/conf.mk
+	@grep -E '^([A-Z0-9_]+_ORIGIN|LEGACY_DIGEST_PROVIDER)=' src/conf.mk
 # Preserve the configuration; generated products may be rebuilt independently.
 clean:
 	+$(MAKE) -C src -f "$(SRC)/Makefile.objects" $(PASS) BK_OBJECT_CONFIG="$(BK_OBJECT_CONFIG)" clean
@@ -53,7 +60,9 @@ clean:
 REGRESSION_JOBS ?= 2
 TESTS ?=
 .PHONY: test-regression
-test-regression: installdir
+test-regression:
 	@test "$(BK_CROSS)" != yes || { echo "Run regression tests on the target system." >&2; exit 1; }
+	sh "$(BK_OBJECT_SOURCE)/scripts/check-freebsd-test-release.sh" --if-freebsd
+	+$(MAKE) installdir
 	sh "$(BK_OBJECT_SOURCE)/scripts/prepare-object-tests.sh" "$(BK_OBJECT_SOURCE)" "$(CURDIR)"
 	+cd src/t && BK_TEST_SOURCE="$(SRC)" BK_CONFIG_FILE="$(BK_CONFIG_FILE)" BK_ROOT="$(CURDIR)" MAKE="$(MAKE)" ./doit -i -j$(REGRESSION_JOBS) -t "$(CURDIR)/build/regression-full" $(TESTS)

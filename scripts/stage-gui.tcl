@@ -34,26 +34,81 @@ if {$target ni {all images} && ![dict exists $tools $target]} {
 }
 
 proc copyImages {src out} {
+    if {[file type $src] ne "directory"} {error "not a regular image directory: $src"}
     file mkdir $out
-    foreach entry [glob -directory $src *] {
+    foreach entry [lsort [glob -nocomplain -directory $src *]] {
         set dest [file join $out [file tail $entry]]
-        if {[file isdirectory $entry]} {
-            copyImages $entry $dest
-        } else {
-            file copy -force -- $entry $dest
-            if {$::tcl_platform(platform) eq "unix"} {
-                file attributes $dest -permissions u+w
+        switch -- [file type $entry] {
+            directory {copyImages $entry $dest}
+            file {
+                file copy -- $entry $dest
+                if {$::tcl_platform(platform) eq "unix"} {
+                    file attributes $dest -permissions u+w
+                }
             }
+            default {error "unexpected image input type: $entry"}
         }
     }
 }
 
-if {$target in {all images}} {
-    set images [file join $out images]
-    copyImages [file join $src imgsrc] $images
-    if {$platform eq "win32"} {
-        file copy -force -- [file join $src ../win32/data/bk.ico] $images
+# The images directory is an entire generated build output, not an
+# incremental cache. Publish a fresh tree so obsolete files cannot be
+# copied into the install image. Keep the prior tree until publication
+# succeeds; never write into or follow a replaced image directory.
+proc stageImages {platform src out} {
+    set source [file normalize [file join $src imgsrc]]
+    set parts [file split $source]
+    if {[lrange [file split $out] 0 [expr {[llength $parts]-1}]] eq $parts} {
+        error "image output must not be within the image source directory"
     }
+    if {[file type $source] ne "directory" || ![llength [glob -nocomplain -directory $source *]]} {
+        error "missing or empty GUI image source: $source"
+    }
+    file mkdir $out
+    set images [file join $out images]
+    if {![catch {file lstat $images existing}] && $existing(type) ne "directory"} {
+        error "refusing unexpected generated image output type: $images"
+    }
+    set temporary [file join $out .bk-images-[pid]-[clock clicks]]
+    if {![catch {file lstat $temporary ignored}]} {error "image staging directory already exists"}
+    file mkdir $temporary
+    set fresh [file join $temporary fresh]
+    set previous [file join $temporary previous]
+    set backedUp 0
+    set published 0
+    try {
+        copyImages $source $fresh
+        if {$platform eq "win32"} {
+            set icon [file join $src ../win32/data/bk.ico]
+            if {[file type $icon] ne "file" || [file size $icon] == 0} {
+                error "missing or invalid Windows icon: $icon"
+            }
+            file copy -- $icon [file join $fresh bk.ico]
+        }
+        # Recheck the destination immediately before moving the complete
+        # previous tree. No operation ever merges the two inventories.
+        if {![catch {file lstat $images existing}]} {
+            if {$existing(type) ne "directory"} {error "unexpected generated image output type: $images"}
+            file rename -- $images $previous
+            set backedUp 1
+        }
+        if {![catch {file lstat $images unexpected}]} {error "image destination unexpectedly reappeared"}
+        file rename -- $fresh $images
+        set published 1
+    } finally {
+        if {$backedUp && !$published} {
+            if {![catch {file lstat $images unexpected}] ||
+                [catch {file rename -- $previous $images} problem]} {
+                # Retain earlier data if rollback itself was prevented.
+                error "could not restore previous GUI images; retained at $previous"
+            }
+        }
+        file delete -force -- $temporary
+    }
+}
+
+if {$target in {all images}} {
+    stageImages $platform $src $out
 }
 if {$target eq "images"} { exit 0 }
 file mkdir [file join $out lib]

@@ -200,31 +200,40 @@ echo OK
 
 echo $N Clone using bk:// of repo with file url bam server ..........$NL
 cd "$HERE"
-bk changes -qnd:REV: -r+ bk://data.bitkeeper.com/test_data/file-url-abs-path >OUT 2>ERR
-if [ $? -eq 0 ]
-then
-test `cat OUT` = 1.5 || fail
-cat ERR
-echo "binary data" > WANT
-# BAM server repo on work: /home/bk/test_data/bk-url-only
-# has 700 perms and is owned by user bkd (which owns the bkd process on work)
-# It can only be accessed through bkd even though it is NFS mounted.
-# XXX: not true - perms are not 700 and BAM serves fine with file://
-#
-# The /home/bk/test_data file-url* repos have file urls pointing to
-# bk-url-only since they were made with a file clone by user bkd.
-#
-# Different ways of cloning can leave different BAM server path formats
-# See the README files in the /home/bk/test_data/file-url* repos for
-# details.  Test all the permutations I saw: file:// file:/// and /...
-for f in 2-slash 3-slash abs-path; do
-	bk clone $Q bk://data.bitkeeper.com/test_data/file-url-$f || fail on $f
-	cd file-url-$f || fail on $f
-	bk get $Q bam || fail on $f
-	cmpfiles ../WANT bam
-	cd ..
+# Replace historical public test repositories with fresh local clones.
+# Their BAM server is the original pmaster, with three legacy URL spellings
+# on Unix. A Windows drive path has two distinct supported spellings.
+server=$(cd pmaster && bk pwd) || fail
+server_id=$(cd pmaster && bk id -r) || fail
+test -n "$server_id" || fail missing BAM server identity
+case "$server" in
+    /*) forms="2-slash 3-slash abs-path";;
+    [A-Za-z]:/*) forms="2-slash abs-path";;
+    *) fail unexpected absolute BAM server path;;
+esac
+for f in $forms; do
+    case "$f" in
+        2-slash) fileurl="file://${server#/}";;
+        3-slash) fileurl="file://$server";;
+        abs-path) fileurl="$server";;
+    esac
+    bk clone $Q -B"$server" pmaster "file-url-$f" || fail on "$f"
+    printf '%s\n%s\n' "$fileurl" "$server_id" > "file-url-$f/BitKeeper/log/BAM_SERVER"
+    test ! -d "file-url-$f/BitKeeper/BAM" || fail source already has BAM data
 done
+bk bkd -d -aPORT -ikill -l"$HERE/XXX" || fail
+P=$(cat PORT) || fail
+trap 'bk _kill "bk://localhost:$P"' 0
+for f in $forms; do
+    bk clone $Q "bk://localhost:$P/file-url-$f" "remote-$f" || fail on "$f"
+    cd "remote-$f" || fail on "$f"
+    resolved=$(bk bam server -l) || fail on "$f"
+    test "$resolved" = "bk://localhost:$P/$server" ||
+        fail "BAM server URL not translated for $f: $resolved"
+    bk get $Q bin.data || fail on "$f"
+    cmpfiles "$HERE/F1" bin.data
+    cd "$HERE" || fail
+done
+bk _kill "bk://localhost:$P" || fail
+trap - 0
 echo OK
-else
-echo skipped
-fi

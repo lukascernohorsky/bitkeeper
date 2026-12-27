@@ -23,14 +23,18 @@ cleanup()
 }
 trap cleanup 0
 trap 'exit 1' HUP INT TERM
-mkdir "$work/home" "$work/tmp" "$work/uniq"
+mkdir "$work/home" "$work/tmp" "$work/uniq" "$work/dotbk"
 HOME=$work/home
 BK_TEST_HOME=$HOME
 TMPDIR=$work/tmp
+# _BK_UNIQ_DIR separates the current daemon database, but the legacy
+# compatibility lock is stored under BK_DOTBK/bk-keys. Isolate both.
+BK_DOTBK=$work/dotbk
+BK_TMP=$work/tmp
 _BK_UNIQ_DIR=$work/uniq
 BK_NONET=YES
 BK_HOST=bkci.example.test
-export HOME BK_TEST_HOME TMPDIR _BK_UNIQ_DIR BK_NONET BK_HOST
+export HOME BK_TEST_HOME TMPDIR BK_DOTBK BK_TMP _BK_UNIQ_DIR BK_NONET BK_HOST
 unset BK_REGRESSION
 
 cd "$work"

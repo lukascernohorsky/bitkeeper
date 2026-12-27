@@ -3,7 +3,9 @@ on:
   push:
     branches:
       - build/deps
+      - 'tests/bitkeeper-windows-qualification-*'
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     branches: [master, build/deps, windows/authenticode-preview, windows/release-signing, windows/update-recovery]
     paths:
       - 'scripts/windows-integration.tcl'
@@ -18,12 +20,14 @@ on:
       - 'scripts/test-windows-distributions.ps1'
       - 'scripts/windows-test-fileops.ps1'
       - 'scripts/package-windows.ps1'
+      - 'scripts/test-windows-package-metadata.ps1'
       - '.github/workflows/windows-toolchain.yml'
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   osslsigncode:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     needs: gui-consumer
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -52,7 +56,7 @@ jobs:
           python3 scripts/test_sign_windows.py '${{ matrix.arch }}' unsigned
 
   native:
-    if: github.ref == 'refs/heads/build/deps' || github.event_name == 'pull_request'
+    if: (github.event_name != 'pull_request' || !github.event.pull_request.draft) && (github.ref == 'refs/heads/build/deps' || github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/tests/bitkeeper-windows-qualification-'))
     runs-on: windows-2022
     timeout-minutes: 20
     steps:
@@ -147,7 +151,7 @@ jobs:
           path: ${{ runner.temp }}/bk-native-probe/probe.exe
           if-no-files-found: error
   cross:
-    if: github.ref == 'refs/heads/build/deps' || github.event_name == 'pull_request'
+    if: (github.event_name != 'pull_request' || !github.event.pull_request.draft) && (github.ref == 'refs/heads/build/deps' || github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/tests/bitkeeper-windows-qualification-'))
     needs: native
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -284,6 +288,7 @@ jobs:
           path: ${{ runner.temp }}/windows-compat-audit.tsv
           if-no-files-found: warn
   linked-lfs:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     needs: cross
     runs-on: windows-2022
     steps:
@@ -297,7 +302,7 @@ jobs:
           & .\bk-linked-lfs.exe
           if ($LASTEXITCODE -ne 0) { throw 'Linked LFS regression failed' }
   dependency-cross:
-    if: github.ref == 'refs/heads/build/deps' || github.event_name == 'pull_request'
+    if: (github.event_name != 'pull_request' || !github.event.pull_request.draft) && (github.ref == 'refs/heads/build/deps' || github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/tests/bitkeeper-windows-qualification-'))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -313,7 +318,7 @@ jobs:
           curl -fL --retry 3 -o "$name.tar.xz" "https://github.com/mstorsjo/llvm-mingw/releases/download/20261202/$name.tar.xz"
           printf '%s  %s\n' a6e2251b0e80035795726afe6b8f5be7c095826ff28434188ce18c4b82f0802b "$name.tar.xz" | sha256sum -c -
           tar -xJf "$name.tar.xz"
-      - name: Build all five Windows static dependencies from pinned sources
+      - name: Build all three Windows static dependencies from pinned sources
         shell: sh
         run: |
           set -eu
@@ -327,7 +332,7 @@ jobs:
           export CHOST="$BK_DEP_HOST"
           export CFLAGS="-O2 -DWINVER=0x0A00 -D_WIN32_WINNT=0x0A00"
           export BK_CONFIGURE=1 BK_BUILD_ROOT="$RUNNER_TEMP/bk-windows-deps-build"
-          set -- libtommath libtomcrypt pcre2 lz4 zlib
+          set -- pcre2 lz4 zlib
           sh scripts/vendor.sh fetch "$@"
           sh scripts/build-deps.sh "$@"
           sh scripts/dependency-key.sh > "$RUNNER_TEMP/bk-windows-deps.key"
@@ -336,7 +341,7 @@ jobs:
           tclsh scripts/windows-config.tcl "$CC" "$prefix" "$RUNNER_TEMP/bk-windows-deps-conf.mk"
           mkdir "$prefix/bin"
           "$CC" -std=c17 -O2 -static -I"$prefix/include" scripts/windows-deps-probe.c \
-            "$prefix/lib/libtomcrypt.a" "$prefix/lib/libtommath.a" "$prefix/lib/libpcre2-8.a" \
+            "$prefix/lib/libpcre2-8.a" \
             "$prefix/lib/liblz4.a" "$prefix/lib/libz.a" -ladvapi32 -lbcrypt -o "$prefix/bin/dependency-probe.exe"
           "$bin/llvm-readobj" --file-headers --coff-imports "$prefix/bin/dependency-probe.exe" > "$prefix/imports.txt"
           grep -q 'Format: COFF-x86-64' "$prefix/imports.txt"
@@ -347,6 +352,7 @@ jobs:
           path: ${{ runner.temp }}/bk-windows-deps/
           if-no-files-found: error
   dependency-runtime:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     needs: dependency-cross
     runs-on: windows-2022
     steps:
@@ -365,6 +371,7 @@ jobs:
           }
           Write-Host $out
   native-cli:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     needs: [native, dependency-runtime, tcl-tommath-cross]
     runs-on: windows-2022
     timeout-minutes: 45
@@ -426,6 +433,7 @@ jobs:
           path: ${{ runner.temp }}/bk-native-cli/
           if-no-files-found: warn
   gui-help:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     needs: native-cli
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -452,6 +460,7 @@ jobs:
           path: ${{ runner.temp }}/bk-gui-help/helptxt
           if-no-files-found: error
   native-gui:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     needs: [native-cli, gui-help, tcl-tommath-cross]
     runs-on: windows-2022
     timeout-minutes: 25
@@ -502,6 +511,7 @@ jobs:
           if-no-files-found: error
           include-hidden-files: true
   native-repository:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     needs: native-cli
     runs-on: windows-2022
     timeout-minutes: 10
@@ -545,7 +555,7 @@ jobs:
       fail-fast: false
       matrix:
         arch: [i686, aarch64]
-    if: github.ref == 'refs/heads/build/deps' || github.event_name == 'pull_request'
+    if: (github.event_name != 'pull_request' || !github.event.pull_request.draft) && (github.ref == 'refs/heads/build/deps' || github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/tests/bitkeeper-windows-qualification-'))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -561,7 +571,7 @@ jobs:
           curl -fL --retry 3 -o "$name.tar.xz" "https://github.com/mstorsjo/llvm-mingw/releases/download/20261202/$name.tar.xz"
           printf '%s  %s\n' a6e2251b0e80035795726afe6b8f5be7c095826ff28434188ce18c4b82f0802b "$name.tar.xz" | sha256sum -c -
           tar -xJf "$name.tar.xz"
-      - name: Build all five Windows static dependencies from pinned sources
+      - name: Build all three Windows static dependencies from pinned sources
         shell: sh
         run: |
           set -eu
@@ -576,7 +586,7 @@ jobs:
           export CHOST="$BK_DEP_HOST"
           export CFLAGS="-O2 -DWINVER=0x0A00 -D_WIN32_WINNT=0x0A00"
           export BK_CONFIGURE=1 BK_BUILD_ROOT="$RUNNER_TEMP/bk-windows-deps-build"
-          set -- libtommath libtomcrypt pcre2 lz4 zlib
+          set -- pcre2 lz4 zlib
           sh scripts/vendor.sh fetch "$@"
           sh scripts/build-deps.sh "$@"
           sh scripts/dependency-key.sh > "$RUNNER_TEMP/bk-windows-deps.key"
@@ -585,7 +595,7 @@ jobs:
           tclsh scripts/windows-config.tcl "$CC" "$prefix" "$RUNNER_TEMP/bk-windows-deps-conf.mk"
           mkdir "$prefix/bin"
           "$CC" -std=c17 -O2 -static -I"$prefix/include" scripts/windows-deps-probe.c \
-            "$prefix/lib/libtomcrypt.a" "$prefix/lib/libtommath.a" "$prefix/lib/libpcre2-8.a" \
+            "$prefix/lib/libpcre2-8.a" \
             "$prefix/lib/liblz4.a" "$prefix/lib/libz.a" -ladvapi32 -lbcrypt -o "$prefix/bin/dependency-probe.exe"
           "$bin/llvm-readobj" --file-headers --coff-imports "$prefix/bin/dependency-probe.exe" > "$prefix/imports.txt"
           case "$arch" in
@@ -601,6 +611,7 @@ jobs:
           path: ${{ runner.temp }}/bk-windows-deps/
           if-no-files-found: error
   multiarch-cli:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     needs: [multiarch-dependency-cross, tcl-tommath-cross]
     strategy:
       fail-fast: false
@@ -668,6 +679,7 @@ jobs:
           path: ${{ runner.temp }}/bk-native-cli/
           if-no-files-found: warn
   multiarch-repository:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     needs: [multiarch-cli, multiarch-dependency-cross]
     strategy:
       fail-fast: false
@@ -747,6 +759,7 @@ jobs:
             ${{ runner.temp }}/bk-native-repository-test/trace-uniq-server.tsv
           if-no-files-found: warn
   multiarch-gui:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     needs: [multiarch-cli, gui-help, tcl-tommath-cross]
     strategy:
       fail-fast: false
@@ -808,6 +821,7 @@ jobs:
           include-hidden-files: true
 
   gui-consumer:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     needs: [native-gui, multiarch-gui, native-cli, multiarch-cli]
     strategy:
       fail-fast: false
@@ -869,6 +883,9 @@ jobs:
           } catch [UnauthorizedAccessException] {
             if ($state.attempts -ne 1) { throw 'Retried with an occupied destination' }
           }
+      - name: Validate inert Windows distribution metadata
+        shell: pwsh
+        run: ./scripts/test-windows-package-metadata.ps1
       - name: Assemble portable ZIP and standalone setup
         id: assemble
         shell: pwsh
@@ -976,6 +993,7 @@ jobs:
           if-no-files-found: warn
 
   external-tcl-compat:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     # Separate from release assembly: these versions are never packaged.
     needs: [native-gui, multiarch-gui, native-cli, multiarch-cli]
     strategy:
@@ -1024,7 +1042,7 @@ jobs:
             -Work (Join-Path $env:RUNNER_TEMP 'bk-external-test') -Version '${{ matrix.version }}' -Architecture '${{ matrix.arch }}'
 
   tcl-tommath-cross:
-    if: github.ref == 'refs/heads/build/deps' || github.event_name == 'pull_request'
+    if: (github.event_name != 'pull_request' || !github.event.pull_request.draft) && (github.ref == 'refs/heads/build/deps' || github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/tests/bitkeeper-windows-qualification-'))
     strategy:
       fail-fast: false
       matrix:

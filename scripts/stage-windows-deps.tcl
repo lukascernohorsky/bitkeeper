@@ -10,7 +10,7 @@ proc readBytes {path} {
 }
 set toolchain [readBytes $key]
 if {$toolchain eq ""} {error "Empty toolchain key"}
-set required [dict create libtommath {tommath.h libtommath.a} libtomcrypt {tomcrypt.h libtomcrypt.a} pcre2 {pcre2.h libpcre2-8.a} lz4 {lz4.h liblz4.a} zlib {zlib.h libz.a}]
+set required [dict create pcre2 {pcre2.h libpcre2-8.a} lz4 {lz4.h liblz4.a} zlib {zlib.h libz.a}]
 set versions {}
 foreach line [split [readBytes $manifest] \n] {
     lassign [split [string trimright $line \r] |] name version

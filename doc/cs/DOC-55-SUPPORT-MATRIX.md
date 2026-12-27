@@ -96,3 +96,8 @@ Pozdější Windows důkaz v auditním dokumentu: [run 50135302659](https://gith
 [Build portability](https://github.com/lukascernohorsky/bitkeeper/blob/a53249c945e8eaef36de2e6226aea58e9b6fb6b5/doc/build-portability.md) · [Instalační příručka](https://github.com/lukascernohorsky/bitkeeper/blob/a53249c945e8eaef36de2e6226aea58e9b6fb6b5/doc/installation-guide.md) · [Windows preview](https://github.com/lukascernohorsky/bitkeeper/blob/a53249c945e8eaef36de2e6226aea58e9b6fb6b5/doc/windows-native-preview.md).
 
 Matice zvlášť uvádí zamýšlené platformy a dřívější testy; pro aktuální stav vývojových větví je nezbytné nové čtení GitHub CI.
+
+Aktuální politika testů od 25. 12. 2026: cílem nových FreeBSD běhů je
+15.2-RELEASE nebo novější RELEASE (patchlevel povolen). Cross sysroot
+je 15.2-RELEASE s oficiálním SHA-256. Nové ověření v CI čeká;
+tabulky výše popisují pouze historicky doložené běhy.

@@ -16,15 +16,27 @@ PREFIX=file://"$HERE"
 BK_REMOTEBIN="$BK_BIN"
 export BK_REMOTEBIN
 
-echo 'compression:none!' >> "`bk dotbk`"/config
+DOTBK="$(bk dotbk)" || fail
+test -n "$DOTBK" || fail
+echo 'compression:none!' >> "$DOTBK"/config || fail
+
+# In this test, only count a producer's actual successful output.
+pull_push_count() (
+    expected=$1
+    shift
+    count_file=$(mktemp) || exit 1
+    trap 'rm -f "$count_file"' 0
+    "$@" > "$count_file" || exit 1
+    actual=$(wc -l < "$count_file") || exit 1
+    test "$actual" -eq "$expected"
+)
 
 # Tests for pull, push, and clone.
 echo $N Create initial repository ...................................$NL
 commercial project
 if [ ! -d BitKeeper/etc ]; then echo failed to make BitKeeper/etc; exit 1; fi
 if bk _test ! -f SCCS/s.ChangeSet; then echo failed to make ChangeSet; exit 1; fi
-P=`bk pending | wc -l`
-if [ $P -ne 0 ]; then echo files are pending; bk pending; exit 1; fi
+sh "${BK_ROOT:?missing test source root}/src/t/clone-pending-check.sh" 0 || fail
 mkdir src
 cd src
 echo foo > 'F!O#O$ B%A^R&RR(R)RR'
@@ -32,11 +44,9 @@ echo bar > bar.c
 echo h > h.h
 bk ci $Q -i 'F!O#O$ B%A^R&RR(R)RR' bar.c h.h
 if bk _test ! -f SCCS/s.'F!O#O$ B%A^R&RR(R)RR'; then echo failed to create history; exit 1; fi
-P=`bk pending | wc -l`
-if [ $P -ne 15 ]; then echo wrong pending result $P; bk pending; exit 1; fi
+sh "${BK_ROOT:?missing test source root}/src/t/clone-pending-check.sh" 15 || fail
 bk commit $S -yCset
-P=`bk pending | wc -l`
-if [ $P -ne 0 ]; then echo failed to clear pending list; bk pending; exit 1; fi
+sh "${BK_ROOT:?missing test source root}/src/t/clone-pending-check.sh" 0 || fail
 echo OK
 cores
 
@@ -72,8 +82,10 @@ bk delta $Q -y2 'F!O#O$ B%A^R&RR(R)RR' || fail
 bk commit $Q -y2 || fail
 cd "$HERE/copy"
 bk pull -u -q || fail
-WANT=`bk changes -qd:MD5KEY: -r+ "$HERE/project"`
-GOT=`bk changes -qd:MD5KEY: -r+`
+WANT="$(bk changes -qd:MD5KEY: -r+ "$HERE/project")" || fail
+test -n "$WANT" || fail
+GOT="$(bk changes -qd:MD5KEY: -r+)" || fail
+test -n "$GOT" || fail
 test "$WANT" = "$GOT" || {
 	echo transfered the wrong csets
 	echo $WANT
@@ -87,8 +99,7 @@ if [ $DO_REMOTE = YES ]; then
 
  echo $N Pull with explicit remote parent ............................$NL
  bk pull $Q localhost:"$HERE/project" || { echo failed; exit 1; }
- revs=`bk prs -hd':I:\n' src/'F!O#O$ B%A^R&RR(R)RR' | wc -l`
- [ $revs -eq 2 ] || { echo failed; exit 1; }
+ pull_push_count 2 bk prs -hd':I:\n' src/'F!O#O$ B%A^R&RR(R)RR' || { echo failed; exit 1; }
  cd "$HERE/project"; checkLocks; cd "$HERE/copy"; checkLocks
  echo OK
 
@@ -96,8 +107,7 @@ if [ $DO_REMOTE = YES ]; then
  cd "$HERE/copy"
  bk pull $Q $USER@localhost:"$HERE/project" > /dev/null 2>& 1 ||
 							{ echo failed; exit 1; }
- revs=`bk prs -hd':I:\n' src/'F!O#O$ B%A^R&RR(R)RR' | wc -l`
- [ $revs -eq 2 ] || { echo failed; exit 1; }
+ pull_push_count 2 bk prs -hd':I:\n' src/'F!O#O$ B%A^R&RR(R)RR' || { echo failed; exit 1; }
  cd "$HERE/project"; checkLocks; cd "$HERE/copy"; checkLocks
  echo OK
 
@@ -106,15 +116,13 @@ if [ $DO_REMOTE = YES ]; then
  HOSTNAME=`bk gethost -r`
  bk pull $Q $HOSTNAME:"$HERE/project" > /dev/null 2>&1 || 
 							{ echo failed; exit 1; }
- revs=`bk prs -hd':I:\n' src/'F!O#O$ B%A^R&RR(R)RR' | wc -l`
- [ $revs -eq 2 ] || { echo failed; exit 1; }
+ pull_push_count 2 bk prs -hd':I:\n' src/'F!O#O$ B%A^R&RR(R)RR' || { echo failed; exit 1; }
  cd "$HERE/project"; checkLocks; cd "$HERE/copy"; checkLocks
  echo OK
  echo $N Pull with explicit local parent and username ................$NL
  bk pull $Q $USER@$HOSTNAME:"$HERE/project" > /dev/null 2>&1 ||
 							{ echo failed; exit 1; }
- revs=`bk prs -hd':I:\n' src/'F!O#O$ B%A^R&RR(R)RR' | wc -l`
- [ $revs -eq 2 ] || { echo failed; exit 1; }
+ pull_push_count 2 bk prs -hd':I:\n' src/'F!O#O$ B%A^R&RR(R)RR' || { echo failed; exit 1; }
  echo OK
 else
  echo Pull with explicit remote parent ............................skipped
@@ -126,8 +134,7 @@ fi
 echo $N Pull from subdirectory of repository ........................$NL
 cd src
 bk pull $Q || { echo failed; exit 1; }
-revs=`bk prs -hd':I:\n' 'F!O#O$ B%A^R&RR(R)RR' | wc -l`
-[ $revs -eq 2 ] || { echo failed; exit 1; }
+pull_push_count 2 bk prs -hd':I:\n' 'F!O#O$ B%A^R&RR(R)RR' || { echo failed; exit 1; }
 echo OK
 
 echo $N Pull from subdirectory of repository w/relative parent path..$NL
@@ -136,8 +143,7 @@ bk unpull -f $Q || fail 1
 bk parent $Q -sn ../project || fail 2
 cd src
 bk pull $Q || fail 3
-revs=`bk prs -hd':I:\n' 'F!O#O$ B%A^R&RR(R)RR' | wc -l`
-[ $revs -eq 2 ] || fail 4
+pull_push_count 2 bk prs -hd':I:\n' 'F!O#O$ B%A^R&RR(R)RR' || fail 4
 bk parent $Q -s "$HERE/project" || fail 5
 echo OK
 
@@ -149,8 +155,7 @@ cd src
 bk push $Q || fail 3
 bk parent $Q -r || fail 4
 cd "$HERE/copy/src"
-revs=`bk prs -hd':I:\n' 'F!O#O$ B%A^R&RR(R)RR' | wc -l`
-[ $revs -eq 2 ] || fail 5
+pull_push_count 2 bk prs -hd':I:\n' 'F!O#O$ B%A^R&RR(R)RR' || fail 5
 echo OK
 
 echo $N Pull with mergeable changes in child ........................$NL
@@ -198,7 +203,8 @@ cd "$HERE/project"
 date > stamp
 bk delta $Q -i stamp
 bk commit $Q -ytime
-KEY="`bk prs -hd:KEY: -r+ ChangeSet`"
+KEY="$(bk prs -hd:KEY: -r+ ChangeSet)" || fail
+test -n "$KEY" || fail
 cd "$HERE/copy/src"
 bk get $Q -e h.h
 sed 's/h/qwerty/' <h.h >h.x
@@ -217,7 +223,7 @@ grep -q "The repository you are pushing to is 1 csets/tags" ERR || {
 	exit 1
 }
 bk parent $Q "$HERE/project" || fail
-bk findkey $KEY > foo
+bk findkey "$KEY" > foo || fail
 if [ ! -s foo ]; then echo bad push; exit 1; fi
 cd "$HERE/project"; checkLocks; cd "$HERE/copy"; checkLocks
 echo OK
@@ -230,7 +236,8 @@ mv h.x h.h
 bk delta $Q -yrogue h.h
 cd ..
 bk commit $Q -yrogue
-KEY="`bk prs -hd:KEY: -r+ ChangeSet`"
+KEY="$(bk prs -hd:KEY: -r+ ChangeSet)" || fail
+test -n "$KEY" || fail
 cd "$HERE"
 tar cf PUSH.tar project copy
 cd "$HERE/copy"
@@ -241,7 +248,8 @@ grep -q 'unresolved conflicts, nothing is applied' resolve.out || {
 	cat resolve.out
 	exit 1
 }
-KEY2="`bk prs -hd:KEY: -r+ "$HERE/project/ChangeSet"`"
+KEY2="$(bk prs -hd:KEY: -r+ "$HERE/project/ChangeSet")" || fail
+test -n "$KEY2" || fail
 [ "$KEY" = "$KEY2" ] || { echo bad push; exit 1; }
 echo OK
 
@@ -258,20 +266,22 @@ whatever
 u
 EOF
 [ $? -eq 0 ] || { echo resolve failed; cat resolve.out; exit 1; }
-L=`bk get $Q -p src/h.h | wc -l`
+
 target=7
 if [ "X$BK_RESOLVE_MERGEPROG" = "Xmerge" ]; then
 	target=5
 fi
-[ $L -eq $target ] || { echo merge failed; exit 1; }
+pull_push_count "$target" bk get $Q -p src/h.h || { echo merge failed; exit 1; }
 cd "$HERE/project"; checkLocks; cd "$HERE/copy"; checkLocks
 cd "$HERE"
 cp -R project project2
 cp -R project project3
 cd copy
-KEY="`bk prs -hd:KEY: -r+ ChangeSet`"
+KEY="$(bk prs -hd:KEY: -r+ ChangeSet)" || fail
+test -n "$KEY" || fail
 bk push >OUT 2>ERR || { echo failed; exit 1; }
-KEY2="`cd "$HERE/project" && bk prs -hd:KEY: -r+ ChangeSet`"
+KEY2="$(cd "$HERE/project" && bk prs -hd:KEY: -r+ ChangeSet)" || fail
+test -n "$KEY2" || fail
 [ "$KEY" = "$KEY2" ] || { echo no push; exit 1; }
 cd "$HERE/project"; checkLocks; cd "$HERE/copy"; checkLocks
 echo OK
@@ -295,7 +305,8 @@ if [ $DO_REMOTE = YES -a X$NO_TTY = X ]; then
  cd "$HERE/copy"
  bk push $Q localhost:"$HERE/project2" > /dev/null 2>&1 ||
 							{ echo failed; exit 1; }
- KEY2="`cd "$HERE/project2" && bk prs -hd:KEY: -r+ ChangeSet`"
+ KEY2="$(cd "$HERE/project2" && bk prs -hd:KEY: -r+ ChangeSet)" || fail
+ test -n "$KEY2" || fail
  [ "$KEY" = "$KEY2" ] || { echo no push; exit 1; }
  cd "$HERE/project"; checkLocks; cd "$HERE/copy"; checkLocks
  echo OK
@@ -315,13 +326,13 @@ sed 's/delta two/delta two-remote/' 'F!O#O$ B%A^R&RR(R)RR'  > x
 mv x 'F!O#O$ B%A^R&RR(R)RR'
 bk delta $Q -y 'F!O#O$ B%A^R&RR(R)RR'
 bk commit $Q -ytest
-_BK_COPY_SFILE=YES bk push "$HERE/copy" > push.out 2>&1
+_BK_COPY_SFILE=YES bk push "$HERE/copy" > push.out 2>&1 && fail -f push.out
 grep -q "has uncommitted changes" push.out
 if [ $? -ne 0 ]; then echo failed; cat push.out; exit 1; fi
 echo OK
 
 echo $N pull with a delete event ....................................$NL
-bk clone $Q "$HERE/project" "$HERE/copy2"
+bk clone $Q "$HERE/project" "$HERE/copy2" || fail
 cd "$HERE/project/src"
 bk rm 'F!O#O$ B%A^R&RR(R)RR'
 bk commit $Q -ydelete
@@ -336,14 +347,16 @@ cd "$HERE/project"
 bk mvdir src src2/src3
 bk commit $Q -ymvdir
 cd "$HERE/copy2"
-bk pull $Q "$HERE/project"
+bk pull $Q "$HERE/project" || fail
 if bk _test ! -f src2/src3/SCCS/s.bar.c; then echo failed; exit 1; fi
 if bk _test ! -f src2/src3/SCCS/s.h.h; then echo failed; exit 1; fi
 echo OK
 
 echo $N push to a read locked repository should fail ................$NL
 L=`cd "$HERE/project" ; bk lock -rt`
-bk push -c0 "$HERE/project" > OUT 2>&1
+rc=0
+bk push -c0 "$HERE/project" > OUT 2>&1 || rc=$?
+if [ "$rc" -ne 2 ]; then bk _kill $L; fail -f OUT; fi
 grep -q 'Unable to lock repository for update' OUT || {
 	echo failed
 	bk _kill $L
@@ -367,7 +380,7 @@ echo OK
 
 echo $N pull from unrelated project should error ....................$NL
 cd "$HERE/project"
-bk pull "$HERE/unrelated" > pull.out 2>&1
+bk pull "$HERE/unrelated" > pull.out 2>&1 && fail -f pull.out
 grep -q "trying to pull from an unrelated" pull.out
 if [ $? -ne 0 ]; then echo failed; exit 1; fi
 echo OK
@@ -461,16 +474,15 @@ echo OK
 # XXX TODO need test case for pull/pull/clone to/from space in pathname
 
 echo $N Try pushing to an illegal hostname ..........................$NL
-bk push bk://badhostname > ERR 2>&1 && {
-	echo should have failed
-	exit 1
-}
+rc=0
+bk push bk://bk-pull-push-unresolvable.invalid > ERR 2>&1 || rc=$?
+test "$rc" -eq 4 || fail -f ERR
 grep -q "Assert" ERR && {
 	echo should not assert
 	exit 1
 }
 
-grep -q "Cannot resolve host 'badhostname'." ERR || {
+grep -Fq "Cannot resolve host 'bk-pull-push-unresolvable.invalid'." ERR || {
 	echo failed
 	cat ERR
 	exit 1
@@ -478,8 +490,10 @@ grep -q "Cannot resolve host 'badhostname'." ERR || {
 echo OK
 
 echo $N Make sure illegal hostname error is emitted even with -q ....$NL
-bk push -q bk://badhostname 2> ERR
-grep -q "Cannot resolve host 'badhostname'." ERR || {
+rc=0
+bk push -q bk://bk-pull-push-unresolvable.invalid 2> ERR || rc=$?
+test "$rc" -eq 4 || fail -f ERR
+grep -Fq "Cannot resolve host 'bk-pull-push-unresolvable.invalid'." ERR || {
 	echo failed
 	cat ERR
 	exit 1
@@ -487,8 +501,10 @@ grep -q "Cannot resolve host 'badhostname'." ERR || {
 echo OK
 
 echo $N And the same for pull -q ....................................$NL
-bk pull -q bk://badhostname 2> ERR
-grep -q "Cannot resolve host 'badhostname'." ERR || {
+rc=0
+bk pull -q bk://bk-pull-push-unresolvable.invalid 2> ERR || rc=$?
+case "$rc" in 1|255) ;; *) fail -f ERR;; esac
+grep -Fq "Cannot resolve host 'bk-pull-push-unresolvable.invalid'." ERR || {
 	echo failed
 	cat ERR
 	exit 1
@@ -496,9 +512,11 @@ grep -q "Cannot resolve host 'badhostname'." ERR || {
 echo OK
 
 echo $N Push to something that is not there using BK_RSH ............$NL
-# run anything that doesn't work
-BK_RSH="bk _usleep 1000" \
-    bk push $Q bkd@data.bitkeeper.com:no-such-repo 2>ERR && fail -f ERR
+# Local inert command, not ssh/rsh. BK_DEBUG reports the actual argv.
+BK_DEBUG=1 BK_RSH="bk _usleep 1000" \
+    bk push $Q bkd@bk-rsh-fixture.invalid:no-such-repo 2>ERR && fail -f ERR
+grep -Fxq 'CMD[0]=bk' ERR && grep -Fxq 'CMD[1]=_usleep' ERR &&
+    grep -Fxq 'CMD[2]=1000' ERR && grep -Eq '^CMD\[[0-9]+\]=bk-rsh-fixture\.invalid$' ERR || fail -f ERR
 # Test should have fixed this one
 grep -q "Assertion" ERR && fail -f ERR
 # two possible error messages
@@ -507,8 +525,10 @@ grep -q "no-such-repo: push: write to remote failed" ERR || \
 echo OK
 
 echo $N Pull from something that is not there using BK_RSH ..........$NL
-BK_RSH="bk _usleep 1000" \
-    bk pull $Q bkd@data.bitkeeper.com:no-such-repo 2>ERR && fail -f ERR
+BK_DEBUG=1 BK_RSH="bk _usleep 1000" \
+    bk pull $Q bkd@bk-rsh-fixture.invalid:no-such-repo 2>ERR && fail -f ERR
+grep -Fxq 'CMD[0]=bk' ERR && grep -Fxq 'CMD[1]=_usleep' ERR &&
+    grep -Fxq 'CMD[2]=1000' ERR && grep -Eq '^CMD\[[0-9]+\]=bk-rsh-fixture\.invalid$' ERR || fail -f ERR
 
 # two possible error messages
 grep -q "no-such-repo: pull: write to remote failed" ERR || \

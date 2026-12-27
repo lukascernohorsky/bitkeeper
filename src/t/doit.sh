@@ -602,14 +602,31 @@ else
 	BEGIN_TS=$(cat "$START")
 fi
 
-if [ "$GUI_TEST" = YES ]
-then	echo 'exit' | bk wish >OUT 2>&1
-	grep -q 'initialization failed' OUT && {
-		echo Skipping GUI tests because Wish did not run
-		rm OUT
-		exit 0 
-	}
-	rm OUT
+# Called before any per-test TMPDIR setup. Use private temporary state
+# and a subshell trap so the surrounding runner's START/END trap survives.
+run_gui_probe()
+(
+    umask 077
+    probe=$(mktemp -d "$TST_DIR/.gui-probe.XXXXXX") || exit 1
+    trap 'rm -rf -- "$probe"' 0
+    trap 'exit 1' HUP INT TERM
+    mkdir "$probe/tmp" || exit 1
+    printf 'exit 0\n' > "$probe/probe.tcl" || exit 1
+    if ! env TMPDIR="$probe/tmp" BK_TMP="$probe/tmp" \
+        bk wish "$probe/probe.tcl" > "$probe/OUT" 2>&1; then
+        cat "$probe/OUT" >&2
+        echo "Requested GUI tests cannot initialize Wish" >&2
+        exit 1
+    fi
+    grep_status=0
+    grep -q 'initialization failed' "$probe/OUT" || grep_status=$?
+    case $grep_status in
+        1) exit 0 ;;
+        *) cat "$probe/OUT" >&2; exit 1 ;;
+    esac
+)
+if [ "$GUI_TEST" = YES ]; then
+    run_gui_probe || exit 1
 fi
 init_main_loop
 test $PLATFORM = WIN32 && bk bkd -R
@@ -679,23 +696,34 @@ do
 	else	OUTPIPE=" 2>&1 | tee '$TMPDIR/OUT.$$'"
 	fi
 	EXF="$TMPDIR/T.${USER} next"
+	rm -f "$EXF" || exit 1
 	test -f setup || bk get -q setup
 	export BK_CURRENT_TEST="$i"
-	if [ -r setup ] && [ -r "$i" ]; then
-		cat setup "$i" | eval "{ $VALGRIND @TEST_SH@ $dashx; echo \$?>\"$EXF\"; } $OUTPIPE"
-		EXIT="`cat \"$EXF\" 2>$DEV_NULL || echo 1`"
-	else
-		printf 'Cannot read test %s or its setup.\n' "$i" >&2
-		EXIT=1
-	fi
-	rm -f "$EXF"
-	BAD=0
-	# If the test passes, then check to see if it contains any unexpected
-	# output.
-	test $EXIT -eq 0 && {
-		egrep -v '^.*\.OK$|^---.*$|\.\.failed \(bug|^.*\.skipped$' \
-		    "$TMPDIR/OUT.$$" > $DEV_NULL && BAD=1
-	}
+    if [ -r setup ] && [ -r "$i" ] &&
+        cat setup "$i" > "$TMPDIR/INPUT.$$"; then
+        if eval "{ $VALGRIND @TEST_SH@ $dashx; echo \$?>\"$EXF\"; } $OUTPIPE" < "$TMPDIR/INPUT.$$"; then
+            EXIT=$(cat "$EXF" 2>$DEV_NULL) || EXIT=1
+            case "$EXIT" in
+                ''|*[!0-9]*) EXIT=1;;
+            esac
+        else
+            EXIT=1
+        fi
+    else
+        printf 'Cannot read test %s or its setup.\n' "$i" >&2
+        EXIT=1
+    fi
+    rm -f "$EXF" "$TMPDIR/INPUT.$$"
+    BAD=0
+    # Unexpected output or a failed output reader invalidates the run.
+    if test "$EXIT" -eq 0; then
+        egrep -v '^.*\.OK$|^---.*$|\.\.failed \(bug|^.*\.skipped$' \
+            "$TMPDIR/OUT.$$" > $DEV_NULL
+        case $? in
+            1) ;;
+            *) BAD=1;;
+        esac
+    fi
 	
 	test -s "$_BK_LOG_WINDOWS_ERRORS" && {
 		echo

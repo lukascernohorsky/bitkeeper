@@ -11,11 +11,12 @@ bindir= bkdir= datadir= mandir= docdir=
 gui=yes
 compat=yes
 deps=auto
+legacy_digest=auto
 build= host= sysroot=
 cross=no
 # Avoid inheriting stale cross markers when reconfiguring natively.
 unset BK_DEP_BUILD BK_DEP_HOST BK_TARGET_PLATFORM BK_TARGET_OS
-tommath= tomcrypt= pcre2= lz4= zlib= tcl= tk=
+pcre2= lz4= zlib= tcl= tk=
 die() { echo "configure: $*" >&2; exit 1; }
 usage() {
     cat <<'EOF'
@@ -32,8 +33,7 @@ Usage: ./configure [options]
   --mandir=PATH         public manual pages (default PREFIX/share/man)
   --docdir=PATH         public documentation (default PREFIX/share/doc/bitkeeper)
   --with-deps=MODE      auto (default), system or bundled
-  --with-tommath=MODE   override the global C dependency mode
-  --with-tomcrypt=MODE
+  --with-legacy-digest=MODE  auto or libcrypto (system OpenSSL 3.x)
   --with-pcre2=MODE
   --with-lz4=MODE
   --with-zlib=MODE
@@ -45,7 +45,7 @@ Usage: ./configure [options]
   --help
 Environment: CC LD CFLAGS CPPFLAGS LDFLAGS AR RANLIB PKG_CONFIG TCLSH WISH BUILD_TCLSH BUILD_CC.
 Cross builds support Linux GNU targets with system or private C libraries
-and an optional private target Tcl/Tk runtime. Linux to FreeBSD 15.0 AMD64
+and an optional private target Tcl/Tk runtime. Linux to FreeBSD 15.2 AMD64
 is experimental and requires an explicit FreeBSD sysroot, Clang/LLD,
 bundled C libraries and system target Tcl/Tk.
 Set PKG_CONFIG_LIBDIR (or a target PKG_CONFIG wrapper), and optionally
@@ -99,8 +99,7 @@ for opt do
         --mandir=*) mandir=${opt#*=};;
         --docdir=*) docdir=${opt#*=};;
         --with-deps=*) deps=${opt#*=};;
-        --with-tommath=*) tommath=${opt#*=};;
-        --with-tomcrypt=*) tomcrypt=${opt#*=};;
+        --with-legacy-digest=*) legacy_digest=${opt#*=};;
         --with-pcre2=*) pcre2=${opt#*=};;
         --with-lz4=*) lz4=${opt#*=};;
         --with-zlib=*) zlib=${opt#*=};;
@@ -113,9 +112,13 @@ for opt do
         *) die "unknown option: $opt (see --help)";;
     esac
 done
-for mode in "$deps" "${tommath:-$deps}" "${tomcrypt:-$deps}" "${pcre2:-$deps}" "${lz4:-$deps}" "${zlib:-$deps}" "${tcl:-$deps}" "${tk:-$deps}"; do
+for mode in "$deps" "${pcre2:-$deps}" "${lz4:-$deps}" "${zlib:-$deps}" "${tcl:-$deps}" "${tk:-$deps}"; do
     case "$mode" in auto|system|bundled) ;; *) die "invalid dependency mode: $mode";; esac
 done
+case "$legacy_digest" in
+    auto|libcrypto) legacy_digest=libcrypto;;
+    *) die "unsupported legacy digest provider: $legacy_digest (use libcrypto)";;
+esac
 if [ -n "$objectdir" ]; then
     case "$(uname -s)" in Linux|FreeBSD|NetBSD|OpenBSD|DragonFly|Darwin) ;; *) die "unsupported object build platform";; esac
     [ ! -d "$source_root/.bk" ] && [ ! -d "$source_root/BitKeeper/etc" ] ||
@@ -171,11 +174,14 @@ if [ -n "$build$host$sysroot" ]; then
                 AR=${AR:-$host-ar}
                 RANLIB=${RANLIB:-$host-ranlib}
                 ;;
-            x86_64-unknown-freebsd15.0)
+            x86_64-unknown-freebsd15.0|x86_64-unknown-freebsd15.2)
                 BK_TARGET_OS=FreeBSD
-                BK_TARGET_PLATFORM=x86_64-freebsd15_0
+                case "$host" in
+                    *15.0) BK_TARGET_PLATFORM=x86_64-freebsd15_0;;
+                    *15.2) BK_TARGET_PLATFORM=x86_64-freebsd15_2;;
+                esac
                 [ -n "$sysroot" ] || die "FreeBSD cross builds require --with-sysroot"
-                for mode in "${tommath:-$deps}" "${tomcrypt:-$deps}" "${pcre2:-$deps}" "${lz4:-$deps}" "${zlib:-$deps}"; do
+                for mode in "${pcre2:-$deps}" "${lz4:-$deps}" "${zlib:-$deps}"; do
                     [ "$mode" = bundled ] || die "initial FreeBSD cross builds require bundled C libraries"
                 done
                 [ "${tcl:-$deps}" = system ] || die "FreeBSD cross builds require system target Tcl"
@@ -195,13 +201,15 @@ if [ -n "$build$host$sysroot" ]; then
         [ "$actual" = "$host" ] || die "CC target ($actual) differs from --host ($host)"
         command -v "$AR" >/dev/null || die "target AR not found"
         command -v "$RANLIB" >/dev/null || die "target RANLIB not found"
-        for mode in "${tommath:-$deps}" "${tomcrypt:-$deps}" "${pcre2:-$deps}" "${lz4:-$deps}" "${zlib:-$deps}"; do
+        for mode in "${pcre2:-$deps}" "${lz4:-$deps}" "${zlib:-$deps}"; do
             if [ "$mode" != bundled ]; then
                 [ -n "${PKG_CONFIG_LIBDIR:-}" ] || [ -n "${PKG_CONFIG:-}" ] ||
                     die "set target PKG_CONFIG_LIBDIR or a target PKG_CONFIG wrapper"
                 break
             fi
         done
+        [ -n "${PKG_CONFIG_LIBDIR:-}" ] || [ -n "${PKG_CONFIG:-}" ] ||
+            die "set target PKG_CONFIG_LIBDIR or a target PKG_CONFIG wrapper for libcrypto"
         # PKG_CONFIG_PATH must be explicitly target-only, never an ambient host path.
         PKG_CONFIG_PATH=
         export PKG_CONFIG_PATH
@@ -218,7 +226,13 @@ if [ -n "$build$host$sysroot" ]; then
         if [ "$BK_TARGET_OS" = FreeBSD ]; then
             # Compile and link a target probe, but never execute it here.
             probe=$(mktemp -d)
-            if ! printf '%s\n' '#include <sys/param.h>' '#if !defined(__FreeBSD__) || __FreeBSD__ != 15' '#error wrong sysroot or compiler target' '#endif' 'int main(void) { return 0; }' |
+            if ! {
+                printf '%s\n' '#include <sys/param.h>' '#if !defined(__FreeBSD__) || __FreeBSD__ != 15' '#error wrong sysroot or compiler target' '#endif'
+                if [ "$host" = x86_64-unknown-freebsd15.2 ]; then
+                    printf '%s\n' '#if !defined(__FreeBSD_version) || __FreeBSD_version < 1502000 || __FreeBSD_version >= 1503000' '#error expected FreeBSD 15.2 sysroot' '#endif'
+                fi
+                printf '%s\n' 'int main(void) { return 0; }'
+            } |
                 $CC $CPPFLAGS $LDFLAGS -x c - -o "$probe/test"; then
                 rm -rf "$probe"
                 die "FreeBSD target compiler or sysroot cannot link a C program"
@@ -388,8 +402,7 @@ shellvar() {
 }
 {
     shellvar DEPS_MODE "$deps"
-    shellvar TOMMATH_MODE "$tommath"
-    shellvar TOMCRYPT_MODE "$tomcrypt"
+    shellvar LEGACY_DIGEST_MODE "$legacy_digest"
     shellvar PCRE_MODE "$pcre2"
     shellvar LZ4_MODE "$lz4"
     shellvar ZLIB_MODE "$zlib"

@@ -52,6 +52,7 @@ try {
     writeFile [file join $root doc guide.md] "# Guide\n"
     writeFile $alpha $goodAlpha
     writeFile $beta $goodBeta
+    writeFile [file join $root man man2help Makefile] "SUM = All Overview\n"
     set goodHelp ""
     foreach topic {alpha beta} {
         foreach alias [list $topic $topic.1 bk-$topic bk-$topic.1] {
@@ -64,6 +65,29 @@ try {
 
     expect valid 0
     expect valid-generated 0 --help-file $generated
+    set summary "help://All\nhelp://All.sum\nhelp://topics\nhelp://topic\nhelp://command\nhelp://commands\nAll summary\n\$\nhelp://Overview\nhelp://Overview.sum\nOverview summary\n\$\n"
+    writeFile $generated "$summary$goodHelp"
+    expect valid-summary-groups 0 --help-file $generated
+
+    # These three fixtures retain exactly the same distinct global alias
+    # inventory. The old checker accepted every one.
+    set displaced [string map [list "help://alpha alias\n" "" "help://bk-beta.1\n" "help://bk-beta.1\nhelp://alpha alias\n"] $goodHelp]
+    writeFile $generated $displaced
+    expect alias-moved-to-other-manual 1 --help-file $generated
+    set split [string map [list "help://alpha alias\n" "Split body\n\$\nhelp://alpha alias\n"] $goodHelp]
+    writeFile $generated $split
+    expect manual-aliases-split 1 --help-file $generated
+    set merged [string map [list "Body for alpha\n\$\n" ""] $goodHelp]
+    writeFile $generated $merged
+    expect manual-alias-groups-merged 1 --help-file $generated
+    set mixed [string map [list "help://alpha alias\n" "" "help://commands\n" "help://commands\nhelp://alpha alias\n"] "$summary$goodHelp"]
+    writeFile $generated $mixed
+    expect summary-mixed-with-manual 1 --help-file $generated
+    writeFile $generated "help://unknown\nhelp://unknown.sum\nUnknown summary\n\$\n$goodHelp"
+    expect unknown-summary-group 1 --help-file $generated
+    writeFile $generated [string map [list "help://All.sum\n" ""] "$summary$goodHelp"]
+    expect incomplete-summary-group 1 --help-file $generated
+    writeFile $generated $goodHelp
 
     writeFile $readme "$goodMarkdown\n\[broken\](missing.md)\n"
     expect missing-link 1

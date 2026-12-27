@@ -3,6 +3,7 @@ on:
   push:
     branches: [build/deps]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
 permissions:
   contents: read
 concurrency:
@@ -10,6 +11,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   debian:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ${{ matrix.runner }}
     # Docker Official Images via ECR Public; avoid Docker Hub auth throttling.
     container: public.ecr.aws/docker/library/debian:trixie
@@ -38,7 +40,7 @@ jobs:
         run: |
           apt-get update
           apt-get install -y python3 build-essential pkgconf gperf groff ghostscript bison flex \
-            tcl tk libtommath-dev libtomcrypt-dev libpcre2-dev liblz4-dev zlib1g-dev \
+            tcl tk libssl-dev libpcre2-dev liblz4-dev zlib1g-dev \
             git curl xz-utils ca-certificates file perl xvfb xauth libx11-dev libxext-dev \
             libxrender-dev libxft-dev libxss-dev libfontconfig1-dev libharfbuzz-dev
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -101,10 +103,10 @@ jobs:
               if grep "_ORIGIN=bundled" src/conf.mk; then exit 1; fi
             fi
             if [ "$GUI" = gui ]; then
-              timeout 60 xvfb-run -a sh scripts/smoke-installed.sh "$PWD/build/stage/usr/bin/bk" gui
+              timeout 60 xvfb-run -a sh scripts/smoke-installed.sh "$PWD/build/stage/usr/bin/bk" gui "$PWD/build/stage/usr/lib/bitkeeper" "$PWD/build/stage/usr/share/bitkeeper"
             else
               test ! -e build/stage/usr/lib/bitkeeper/gui
-              sh scripts/smoke-installed.sh "$PWD/build/stage/usr/bin/bk" cli
+              sh scripts/smoke-installed.sh "$PWD/build/stage/usr/bin/bk" cli-only "$PWD/build/stage/usr/lib/bitkeeper" "$PWD/build/stage/usr/share/bitkeeper"
             fi
             (cd src/t && ./doit -t "$PWD/../../build/regression" t.newroot t.tcl t.tcl-migration t.nested-attach t.resolve-skipquit)
             if [ "$GUI" = gui ]; then
@@ -114,16 +116,11 @@ jobs:
               make install DESTDIR="$PWD/build/direct-stage" COMPAT_LINKS=no
               test ! -L build/direct-stage/usr/lib/bitkeeper/bkhelp.txt
               test ! -e build/direct-stage/usr/lib/bitkeeper/bkhelp.txt
-              mv build/direct-stage build/relocated-stage
               if [ "$GUI" = gui ]; then
-                timeout 60 xvfb-run -a sh scripts/smoke-installed.sh "$PWD/build/relocated-stage/usr/bin/bk" gui
+                timeout 120 xvfb-run -a sh scripts/test-installed-relocation.sh "$PWD/build/direct-stage" usr gui system
               else
-                sh scripts/smoke-installed.sh "$PWD/build/relocated-stage/usr/bin/bk" cli
+                sh scripts/test-installed-relocation.sh "$PWD/build/direct-stage" usr cli-only system
               fi
-              bk="$PWD/build/relocated-stage/usr/bin/bk"
-              tmp=$(mktemp -d)
-              (cd "$tmp" && BK_HOST=bkci.example.test "$bk" setup repo && cd repo && "$bk" changes && "$bk" prs ChangeSet)
-              rm -rf "$tmp"
             fi
             if [ "$MODE" != bundled ] && [ "$GUI" != cli ]; then
               make dist-core
@@ -141,6 +138,7 @@ jobs:
           path: build/bundled-notices.json
           if-no-files-found: error
   freebsd:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -155,20 +153,23 @@ jobs:
           test -s /etc/apt/sources.list.d/ubuntu.sources
           sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=3 -o APT::Update::Error-Mode=any update
           sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=3 install -y --no-install-recommends qemu-utils qemu-system-x86 ovmf
-      - uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b
+      - uses: vmactions/freebsd-vm@ce0e1b31d546d0c27ad43c9ec18f10bca2487915
         with:
-          release: "15.0"
+          release: "15.2"
           copyback: false
           prepare: |
             pkg install -y gmake pkgconf gperf groff ghostscript10 bison flex \
-              libtommath libtomcrypt pcre2 liblz4 tcl86 tk86 git
+              pcre2 liblz4 tcl86 tk86 git
           run: |
             set -eu
+            sh scripts/check-freebsd-test-release.sh --native-host
             pw useradd bkci -m -s /bin/sh
             chown -R bkci:bkci .
             su -m bkci -c '
               set -eu
-              export BK_NONET=YES
+              export BK_NONET=YES TCLSH=/usr/local/bin/tclsh8.6 WISH=/usr/local/bin/wish8.6
+              test -x "$TCLSH"
+              test -x "$WISH"
               gmake test-build
               TCLSH=/usr/local/bin/tclsh8.6 WISH=/usr/local/bin/wish8.6 \
                 ./configure --prefix=/usr/local --with-deps=system
@@ -177,9 +178,14 @@ jobs:
               gmake install DESTDIR="$PWD/build/stage"
               test ! -e vendor/archives
               test ! -e build/stage/usr/local/libexec/bitkeeper/runtime
-              sh scripts/smoke-installed.sh "$PWD/build/stage/usr/local/bin/bk" cli
+              sh scripts/smoke-installed.sh "$PWD/build/stage/usr/local/bin/bk" cli "$PWD/build/stage/usr/local/libexec/bitkeeper" "$PWD/build/stage/usr/local/share/bitkeeper"
               work=$(mktemp -d)
               trap "chmod -R u+w \"$work\"; rm -rf \"$work\"" 0
+              # Cross-version comparison runs in native-libcrypto-freebsd.
+              grep -qx LEGACY_DIGEST_PROVIDER=libcrypto src/conf.mk
+              readelf -d src/bk > "$work/dynamic"
+              grep -E "NEEDED.*libcrypto[.]so" "$work/dynamic"
+              if grep -E "NEEDED.*lib(tommath|tomcrypt|ssl)[.]so" "$work/dynamic"; then exit 1; fi
               mkdir "$work/source"
               git archive HEAD | tar -xf - -C "$work/source"
               chmod -R a-w "$work/source"
@@ -187,12 +193,13 @@ jobs:
                 "$work/source/configure" --objectdir="$work/objects" --with-deps=system --prefix=/usr/local
               gmake -C "$work/objects" -j2
               gmake -C "$work/objects" install DESTDIR="$work/stage"
-              sh "$work/source/scripts/smoke-installed.sh" "$work/stage/usr/local/bin/bk" cli
+              sh "$work/source/scripts/test-installed-relocation.sh" "$work/stage" usr/local cli system
               test ! -f "$work/source/src/conf.mk"
               test ! -f "$work/source/src/bk"
             '
 
   debian-package:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     # Docker Official Images via ECR Public; avoid Docker Hub auth throttling.
     container: public.ecr.aws/docker/library/debian:trixie
@@ -202,13 +209,14 @@ jobs:
         run: |
           apt-get update
           apt-get install -y build-essential dpkg-dev debhelper pkgconf gperf groff \
-            ghostscript bison flex tcl tk libtommath-dev libtomcrypt-dev \
+            ghostscript bison flex tcl tk libssl-dev \
             libpcre2-dev liblz4-dev zlib1g-dev git file perl xvfb xauth
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Build from clean core archive
         run: |
           useradd -m -s /bin/sh bkci
           chown -R bkci:bkci .
+          runuser -u bkci -- sh scripts/test-debian-package-output.sh
           runuser -u bkci -- env BK_NONET=YES make package-deb
       - name: Rebuild the unsigned Debian source package outside Git
         run: |
@@ -236,7 +244,12 @@ jobs:
           set -- build/packages/bitkeeper_*.deb
           test "$#" -eq 1
           dpkg-deb -I "$1"
+          metadata_stage=$(mktemp -d)
+          trap 'rm -rf "$metadata_stage"' EXIT
+          dpkg-deb -x "$1" "$metadata_stage"
+          sh scripts/check-staged-permissions.sh "$metadata_stage" usr
           dpkg -i "$1"
+          sh scripts/check-elf-hardening.sh readelf /usr/bin/bk
           runuser -u bkci -- xvfb-run -a sh scripts/smoke-installed.sh /usr/bin/bk gui
           dpkg -r bitkeeper
           test ! -e /usr/bin/bk
@@ -247,6 +260,7 @@ jobs:
           path: build/packages/*.deb
           if-no-files-found: error
   freebsd-package:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
@@ -271,18 +285,19 @@ jobs:
           test -s /etc/apt/sources.list.d/ubuntu.sources
           sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=3 -o APT::Update::Error-Mode=any update
           sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=3 install -y --no-install-recommends qemu-utils qemu-system-x86 ovmf
-      - uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b
+      - uses: vmactions/freebsd-vm@ce0e1b31d546d0c27ad43c9ec18f10bca2487915
         with:
-          release: "15.1"
+          release: "15.2"
           copyback: true
           prepare: |
             mkdir -p /usr/local/etc/pkg/repos
             printf '%s\n' 'FreeBSD-ports: { url: "pkg+https://pkg.FreeBSD.org/${ABI}/latest" }' > /usr/local/etc/pkg/repos/FreeBSD-ports.conf
             pkg update -f
             pkg install -y gmake pkgconf gperf groff ghostscript10 bison flex \
-              libtommath libtomcrypt pcre2 liblz4 ${{ matrix.tcl }} ${{ matrix.tk }} git xorg-vfbserver xauth
+              pcre2 liblz4 ${{ matrix.tcl }} ${{ matrix.tk }} git xorg-vfbserver xauth
           run: |
             set -eu
+            sh scripts/check-freebsd-test-release.sh --native-host
             pw useradd bkci -m -s /bin/sh
             chown -R bkci:bkci .
             su -m bkci -c '
@@ -300,11 +315,12 @@ jobs:
             conf=$(mktemp -d)
             printf 'bk_local: { url: "file://%s/build/pkg-repo", enabled: yes }\n' "$PWD" > "$conf/bk_local.conf"
             pkg -R "$conf" update -f -r bk_local
-            test "$(pkg -R "$conf" rquery -r bk_local '%v' bitkeeper)" = "$(pkg query -F "$1" '%v')"
+            sh scripts/check-freebsd-repo-version.sh "$conf" "$1"
             pkg -R "$conf" install -y -r bk_local bitkeeper
             pkg check -s bitkeeper
             pkg check -d bitkeeper
-            test "$(pkg which -qo /usr/local/bin/bk)" = devel/bitkeeper
+            installed_origin=$(pkg which -qo /usr/local/bin/bk)
+            test "$installed_origin" = devel/bitkeeper
             test -s /usr/local/share/licenses/bitkeeper/LICENSE
             test -s /usr/local/share/licenses/bitkeeper/NOTICE
             Xvfb :99 -screen 0 1024x768x24 &
@@ -327,6 +343,7 @@ jobs:
           if-no-files-found: error
 
   object-private:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     # Docker Official Images via ECR Public; avoid Docker Hub auth throttling.
     container: public.ecr.aws/docker/library/debian:trixie
@@ -336,7 +353,7 @@ jobs:
         run: |
           apt-get update
           apt-get install -y build-essential pkgconf gperf groff ghostscript bison flex \
-            tcl git curl xz-utils ca-certificates file perl xvfb xauth libx11-dev libxext-dev \
+            libssl-dev tcl git curl xz-utils ca-certificates file perl xvfb xauth libx11-dev libxext-dev \
             libxrender-dev libxft-dev libxss-dev libfontconfig1-dev libharfbuzz-dev
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Build private runtime without writing into the original source
@@ -355,7 +372,7 @@ jobs:
             "$work/source/configure" --objectdir="$work/private" --with-deps=bundled \
               --prefix=/usr --libexecdir=/usr/lib/bitkeeper --disable-compat-links
             make -C "$work/private" config-summary
-            test "$(grep -c "_ORIGIN=bundled" "$work/private/src/conf.mk")" -eq 5
+            test "$(grep -c "_ORIGIN=bundled" "$work/private/src/conf.mk")" -eq 3
             test -d "$work/private/build/sources"
             test -d "$work/private/build/vendor"
             test -d "$work/private/build/deps"
@@ -363,15 +380,10 @@ jobs:
             make -C "$work/private" -j2
             make -C "$work/private" install DESTDIR="$work/stage"
             test ! -L "$work/stage/usr/lib/bitkeeper/gui"
-            test -d "$work/stage/usr/lib/bitkeeper/licenses/libtommath"
+            test -d "$work/stage/usr/lib/bitkeeper/licenses/lz4"
             test -d "$work/stage/usr/lib/bitkeeper/runtime/licenses/tcl"
-            if readelf -d "$work/private/src/bk" | grep -E "NEEDED.*(libtommath|libtomcrypt|libpcre2|liblz4|libz\.so)"; then exit 1; fi
-            mv "$work/stage" "$work/relocated"
-            xvfb-run -a sh "$work/source/scripts/smoke-installed.sh" "$work/relocated/usr/bin/bk" gui
-            "$work/relocated/usr/bin/bk" tclsh <<EOF
-          if {[package vcompare [info patchlevel] 9.1] < 0} {exit 1}
-          exit 0
-          EOF
+            sh scripts/check-no-private-needed.sh readelf "$work/private/src/bk"
+            xvfb-run -a sh "$work/source/scripts/test-installed-relocation.sh" "$work/stage" usr gui bundled
             test ! -e "$work/source/build"
             test ! -e "$work/source/vendor/sources"
             test ! -e "$work/source/vendor/archives"

@@ -1,11 +1,17 @@
 name: Ubuntu LTS packages
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'packaging/debian/**'
       - 'packaging/ubuntu/**'
       - 'scripts/package-deb-source.sh'
+      - 'scripts/debian-package-output.sh'
+      - 'scripts/check-debian-binary-metadata.pl'
+      - 'scripts/test-debian-package-output.sh'
       - 'scripts/dist.sh'
+      - 'scripts/verify-source-archive.sh'
+      - 'scripts/package-publish-dir.sh'
       - 'scripts/install.sh'
       - '.github/workflows/ubuntu-packages.yml'
   workflow_dispatch:
@@ -13,6 +19,7 @@ permissions:
   contents: read
 jobs:
   ubuntu:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     strategy:
@@ -28,7 +35,7 @@ jobs:
           set -eu
           apt-get update
           apt-get install -y build-essential dpkg-dev debhelper pkgconf gperf groff \
-            ghostscript bison flex tcl tk libtommath-dev libtomcrypt-dev \
+            ghostscript bison flex tcl tk libssl-dev \
             libpcre2-dev liblz4-dev zlib1g-dev git file perl xvfb xauth fonts-dejavu-core
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -41,6 +48,7 @@ jobs:
           runuser -u bkci -- env HOME=/home/bkci BK_NONET=YES sh -eu <<'BUILD'
           make package-deb-source
           commit=$(git rev-parse HEAD)
+          root=$PWD
           out="$PWD/build/ubuntu"
           mkdir "$out"
           set -- "$PWD/build/debian-source/$commit"/bitkeeper_*.dsc
@@ -57,8 +65,15 @@ jobs:
           test "$#" -eq 1
           test "$(dpkg-deb -f "$1" Package)" = bitkeeper
           test "$(dpkg-deb -f "$1" Architecture)" = amd64
-          test "$(dpkg-deb -f "$1" Version)" = "$(dpkg-parsechangelog -S Version)"
-          cp "$1" "$out/"
+          version=$(dpkg-parsechangelog -S Version)
+          test "$(dpkg-deb -f "$1" Version)" = "$version"
+          . "$root/scripts/debian-package-output.sh"
+          bk_debian_binary_output "$work" "$version" amd64 "$root/scripts/check-debian-binary-metadata.pl"
+          for f in ../*.deb ../*.ddeb ../*.changes ../*.buildinfo; do
+            if [ "$f" = "../*.ddeb" ] && [ ! -e "$f" ] && [ ! -L "$f" ]; then continue; fi
+            cp "$f" "$out/"
+          done
+          bk_debian_binary_output "$out" "$version" amd64 "$root/scripts/check-debian-binary-metadata.pl"
           BUILD
       - name: Test installed CLI, Tcl/Tk and repository operations
         run: |
@@ -73,5 +88,9 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: bitkeeper-ubuntu-${{ matrix.release }}-amd64-testing
-          path: build/ubuntu/bitkeeper_*.deb
+          path: |
+            build/ubuntu/bitkeeper*.deb
+            build/ubuntu/bitkeeper*.ddeb
+            build/ubuntu/bitkeeper*.changes
+            build/ubuntu/bitkeeper*.buildinfo
           if-no-files-found: error

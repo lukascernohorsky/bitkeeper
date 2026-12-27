@@ -712,41 +712,43 @@ bk portal $Q -r
 bk gate $Q -r
 bk here set -f $Q TRACK || fail
 
+# Distinct numeric loopback URLs preserve identity and ordering. Port 1
+# is the deterministic connect-failure fixture in bkd() under BK_REGRESSION.
 cat <<EOF > BitKeeper/log/urllist
 @$RK
-rsh://bad.bitkeeper.com:1/
+rsh://127.0.0.2:1/
 ssh://localhost:1/
 http://localhost:1/
 bk://localhost:1/
 bk://!junkurl:1/
 $HERE/junk
 $HERE/locked
-bk://bad1.bitkeeper.com:1/
-bk://bad2.bitkeeper.com:1/
-bk://bad3.bitkeeper.com:1/
-http://bad.bitkeeper.com:1/
+bk://127.0.0.3:1/
+bk://127.0.0.4:1/
+bk://127.0.0.5:1/
+http://127.0.0.6:1/
 EOF
 ENC=$(echo $HERE | sed 's/ /%20/')
 cat <<EOF >> "$URLINFO"
 @$ENC/junk
 120
-@rsh://bad.bitkeeper.com:1/
+@rsh://127.0.0.2:1/
 110
 @bk://localhost:1/
 100
 @http://localhost:1/
 90
-@bk://bad1.bitkeeper.com:1/
+@bk://127.0.0.3:1/
 80
-@ssh://bad2.bitkeeper.com:1/
+@ssh://127.0.0.4:1/
 70
 @$ENC/locked
 60
-@bk://bad3.bitkeeper.com:1/
+@bk://127.0.0.5:1/
 50
-@bk://bad2.bitkeeper.com:1/
+@bk://127.0.0.4:1/
 40
-@http://bad.bitkeeper.com:1/
+@http://127.0.0.6:1/
 30
 @ssh://localhost:1/
 20
@@ -754,21 +756,21 @@ cat <<EOF >> "$URLINFO"
 10
 EOF
 cp BitKeeper/log/urllist SAVE
-bk here add -@ssh://bad2.bitkeeper.com:1/ ./gdb 2> ERR && {
+bk here add -@ssh://127.0.0.4:1/ ./gdb 2> ERR && {
    fail -f ERR should have failed
 }
 bk _kill $L
 cat <<EOF > WANT
-here: searching ssh://bad2.bitkeeper.com:1/...connect failure
+here: searching ssh://127.0.0.4:1/...connect failure
 here: searching $HERE/junk...repo gone
-here: searching rsh://bad.bitkeeper.com:1/...connect failure
+here: searching rsh://127.0.0.2:1/...connect failure
 here: searching bk://localhost:1/...connect failure
 here: searching http://localhost:1/...connect failure
-here: searching bk://bad1.bitkeeper.com:1/...connect failure
+here: searching bk://127.0.0.3:1/...connect failure
 here: searching $HERE/locked...repo locked
-here: searching bk://bad3.bitkeeper.com:1/...connect failure
-here: searching bk://bad2.bitkeeper.com:1/...connect failure
-here: searching http://bad.bitkeeper.com:1/...connect failure
+here: searching bk://127.0.0.5:1/...connect failure
+here: searching bk://127.0.0.4:1/...connect failure
+here: searching http://127.0.0.6:1/...connect failure
 here: searching ssh://localhost:1/...connect failure
 here: searching bk://!junkurl:1/...invalid url
 here: No other sources for ./gdb known

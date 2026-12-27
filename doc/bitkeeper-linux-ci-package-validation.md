@@ -64,3 +64,27 @@ Use the [Arch workflow](https://github.com/lukascernohorsky/bitkeeper/blob/1f9be
 | One target was skipped | Mark it **not tested**. Another target or older successful revision does not supply evidence for it. |
 
 For a report, keep the full revision, run URL and attempt, package filename and SHA-256, OS release and CPU architecture, and the result of install, CLI, GUI, upgrade (if run) and removal. Share only redacted logs; do not attach signing keys, credentials, or data from real repositories.
+
+Test qualification must distinguish a successful command from missing output.
+The installed Tcl smoke executes a script file, required ELF dependency readers
+must succeed before their output is inspected, and reproducibility symbol
+inventories cannot be empty. An explicitly requested GUI test run must fail
+if Wish cannot initialize; an empty legacy test selection is not a pass.
+These checks do not replace the full platform regression runs.
+
+For staged and relocated installations, the smoke test can take the expected
+internal executable directory and shared-data directory as two additional
+arguments. It compares the physical directories actually selected by BitKeeper,
+not just whether a help file exists. Missing or unrelated existing paths fail;
+symlink aliases of the correct physical directory are accepted. This guards
+against a relocated installation silently using another installation's data.
+
+The relocation integration fixture copies a dedicated installation stage into
+temporary storage, creates a disposable repository outside it, and moves the
+copy twice. It verifies both exact historical file revisions, unchanged root
+identifier, newest changeset, bk check, public symlink and private executable.
+An inherited path pointing at the removed first stage must not change the
+selected installation. The existing GUI lane performs its actual GUI smoke in
+the final location; the bundled lane also asserts the actual Tcl and Tk script
+library directories and Tcl 9.1 minimum. System installations use their OS
+libraries. The original installation stage and user's repositories are untouched.

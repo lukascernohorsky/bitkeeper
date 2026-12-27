@@ -12,81 +12,104 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-test_proxy() {
-	http_proxy=$1
-	export http_proxy
-
-	BK_TRACE_REMOTE=1 bk changes -qrbk-3.2.5 -nd:MD5KEY: \
-		http://proxytest:14690/bugfix >OUT 2>ERR || {
-		echo should not have failed
-		cat OUT
-		cat ERR
-		exit 1
-	}
-	# the md5key cset in bk-stable changes this answer
-	# so we accept both
-	GOT=`cat OUT`
-	test "$GOT" = 42f14254IYxNQ5WXknkqGmR_SESatA -o \
-	     "$GOT" = 42f14254DlrMo6smkgf-qL6nG6TcJg || fail -f OUT
-	grep -q "trying PROXY data.bitkeeper.com:3128" ERR || {
-		echo did not use proxy
-		cat ERR
-		exit 1
-	}
-	grep -q "direct connection" ERR && {
-		echo used direct connection
-		cat ERR
-		exit 1
-	}
+# Test-only origin and relay. The relay accepts only absolute-form
+# GET/POST requests for the fixed local bkd port, never external hosts.
+# This regression must run in a private loopback-only test environment.
+cd "$HERE"
+BKSRC=$(bk bin)
+commercial project
+bk prs -hnd:MD5KEY: -r+ ChangeSet > "$HERE/WANT" || fail
+test -s "$HERE/WANT" || fail missing fixture key
+cd "$HERE"
+bk bkd -q -d -aPORT -ikill || fail
+P=$(cat PORT) || fail
+proxy_pid=
+stop_local_proxy()
+{
+    status=0
+    if test -n "$proxy_pid"; then
+        touch "$HERE/proxy.stop" || status=1
+        wait "$proxy_pid" || status=1
+        proxy_pid=
+    fi
+    bk _kill "bk://localhost:$P" || status=1
+    return "$status"
+}
+trap 'stop_local_proxy >/dev/null 2>&1 || :' 0
+helper="$BKSRC/t/proxy-http-fixture.tcl"
+test -r "$helper" || fail missing local proxy helper
+bk tclsh "$helper" "$P" "$HERE/proxy.port" "$HERE/proxy.requests" "$HERE/proxy.stop" > "$HERE/proxy.log" 2>&1 &
+proxy_pid=$!
+attempt=0
+while test ! -s "$HERE/proxy.port"
+do
+    kill -0 "$proxy_pid" 2>/dev/null || fail -f "$HERE/proxy.log"
+    attempt=$((attempt + 1))
+    test "$attempt" -le 15 || fail -f "$HERE/proxy.log"
+    sleep 1
+done
+PROXY=$(cat "$HERE/proxy.port") || fail
+case "$PROXY" in ''|*[!0-9]*) fail invalid proxy port;; esac
+BASE="http://127.0.0.1:$P"
+LOCAL_PROXY="127.0.0.1:$PROXY"
+request_count() { wc -l < "$HERE/proxy.requests"; }
+require_proxy_request()
+{
+    test "$(request_count)" -gt "$1" || fail missing actual proxy request
+}
+test_proxy()
+{
+    before=$(request_count)
+    BK_TRACE_REMOTE=1 http_proxy="$1" no_proxy= bk changes -q -r+ -nd:MD5KEY: \
+        "$BASE/project" >OUT 2>ERR || fail -f ERR
+    cmpfiles "$HERE/WANT" OUT
+    grep -Fq "trying PROXY $LOCAL_PROXY" ERR || fail -f ERR proxy not selected
+    grep -qi "direct connection" ERR && fail -f ERR unexpected direct fallback
+    require_proxy_request "$before"
 }
 
-echo $N Test access to data.bitkeeper.com ...........................$NL
-BK_TRACE_REMOTE=1 http_proxy=http://data.bitkeeper.com:3128 no_proxy= \
-	bk _httpfetch http://www.bitkeeper.org/ff >OUT 2>ERR
-grep -q "IP: lookup failed" ERR && {
-     echo skipped
-     exit 0
-}
+echo $N Test local HTTP fetch via fixed proxy ......................$NL
+before=$(request_count)
+BK_TRACE_REMOTE=1 http_proxy="http://$LOCAL_PROXY" no_proxy= \
+    bk _httpfetch "$BASE/project/" >OUT 2>ERR || fail -f ERR
+test -s OUT || fail no HTTP response
+grep -Fq "trying PROXY $LOCAL_PROXY" ERR || fail -f ERR
+grep -qi "direct connection" ERR && fail -f ERR
+require_proxy_request "$before"
 echo OK
 
 echo $N Verify that bkd access works through a proxy ................$NL
-test_proxy http://data.bitkeeper.com:3128
+test_proxy "http://$LOCAL_PROXY"
 echo OK
 
 echo $N Repeat without http:// ......................................$NL
-test_proxy data.bitkeeper.com:3128
+test_proxy "$LOCAL_PROXY"
 echo OK
 
-echo $N Repeat with http://data.bitkeeper.com \(missing port\) ........$NL
-http_proxy=http://data.bitkeeper.com
-export http_proxy
-bk changes -qrbk-3.2.5 -nd:MD5KEY: http://proxytest:14690/bk-3.2.x >OUT 2>ERR
-grep -q 'bk: ignoring malformed proxy' ERR || {
-	echo "wrong error message"
-	cat ERR
-	exit 1
-}
-# ends up using direct connection
+echo $N Repeat with malformed proxy missing port and direct fallback .$NL
+before=$(request_count)
+BK_TRACE_REMOTE=1 http_proxy=http://127.0.0.1 no_proxy= \
+    bk changes -q -r+ -nd:MD5KEY: "$BASE/project" >OUT 2>ERR || fail -f ERR
+grep -Fq 'bk: ignoring malformed proxy' ERR || fail -f ERR
+grep -qi "direct connection" ERR || fail -f ERR
+cmpfiles "$HERE/WANT" OUT
+test "$(request_count)" -eq "$before" || fail unexpected proxy request
 echo OK
 
-# XXX need to test proxy authentication (Oscar?)
-
-echo --- Test http conections via local proxy
-bk bkd -q -d -aPORT -ikill
-P=`cat PORT`
-trap "bk _kill bk://localhost:$P" 0
-commercial project
-cd ..
-http_proxy=http://localhost:3128
-export http_proxy
-HOST=`bk gethost -r`
+# Real repository operations exercise the same fixed local relay and
+# independently require a newly observed proxy request for every case.
+export http_proxy="http://$LOCAL_PROXY" no_proxy=
 
 echo $N Test rclone .................................................$NL
-bk clone $Q project http://$HOST:$P/copy || fail
+before=$(request_count)
+bk clone $Q project "$BASE/copy" || fail
+require_proxy_request "$before"
 echo OK
 
 echo $N Test clone ..................................................$NL
-bk clone $Q http://$HOST:$P/copy copy2 || fail
+before=$(request_count)
+bk clone $Q "$BASE/copy" copy2 || fail
+require_proxy_request "$before"
 echo OK
 
 echo $N Test pull ...................................................$NL
@@ -95,12 +118,16 @@ echo hi > file
 bk new -b $Q file || fail
 bk commit $Q -ybam || fail
 cd ../copy
-bk pull $Q http://$HOST:$P/project || fail
+before=$(request_count)
+bk pull $Q "$BASE/project" || fail
+require_proxy_request "$before"
 bk lock -U ../project
 echo OK
 
 echo $N Test push ...................................................$NL
-bk push $Q http://$HOST:$P/copy2 || fail
+before=$(request_count)
+bk push $Q "$BASE/copy2" || fail
+require_proxy_request "$before"
 bk lock -U
 echo OK
 
@@ -109,17 +136,28 @@ cd ../project
 echo hi > bar
 bk new $Q bar || fail
 bk commit $Q -ybar || fail
-KEY1=`bk prs -hnd:KEY: -r+ ChangeSet`
+KEY1=$(bk prs -hnd:KEY: -r+ ChangeSet) || fail
 cd ../copy
 echo hi > baz
 bk new $Q baz || fail
 bk commit $Q -ybaz || fail
-KEY2=`bk prs -hnd:KEY: -r+ ChangeSet`
-KEY=`bk changes -qnd:KEY: -L http://$HOST:$P/project`
+KEY2=$(bk prs -hnd:KEY: -r+ ChangeSet) || fail
+before=$(request_count)
+KEY=$(bk changes -qnd:KEY: -L "$BASE/project") || fail
 test "$KEY" = "$KEY2" || fail
+require_proxy_request "$before"
 echo OK
 
 echo $N Test changes -R .............................................$NL
-KEY=`bk changes -qnd:KEY: -R http://$HOST:$P/project`
+before=$(request_count)
+KEY=$(bk changes -qnd:KEY: -R "$BASE/project") || fail
 test "$KEY" = "$KEY1" || fail
+require_proxy_request "$before"
+echo OK
+
+echo $N Confirm proxy request evidence and orderly shutdown .........$NL
+grep -Fxq GET "$HERE/proxy.requests" || fail no GET observed
+grep -Fxq POST "$HERE/proxy.requests" || fail no POST observed
+stop_local_proxy || fail -f "$HERE/proxy.log"
+trap - 0
 echo OK

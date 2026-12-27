@@ -345,6 +345,7 @@ val
 version remote
 what
 which
+wish
 xflags
 zone
 

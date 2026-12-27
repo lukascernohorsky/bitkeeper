@@ -80,7 +80,8 @@
 #include "sccs.h"
 #include "range.h"
 #include "nested.h"
-#include <tomcrypt.h>
+#include "digestfmt.h"
+#include "legacy_digest.h"
 
 typedef struct {
 	/* git's fields */
@@ -915,7 +916,10 @@ parseDataref(opts *op, char **s)
 		*p = 0;
 		*s = p+1;
 	} else {
-		*s = strchr(*s, ' ');
+		char	*p = strchr(key, ' ');
+		assert(p);
+		*p = 0;
+		*s = p+1;
 	}
 	unless (m = hash_fetchStrMem(op->blobs, key)) {
 		fprintf(stderr, "%s: ERROR: failed to find mark: %s\n",
@@ -1334,8 +1338,9 @@ data(opts *op, char *line, FILE *f, int want_sha1)
 	blob	*m;
 	size_t	len, c1, c2;
 	char	*sha1;
-	int	c, i, idx, binary;
-	hash_state	md;
+	int	c, binary;
+	bk_digest_ctx *md = 0;
+	unsigned int rawlen = 0;
 	u8	buf[1<<12];
 
 	assert(MATCH("data "));
@@ -1353,11 +1358,13 @@ data(opts *op, char *line, FILE *f, int want_sha1)
 	m->len = len = strtoul(line + strlen("data "), 0, 10);
 	binary = 0;
 	if (want_sha1) {
-		idx = register_hash(&sha1_desc);
-		hash_descriptor[idx].init(&md);
+		md = bk_digest_start(BK_LEGACY_CONTENT_SHA1);
+		if (!md)
+			goto digest_failed;
 		sprintf((char *)buf, "blob %zu", len);
 		/* we _want_ the trailing NULL */
-		hash_descriptor[idx].process(&md, buf, strlen((char *)buf)+1);
+		if (bk_digest_update(md, buf, strlen((char *)buf)+1) != 1)
+			goto digest_failed;
 	}
 	/*
 	 * Read data and compute sha1
@@ -1367,7 +1374,10 @@ data(opts *op, char *line, FILE *f, int want_sha1)
 		c2 = fwrite(buf, 1, c1, f);
 		assert(c1 == c2);
 		len -= c2;
-		if (want_sha1) hash_descriptor[idx].process(&md, buf, c2);
+		if (want_sha1) {
+			if (bk_digest_update(md, buf, c2) != 1)
+				goto digest_failed;
+		}
 	}
 
 	/* See if we have the optional last LF */
@@ -1375,21 +1385,28 @@ data(opts *op, char *line, FILE *f, int want_sha1)
 
 	/* Now insert the mark */
 	if (want_sha1) {
-		hash_descriptor[idx].done(&md, buf);
+		if (bk_digest_final(md, buf, &rawlen) != 1 || rawlen != 20)
+			goto digest_failed;
+		bk_digest_free(md);
+		md = 0;
 
 		/*
 		 * Store the mark
 		 */
-		sha1 = malloc(2 * hash_descriptor[idx].hashsize + 2);
-		for (i = 0; i < (int)hash_descriptor[idx].hashsize; i++) {
-			sprintf(sha1 + i*2, "%02x", buf[i]);
+		sha1 = malloc(BK_DIGEST_TEXT_SIZE);
+		if (!sha1 || bk_digest_format(buf, 20, 1, sha1, BK_DIGEST_TEXT_SIZE)) {
+			fprintf(stderr, "fast-import: unable to format historical blob identifier\n");
+			exit(1);
 		}
-		*(sha1 + i * 2 + 1) = 0;
 
 		m->sha1 = sha1;		/* free'd by freeBlob() */
 	}
 	m->binary = binary;
 	return (m);
+digest_failed:
+	bk_digest_free(md);
+	fprintf(stderr, "fast-import: historical SHA-1 digest failed\n");
+	exit(1);
 }
 
 /* Everything above was parsing (analysis). This next part is synthesis. */

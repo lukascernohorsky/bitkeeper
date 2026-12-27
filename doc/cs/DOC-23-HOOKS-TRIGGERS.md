@@ -5,7 +5,7 @@ Trigger je program spouštěný při události BitKeeperu pod oprávněními pro
 | Úloha | Typ | Důležitá hranice |
 | --- | --- | --- |
 | Místně ověřit pravidlo před commitem | `pre-commit` | Nenulový návrat může operaci zastavit; zvláštní kódy závisejí na události. |
-| Zapsat jednoduchý záznam po commitu | `post-commit` | Návratový kód post-triggeru se ignoruje; nepoužívejte jej jako schvalovací bránu. |
+| Zapsat jednoduchý záznam po pokusu o commit | `post-commit` | Běží po dokončeném commitu i po pokusu o něj; `BK_STATUS` odliší známý výsledek. Návratový kód post-triggeru se ignoruje; nepoužívejte jej jako schvalovací bránu. |
 | Prověřit příjem změn | `pre-incoming` | Používejte zavedený a spravovaný trigger na místě příjmu. |
 | Zpracovat záznam po příjmu | `post-incoming` | Manuál uvádí výjimku ve výběru verze triggeru; nepředpokládejte, že nově přijatý skript nikdy neběží. |
 
@@ -14,7 +14,7 @@ Přesné názvy, proměnné a návratové kódy stanoví [`bk help triggers`](..
 ## Pilot na lokálním testovacím klonu
 
 1. V dočasném repozitáři použijte jednoduchý `pre-commit`, který pouze podle místního testovacího příznaku vrátí úspěch nebo chybu. Zkontrolujte dva výsledky: při úspěchu přibude zamýšlený changeset; při odmítnutí nepřibude a rozpracovaná data zůstanou dostupná.
-2. Vyzkoušejte zvlášť `post-commit`, který má zapsat omezený místní záznam bez přihlašovacích údajů. Chybu záznamu sledujte samostatně: úspěšný commit není důkaz úspěšného oznámení.
+2. Vyzkoušejte zvlášť `post-commit`, který má zapsat omezený místní záznam bez přihlašovacích údajů. Označte operaci za úspěšnou jen při `BK_STATUS=OK` a ověřte výsledný changeset; neznámý či jiný stav nepovažujte za úspěch. Ověřte také neúspěšný pokus. Chybu záznamu sledujte samostatně: úspěšný commit není důkaz úspěšného oznámení.
 3. Pro sdílený provoz zaveďte revizi a omezená oprávnění triggerů, odstraňte nepotřebná tajemství z prostředí a kontrolujte změny skriptů stejně jako změny aplikačního kódu. Z nezávislého testovacího klonu ověřte, co spouští skutečný směr příjmu či odesílání.
 
 ## Kontinuita s 7.3.3

@@ -1,0 +1,215 @@
+# Úplná kvalifikace BitKeeperu
+
+Tento plán se vztahuje k integrovanému vývojovému kandidátovi, nikoli
+automaticky ke stabilnímu masteru. [Původní postup testování](TESTING.md)
+a historické výsledky zůstávají platné pouze pro uvedené commity.
+
+## Matice existujícího CI
+
+Inventář [workflow a variant](../../packaging/qualification/workflow-matrix.tsv)
+obsahuje 14 definic workflow a 69 instancí jobů po rozbalení matic,
+z toho 68 kandidátních a jednu historickou referenci. Nejde o počet úspěšných
+testů ani o počet jobů spuštěných při obyčejném pushi/PR.
+
+| Oblast | Workflow | Počet variant |
+| --- | --- | ---: |
+| Linux/FreeBSD nativní, balíčky, privátní závislosti | build-deps | 10 |
+| FreeBSD cross-build a spuštění CLI/GUI | cross-freebsd | 3 |
+| Linux ARM64 cross-build a spuštění | cross-linux | 3 |
+| FreeBSD 15.2 nativní libcrypto | native-libcrypto-freebsd | 1 |
+| Celá historická CLI sada, in-tree a oddělené objekty | regressions | 2 |
+| Historická referenční verze, nikoli kandidát | regression-baseline | 1 |
+| Reprodukovatelnost, oddělené objekty | reproducibility | 4 |
+| Arch Linux | arch-package | 1 |
+| Alpine, Gentoo vstupy a nativní zkouška | community-recipes | 4 |
+| Fedora, openSUSE, AlmaLinux | rpm-packages | 4 |
+| Ubuntu 24.04 a 26.04 | ubuntu-packages | 2 |
+| Manifest vydání | release-manifest | 1 |
+| Inventář Windows | windows-inventory | 1 |
+| Windows CLI, GUI, balíčky, Tcl/Tk, architektury a podpisová zkouška | windows-toolchain | 32 |
+
+Některá workflow mají filtry cest, větví nebo zvláštní ruční trigger;
+přeskočený job není důkaz kvalifikace. Windows inventář má vlastní
+opt-in větev `tests/bitkeeper-windows-inventory-*`; kontroluje skutečný
+checkout/tree a přesný inventář sledovaných EXE/DLL (aktuálně čtyři
+soubory, nikoli pevně zakódovaný počet). Plná Windows matice má oddělený
+opt-in `tests/bitkeeper-windows-qualification-*`, který vybírá také
+pět podmíněných předpokladů. Původní triggery zůstávají. Tyto nové
+triggery byly zkontrolovány staticky, nebyly spuštěny. Při úplné kvalifikaci ověřit, že předepsaný kandidát, nikoli
+náhodný jiný checkout, opravdu prošel všemi relevantními variantami.
+Historická reference má vlastní SHA a nesmí se započítat jako kandidát.
+Změny matic vyžadují aktualizaci inventáře. Kontrola zdrojového inventáře `sh scripts/test-workflow-inventory.sh`
+porovnává přesný SHA-256 všech 14 YAML definic i tabulky variant
+s revidovaným `workflow-source.tsv`; změněný, přidaný či chybějící
+soubor vyžaduje novou kontrolu skutečných matic. Při vytvoření tohoto
+snapshotu bylo nezávisle rozbaleno všech 69 variant a porovnáno s TSV.
+Kontrola otisků nevyhodnocuje události a neprokazuje, že joby proběhly.
+
+Zdrojové vstupy Arch, RPM, Debian, Alpine a Gentoo používají společnou
+kontrolu skutečné kopie archivu před přípravou balíčku. Ověřuje
+neporušený gzip, úspěšný výpis tar, jediný výskyt obou záznamů
+.bk-source-revision a .bk-source-epoch i jejich přesný obsah včetně
+ukončení řádku. Původní porovnání v substituci příkazu tolerovalo
+chybějící či nadbytečný koncový newline. Dva platné a jedenáct
+odmítnutých lokálních případů i existující historický archiv prošly
+očekávanou kontrolou; nejde o podpis nebo prokázání původu celého
+obsahu a neprovedl se build BitKeeperu.
+
+Debian binární builder ověřuje čerstvý výstup, skutečné pole Package,
+Version (včetně epochy) a Architecture přes dpkg-deb a čitelnost
+archivu. Vyžaduje odpovídající neprázdné .changes a .buildinfo;
+jejich podpisy a vnitřní checksumy tím nejsou ověřeny.
+Samostatný offline test používá skutečné malé testovací deb
+balíčky bez BitKeeperu; jeho úspěch nenahrazuje reálný build.
+
+### Výběr události pro danou kvalifikaci
+
+| Workflow | Událost či ref k ověření před spuštěním |
+| --- | --- |
+| build-deps, cross-freebsd, cross-linux, regressions, reproducibility | existující PR, nebo build/deps pouze pokud odpovídá přesnému kandidátu |
+| community-recipes, release-manifest | existující PR / ruční výběr kandidátního ref, ověřit skutečný checkout |
+| arch-package, rpm-packages, ubuntu-packages | PR s odpovídajícím filtrem cest, nebo dostupné ruční spuštění přesného kandidátního ref |
+| windows-inventory | samostatná výše uvedená opt-in větev |
+| windows-toolchain | samostatná výše uvedená opt-in větev; ověřit prerequisites a rozsah před spuštěním |
+| native-libcrypto-freebsd | již existující opt-in `tests/bitkeeper-libcrypto-freebsd-*`; nezačínat dříve blokovaný instalační/testovací krok |
+| regression-baseline | historická reference, nikoli kandidátní evidence |
+
+Ruční spuštění nemůže nahradit chybějící definici workflow v hlavní
+větvi. PR může checkoutovat syntetický merge commit; skutečné SHA a tree
+musí odpovídat ověřovanému kandidátu, jinak je výsledek samostatná
+kvalifikace. Žádné automatické hromadné spouštění; další běhy musí mít
+předem prověřený rozsah a nesmějí opakovat dříve blokované operace.
+
+## Požadované pokrytí a důkazy
+
+| Skupina | Ověřit | Důkaz |
+| --- | --- | --- |
+| QA-01 Build | Přímý build, oddělené objekty, čisté zdroje, systémové/privátní závislosti, CLI bez GUI | skutečný linker, konfigurace, inventář knihoven |
+| QA-02 Historické CLI | všech 382 aktuálních souborů t.* v obou layoutech; nezaměňovat počet skriptů za počet assertions | soubory OUT.t.*, případně BAD.t.*, regression-evidence.tsv |
+| QA-03 GUI | 29 aktuálních g.*; stávající Linux CI přímo spouští g.wish, ostatní prověřit podle platformy a způsobu ovládání | konkrétní scénáře, výstup testu, ne pouze startup okna |
+| QA-04 Kompatibilita | 7.3.3 a nové klony, změny, větve, merge, nested, BAM, čtení historie a běžné lokální přenosy | nezměněné klíče a revize, přesný obsah, bk check |
+| QA-05 Instalace | systémová i přibalená knihovna, přesun dvakrát, CLI/GUI po instalaci, odinstalace | skutečný instalovaný binární soubor, kontrola dat, Tcl/Tk runtime |
+| QA-06 Windows | AMD64/i686/ARM64, Setup a Portable, externí a přibalené Tcl/Tk | nativní spuštění, čistý desktop jako samostatný důkaz, ne hosted preview |
+| QA-07 Platformy | Debian, Ubuntu, FreeBSD >=15.2-RELEASE, ARM64, RPM, Arch, Alpine, Gentoo; další BSD a macOS samostatně | skutečné OS/toolchain a běh na cíli; nepovažovat cross-link za native run |
+| QA-08 Obranná kvalifikace | běžná regresní data pod ASan/UBSan, metadata hardeningu na příslušném OS, souborová oprávnění a inventář závislostí | zapnutý sanitizer + provedené běžné scénáře, skutečné artefakty; ne pouze build flag |
+| QA-09 Transport | běžný lokální clone/pull/push, lokální testovací HTTP a SSH pouze v izolovaném prostředí | očekávaný výstup a shodný obsah; žádné externí cíle ani skutečné přihlašovací údaje |
+| QA-10 Balíčky | manifest, kontrolní součty, licence, opakovaný build a instalace | původní artefakty, checksumy, skutečné instalační logy |
+
+QA-03 mimo g.wish, úplná sanitizer kvalifikace, HTTP, čistý Windows desktop,
+NetBSD/OpenBSD/macOS, kompatibilita všech historických operací a plný
+native release na dalších platformách jsou **samostatné nepokryté či
+neúplně ověřené oblasti**. Matice jejich průchod nedokazuje. Bezpečnostní
+kontroly jsou obranná kvalifikace běžného provozu, nikoliv penetrační test.
+
+## Kontrola skutečné vykonané CLI sady
+
+Před existujícím izolovaným během založit jedinečný záznam kvalifikace
+v prázdném výstupním adresáři (CI jej vytváří před spuštěním testů):
+
+```sh
+checkout=$(git rev-parse HEAD)
+tree=$(git rev-parse 'HEAD^{tree}')
+tclsh scripts/check-regression-evidence.tcl --begin src/t src/t/output \
+  "$receipt" "$run" "$attempt" "$checkout" "$tree" in-tree
+# Po úspěšném běhu existující sady:
+tclsh scripts/check-regression-evidence.tcl --check src/t src/t/output \
+  "$receipt" "$run" "$attempt" "$checkout" "$tree" in-tree > regression-evidence.tsv
+```
+
+U oddělených objektů se druhý argument vztahuje k reálnému output
+adresáři objektového stromu a layout je object. Run a attempt jsou
+identifikátory běhu/pokusu CI; checkout i tree pocházejí ze skutečného
+checkoutu, nikoli pouze z metadat PR. Záznam musí být nový, výstupy
+před během nesmějí existovat, po běhu se kontroluje jejich čas a přesný
+marker .OK dle původního harnessu. Receipt i výsledky se archivují.
+Skript musí najít přesně očekávané testy,
+úspěšný koncový marker a nezaměnit chybějící, staré nebo neúplné logy
+za PASS. Výsledky PARTIAL, SKIP a NO_ASSERTIONS se evidují odděleně;
+vhodnost každé výjimky je třeba vyhodnotit pro platformu. FAIL/MISSING
+vrací chybu. Samotný úspěch kontroly evidence neznamená nulové skipy.
+Verze 2 záznamu ukládá už před během přesný inventář názvů t.* a
+SHA-256 skutečných vstupů testů, společného harnessu a kopírovaných
+fixture souborů (včetně vnořených). Po běhu se nesmí změnit obsah
+ani seznam. U objektového layoutu se samostatně kontroluje shodná
+kopie vedle skutečného output. Změnu stejné délky/mtime, odebraný
+test, odlišnou kopii, přesměrovaný log či prázdnou sadu nelze
+zaměnit za platný výsledek. Starý formát receipt vyžaduje nový běh.
+Jde o kontrolu lokální evidence, nikoli podpis, nepřetržité
+sledování vstupů ani doklad jejich skutečného vykonání.
+Počet není pevně zakódován; aktuální statický inventář zachytil
+382 názvů CLI testů a 490 skutečných kopírovaných vstupů.
+
+## Kvalifikační evidence celé matice
+
+Po ověření skutečných vzdálených logů lze sestavit TSV s následující
+hlavičkou (oddělovač tabulátor):
+
+```text
+workflow	job	variant	status	checkout	run_id	job_id	evidence
+```
+
+Stav je PASS, FAIL, SKIP, CANCELLED nebo NOT_RUN. Pro provedené nebo
+ukončené joby se zaznamená přesný checkout, jedinečná dvojice run/job
+a konkrétní odkaz na log či artefakt. Nepřítomné řádky se počítají jako
+NOT_RUN. Kontrola nepřijme duplicitu, jiný kandidátní commit ani variantu
+mimo inventář:
+
+```sh
+tclsh scripts/check-workflow-evidence.tcl \
+  packaging/qualification/workflow-matrix.tsv "$candidate_sha" evidence.tsv
+```
+
+Návratový kód nula potvrzuje pouze úplnost zaznamenaných kandidátních
+stavů PASS. Není nezávislým důkazem pravdivosti ručně vyplněného TSV;
+logy, artefakty a skutečné verze OS se musí ověřit zvlášť. Historická
+reference se do kandidátního součtu nezapočítává.
+
+## Přímé systémové knihovny: výchozí a libcrypto
+
+Po sestavení obou Linux variant se metadata ELF porovnávají samostatně,
+bez spuštění programu a bez instalace:
+
+```sh
+sh scripts/check-provider-needed.sh readelf "$default_bk" "$libcrypto_bk" > provider-needed.tsv
+```
+
+Referenční sestavení pochází z revize před migrací. Nové sestavení musí
+přidat pouze systémovou libcrypto. Ze seznamu přímých závislostí mohou
+zmizet jen LibTomCrypt a LibTomMath. Kandidát nesmí přímo vyžadovat ani
+jednu z těchto knihoven ani libssl. Kompatibilitu historie a předávání
+RANDSEED ověřují samostatné testy.
+
+## Samostatné ověření manifestu vydání
+
+Manifest vydání lze ověřit i mimo zdrojový checkout pomocí
+`sh scripts/verify-release-manifest.sh release.tsv EXPECTED_FULL_SHA FILE ...`.
+Kontrolují se všechny explicitně předané soubory, jejich velikosti, SHA-256
+a shodná očekávaná revize; žádný balíček se nerozbaluje ani nespouští.
+Chybějící či další artefakt nebo neodpovídající obsah je neúspěch.
+Manifest musí pocházet z důvěryhodného zdroje, není sám o sobě podpisem.
+
+## Pořadí a rozhodnutí o stabilitě
+
+1. Připravit přesný integrovaný commit a tree; porovnat s aktuálním masterem.
+2. Lokální, čistě metadatové a běžné nezávislé testy bez externí komunikace.
+3. Postupně ověřit odpovídající workflow, bez opakování zelených jobů a bez
+   zahlcení fronty. Bezpečnostní / HTTP testy jen na izolovaném lokálním
+   testovacím prostředí. Neopakovat dříve blokované operace.
+4. Pro každý job uložit identifikátor run/job, checkout, verzi OS včetně
+   FreeBSD kernel/userland, konfiguraci, počty skutečných assertions, důvody
+   výjimek a odkazy/otisky artefaktů. Cancelled, missing a skipped nejsou PASS.
+5. Úplný úspěch povinných oblastí a aktuálního tree je podmínka pro stable
+   větev a synchronizaci masteru bez force-push. Neúplný běh zůstává kandidát.
+
+Stav tohoto dokumentu: příprava a lokální ověření mechanismu evidence;
+není záznamem provedení celé matice.
+
+### Kontrola hosta FreeBSD před testem
+
+Přímé vstupy `test-build`, `test-regression` (oba typy stromu) a
+nativní FreeBSD balení kontrolují host před sestavením nebo spuštěním
+testu. FreeBSD VM kroky vyžadují skutečný FreeBSD host; nestačí text
+verze získaný z neúspěšného příkazu. Offline `test-freebsd-release.sh`
+obsahuje i model odmítnutí selhávajících příkazů a nepodporované verze
+v inertních stromech Make bez spuštění BitKeeperu. Tento model neověřuje
+nativní FreeBSD 15.2-RELEASE ani skutečný průchod balení/regrese.

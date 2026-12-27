@@ -13,18 +13,19 @@
 # limitations under the License.
 
 echo $N Test hashstr ................................................$NL
-bk crypto -h test > OUT.h
+bk crypto -h test > OUT.h || fail
 echo CY9rzUYh03PK3k6DJie09g > WANT
 checkfiles OUT.h WANT
-echo $NX test$NXL | bk crypto -h - > OUT.h-
+printf "%s" test > INPUT.h || fail
+bk crypto -h - < INPUT.h > OUT.h- || fail
 checkfiles OUT.h- WANT
-bk crypto -Xh test > OUT.Xh
+bk crypto -Xh test > OUT.Xh || fail
 echo 098f6bcd4621d373cade4e832627b4f6 > WANT
 checkfiles OUT.Xh WANT
-bk crypto -Sh test > OUT.Sh
+bk crypto -Sh test > OUT.Sh || fail
 echo qUqP5cyxm6YcTAhz05Hph5gvu9M > WANT
 checkfiles OUT.Sh WANT
-bk crypto -SXh test > OUT.SXh
+bk crypto -SXh test > OUT.SXh || fail
 echo a94a8fe5ccb19ba61c4c0873d391e987982fbbd3 > WANT
 checkfiles OUT.SXh WANT
 echo OK

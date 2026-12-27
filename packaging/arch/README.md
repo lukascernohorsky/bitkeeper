@@ -27,19 +27,30 @@ commit time and abbreviated revision. The recipe checks the full embedded
 Git revision and source epoch. Review the selected commit before running
 makepkg. A digest generated from the same checkout only verifies consistency.
 
+The recipe generator requires a successful SHA-256 command and exactly 64
+lowercase hexadecimal digits from the copied archive. Missing required or
+unresolved template fields stop preparation before publishing the directory.
+The offline `scripts/test-package-recipe-outputs.sh` exercises both actual
+generators with a small local Git fixture, without building either package.
+
 ## Build in a disposable Arch environment
 
 Install the tools in a fresh, fully updated Arch VM or container.
 
 ```bash
 sudo pacman -Syu --needed base-devel git gperf groff ghostscript perl \
-  libtommath libtomcrypt pcre2 lz4 zlib tcl tk diffutils patch gzip \
+  openssl-3 pcre2 lz4 zlib tcl tk diffutils patch gzip \
   xorg-server-xvfb xorg-xauth ttf-dejavu
 ```
 
 In the generated directory use an unprivileged account with default
 makepkg paths and a generic x86_64 compiler configuration. Keep the
 archive next to PKGBUILD. No network download is required by the recipe.
+The current rolling Arch repository uses `openssl` 4.x by default. This
+recipe explicitly depends on the system `openssl-3` compatibility package
+and selects its development metadata in `/usr/lib/openssl-3/pkgconfig`.
+Neither an OpenSSL 4.x fallback nor a bundled crypto library is used; the
+built executable must link to the system `libcrypto.so.3`.
 
 ```bash
 makepkg --printsrcinfo > .SRCINFO
@@ -47,8 +58,12 @@ makepkg --verifysource
 makepkg --cleanbuild --clean --noconfirm --nosign
 ```
 
-The check phase runs make test-build. The package phase stages under
-pkgdir and preserves notices. For a clean Arch chroot, install devtools
+The build phase runs `make prepare-install` as the ordinary user, including
+all native GUI, help and image generation. The check phase runs
+`make test-build` and compares the prepared image against the built
+executable, help and complete GUI inventories. The fakeroot package phase
+runs `make install-prepared` only to copy this already verified image into
+pkgdir and preserves notices. It does not rerun generators under fakeroot. For a clean Arch chroot, install devtools
 and run `extra-x86_64-build` from the generated directory. Keep the
 resulting .SRCINFO and local archive together when reviewing the recipe.
 Review the full bundled license inventory before public distribution.

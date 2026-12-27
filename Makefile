@@ -4,13 +4,22 @@
 COMPONENTS ?=
 DESTDIR ?=
 COMPAT_LINKS ?= yes
-.PHONY: all install clean check-config fetch-deps check-deps extract-deps build-deps config-summary
+.PHONY: all install prepare-install install-prepared clean check-config fetch-deps check-deps extract-deps build-deps config-summary
 check-config:
 	@test -f build/config.mk || { echo 'Run ./configure first.' >&2; exit 1; }
 all: check-config
 	+$(MAKE) -C src all
-install: check-config
+prepare-install: check-config
 	+$(MAKE) -C src installdir
+install: prepare-install
+install-prepared: check-config
+# Both entrypoints use the same validated installer; install-prepared never
+# runs a generator, compiler or staged executable (for packaging fakeroot).
+install install-prepared:
+	@test -x "$(CURDIR)/src/tmp/bitkeeper/bk" && test -s "$(CURDIR)/src/tmp/bitkeeper/bkhelp.txt"
+ifeq ($(GUI_ENABLED),yes)
+	@test -s "$(CURDIR)/src/tmp/bitkeeper/gui/images/bklogo.gif" && test -s "$(CURDIR)/src/tmp/bitkeeper/gui/lib/citool"
+endif
 	sh scripts/install.sh "$(CURDIR)/src/tmp/bitkeeper" "$(DESTDIR)" "$(BINDIR)" "$(BKDIR)" "$(DATADIR)" "$(MANDIR)" "$(DOCDIR)" "$(COMPAT_LINKS)"
 clean:
 	+$(MAKE) -C src clean
@@ -24,7 +33,7 @@ build-deps:
 	+MAKE="$(MAKE)" sh scripts/build-deps.sh $(COMPONENTS)
 config-summary: check-config
 	@cat build/config.mk
-	@grep '_ORIGIN=' src/conf.mk
+	@grep -E '^([A-Z0-9_]+_ORIGIN|LEGACY_DIGEST_PROVIDER)=' src/conf.mk
 
 .PHONY: dist dist-core dist-full test-build update-dep
 dist: dist-core
@@ -49,8 +58,10 @@ package-pkg:
 REGRESSION_JOBS ?= 2
 TESTS ?=
 .PHONY: test-regression
-test-regression: all
+test-regression:
 	@test "$(BK_CROSS)" != yes || { echo 'Run regression tests on the target system.' >&2; exit 1; }
+	sh scripts/check-freebsd-test-release.sh --if-freebsd
+	+$(MAKE) all
 	+cd src/t && MAKE="$(MAKE)" ./doit -i -j$(REGRESSION_JOBS) -t "$(CURDIR)/build/regression-full" $(TESTS)
 
 .PHONY: native-tools

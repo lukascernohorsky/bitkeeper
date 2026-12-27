@@ -216,7 +216,7 @@ osc buildlog "$REPO" aarch64
 
 A commit schedules remote builds. The results can also be viewed at the OBS
 package page. If a job is unresolvable, inspect missing Build-Depends in the
-target repository (e.g. Tcl/Tk, libtomcrypt, groff). Do not silently substitute
+target repository (e.g. Tcl/Tk, OpenSSL 3, groff). Do not silently substitute
 bundled libraries in distro packages or relax required tests. If the
 build itself fails, read the full build log and correct the recipe or code.
 
@@ -375,12 +375,12 @@ Example administrator setup (choose a supported version and configure
 
 ```sh
 pkg install poudriere
-poudriere jail -c -j f151-amd64 -v 15.1-RELEASE -a amd64
+poudriere jail -c -j f152-amd64 -v 15.2-RELEASE -a amd64
 poudriere ports -c -p bkports -m git+https -B main
 poudriere ports -l
 # Place the completed port at devel/bitkeeper in that controlled ports tree.
-poudriere testport -j f151-amd64 -p bkports -o devel/bitkeeper
-poudriere bulk -j f151-amd64 -p bkports devel/bitkeeper
+poudriere testport -j f152-amd64 -p bkports -o devel/bitkeeper
+poudriere bulk -j f152-amd64 -p bkports devel/bitkeeper
 ```
 
 Review the generated repository and sign/serve it through an HTTPS package

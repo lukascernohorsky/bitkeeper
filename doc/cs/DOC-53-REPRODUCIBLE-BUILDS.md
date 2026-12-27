@@ -103,3 +103,22 @@ Sjednotit PACKAGE_VERSION, PACKAGE_MAINTAINER, SOURCE_DATE_EPOCH, Tcl/Tk balíč
 ## Podklady
 
 [Build portability](https://github.com/lukascernohorsky/bitkeeper/blob/a53249c945e8eaef36de2e6226aea58e9b6fb6b5/doc/build-portability.md) · [Dist skript](https://github.com/lukascernohorsky/bitkeeper/blob/a53249c945e8eaef36de2e6226aea58e9b6fb6b5/scripts/dist.sh) · [Debian builder](https://github.com/lukascernohorsky/bitkeeper/blob/a53249c945e8eaef36de2e6226aea58e9b6fb6b5/scripts/package-deb.sh) · [FreeBSD builder](https://github.com/lukascernohorsky/bitkeeper/blob/a53249c945e8eaef36de2e6226aea58e9b6fb6b5/scripts/package-pkg.sh).
+
+### Shodná metadata verze pro Unix a Windows
+
+Čistý zdrojový strom nyní používá stejný Tcl generátor souboru `version`
+v přímém i odděleném objektovém sestavení a v nativním Windows.
+`SOURCE_DATE_EPOCH` se ověřuje a převádí na kanonický desetinný čas
+(včetně nul na začátku); nesprávná hodnota nesmí vytvořit zdánlivě
+platnou prázdnou časovou položku. Pokud export obsahuje historický
+`bkvers.txt`, identita jeho verze a neznámé položky zůstávají zachované,
+ale staré záznamy `BUILD_USER` nahradí jediný aktuální záznam.
+Reprodukovatelné sestavení používá `reproducible@build`.
+Unix zachovává místní Git čas jako náhradní zdroj, pokud chybí
+výslovný čas i čas exportu. Nezměněná metadata se znovu nezapisují;
+neúspěšné generování zachová předchozí dokončenou verzi.
+
+Lokální kontrola `tclsh scripts/test-version-metadata.tcl` ověřuje skutečný
+generátor, unixový obal a izolované původní produkční pravidlo Make pro
+oba typy sestavení, včetně zachování starých dat, selhání a shody výstupů.
+Nejde o spuštění BitKeeperu ani o potvrzení binární reprodukovatelnosti.

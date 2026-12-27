@@ -83,8 +83,12 @@ bk_findInterpreter(int gui)
 	free(path);
 	return (0);
 #else
-	path = which(gui ? BK_WISH_DEFAULT : BK_TCLSH_DEFAULT);
-	unless (path) path = which(gui ? "wish" : "tclsh");
+	env = gui ? BK_WISH_DEFAULT : BK_TCLSH_DEFAULT;
+	path = which(env);
+	/* A configured versioned interpreter is part of the installed
+	 * runtime profile. Do not silently switch to another series.
+	 * Generic development builds retain the historical search order. */
+	if (path || strcmp(env, gui ? "wish" : "tclsh")) return (path);
 	unless (path) path = which(gui ? "wish9.1" : "tclsh9.1");
 	unless (path) path = which(gui ? "wish9.0" : "tclsh9.0");
 	unless (path) path = which(gui ? "wish8.6" : "tclsh8.6");
@@ -92,17 +96,19 @@ bk_findInterpreter(int gui)
 #endif
 }
 
-int
-tclsh_main(int ac, char **av)
+static int
+interpreter_main(char **av, int gui)
 {
 	char	*cmd, *saved = av[0];
 	int	ret;
 	pid_t	pid;
 
-	cmd = bk_findInterpreter(0);
+	if (gui) putenv("BK_GUI=YES");
+	cmd = bk_findInterpreter(gui);
 	unless (cmd) {
-		fprintf(stderr,
-		    "Cannot find configured Tcl interpreter (Tcl 8.6+ required).\n");
+		fprintf(stderr, "%s\n", gui ?
+		    "Cannot find configured Wish interpreter. Please install Tk." :
+		    "Cannot find configured Tcl interpreter (Tcl 8.6+ required).");
 		return (126);
 	}
 	av[0] = cmd;
@@ -119,4 +125,20 @@ tclsh_main(int ac, char **av)
 	} else {
 		return (WEXITSTATUS(ret));
 	}
+}
+
+int
+tclsh_main(int ac, char **av)
+{
+	(void)ac;
+	return (interpreter_main(av, 0));
+}
+
+/* Raw wish invocation: arguments go directly to the configured interpreter,
+ * without the named GUI-tool launcher adding a script or argument separator. */
+int
+wish_main(int ac, char **av)
+{
+	(void)ac;
+	return (interpreter_main(av, 1));
 }

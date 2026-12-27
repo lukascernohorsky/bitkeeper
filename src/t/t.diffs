@@ -40,7 +40,9 @@ if [ $? -ne 0 ]; then echo Failed to get correct diffs.; exit 1; fi
 echo OK
 
 echo $N Checking -F option to diffs..................................$NL
-bk diffs -F^1 Mydiffs | grep -v ^+++ | grep -v ^--- > GOT
+bk diffs -F^1 Mydiffs > RAW || fail -f RAW
+grep -v '^+++' RAW > FILTERED || fail -f RAW
+grep -v '^---' FILTERED > GOT || fail -f FILTERED
 cat <<EOF > WANT
 ===== Mydiffs 1.10 vs edited =====
 @@ -9,3 +9,4 @@ 1.10
@@ -50,7 +52,9 @@ cat <<EOF > WANT
 +foo
 EOF
 cmpfiles WANT GOT
-bk diffs -F'^(?=1\K)' Mydiffs | grep -v ^+++ | grep -v ^--- > GOT
+bk diffs -F'^(?=1\K)' Mydiffs > RAW || fail -f RAW
+grep -v '^+++' RAW > FILTERED || fail -f RAW
+grep -v '^---' FILTERED > GOT || fail -f FILTERED
 cmpfiles WANT GOT
 echo OK
 
@@ -210,9 +214,16 @@ bk diffs -r+ Mydiffs > D || fail
 if [ -s D ]; then echo Failed to get correct diffs.; cat D; exit 1; fi
 echo OK
 
-echo $N Checking diffs -r+ with readonly wrong gfile ................$NL
+echo $N Checking diffs -r+ with readonly wrong gfile ..............$NL
 bk _get $Q -kr1.1 Mydiffs || fail
-bk diffs --normal -r+ Mydiffs > D || fail
+# Default single-revision comparison uses the stored tip, not stale gfile.
+bk diffs --normal -r+ Mydiffs > D || fail -f D
+test ! -s D || fail -f D unexpected working-file comparison without -f
+echo OK
+
+echo $N Checking forced -r+ with readonly wrong gfile .............$NL
+# Historical bug 2002-02-08-004: -f must explicitly select read-only gfile.
+bk diffs --normal -f -r+ Mydiffs > D || fail -f D
 bk undos > W <<EOF
 ===== Mydiffs 1.10 vs ? =====
 3,11d2
@@ -226,11 +237,34 @@ bk undos > W <<EOF
 < 1.9
 < 1.10
 EOF
-cmp -s D W
-if [ $? -ne 0 ] 
-then 	echo 'failed (bug 2002-02-08-004)'
-else	echo 'bug 2002-02-08-004 passing!  update testcase.'
-fi
+cmpfiles W D
+echo OK
+
+echo $N Checking forced -r1.8 with readonly wrong gfile ...........$NL
+bk diffs --normal -f -r1.8 Mydiffs > D || fail -f D
+bk undos > W <<EOF
+===== Mydiffs 1.8 vs ? =====
+3,9d2
+< 1.2
+< 1.3
+< 1.4
+< 1.5
+< 1.6
+< 1.7
+< 1.8
+EOF
+cmpfiles W D
+echo OK
+
+echo $N Checking forced two revisions ignores readonly gfile ......$NL
+bk diffs --normal -f -r1.8 -r1.9 Mydiffs > D || fail -f D
+bk undos > W <<EOF
+===== Mydiffs 1.8 vs 1.9 =====
+9a10
+> 1.9
+EOF
+cmpfiles W D
+echo OK
 
 echo $N Checking diffs with readonly wrong gfile - want nothing .....$NL
 test -w Mydiffs && {
@@ -291,7 +325,7 @@ cat > sub/dir/junk/file <<EOF
 2
 3
 EOF
-bk diffs -Nu sub/dir/junk/file > DIFFS
+bk diffs -Nu sub/dir/junk/file > DIFFS || fail -f DIFFS
 grep -q "^+++ project/sub/dir/junk/file" DIFFS || {
 	echo failed to put in proper header for patch
 	cat DIFFS
@@ -301,7 +335,7 @@ echo OK
 
 echo $N Checking diffs with non-versioned read-only file ............$NL
 chmod -w sub/dir/junk/file
-bk diffs -Nu sub/dir/junk/file > DIFFS
+bk diffs -Nu sub/dir/junk/file > DIFFS || fail -f DIFFS
 grep -q "^+++ project/sub/dir/junk/file" DIFFS || {
 	echo failed to put in proper header for patch
 	cat DIFFS
@@ -330,7 +364,7 @@ DATE="98/05/20 16:23:17"
 bk edit $Q foo
 echo bar > foo
 TZ=GMT BK_DATE_TIME_ZONE=$DATE bk delta -fydate $Q foo
-TZ=GMT bk diffs -R1.2 foo > GOT
+TZ=GMT bk diffs -R1.2 foo > GOT || fail -f GOT
 cat - <<'EOF' > WANT
 ===== foo 1.1 vs 1.2 =====
 --- 1.1/date/foo	1997-05-20 18:48:02 +00:00
@@ -360,11 +394,11 @@ bk edit $Q file
 echo Some new stuff >> file
 # Should be something like
 #     +++ edited/sub/dir/file
-bk diffs -N | fgrep '+++ edited/file' > /dev/null && {
-	echo failed
-	bk diffs -N
-	exit 1
-}
+bk diffs -N > RAW || fail -f RAW
+grep -q '^+++ edited/sub/dir/file[[:space:]]' RAW || fail -f RAW
+rc=0
+grep -q '^+++ edited/file[[:space:]]' RAW || rc=$?
+test "$rc" -eq 1 || fail -f RAW
 echo OK
 
 echo $N Demonstrate diffs -Lrepo ....................................$NL
@@ -426,7 +460,7 @@ echo bye > foo
 bk ci -u -yy $Q foo
 chmod +w foo
 echo goodbye > foo
-bk diffs --normal foo > GOT
+bk diffs --normal foo > GOT || fail -f GOT
 cat <<EOF > WANT
 ===== foo 1.2 vs edited =====
 1c1
@@ -435,9 +469,9 @@ cat <<EOF > WANT
 > goodbye
 EOF
 cmpfiles WANT GOT
-bk diffs --normal -r+ foo > GOT
+bk diffs --normal -r+ foo > GOT || fail -f GOT
 cmpfiles WANT GOT
-bk diffs --normal -r1.1 foo > GOT
+bk diffs --normal -r1.1 foo > GOT || fail -f GOT
 cat <<EOF > WANT
 ===== foo 1.1 vs edited =====
 1c1
@@ -449,7 +483,7 @@ cmpfiles WANT GOT
 echo OK
 
 echo $N Test diffs -s................................................$NL
-COLUMNS=46 bk diffs -s foo > GOT
+COLUMNS=46 bk diffs -s foo > GOT || fail -f GOT
 cat <<EOF > WANT
 ===== foo 1.2 vs edited =====
 bye                   | goodbye
@@ -483,25 +517,27 @@ mkdir dir
 echo stuff > dir/extra1
 echo stuff > dir/extra2
 echo stuff > dir/extra3
-bk sfiles -cxg dir | bk diffs -u -N - > ../GOT
-GOT=`wc -l < ../GOT`
+bk sfiles -cxg dir > ../DIFFFILES || fail -f ../DIFFFILES
+test -s ../DIFFFILES || fail -f ../DIFFFILES
+bk diffs -u -N - < ../DIFFFILES > ../GOT || fail -f ../GOT
+GOT=$(wc -l < ../GOT) || fail -f ../GOT
 WANT=15
 test $GOT -eq $WANT || fail -f ../GOT wrong output
 echo OK
 
 echo $N Show the same thing a different way .........................$NL
-bk -Ucx diffs -N > ../GOT
-GOT=`wc -l < ../GOT`
+bk -Ucx diffs -N > ../GOT || fail -f ../GOT
+GOT=$(wc -l < ../GOT) || fail -f ../GOT
 WANT=15
 test $GOT -eq $WANT || fail -f ../GOT wrong output
 echo OK
 
 echo $N Test bk diffs -NL............................................$NL
 rm -f ../WANT ; touch ../WANT
-bk diffs -L../proj2-copy > ../GOT
+bk diffs -L../proj2-copy > ../GOT || fail -f ../GOT
 cmpfiles ../WANT ../GOT
-bk diffs -NL../proj2-copy > ../OUT
-perl -pe "s,^---.*,--- /dev/null,g ; s,^\+\+\+ ([a-z0-9/]+).*,+++ \\1,g" < ../OUT > ../GOT
+bk diffs -NL../proj2-copy > ../OUT || fail -f ../OUT
+perl -pe "s,^---.*,--- /dev/null,g ; s,^\+\+\+ ([a-z0-9/]+).*,+++ \\1,g" < ../OUT > ../GOT || fail -f ../OUT
 cat <<EOF > ../WANT
 ===== New file: dir/extra1 =====
 --- /dev/null
@@ -523,7 +559,7 @@ cmpfiles ../WANT ../GOT
 echo OK
 
 echo $N Test diffs -R+ file for non-existent file....................$NL
-bk diffs -R+ this-file-does-not-exist > GOT
+bk diffs -R+ this-file-does-not-exist > GOT || fail -f GOT
 cat <<EOF > WANT
 EOF
 cmpfiles WANT GOT

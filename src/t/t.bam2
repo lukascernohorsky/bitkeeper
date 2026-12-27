@@ -129,15 +129,23 @@ echo OK
 echo $N Try switch bam server when you can\'t reach the old server ...$NL
 bk bam push $Q || fail         # push data to sever
 bk bam clean $Q -a || fail     # remove it locally
-# break server link (manually, bam server won't let you)
-cat <<EOF > BitKeeper/log/BAM_SERVER
-bk://badhost.bitkeeper.com/dev
-20080718141848-07:00|work.bitmover.com|/home/bk/projects/dev/newdev|rick|ob0p
-EOF
+# Break the server link using a stopped local daemon, not public DNS.
+# Preserve the actual server identity while changing only its URL.
+server_id=$(sed -n '2p' BitKeeper/log/BAM_SERVER) || fail
+test -n "$server_id" || fail missing BAM server identity
+(
+    cd "$HERE" || exit 1
+    bk bkd -d -aBAM_FAIL_PORT -ikill || exit 1
+) || fail
+PFAIL=$(cat "$HERE/BAM_FAIL_PORT") || fail
+deadurl="bk://127.0.0.1:$PFAIL"
+bk _kill "$deadurl" || fail
+deadurl="$deadurl/dev"
+printf '%s\n%s\n' "$deadurl" "$server_id" > BitKeeper/log/BAM_SERVER
 bk bam check -F $Q 2>ERR && fail -f ERR should have failed
 bk bam server $Q ../pjunk 2>ERR && fail -f ERR should have failed
-grep -q "unable to pull from bk://badhost.bitkeeper.com/dev" ERR || {
-	fail -f ERR wrong error
+grep -Fq "unable to pull from $deadurl" ERR || {
+    fail -f ERR wrong error
 }
 echo OK
 

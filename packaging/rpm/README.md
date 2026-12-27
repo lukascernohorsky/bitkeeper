@@ -13,7 +13,7 @@ the disposable environment, choosing the matching package manager.
 
 ```bash
 common=(rpm-build gcc make git gperf bison flex file perl tar gzip
-        libtommath-devel libtomcrypt-devel tcl tk diffutils patch
+        openssl-devel tcl tk diffutils patch
         'pkgconfig(libpcre2-8)' 'pkgconfig(liblz4)' 'pkgconfig(zlib)'
         util-linux which findutils)
 if [ -f /etc/almalinux-release ]; then
@@ -26,7 +26,7 @@ elif command -v dnf >/dev/null; then
         redhat-rpm-config perl-core dejavu-sans-fonts
 else
     zypper --non-interactive refresh
-    zypper --non-interactive install "${common[@]}" xorg-x11-server-Xvfb shadow pkg-config groff-full ghostscript dejavu-fonts
+    zypper --non-interactive install "${common[@]}" xorg-x11-server-Xvfb shadow pkg-config groff-full ghostscript dejavu-fonts binutils
 fi
 ```
 
@@ -37,6 +37,12 @@ the smoke test. Keep that transaction separate from the build dependencies.
 Treat the result as specific to AlmaLinux 10. Other Enterprise Linux variants
 need separate validation. Preserve the target name in artifact storage,
 especially when different distributions produce identical RPM filenames.
+
+The recipe generator requires a successful SHA-256 command and exactly 64
+lowercase hexadecimal digits from the copied archive. Missing required or
+unresolved template fields stop preparation before publishing the directory.
+The offline `scripts/test-package-recipe-outputs.sh` exercises both actual
+generators with a small local Git fixture, without building either package.
 
 ## Source and binary builds
 
@@ -61,7 +67,11 @@ rpm -qpl "$1"
 ```
 
 The build verifies the archive SHA-256, full Git revision and timestamp,
-uses system libraries and runs make test-build. Review the .src.rpm and
+uses system libraries and runs make test-build. On openSUSE, the recipe
+retains distribution `optflags` and linker policy and explicitly builds PIE
+with stack protection, non-executable stack and immediate binding/RELRO.
+The staged CLI ELF must satisfy those properties before the package is accepted.
+Review the .src.rpm and
 binary package separately. The snapshot package uses the project's
 top-level license and preserves the installed third-party notices. Complete
 the license inventory before release. Local RPM metadata can contain the

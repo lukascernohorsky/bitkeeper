@@ -1,7 +1,7 @@
 # DOC-75 – Zamykání, souběh a diagnostika BitKeeperu
 
 **Revize:** 20. 12. 2026  
-**Podklad:** [master a53249c945e8eaef36de2e6226aea58e9b6fb6b5](https://github.com/lukascernohorsky/bitkeeper/tree/a53249c945e8eaef36de2e6226aea58e9b6fb6b5). Čtení implementace a manuálu; žádná nová zkouška souběhu nebyla spuštěna.
+**Historický podklad (revize příručky):** [a53249c945e8eaef36de2e6226aea58e9b6fb6b5](https://github.com/lukascernohorsky/bitkeeper/tree/a53249c945e8eaef36de2e6226aea58e9b6fb6b5). Čtení implementace a manuálu; žádná nová zkouška souběhu nebyla spuštěna.
 
 ## 1. Model přístupu
 

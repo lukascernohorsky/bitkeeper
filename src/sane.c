@@ -22,6 +22,7 @@
 #include "system.h"
 #include "sccs.h"
 #include "randseed.h"
+#include "digestfmt.h"
 #include "config.h"
 
 #if (defined(__GNUC__) && \
@@ -291,10 +292,8 @@ mk_repoID(project *proj, char *repoid)
 {
 	char	buf[100];
 	char	rand[6];
-	unsigned long	outlen;
 	time_t	t = time(0);
 	FILE	*f;
-	int	err;
 
 	unless (f = fopen(repoid, "w")) return;	/* no write perms? */
 
@@ -314,12 +313,13 @@ mk_repoID(project *proj, char *repoid)
 	/*randbits*/
 	rand_getBytes((unsigned char *)buf, 3);
 
-	outlen = sizeof(rand);
-	if ((err =base64_encode((const unsigned char *)buf, 3, (unsigned char *)rand, (unsigned long *)&outlen)) != CRYPT_OK) {
-		fprintf(stderr, "mk_repoID: %s\n", error_to_string(err));
+	/* Same three random bytes, standard four-character Base64 suffix.
+	 * Only formatting changes; the byte source and on-disk ID do not. */
+	if (bk_base64_line((const unsigned char *)buf, 3, rand,
+	    sizeof(rand)) != 4) {
+		fprintf(stderr, "mk_repoID: cannot format repository identifier\n");
 		exit(1);
 	}
-	assert(outlen < sizeof(rand));
 	fprintf(f, "%s\n", rand);
 
 	fclose(f);

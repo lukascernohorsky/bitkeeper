@@ -18,7 +18,7 @@ try {
     cd [file join $work src]
     set prefix [file join $work "deps with spaces"]
     file mkdir [file join $prefix include] [file join $prefix lib]
-    foreach {archive header} {pcre2-8 pcre2.h tomcrypt tomcrypt.h tommath tommath.h lz4 lz4.h z zlib.h} {
+    foreach {archive header} {pcre2-8 pcre2.h lz4 lz4.h z zlib.h} {
         put [file join $prefix include $header] header
         put [file join $prefix lib lib$archive.a] archive
     }
@@ -26,7 +26,7 @@ try {
     set gen [file join $scripts windows-config.tcl]
     exec $tcl $gen x86_64-w64-mingw32-clang $prefix conf.mk
     set before [get conf.mk]
-    foreach expected [list "-D_WIN32_WINNT=0x0A00" "PCRE_SYSTEM=1" "ZLIB_SYSTEM=1" "deps with spaces" "-DPCRE2_STATIC" "BK_WINDRES = x86_64-w64-mingw32-windres"] {
+    foreach expected [list "LEGACY_DIGEST_PROVIDER=cng" "-lbcrypt" "-D_WIN32_WINNT=0x0A00" "PCRE_SYSTEM=1" "ZLIB_SYSTEM=1" "deps with spaces" "-DPCRE2_STATIC" "BK_WINDRES = x86_64-w64-mingw32-windres"] {
         if {[string first $expected $before] < 0} {error "Missing $expected"}
     }
     foreach arch {aarch64 i686} {

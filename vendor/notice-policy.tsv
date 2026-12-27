@@ -1,5 +1,3 @@
-libtommath	1.3.0	LICENSE
-libtomcrypt	1.18.2	LICENSE
 pcre2	10.49	LICENCE.md
 pcre2	10.49	deps/sljit/LICENSE
 pcre2	10.49	cmake/COPYING-CMAKE-SCRIPTS

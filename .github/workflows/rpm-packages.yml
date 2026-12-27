@@ -1,10 +1,14 @@
 name: RPM packages
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'packaging/rpm/**'
       - 'scripts/package-rpm.sh'
+      - 'scripts/render-package-recipe.sh'
       - 'scripts/dist.sh'
+      - 'scripts/verify-source-archive.sh'
+      - 'scripts/package-publish-dir.sh'
       - 'scripts/install.sh'
       - '.github/workflows/rpm-packages.yml'
   workflow_dispatch:
@@ -12,6 +16,7 @@ permissions:
   contents: read
 jobs:
   rpm:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     strategy:
@@ -33,7 +38,7 @@ jobs:
         run: |
           set -eu
           packages=(rpm-build gcc make git gperf bison flex file perl tar gzip
-                    libtommath-devel libtomcrypt-devel tcl tk diffutils patch
+                    openssl-devel tcl tk diffutils patch
                     'pkgconfig(libpcre2-8)' 'pkgconfig(liblz4)' 'pkgconfig(zlib)'
                     util-linux which findutils)
           if [ -f /etc/almalinux-release ]; then

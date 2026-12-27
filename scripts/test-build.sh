@@ -2,12 +2,43 @@
 # Offline unit/smoke tests for the build infrastructure.
 set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+sh "$root/scripts/check-freebsd-test-release.sh" --if-freebsd
+sh "$root/scripts/test-freebsd-release.sh"
+sh "$root/scripts/test-private-needed-check.sh"
+sh "$root/scripts/test-elf-hardening-check.sh"
+sh "$root/scripts/test-staged-permissions.sh"
 for f in "$root/configure" "$root"/scripts/*.sh; do sh -n "$f"; done
 "$root/configure" --help >/dev/null
 if "$root/configure" --not-a-valid-option >/dev/null 2>&1; then exit 1; fi
+for option in --with-legacy-digest=invalid --with-legacy-digest=tomcrypt --with-tommath=system --with-tomcrypt=bundled; do
+    if "$root/configure" "$option" >/dev/null 2>&1; then exit 1; fi
+done
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' 0
 trap 'exit 1' HUP INT TERM
+# Both configure frontends must report the digest implementation alongside
+# the C dependency origins; Tcl's provider remains a separate setting.
+makecmd=${MAKE:-}
+if [ -z "$makecmd" ]; then
+    makecmd=$(command -v gmake || command -v make)
+fi
+mkdir -p "$tmp/summary/build" "$tmp/summary/src"
+printf '%s\n' 'TCL_ORIGIN := system' > "$tmp/summary/build/config.mk"
+cp "$root/Makefile" "$tmp/summary/Makefile"
+cp "$root/Makefile.out" "$tmp/summary/Makefile.out"
+for provider in cng libcrypto; do
+    cat > "$tmp/summary/src/conf.mk" <<SUMMARY
+LEGACY_DIGEST_PROVIDER=$provider
+LZ4_ORIGIN=bundled
+PCRE_ORIGIN=system
+SUMMARY
+    cat "$tmp/summary/build/config.mk" "$tmp/summary/src/conf.mk" > "$tmp/summary-want"
+    for frontend in Makefile Makefile.out; do
+        (cd "$tmp/summary"; "$makecmd" --no-print-directory -s -f "$frontend" config-summary) > "$tmp/summary-got"
+        cmp "$tmp/summary-want" "$tmp/summary-got"
+    done
+done
+printf '%s\n' 'PASS: both config-summary frontends expose configured digest provider independently of dependency origins'
 mkdir -p "$tmp/scripts" "$tmp/vendor/archives" "$tmp/fixture-1"
 cp "$root/scripts/vendor.sh" "$root/scripts/install.sh" "$tmp/scripts/"
 cp "$root/LICENSE" "$root/NOTICE" "$tmp/"
@@ -64,13 +95,13 @@ test "$(cat "$tmp/direct/usr/lib/bitkeeper/.bk-data-path")" = ../../share/bitkee
 cmp "$root/LICENSE" "$tmp/direct/usr/share/doc/bitkeeper/LICENSE"
 cmp "$root/NOTICE" "$tmp/direct/usr/share/doc/bitkeeper/NOTICE"
 # Private dependency notices must survive both installation layouts.
-mkdir -p "$tmp/image/runtime/licenses/tcl" "$tmp/image/licenses/libtommath"
+mkdir -p "$tmp/image/runtime/licenses/tcl" "$tmp/image/licenses/lz4"
 printf '%s\n' 'fixture Tcl notice' > "$tmp/image/runtime/licenses/tcl/license.terms"
-printf '%s\n' 'fixture library notice' > "$tmp/image/licenses/libtommath/LICENSE"
+printf '%s\n' 'fixture library notice' > "$tmp/image/licenses/lz4/LICENSE"
 for layout in yes no; do
     sh "$tmp/scripts/install.sh" "$tmp/image" "$tmp/private-$layout" /usr/bin /usr/lib/bitkeeper /usr/share/bitkeeper /usr/share/man /usr/share/doc/bitkeeper "$layout"
     cmp "$tmp/image/runtime/licenses/tcl/license.terms" "$tmp/private-$layout/usr/lib/bitkeeper/runtime/licenses/tcl/license.terms"
-    cmp "$tmp/image/licenses/libtommath/LICENSE" "$tmp/private-$layout/usr/lib/bitkeeper/licenses/libtommath/LICENSE"
+    cmp "$tmp/image/licenses/lz4/LICENSE" "$tmp/private-$layout/usr/lib/bitkeeper/licenses/lz4/LICENSE"
 done
 # Verify tracked GNU notices in both installation layouts.
 for layout in stage direct; do
@@ -98,6 +129,24 @@ tcl=${BUILD_TCLSH:-${TCLSH:-}}
 if [ -z "$tcl" ]; then
     tcl=$(command -v tclsh || command -v tclsh9.1 || command -v tclsh9.0 || command -v tclsh8.6)
 fi
+TCLSH="$tcl" sh "$root/scripts/test-smoke-layout.sh"
+MAKE="$makecmd" "$tcl" "$root/scripts/test-version-metadata.tcl"
+sh "$root/scripts/test-gui-probe.sh"
+sh "$root/scripts/test-version-capture.sh"
+sh "$root/scripts/test-clone-capture.sh"
+sh "$root/scripts/test-parent-capture.sh"
+sh "$root/scripts/test-pull-push-capture.sh"
+sh "$root/scripts/test-gui-repository-isolation.sh"
+sh "$root/scripts/test-ci-checkout-evidence.sh"
+"$tcl" "$root/scripts/test-regression-evidence.tcl"
+"$tcl" "$root/scripts/test-workflow-evidence.tcl"
+sh "$root/scripts/test-provider-needed.sh"
+sh "$root/scripts/test-freebsd-package-profile.sh"
+CC="${BUILD_CC:-cc}" sh "$root/scripts/test-dependency-key.sh"
+CC="${BUILD_CC:-cc}" sh "$root/scripts/test-interpreter-selection.sh"
+# Test the production arithmetic helper with the native compiler and Tcl oracle.
+CC="${BUILD_CC:-cc}" TCLSH="$tcl" sh "$root/scripts/test-rootid-native.sh"
+CC="${BUILD_CC:-cc}" TCLSH="$tcl" sh "$root/scripts/test-digestfmt.sh"
 printf 'a\r\nb\r\rc\r\032ignored' | "$tcl" "$root/scripts/native-tool.tcl" undos > "$tmp/actual"
 printf 'a\nb\nc\n' > "$tmp/expected"
 cmp "$tmp/actual" "$tmp/expected"

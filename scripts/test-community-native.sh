@@ -9,7 +9,7 @@ mkdir -p /out
 case "$1" in
 alpine)
     apk add --no-cache build-base bash perl git pkgconf gperf groff ghostscript \
-        bison flex file pcre2-dev lz4-dev zlib-dev tar xz coreutils \
+        bison flex file openssl-dev pcre2-dev lz4-dev zlib-dev tar xz coreutils \
         tcl tk diffutils patch gzip findutils linux-headers
     adduser -D bkci
     cp -R /test/input /home/bkci/port
@@ -32,8 +32,8 @@ prepare
 build
 check
 package
-test -s "$pkgdir/usr/share/licenses/bitkeeper/libtommath/LICENSE"
-test -s "$pkgdir/usr/share/licenses/bitkeeper/libtomcrypt/LICENSE"
+test ! -e "$pkgdir/usr/share/licenses/bitkeeper/libtommath"
+test ! -e "$pkgdir/usr/share/licenses/bitkeeper/libtomcrypt"
 BUILD
     cd /home/bkci/port
     srcdir=$PWD/src
@@ -43,7 +43,7 @@ BUILD
     apk mkpkg --files "$PWD/stage" --output "$file" \
         --info "name:$pkgname" --info "version:$pkgver-r$pkgrel" \
         --info "arch:$arch" --info "license:$license" --info "url:$url" \
-        --info "description:$pkgdesc" --info "depends:$depends lz4-libs pcre2 zlib"
+        --info "description:$pkgdesc" --info "depends:$depends libcrypto3 lz4-libs pcre2 zlib"
     apk add --no-network --allow-untrusted "$file"
     apk info -e bitkeeper
     su -s /bin/sh -c 'sh /test/scripts/test-community-installed.sh' bkci
