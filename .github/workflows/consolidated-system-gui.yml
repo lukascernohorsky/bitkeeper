@@ -1,0 +1,118 @@
+name: Consolidated isolated native GUI qualification
+on:
+  push:
+    branches: ['tests/bitkeeper-consolidated-qualification-*']
+permissions:
+  contents: read
+jobs:
+  local-fixtures:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 3d696734ad83149dbf25219be95346df567698a6
+          fetch-depth: 0
+          persist-credentials: false
+          path: candidate
+      - name: Verify the exact candidate and prepare system test dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C candidate rev-parse HEAD)" = 3d696734ad83149dbf25219be95346df567698a6
+          test "$(git -C candidate rev-parse 'HEAD^{tree}')" = 81ba203ba1af0086db8e7ff7ed218ae43e68af8c
+          git -C candidate show -s --format='%H %T'
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkgconf gperf groff ghostscript bison flex tcl tk libssl-dev libpcre2-dev liblz4-dev zlib1g-dev git file perl rcs openssh-client netcat-openbsd net-tools iproute2 util-linux binutils diffutils patch gzip xvfb xauth libx11-dev libxext-dev libxrender-dev libxft-dev libxss-dev libfontconfig1-dev libharfbuzz-dev
+      - name: Run the selected system GUI fixtures within a private network namespace
+        shell: bash
+        run: |
+          set -euo pipefail
+          work=$(mktemp -d /tmp/bk-local-fixtures.XXXXXX)
+          sudo useradd -m -s /bin/sh bkci
+          short=$(hostname)
+          fqdn=bkci.example.test
+          { printf '127.0.0.1 %s %s\n' "$fqdn" "$short"; cat /etc/hosts; } > "$work/hosts"
+          sudo cp "$work/hosts" /etc/hosts
+          mkdir "$work/candidate"
+          git -C candidate archive HEAD | tar -xf - -C "$work/candidate"
+          cat > "$work/run.sh" <<'SH'
+          #!/bin/bash
+          set -euo pipefail
+          work=$1
+          export BK_NONET=YES DO_REMOTE=NO GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=init.defaultBranch GIT_CONFIG_VALUE_0=master
+          export BK_DOTBK="$work/dotbk" BK_TMP="$work/bktmp" XDG_CONFIG_HOME="$work/config"
+          mkdir -p "$BK_DOTBK" "$BK_TMP" "$XDG_CONFIG_HOME"
+          cd "$work/candidate"
+          make test-build
+          ./configure --prefix=/usr --libexecdir=/usr/lib/bitkeeper --with-deps=system --enable-gui
+          make config-summary
+          test ! -x src/bk
+          make -j2 native-tools
+          test ! -x src/bk
+          make -j2
+          make install DESTDIR="$work/stage"
+          test -x "$work/stage/usr/bin/bk"
+          test ! -e "$work/stage/usr/lib/bitkeeper/runtime"
+          timeout 90 xvfb-run -a --server-args="-screen 0 1280x1024x24 -nolisten tcp" \
+              sh scripts/smoke-installed.sh "$work/stage/usr/bin/bk" gui \
+                "$work/stage/usr/lib/bitkeeper" "$work/stage/usr/share/bitkeeper" > "$work/installed-smoke.log" 2>&1 || { cat "$work/installed-smoke.log"; exit 1; }
+          cat "$work/installed-smoke.log"
+          grep -Fx 'BK_POSIX_GUI_REPO_OK' "$work/installed-smoke.log"
+          # The GUI probe begins with no per-test TMPDIR. Existing local
+          # test fixtures are selected explicitly; no uncontained suite.
+          test ! -d "$work/gui-regression"
+          (cd src/t; timeout 180 xvfb-run -a --server-args="-screen 0 1280x1024x24 -nolisten tcp" \
+              ./doit -g -t "$work/gui-regression" g.wish g.tkextensions g._guitest g.helptool g.gui-prompt) \
+              > "$work/gui-regression.log" 2>&1 || { cat "$work/gui-regression.log"; exit 1; }
+          cat "$work/gui-regression.log"
+          grep -Fx 'All GUI tests passed, tell ob@linkedin.com' "$work/gui-regression.log"
+          test "$(grep -c '\.OK$' "$work/gui-regression.log")" -eq 12
+          for heading in 'Run a Tcl script with bk wish' 'Check the system Tcl and Tk versions' 'Load the extensions used by the GUI' 'Load the BitKeeper theme and test inactive menu tooltips' 'Create some data' 'click a button by name' 'click a button by widget path' 'click a button with a wildcard pattern' 'click a button and wait for a timeout' 'Simple startup and exit' 'Create dotbk/help.rc' 'Show the problem that gui prompt fix was fixing'; do
+              grep -E "^$heading.*\\.OK$" "$work/gui-regression.log"
+          done
+          test -z "$(find "$work/gui-regression" -name '.gui-probe.*' -print)"
+          make install DESTDIR="$work/direct-stage" COMPAT_LINKS=no
+          timeout 180 xvfb-run -a --server-args="-screen 0 1280x1024x24 -nolisten tcp" \
+              sh scripts/test-installed-relocation.sh "$work/direct-stage" usr gui system > "$work/relocation.log" 2>&1 || { cat "$work/relocation.log"; exit 1; }
+          cat "$work/relocation.log"
+          echo 'PASS: actual loopback-only system GUI smoke, twelve selected legacy assertions and direct-stage relocation'
+          SH
+          sudo chown -R bkci:bkci "$work"
+          # Fail closed before any BitKeeper executable or test. No external routes/interfaces.
+          set +e
+          sudo unshare --net -- bash -euc '
+            ip link set lo up
+            test "$(ip -o link show | wc -l)" -eq 1
+            test -z "$(ip route show)"
+            test -z "$(ip -6 route show default)"
+            echo "PASS: loopback-only namespace"
+            fixture_status=0
+            runuser -u bkci -- env -i HOME=/home/bkci USER=bkci LOGNAME=bkci PATH=/usr/local/bin:/usr/bin:/bin bash "$1/run.sh" "$1" || fixture_status=$?
+            test "$(ip -o link show | wc -l)" -eq 1
+            test -z "$(ip route show)"
+            test -z "$(ip -6 route show default)"
+            echo "PASS: loopback-only namespace after tests"
+            exit "$fixture_status"
+          ' bash "$work" 2>&1 | tee "$RUNNER_TEMP/local-fixtures.log"
+          status=$?
+          set -e
+          if test -d "$work/candidate/src/t/output"; then
+              mkdir -p "$RUNNER_TEMP/fixture-output"
+              sudo cp -R "$work/candidate/src/t/output/." "$RUNNER_TEMP/fixture-output/"
+              sudo chown -R "$(id -u):$(id -g)" "$RUNNER_TEMP/fixture-output"
+          fi
+          mkdir -p "$RUNNER_TEMP/fixture-output"
+          for log in installed-smoke gui-regression relocation; do
+              if test -f "$work/$log.log"; then sudo cp "$work/$log.log" "$RUNNER_TEMP/fixture-output/"; fi
+          done
+          sudo chown -R "$(id -u):$(id -g)" "$RUNNER_TEMP/fixture-output"
+          exit "$status"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: isolated-system-gui-qualification
+          path: |
+            ${{ runner.temp }}/local-fixtures.log
+            ${{ runner.temp }}/fixture-output
+          if-no-files-found: warn
