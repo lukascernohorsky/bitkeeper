@@ -64,9 +64,16 @@ private void    printHistogram(dstat *diffstats);
  *      no gfile
  *             skip
  *      readonly gfile
- *             diff TOT gfile (and do keywork expansion on TOT)
+ *             skip (stored TOT compared to itself)
  *      edited gfile
  *             diff TOT gfile
+ *  diffs -f -r<rev> file
+ *      existing readonly gfile
+ *             diff <rev> gfile
+ *      no gfile
+ *             diff <rev> TOT
+ *      edited gfile
+ *             diff <rev> gfile
  *  diffs -r<rev1> -r<rev2> file or echo 'file|<rev1>' | bk diffs -r<rev2> -
  *      state of gfile doesn't matter
  *             diff <rev1> <rev2>
@@ -220,6 +227,7 @@ err:            FREE(pattern);
         }
 
         dop.flags = flags;
+        dop.force_working = force;
 
         /*
          * If we specified both revisions then we don't need the gfile.
