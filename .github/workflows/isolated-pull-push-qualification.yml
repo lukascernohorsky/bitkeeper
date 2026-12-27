@@ -1,0 +1,158 @@
+name: Isolated local pull and push qualification
+on:
+  push:
+    branches: ['tests/bitkeeper-isolated-pull-push-*']
+permissions:
+  contents: read
+jobs:
+  local-fixture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: d1328e3bf7fd9d998ff943fcc3ff5b20290f8ae2
+          fetch-depth: 0
+          persist-credentials: false
+          path: candidate
+      - name: Record exact candidate and prepare system build dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C candidate rev-parse HEAD)" = d1328e3bf7fd9d998ff943fcc3ff5b20290f8ae2
+          test "$(git -C candidate rev-parse 'HEAD^{tree}')" = 7f3dff3d21e4ba5733befae50774e68f76ff7caa
+          git -C candidate show -s --format='%H %T'
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkgconf gperf groff ghostscript bison flex tcl libssl-dev libpcre2-dev liblz4-dev zlib1g-dev git file perl rcs openssh-client netcat-openbsd net-tools iproute2 util-linux binutils diffutils patch gzip dnsmasq-base dnsutils
+      - name: Run selected pull and push fixture with loopback-only DNS and repositories
+        shell: bash
+        run: |
+          set -euo pipefail
+          work=$(mktemp -d /tmp/bk-local-pull-push.XXXXXX)
+          sudo useradd -m -s /bin/sh bkci
+          short=$(hostname)
+          printf '127.0.0.1 localhost bkci.example.test %s\n::1 localhost\n' "$short" > "$work/hosts"
+          printf 'nameserver 127.0.0.1\noptions timeout:1 attempts:1 ndots:1\n' > "$work/resolv.conf"
+          awk '/^hosts:/ {print "hosts: files dns"; next} {print}' /etc/nsswitch.conf > "$work/nsswitch.conf"
+          grep -Fx 'hosts: files dns' "$work/nsswitch.conf"
+          mkdir "$work/candidate"
+          git -C candidate archive HEAD | tar -xf - -C "$work/candidate"
+          cat > "$work/run.sh" <<'SH'
+          #!/bin/bash
+          set -euo pipefail
+          work=$1
+          export BK_NONET=YES DO_REMOTE=NO GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=init.defaultBranch GIT_CONFIG_VALUE_0=master
+          export BK_DOTBK="$work/dotbk" BK_TMP="$work/bktmp" XDG_CONFIG_HOME="$work/config"
+          mkdir -p "$BK_DOTBK" "$BK_TMP" "$XDG_CONFIG_HOME"
+          cd "$work/candidate"
+          ./configure --with-deps=system --disable-gui
+          make config-summary
+          make -j2
+          test ! -d src/t/output
+          sh scripts/test-pull-push-capture.sh
+          test ! -d /home/bk/test_data/commercial
+          make test-regression REGRESSION_JOBS=1 TESTS=t.pull-push
+          log=src/t/output/OUT.t.pull-push
+          test -s "$log"
+          test ! -e src/t/output/BAD.t.pull-push
+          grep -Fx 'All requested tests passed, must be my lucky day' "$log"
+          test "$(grep -c '\.OK$' "$log")" -eq 30
+          test "$(grep -c 'skipped$' "$log")" -eq 5
+          echo 'PASS: five optional remote SSH cases explicitly skipped'
+          for heading in 'Create initial repository' 'Pull with mergeable changes in child' 'Push with a conflicting upstream delta' 'Resolve by hand and push again' 'push to a read locked repository should fail' 'Try pushing to an illegal hostname' 'Make sure illegal hostname error is emitted even with -q' 'And the same for pull -q' 'Push to something that is not there using BK_RSH' 'Pull from something that is not there using BK_RSH' 'Try pushing to myself'; do
+              grep -E "^$heading.*\\.OK$" "$log"
+          done
+          echo 'PASS: actual t.pull-push 30 local repository and resolver assertions'
+          SH
+          # Actual processes use only a private mount and network namespace.
+          # No host resolver/hosts changes, no outbound route, and no upstream DNS.
+          cat > "$work/namespace.sh" <<'SH'
+          #!/bin/bash
+          set -euo pipefail
+          work=$1
+          guard() {
+              test "$(ip -o link show | wc -l)" -eq 1
+              test -z "$(ip route show)"
+              test -z "$(ip -6 route show default)"
+              cmp "$work/resolv.conf" /etc/resolv.conf
+              cmp "$work/nsswitch.conf" /etc/nsswitch.conf
+              cmp "$work/hosts" /etc/hosts
+          }
+          mount --make-rprivate /
+          mount --bind "$work/resolv.conf" /etc/resolv.conf
+          mount --bind "$work/nsswitch.conf" /etc/nsswitch.conf
+          mount --bind "$work/hosts" /etc/hosts
+          test ! -S /var/run/nscd/socket
+          ip link set lo up
+          guard
+          echo 'PASS: private loopback-only network and resolver configuration'
+          command -v dnsmasq
+          dnsmasq --version > "$work/dns.version"
+          head -n 1 "$work/dns.version"
+          : > "$work/dns.log"
+          dnsmasq --keep-in-foreground --bind-interfaces --listen-address=127.0.0.1 \
+              --port=53 --no-resolv --no-poll --no-hosts --domain-needed \
+              --local=/invalid/ --local=/bk-ci-positive.test/ --address=/bk-ci-positive.test/127.0.0.1 \
+              --user=bkci --group=bkci --pid-file="$work/dnsmasq.pid" \
+              --log-queries --log-facility=- > "$work/dns.log" 2>&1 &
+          dns=$!
+          cleanup() { rc=$?; kill "$dns" 2>/dev/null || :; wait "$dns" 2>/dev/null || :; test ! -f "$work/dns.log" || cat "$work/dns.log"; guard || rc=1; exit "$rc"; }
+          trap cleanup EXIT
+          for tries in 1 2 3 4 5; do
+              if dig -r @127.0.0.1 bk-ci-positive.test A +time=1 +tries=1 +short > "$work/positive"; then
+                  if grep -Fxq 127.0.0.1 "$work/positive"; then break; fi
+              fi
+              kill -0 "$dns"
+              sleep 1
+          done
+          test -s "$work/positive"
+          awk '$1!="127.0.0.1"{bad=1} END{exit bad || NR!=1}' "$work/positive"
+          getent hosts bk-ci-positive.test > "$work/positive-nss"
+          grep -E '^127\.0\.0\.1[[:space:]]' "$work/positive-nss"
+          dig -r @127.0.0.1 bk-pull-push-unresolvable.invalid A +time=1 +tries=1 +noall +comments > "$work/negative-dns"
+          grep -F 'status: NXDOMAIN' "$work/negative-dns"
+          rc=0
+          getent hosts bk-pull-push-unresolvable.invalid > "$work/negative" || rc=$?
+          test "$rc" -eq 2
+          test ! -s "$work/negative"
+          grep -F 'bk-pull-push-unresolvable.invalid is NXDOMAIN' "$work/dns.log"
+          before=$(grep -Fc 'bk-pull-push-unresolvable.invalid is NXDOMAIN' "$work/dns.log")
+          echo 'PASS: local positive DNS and local NXDOMAIN before pull/push test'
+          if grep -Eq 'query\[[^]]+\] bk-rsh-fixture\.invalid( |$)' "$work/dns.log"; then exit 1; fi
+          fixture_status=0
+          runuser -u bkci -- env -i HOME=/home/bkci USER=bkci LOGNAME=bkci PATH=/usr/local/bin:/usr/bin:/bin bash "$work/run.sh" "$work" || fixture_status=$?
+          guard
+          echo 'PASS: private loopback-only network and resolver retained after tests'
+          if [ "$fixture_status" -ne 0 ]; then exit "$fixture_status"; fi
+          after=$(grep -Fc 'bk-pull-push-unresolvable.invalid is NXDOMAIN' "$work/dns.log")
+          test "$after" -gt "$before"
+          if grep -Eq 'query\[[^]]+\] bk-rsh-fixture\.invalid( |$)' "$work/dns.log"; then
+              echo 'Unexpected DNS query for inert remote shell address' >&2
+              exit 1
+          fi
+          echo 'PASS: actual pull/push reached local NXDOMAIN; inert remote shell had no DNS queries'
+          cat "$work/dns.log"
+          SH
+          sudo chown -R bkci:bkci "$work"
+          # Run root namespace setup script from the trusted workflow itself.
+          sudo chown root:root "$work/namespace.sh" "$work/resolv.conf" "$work/nsswitch.conf" "$work/hosts"
+          sudo chmod 0444 "$work/namespace.sh" "$work/resolv.conf" "$work/nsswitch.conf" "$work/hosts"
+          set +e
+          sudo unshare --mount --net -- bash "$work/namespace.sh" "$work" 2>&1 | tee "$RUNNER_TEMP/local-fixtures.log"
+          status=$?
+          set -e
+          mkdir -p "$RUNNER_TEMP/fixture-output"
+          if test -d "$work/candidate/src/t/output"; then
+              sudo cp -R "$work/candidate/src/t/output/." "$RUNNER_TEMP/fixture-output/"
+          fi
+          if test -f "$work/dns.log"; then sudo cp "$work/dns.log" "$RUNNER_TEMP/fixture-output/"; fi
+          sudo chown -R "$(id -u):$(id -g)" "$RUNNER_TEMP/fixture-output"
+          exit "$status"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: isolated-pull-push-qualification
+          path: |
+            ${{ runner.temp }}/local-fixtures.log
+            ${{ runner.temp }}/fixture-output
+          if-no-files-found: warn
