@@ -1,0 +1,370 @@
+name: Isolated exact Ubuntu and Arch package qualification retry
+on:
+  push:
+    branches: ['tests/bitkeeper-isolated-linux-package-retry-*']
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        target: [ubuntu-24.04, arch]
+    env:
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 639ac3f911adb84f16cb1120456e114440302b07
+          fetch-depth: 0
+          persist-credentials: false
+          path: candidate
+      - name: Record exact candidate and provision trusted native dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C candidate rev-parse HEAD)" = 639ac3f911adb84f16cb1120456e114440302b07
+          test "$(git -C candidate rev-parse 'HEAD^{tree}')" = 182e95e454a1c30f2106c502692acf063fde8cef
+          git -C candidate show -s --format='%H %T'
+          git -C candidate bundle create "$RUNNER_TEMP/bk-candidate.bundle" HEAD
+          # Network only provisions trusted distribution packages; the candidate
+          # bundle and repository scripts are absent from this context.
+          context="$RUNNER_TEMP/bk-native-context"
+          mkdir "$context"
+          case "$TARGET" in
+            ubuntu-24.04)
+              cat > "$context/Dockerfile" <<'DOCKER'
+          FROM public.ecr.aws/docker/library/ubuntu:24.04
+          ENV DEBIAN_FRONTEND=noninteractive
+          RUN apt-get update && apt-get install -y --no-install-recommends \
+              build-essential dpkg-dev debhelper fakeroot pkgconf gperf groff ghostscript \
+              bison flex tcl tk libssl-dev libpcre2-dev liblz4-dev zlib1g-dev \
+              git file perl xvfb xauth fonts-dejavu-core binutils iproute2 util-linux \
+              diffutils patch gzip ca-certificates && rm -rf /var/lib/apt/lists/*
+          RUN useradd -m -s /bin/bash bkci
+          DOCKER
+              ;;
+            arch)
+              cat > "$context/Dockerfile" <<'DOCKER'
+          FROM archlinux:base
+          RUN pacman -Syu --needed --noconfirm base-devel git gperf groff ghostscript perl pkgconf \
+              openssl-3 pcre2 lz4 zlib tcl tk diffutils patch gzip xorg-server-xvfb xorg-xauth \
+              ttf-dejavu binutils iproute2 util-linux shadow
+          RUN useradd -m -s /bin/bash bkci
+          DOCKER
+              ;;
+            *) exit 2;;
+          esac
+          printf '%s\n' 'RUN mkdir -p /input /work /evidence && chown bkci:bkci /work' >> "$context/Dockerfile"
+          test "$(find "$context" -type f | wc -l)" -eq 1
+          docker build --pull --tag "bk-native-$TARGET" "$context"
+          docker image inspect --format '{{.Id}}' "bk-native-$TARGET"
+      - name: Build, install, exercise and remove package in disconnected container
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir package-evidence
+          cat > "$RUNNER_TEMP/bk-native-build.sh" <<'SH'
+          #!/bin/bash
+          set -euo pipefail
+          test "$#" -eq 1
+          target=$1
+          test "$(id -un)" = bkci
+          export BK_NONET=YES DO_REMOTE=NO BK_NEVER_NAG=1 LC_ALL=C TZ=UTC
+          export BK_DOTBK=/work/dotbk BK_TMP=/work/bktmp XDG_CONFIG_HOME=/work/config
+          mkdir -p "$BK_DOTBK" "$BK_TMP" "$XDG_CONFIG_HOME"
+          git clone --no-checkout /input/source.bundle /work/candidate
+          cd /work/candidate
+          git checkout --detach 639ac3f911adb84f16cb1120456e114440302b07
+          test "$(git rev-parse HEAD)" = 639ac3f911adb84f16cb1120456e114440302b07
+          test "$(git rev-parse 'HEAD^{tree}')" = 182e95e454a1c30f2106c502692acf063fde8cef
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git show -s --format='%H %T'
+          CC=cc sh scripts/test-interpreter-selection.sh
+          test -d /evidence/packages && test -w /evidence/packages
+          case "$target" in
+            ubuntu-24.04)
+              sh scripts/test-debian-package-output.sh
+              make package-deb-source
+              commit=$(git rev-parse HEAD)
+              set -- "$PWD/build/debian-source/$commit"/bitkeeper_*.dsc
+              test "$#" -eq 1 && test -s "$1"
+              cp "$PWD/build/debian-source/$commit/"* /evidence/packages/
+              work=$(mktemp -d)
+              trap 'rm -rf "$work"' EXIT
+              cd "$work"
+              dpkg-source -x "$1" bitkeeper
+              cd bitkeeper
+              test ! -d .git
+              test "$(cat .bk-source-revision)" = "$commit"
+              dpkg-checkbuilddeps
+              dpkg-buildpackage -b -us -uc
+              set -- ../bitkeeper_*.deb
+              test "$#" -eq 1 && test -s "$1"
+              test "$(dpkg-deb -f "$1" Package)" = bitkeeper
+              test "$(dpkg-deb -f "$1" Architecture)" = amd64
+              version=$(dpkg-parsechangelog -S Version)
+              test "$(dpkg-deb -f "$1" Version)" = "$version"
+              . /work/candidate/scripts/debian-package-output.sh
+              bk_debian_binary_output "$work" "$version" amd64 /work/candidate/scripts/check-debian-binary-metadata.pl
+              # The previous actual build generated a debug-symbol artifact.
+              # Preserve and verify exactly one supported suffix, not both.
+              debug_count=0
+              for f in ../bitkeeper-dbgsym_*.deb ../bitkeeper-dbgsym_*.ddeb; do
+                  if [ -f "$f" ] && [ ! -L "$f" ]; then debug_count=$((debug_count+1)); fi
+              done
+              test "$debug_count" -eq 1
+              for f in ../*.deb ../*.ddeb ../*.changes ../*.buildinfo; do
+                  if [ "$f" = "../*.ddeb" ] && [ ! -e "$f" ] && [ ! -L "$f" ]; then continue; fi
+                  cp "$f" /evidence/packages/
+              done
+              bk_debian_binary_output /evidence/packages "$version" amd64 /work/candidate/scripts/check-debian-binary-metadata.pl
+              echo 'PASS: Ubuntu source package rebuilt outside Git with exact binary and debug metadata'
+              ;;
+            arch)
+              input=$(sh scripts/package-arch.sh)
+              test "$input" = "build/arch/$(git rev-parse HEAD)"
+              if sh scripts/package-arch.sh; then exit 1; fi
+              cd "$input"
+              makepkg --printsrcinfo > .SRCINFO
+              grep -q 'pkgbase = bitkeeper$' .SRCINFO
+              makepkg --verifysource
+              mkdir mismatch
+              cp PKGBUILD bitkeeper-*-core.tar.gz mismatch/
+              (
+                  cd mismatch
+                  printf x >> bitkeeper-*-core.tar.gz
+                  if makepkg --verifysource; then exit 1; fi
+              )
+              makepkg --cleanbuild --clean --noconfirm --nosign
+              set -- bitkeeper-[0-9]*-x86_64.pkg.tar.zst
+              test "$#" -eq 1 && test -f "$1" && test -s "$1" && test ! -L "$1"
+              cp "$1" PKGBUILD .SRCINFO /evidence/packages/
+              echo 'PASS: Arch local makepkg input verified, tampered archive rejected and native package built'
+              ;;
+            *) exit 2;;
+          esac
+          SH
+          cat > "$RUNNER_TEMP/bk-native-display.sh" <<'SH'
+          #!/bin/bash
+          set -euo pipefail
+          test "$(id -un)" = bkci
+          work=$(mktemp -d)
+          server=
+          cleanup() {
+              rc=$?
+              if [ -n "$server" ]; then kill "$server" 2>/dev/null || :; wait "$server" 2>/dev/null || :; fi
+              if [ "$rc" -ne 0 ] && [ -f "$work/xvfb.log" ]; then cat "$work/xvfb.log" >&2; fi
+              rm -rf "$work"
+              exit "$rc"
+          }
+          trap cleanup EXIT
+          Xvfb -displayfd 3 -screen 0 1280x1024x24 -nolisten tcp -extension MIT-SHM 3>"$work/display" > "$work/xvfb.log" 2>&1 &
+          server=$!
+          for i in {1..100}; do
+              if [ -s "$work/display" ]; then break; fi
+              if ! kill -0 "$server"; then cat "$work/xvfb.log" >&2; exit 1; fi
+              sleep 0.1
+          done
+          test -s "$work/display"
+          display=$(cat "$work/display")
+          [[ "$display" =~ ^[0-9]+$ ]]
+          export DISPLAY=":$display"
+          mode=$1
+          case "$mode" in
+            profile)
+              test "$#" -eq 1
+              printf 'puts [info patchlevel]\nexit 0\n' > "$work/tcl.tcl"
+              printf 'puts [info patchlevel]\nputs [package require Tk]\nexit 0\n' > "$work/tk.tcl"
+              tcl_version=$(/usr/bin/tclsh "$work/tcl.tcl")
+              tcl_series=$(printf '%s\n' "$tcl_version" | awk -F. '
+                  {n++; if (NF!=3 || $1 !~ /^[0-9]+$/ || $2 !~ /^[0-9]+$/ || $3 !~ /^[0-9]+$/) bad=1}
+                  END {if(n!=1 || bad) exit 1; print $1 "." $2}')
+              wish="/usr/bin/wish$tcl_series"
+              if [ ! -x "$wish" ]; then wish=/usr/bin/wish; fi
+              test -x "$wish"
+              wish_versions=$("$wish" "$work/tk.tcl")
+              printf '%s\n' "$wish_versions" | awk -F. -v series="$tcl_series" '
+                  {n++; if (NF!=3 || $1 !~ /^[0-9]+$/ || $2 !~ /^[0-9]+$/ || $3 !~ /^[0-9]+$/ || $1 "." $2 != series) bad=1}
+                  END {exit bad || n!=2}'
+              printf 'Trusted Tcl %s, Wish at %s reports Tcl/Tk:\n%s\n' "$tcl_version" "$wish" "$wish_versions" >&2
+              printf '%s\n' "$tcl_series"
+              ;;
+            smoke)
+              test "$#" -eq 4
+              series=$2
+              expected_bin=$3
+              expected_data=$4
+              export BK_NONET=YES DO_REMOTE=NO BK_NEVER_NAG=1 LC_ALL=C TZ=UTC
+              export BK_DOTBK=/work/dotbk BK_TMP=/work/bktmp XDG_CONFIG_HOME=/work/config
+              export BK_SMOKE_EXPECT_TCL_SERIES="$series"
+              cd /work/candidate
+              sh scripts/smoke-installed.sh /usr/bin/bk gui "$expected_bin" "$expected_data"
+              ;;
+            *) exit 2;;
+          esac
+          SH
+          cat > "$RUNNER_TEMP/bk-native-container.sh" <<'SH'
+          #!/bin/bash
+          set -euo pipefail
+          test "$#" -eq 1
+          target=$1
+          export LC_ALL=C TZ=UTC
+          guard() {
+              test "$(ip -o link show | wc -l)" -eq 1
+              ip link show lo
+              test -z "$(ip route show)"
+              test -z "$(ip -6 route show default)"
+          }
+          guard
+          echo 'PASS: container loopback-only before candidate execution'
+          . /etc/os-release
+          test "$(uname -m)" = x86_64
+          case "$target" in
+            ubuntu-24.04)
+              test "$ID:$VERSION_ID" = ubuntu:24.04
+              dpkg-query -W -f='${Package}\t${Version}\n' > /evidence/native-dependencies.txt
+              ;;
+            arch)
+              test "$ID" = arch
+              pacman -Q > /evidence/native-dependencies.txt
+              pacman -Q openssl-3
+              for path in /usr/lib/openssl-3/pkgconfig/libcrypto.pc /usr/include/openssl-3/openssl/evp.h /usr/lib/openssl-3/libcrypto.so /usr/lib/libcrypto.so.3; do
+                  test -e "$path"
+                  test "$(pacman -Qoq "$path")" = openssl-3
+              done
+              printf 'Default libcrypto pkg-config version: '
+              pkg-config --modversion libcrypto || exit 1
+              pcpath=/usr/lib/openssl-3/pkgconfig
+              selected=$(env PKG_CONFIG_PATH="$pcpath" pkg-config --variable=pcfiledir libcrypto)
+              test "$selected" = "$pcpath"
+              env PKG_CONFIG_PATH="$pcpath" pkg-config --exists 'libcrypto >= 3.0' 'libcrypto < 4'
+              printf 'Selected system OpenSSL compatibility provider: '
+              env PKG_CONFIG_PATH="$pcpath" pkg-config --modversion libcrypto
+              ;;
+            *) exit 2;;
+          esac
+          cp /etc/os-release /evidence/os-release
+          test ! -e /usr/bin/bk && test ! -L /usr/bin/bk
+          actual_series=$(runuser -u bkci -- env -i HOME=/home/bkci USER=bkci LOGNAME=bkci PATH=/usr/local/bin:/usr/bin:/bin \
+              bash /input/display.sh profile)
+          [[ "$actual_series" =~ ^[0-9]+\.[0-9]+$ ]]
+          printf '%s\n' "$actual_series" > /evidence/trusted-runtime-series.txt
+          guard
+          mkdir /evidence/packages
+          chown bkci:bkci /evidence/packages
+          chown -R bkci:bkci /work
+          status=0
+          runuser -u bkci -- env -i HOME=/home/bkci USER=bkci LOGNAME=bkci PATH=/usr/local/bin:/usr/bin:/bin \
+              bash /input/build.sh "$target" || status=$?
+          guard
+          test "$status" -eq 0
+          export BK_NONET=YES DO_REMOTE=NO BK_NEVER_NAG=1
+          cd /work/candidate
+          case "$target" in
+            ubuntu-24.04)
+              set -- /evidence/packages/bitkeeper_*.deb
+              test "$#" -eq 1 && test -f "$1" && test -s "$1" && test ! -L "$1"
+              dpkg-deb -I "$1"
+              stage=$(mktemp -d)
+              trap 'rm -rf "$stage"' EXIT
+              dpkg-deb -x "$1" "$stage"
+              sh scripts/check-staged-permissions.sh "$stage" usr
+              version=$(dpkg-deb -f "$1" Version)
+              . scripts/debian-package-output.sh
+              bk_debian_binary_output /evidence/packages "$version" amd64 "$PWD/scripts/check-debian-binary-metadata.pl"
+              dpkg -i "$1"
+              test "$(dpkg-query -W -f='${Status}' bitkeeper)" = 'install ok installed'
+              debug=
+              for f in /evidence/packages/bitkeeper-dbgsym_*.deb /evidence/packages/bitkeeper-dbgsym_*.ddeb; do
+                  if [ -f "$f" ] && [ ! -L "$f" ]; then
+                      test -z "$debug"
+                      debug=$f
+                  fi
+              done
+              test -n "$debug"
+              mkdir "$stage/debug"
+              dpkg-deb -x "$debug" "$stage/debug"
+              readelf -n /usr/bin/bk > /evidence/primary-build-id.txt
+              build_id=$(awk '/Build ID:/{n++; id=$NF} END{if(n!=1 || id !~ /^[0-9a-f]+$/ || length(id)<3) exit 1; print id}' /evidence/primary-build-id.txt)
+              debug_file="$stage/debug/usr/lib/debug/.build-id/${build_id:0:2}/${build_id:2}.debug"
+              test -f "$debug_file" && test -s "$debug_file" && test ! -L "$debug_file"
+              readelf -n "$debug_file" > /evidence/debug-build-id.txt
+              debug_id=$(awk '/Build ID:/{n++; id=$NF} END{if(n!=1 || id !~ /^[0-9a-f]+$/ || length(id)<3) exit 1; print id}' /evidence/debug-build-id.txt)
+              test "$debug_id" = "$build_id"
+              echo "PASS: actual published debug package matches installed ELF build ID $build_id"
+              private=/usr/lib/bitkeeper; data=/usr/share/bitkeeper
+              ;;
+            arch)
+              set -- /evidence/packages/bitkeeper-[0-9]*-x86_64.pkg.tar.zst
+              test "$#" -eq 1 && test -f "$1" && test -s "$1" && test ! -L "$1"
+              pacman -Qip "$1" > /evidence/arch-package-info.txt
+              cat /evidence/arch-package-info.txt
+              pacman -Qp "$1" | awk '{n++; if (NF!=2 || $1!="bitkeeper") bad=1} END{exit bad || n!=1}'
+              awk -F: '$1 ~ /^Architecture[[:space:]]*$/ {n++; if ($2 !~ /^[[:space:]]*x86_64[[:space:]]*$/) bad=1} END{exit bad || n!=1}' /evidence/arch-package-info.txt
+              pacman -U --noconfirm "$1"
+              pacman -Qk bitkeeper
+              test -s /usr/share/licenses/bitkeeper/LICENSE
+              test -s /usr/share/licenses/bitkeeper/NOTICE
+              private=/usr/lib/bitkeeper; data=/usr/share/bitkeeper
+              ;;
+          esac
+          guard
+          test -x /usr/bin/bk
+          sh scripts/check-elf-hardening.sh readelf /usr/bin/bk
+          readelf -d /usr/bin/bk > /evidence/installed-dynamic.txt
+          awk '
+              /NEEDED/ && /\[libcrypto[.]so/ {n++; if ($0 !~ /\[libcrypto[.]so[.]3\]/) bad=1}
+              /NEEDED/ && /\[lib(tommath|tomcrypt|ssl)/ {bad=1}
+              END {exit bad || n!=1}' /evidence/installed-dynamic.txt
+          grep -E 'NEEDED.*\[libcrypto[.]so[.]3\]' /evidence/installed-dynamic.txt
+          status=0
+          runuser -u bkci -- env -i HOME=/home/bkci USER=bkci LOGNAME=bkci PATH=/usr/local/bin:/usr/bin:/bin \
+              bash /input/display.sh smoke "$actual_series" "$private" "$data" || status=$?
+          guard
+          test "$status" -eq 0
+          case "$target" in
+            ubuntu-24.04) dpkg -r bitkeeper;;
+            arch) pacman -R --noconfirm bitkeeper;;
+          esac
+          test ! -e /usr/bin/bk && test ! -L /usr/bin/bk
+          guard
+          # Never copy links or special files from the candidate's output.
+          find /evidence ! -type f ! -type d -print > /work/nonregular-evidence
+          test ! -s /work/nonregular-evidence
+          echo "PASS: $target native package, installed exact Tcl/Tk series $actual_series, GUI repository and removal; network remained isolated"
+          SH
+          name="bk-native-$TARGET-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          trap 'docker rm -f "$name" >/dev/null 2>&1 || :' EXIT
+          docker create --name "$name" --hostname bkqual.example.test --network none --cap-drop NET_ADMIN --cap-drop NET_RAW \
+              --security-opt no-new-privileges "bk-native-$TARGET" bash /input/container.sh "$TARGET"
+          test "$(docker inspect -f '{{.HostConfig.NetworkMode}}' "$name")" = none
+          test "$(docker inspect -f '{{.HostConfig.Privileged}}' "$name")" = false
+          test "$(docker inspect -f '{{len .Mounts}}' "$name")" -eq 0
+          docker cp "$RUNNER_TEMP/bk-candidate.bundle" "$name":/input/source.bundle
+          docker cp "$RUNNER_TEMP/bk-native-build.sh" "$name":/input/build.sh
+          docker cp "$RUNNER_TEMP/bk-native-display.sh" "$name":/input/display.sh
+          docker cp "$RUNNER_TEMP/bk-native-container.sh" "$name":/input/container.sh
+          set +e
+          docker start -a "$name" 2>&1 | tee package-evidence/native.log
+          status=$?
+          set -e
+          test "$status" -eq 0
+          test "$(docker inspect -f '{{.State.ExitCode}}' "$name")" -eq 0
+          mkdir package-evidence/native
+          docker cp "$name":/evidence/. package-evidence/native/
+          find package-evidence/native ! -type f ! -type d -print > "$RUNNER_TEMP/nonregular-evidence"
+          if [ -s "$RUNNER_TEMP/nonregular-evidence" ]; then
+              rm -rf package-evidence/native
+              exit 1
+          fi
+          grep -F "PASS: $TARGET native package, installed exact Tcl/Tk series " package-evidence/native.log
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: isolated-bitkeeper-${{ matrix.target }}-package
+          path: package-evidence/
+          if-no-files-found: warn
