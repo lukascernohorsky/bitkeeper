@@ -193,6 +193,25 @@ cestě helperu; druhý používá zdrojový `BK_ROOT` testovacího harnessu.
 Izolace byla ověřena před i po běhu. Výsledek nepokrývá kompletní
 historickou regresní sadu ani plnou CI matici.
 
+## Regrese parent metadat (#291)
+
+Přesný kandidát `af444b098fb308c922d37db83a2f8d12212d1578`, strom
+`b0430dc86034465d9ebce7c4925e0c13b02a6673`, prošel
+[izolovaným CI 52064658233](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52064658233):
+39/39 skutečných kontrol `t.parent` na Linuxu, bez platformně
+specifické kontroly Windows. Zachovány jsou druhy URL a pořadí
+položek, staré hosty nahradily rezervované adresy `.invalid`.
+Ve 46 zachyceních výstupu se nyní ověřuje stav příkazu a neprázdný
+výstup, včetně tří případů bez rodiče (očekávaný stav 1).
+Opravena jsou také jména souborů `pull-parent` a `push-parent` a
+porovnání, které při nesouladu pouze vypsalo chybu. Starý nesoulad
+byl lokálně reprodukován s návratovým stavem 0; nové inertní fixture
+prošly 12/12 kontrolami v každém sh/dash/bash (36 celkem).
+Skutečný běh potvrdil privátní síť pouze s loopbackem před i po testu,
+pozitivní lokální DNS a negativní NXDOMAIN, **žádný DNS dotaz na
+adresy rodičů**. Nejde o kompletní historickou regresi ani kvalifikaci
+Windows či celého release.
+
 ## Historicky doložená matice
 
 Dokument build-portability.md uvádí 22 úspěšných jobů pro commit c31c009ebfef5b488dd232c6d4f4152d5ef24d0c: Linux AMD64/ARM64, FreeBSD 15.0 CLI a 15.1 GUI, systémové a privátní závislosti, oddělené objekty, cross-buildy a reprodukovatelné balíčky. Nejde o kontrolu posledního CI ani důkaz funkčnosti všech pozdějších commitů.
