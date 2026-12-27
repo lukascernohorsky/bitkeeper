@@ -63,6 +63,12 @@ case "X${BK_TARGET_OS:-$(uname -s)}" in
 	XLinux) 
 		CCXTRA=-DHAVE_GMTOFF
 		;;
+	XMinix|XMINIX|Xminix)
+		# MINIX uses a different procfs interface. Keep the portable
+		# regression path even when /proc exists; probe time fields.
+		CCXTRA="-DNOPROC"
+		CHECK=1
+		;;
 	XNetBSD)
 		CCXTRA="-DHAVE_GMTOFF -DNOPROC -DRLIMIT_DEFAULT_SUCKS"
 		;;
@@ -112,7 +118,10 @@ if [ "$CHECK" ]; then
 		fi
 	fi
 
-	test -d /proc || CCXTRA="$CCXTRA -DNOPROC"
+	case " $CCXTRA " in
+		*" -DNOPROC "*) ;;
+		*) test -d /proc || CCXTRA="$CCXTRA -DNOPROC";;
+	esac
 fi
 
 test -z "$BK_STATIC" || {

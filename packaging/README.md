@@ -106,3 +106,5 @@ integrity evidence, not a signature or proof that these inputs
 were executed. Partial/skipped/no-assertion logs remain distinct.
 The current offline source inventory has 382 CLI test names and
 490 copied inputs; the count is derived rather than hard-coded.
+
+The [MINIX pkgsrc preparation](pkgsrc/README.md) records the current CLI system-dependency profile and named source notices; native MINIX PLIST and license review remain required.

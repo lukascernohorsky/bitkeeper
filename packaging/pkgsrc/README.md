@@ -1,0 +1,92 @@
+# MINIX pkgsrc preparation (CLI system dependencies)
+
+This is the BitKeeper-side preparation for the shared
+[MINIX pkgsrc overlay](https://github.com/lukascernohorsky/minix3_upgrade/pull/526).
+The qualified source candidate used there is BitKeeper #303
+`f8b8fb561873d1d4569e92e1b01e8d7176518a91`, not this unqualified
+development candidate. The verified source archive is
+`bitkeeper-f8b8fb561873-core.tar.gz` (9,312,296 bytes, SHA-256
+`94306315f779fc2735aacb74d98cd75044b2a7fd5dad734f7c0958a2fa2fbe77`).
+It was reproduced byte-for-byte twice with `make dist-core`. Keep that
+pin and its distinfo until a newer candidate has its own measured archive
+and relevant qualification.
+
+## Configuration and dependencies
+
+The exact native i386 prerequisite run
+[52162122808](https://github.com/lukascernohorsky/minix3_upgrade/actions/runs/52162122808)
+reported `Minix minix 3.4.0 ... i386`. It booted the installed SATA image
+offline but the base Clang 3.6 rejected C17 and pkg-config/Tcl/bmake were
+not found in PATH. This is not a BitKeeper build. Use an actual qualified
+native GNU make, C toolchain, Tcl >=8.6, pkg-config, groff, gperf, bison,
+flex and the system dependency development headers from the offline
+pkgsrc bundle.
+
+The actual `doc/Makefile` runs groff and the Tcl reference-card generator;
+its PDF rule uses the tracked, nonempty preformatted PDF when `ps2pdf`
+is unavailable. Ghostscript is therefore optional for this source build.
+The pkgsrc template still marks Perl as a provisional build tool; direct
+Makefile inspection found the explicit Perl call in the Debian metadata
+checker, not the native install entry point. Remove provisional tools
+only after the actual native build proves they are unnecessary.
+
+The CLI profile needs system OpenSSL 3.x libcrypto,
+PCRE2, LZ4 and zlib; Tcl remains required for generator/runtime scripts.
+Tk is a separate GUI profile, not a mandatory CLI dependency. Do not
+bundle duplicate standalone TomCrypt/TomMath libraries.
+
+The actual `src/mkconf.sh` now recognizes the native Minix spelling,
+retains the existing compile/link time-field feature probe and selects
+the ordinary non-Linux procfs regression path even when a /proc directory
+exists. The path avoids assuming Linux diagnostic procfs layout, not
+disabling ordinary repository behavior. Run the new compile/link-only
+host model on a machine that has all four system development libraries:
+
+    sh scripts/test-minix-platform-config.sh
+
+All three OS spellings and the Linux reference were checked using the
+actual configuration script, compiler and system library link probes.
+No generated probe or BitKeeper executable is executed. This is
+host-model portability evidence only; it does not qualify MINIX.
+
+## Source and installed notice inventory
+
+`source-notices.tsv` records SHA-256 of named tracked source evidence
+from the exact #303 tree; these files were not changed by the Minix
+configuration correction. Root LICENSE is Apache-2.0 and NOTICE records
+BitMover attribution. The tracked GNU diffutils and patch directories
+carry their individual COPYING texts (GPL-2.0-or-later evidence in their
+source headers). The embedded GNU config.guess text in
+`src/utils/bk_version` has its own license and stated exception; do not
+assume the project root license covers it. Windows WinCtl has a separate
+source notice and is not part of this Unix CLI installed profile. Other
+source-level terms and complete corresponding-source obligations still
+require review. See `vendor/LICENSES.md` and `vendor/NOTICE-AUDIT.md`.
+
+The actual installer requires and copies the four project/GNU notices
+before completing staging, with the following ordinary target paths
+relative to PREFIX:
+
+- `share/doc/bitkeeper/LICENSE`
+- `share/doc/bitkeeper/NOTICE`
+- `share/doc/bitkeeper/licenses/diffutils/COPYING`
+- `share/doc/bitkeeper/licenses/patch/COPYING`
+
+Compare these four files byte-for-byte with the exact source archive
+during native staging.
+
+The offline `sh scripts/test-pkgsrc-notices.sh` checks the seven source
+checksums and four installed notice paths through the production installer
+using a non-runnable inert CLI image (sh/dash/bash verified). It is part
+of the ordinary offline build-infrastructure tests, not native PLIST evidence.
+For system dependencies, record the actual
+installed package origins, versions and their own notices; do not apply
+the bundled GUI notice audit to the system CLI profile. The license of
+the source archive and the licensing of the installed binary package
+are separate review questions.
+
+This is a named-notice inventory, not a final file-level license audit
+or distribution approval. The shared pkgsrc recipe remains disabled until
+a complete native MINIX PLIST, dependency package inventory and reviewed
+license expression are available. Do not generate a native PLIST from
+the Linux/FreeBSD GUI stage.
