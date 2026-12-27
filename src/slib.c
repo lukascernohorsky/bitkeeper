@@ -14655,7 +14655,7 @@ out:	fclose(diffs);
  * r1 & r2 are user specified rev; can be incomplete 
  */
 private int
-mapRev(sccs *s, char *r1, char *r2,
+mapRev(sccs *s, char *r1, char *r2, int force_working,
 			char **rev1, char **rev1M, char **rev2, pfile *pf)
 {
 	char *lrev, *lrevM = 0, *rrev;
@@ -14680,7 +14680,10 @@ mapRev(sccs *s, char *r1, char *r2,
 		rrev = "edited";
 	} else if (r1) {
 		lrev = r1;
-		rrev = WRITABLE(s) ? "?" : 0;
+		/* An explicit -f asks for the existing working file, even
+		 * when it is read-only. Without it retain stored-tip semantics. */
+		rrev = (WRITABLE(s) ||
+		    (force_working && HAS_GFILE(s))) ? "?" : 0;
 	} else {
 		unless (HAS_GFILE(s)) return (-1);
 		lrev = 0;
@@ -14837,7 +14840,8 @@ sccs_diffs(sccs *s, char *r1, char *r2, df_opt *dopt, FILE *out)
 	 * Figure out which revision the user want.
 	 * Translate r1 => lrev, r2 => rrev.
 	 */
-	if (rc = mapRev(s, r1, r2, &lrev, &lrevM, &rrev, &pf)) {
+	if (rc = mapRev(s, r1, r2, dopt->force_working,
+	    &lrev, &lrevM, &rrev, &pf)) {
 		goto done;
 	}
 

@@ -1085,6 +1085,7 @@ typedef struct {
 	u32	strip_trailing_cr:1;	/* remove trailing \r and \n */
 	u32	ignore_trailing_cr:1;	/* ignore trailing \r and \n (bk) */
 	u32	new_is_null:1;		/* treat non-existent files as new */
+	u32	force_working:1;	/* compare an existing read-only gfile */
 	u32	out_unified:1;		/* print unified diffs */
 	u32	out_show_c_func:1;	/* print C function (diff -p) */
 	u32	out_rcs:1;		/* output RCS diffs */
