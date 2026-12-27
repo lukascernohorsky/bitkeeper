@@ -1,6 +1,6 @@
 # Distribuční balíčky BitKeeperu
 
-Původní podklad: 19. 12. 2026. Aktualizace 21. 12. 2026 podle [matice ověřeného checkpointu](DOC-55-SUPPORT-MATRIX.md). Referenční recepty nejsou oficiální balíčky distribucí.
+Původní podklad: 19. 12. 2026. Aktualizace 21. 12. 2026 podle [matice ověřeného checkpointu](DOC-55-SUPPORT-MATRIX.md). Referenční recepty nejsou oficiální balíčky distribucí. Viz [aktuální datovaný záznam nativních balíčkových testů z 27. 12. 2026](RELEASE-QUALIFICATION-2026-12-27.md) s přesnými revizemi a inventářem artefaktů; nejde o nové stable vydání.
 
 ## Debian 13+
 

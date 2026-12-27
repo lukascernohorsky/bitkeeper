@@ -111,6 +111,76 @@ for bad in "$a" "$tmp/bitkeeper-link.pkg" "$tmp/key.pem"; do
     test ! -s "$tmp/out"
 done
 
+
+# Real Debian/Ubuntu artifact names: debug package and both Deb822
+# companions are in the same explicitly selected hash inventory.
+deb="$tmp/bitkeeper_7.3.3+git20261227121624.178b0110d7ad-1_amd64.deb"
+ddeb="$tmp/bitkeeper-dbgsym_7.3.3+git20261227121624.178b0110d7ad-1_amd64.ddeb"
+info="$tmp/bitkeeper_7.3.3+git20261227121624.178b0110d7ad-1_amd64.buildinfo"
+ledger="$tmp/bitkeeper_7.3.3+git20261227121624.178b0110d7ad-1_amd64.changes"
+printf '%s\n' main > "$deb"
+printf '%s\n' debug > "$ddeb"
+printf '%s\n' buildinfo > "$info"
+printf '%s\n' changes > "$ledger"
+manifest "$deb" "$ddeb" "$info" "$ledger" > "$tmp/debian.tsv"
+manifest "$ledger" "$info" "$ddeb" "$deb" > "$tmp/debian-reordered.tsv"
+cmp "$tmp/debian.tsv" "$tmp/debian-reordered.tsv"
+(cd "$tmp" && verify debian.tsv "$revision" "$ledger" "$deb" "$info" "$ddeb")
+reject_verify "$tmp/debian.tsv" "$revision" "$deb" "$info" "$ledger"
+reject_verify "$tmp/debian.tsv" "$revision" "$deb" "$ddeb" "$ledger"
+reject_verify "$tmp/debian.tsv" "$revision" "$deb" "$ddeb" "$info"
+reject_verify "$tmp/debian.tsv" "$revision" "$deb" "$ddeb" "$info" "$ledger" "$ledger"
+printf '%s\n' tamper > "$ddeb"
+reject_verify "$tmp/debian.tsv" "$revision" "$deb" "$ddeb" "$info" "$ledger"
+printf '%s\n' debug > "$ddeb"
+printf '%s\n' tamper > "$info"
+reject_verify "$tmp/debian.tsv" "$revision" "$deb" "$ddeb" "$info" "$ledger"
+printf '%s\n' buildinfo > "$info"
+printf '%s\n' tamper > "$ledger"
+reject_verify "$tmp/debian.tsv" "$revision" "$deb" "$ddeb" "$info" "$ledger"
+printf '%s\n' changes > "$ledger"
+verify "$tmp/debian.tsv" "$revision" "$deb" "$ddeb" "$info" "$ledger"
+echo 'PASS: complete Debian/Ubuntu inventory including .ddeb, .buildinfo and .changes; seven missing/duplicate/changed cases rejected'
+
+# A failed or malformed byte-count provider must never publish a
+# malformed manifest or be hidden by a normalizer. Preserve BSD padding.
+rm "$tmp/tools/wc"
+for backend in sha256sum sha256 shasum; do
+    if tool=$(command -v "$backend"); then
+        ln -s "$tool" "$tmp/tools/$backend"
+        break
+    fi
+done
+cat > "$tmp/tools/wc" <<'TOOL'
+#!/bin/sh
+case "$BK_SIZE_FIXTURE" in
+    failed) printf '3\n'; exit 7;;
+    empty) :;;
+    zero) printf '0\n';;
+    malformed) printf '3x\n';;
+    split) printf '1 2\n';;
+    multiline) printf '3\n3\n';;
+    padded) printf '   3  \n';;
+    *) exit 99;;
+esac
+TOOL
+chmod +x "$tmp/tools/wc"
+BK_SIZE_FIXTURE=padded PATH="$tmp/tools" /bin/sh scripts/release-manifest.sh "$a" "$b" > "$tmp/padded"
+cmp "$tmp/one" "$tmp/padded"
+BK_SIZE_FIXTURE=padded PATH="$tmp/tools" /bin/sh "$root/scripts/verify-release-manifest.sh" "$tmp/one" "$revision" "$a" "$b"
+for fixture in failed empty zero malformed split multiline; do
+    for mode in emitter verifier; do
+        rc=0
+        case "$mode" in
+            emitter) BK_SIZE_FIXTURE="$fixture" PATH="$tmp/tools" /bin/sh scripts/release-manifest.sh "$a" "$b" > "$tmp/badsize.out" 2> "$tmp/badsize.err" || rc=$?;;
+            verifier) BK_SIZE_FIXTURE="$fixture" PATH="$tmp/tools" /bin/sh "$root/scripts/verify-release-manifest.sh" "$tmp/one" "$revision" "$a" "$b" > "$tmp/badsize.out" 2> "$tmp/badsize.err" || rc=$?;;
+        esac
+        case "$fixture" in failed) test "$rc" -eq 7;; *) test "$rc" -eq 2; grep -Fx 'Invalid artifact byte count' "$tmp/badsize.err" >/dev/null;; esac
+        test ! -s "$tmp/badsize.out"
+    done
+done
+echo 'PASS: actual BSD-padded byte count accepted and twelve failed/malformed byte-count cases rejected'
+
 # A known committed leap-day instant, independent of host date(1) and zone.
 helper="$(pwd -P)/scripts/snapshot-version.sh"
 mkdir -p "$tmp/snapshot/packaging"
