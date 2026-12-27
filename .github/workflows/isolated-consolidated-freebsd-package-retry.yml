@@ -1,4 +1,4 @@
-name: Isolated exact FreeBSD package qualification retry
+name: Isolated exact FreeBSD package qualification retained base accounts
 on:
   push:
     branches: ['tests/bitkeeper-isolated-freebsd-package-*']
@@ -59,10 +59,27 @@ jobs:
             chflags -R noschg,nouchg "$jroot"
             mkdir -p "$jroot/etc" "$jroot/dev" "$jroot/tmp" "$jroot/var/run" "$jroot/root"
             rm -f "$jroot/etc/resolv.conf"
-            printf '%s\n' 'root:*:0:0::0:0:root:/root:/bin/sh' 'bkci:*:1001:1001::0:0:BK CI:/home/bkci:/bin/sh' > "$jroot/etc/master.passwd"
-            printf '%s\n' 'wheel:*:0:root' 'bkci:*:1001:' > "$jroot/etc/group"
+            # Keep all accounts from the SHA-verified official base.
+            # pkg drops extraction privileges to nobody; replacing the
+            # account database with root/bkci alone breaks that boundary.
+            test -s "$jroot/etc/master.passwd"
+            test -s "$jroot/etc/group"
+            awk -F: '$1=="bkci" || $3==1001 {bad=1} END {exit bad}' "$jroot/etc/master.passwd"
+            awk -F: '$1=="bkci" || $3==1001 {bad=1} END {exit bad}' "$jroot/etc/group"
+            nobody_record=$(awk -F: '
+              $1=="nobody" {n++; uid=$3; gid=$4}
+              END {
+                if (n!=1 || uid !~ /^[0-9]+$/ || gid !~ /^[0-9]+$/ || uid+0==0 || gid+0==0) exit 1
+                printf "%s:%s\n", uid, gid
+              }' "$jroot/etc/master.passwd")
+            nobody_uid=${nobody_record%:*}
+            nobody_gid=${nobody_record#*:}
+            awk -F: -v uid="$nobody_uid" '$3==uid {n++; if($1=="nobody") named=1} END {exit !(n==1 && named)}' "$jroot/etc/master.passwd"
+            awk -F: -v gid="$nobody_gid" '$3==gid {n++; if($1=="nobody") named=1} END {exit !(n==1 && named)}' "$jroot/etc/group"
+            printf '%s\n' 'bkci:*:1001:1001::0:0:BK CI:/home/bkci:/bin/sh' >> "$jroot/etc/master.passwd"
+            printf '%s\n' 'bkci:*:1001:' >> "$jroot/etc/group"
             pwd_mkdb -p -d "$jroot/etc" "$jroot/etc/master.passwd"
-            printf '127.0.0.1 localhost bkqual.invalid\n::1 localhost\n' > "$jroot/etc/hosts"
+            printf '127.0.0.1 localhost bkqual.invalid bkci.example.test\n::1 localhost\n' > "$jroot/etc/hosts"
             chmod 1777 "$jroot/tmp"
             # Copy package-managed files and local installed package database,
             # never guest credentials, repository configs, host routes, or
@@ -111,6 +128,15 @@ jobs:
               done
             }
             guard
+            # Verify actual effective identity after pwd_mkdb, without
+            # changing the base nobody shell or disabling pkg privilege drop.
+            test "$(jexec -U nobody "$jailname" id -u)" = "$nobody_uid"
+            test "$(jexec -U nobody "$jailname" id -g)" = "$nobody_gid"
+            test "$(jexec -U nobody "$jailname" id -un)" = nobody
+            test "$(jexec -U nobody "$jailname" id -gn)" = nobody
+            test "$(jexec -U bkci "$jailname" id -u)" = 1001
+            test "$(jexec -U bkci "$jailname" id -g)" = 1001
+            printf 'PASS: trusted base nobody UID %s GID %s retained; dedicated bkci identity 1001\n' "$nobody_uid" "$nobody_gid"
             jail_running=$(jexec "$jailname" uname -r)
             jail_version_r=$(jexec "$jailname" freebsd-version -r)
             jail_userland=$(jexec "$jailname" freebsd-version -u)
@@ -165,8 +191,19 @@ jobs:
             export BK_NONET=YES DO_REMOTE=NO BK_NEVER_NAG=1
             set -- build/packages/bitkeeper-*.pkg
             test "$#" -eq 1
-            conf=$(mktemp -d)
-            printf 'bk_local: { url: "file://%s/build/pkg-repo", enabled: yes }\n' "$PWD" > "$conf/bk_local.conf"
+            conf=$2
+            test "$conf" = "/var/tmp/bk-pkgconf-$series"
+            test -d "$conf"
+            test ! -L "$conf"
+            test -r "$conf/bk_local.conf"
+            xpid=
+            cleanup() {
+              rc=$?
+              if [ -n "$xpid" ]; then kill "$xpid" 2>/dev/null || :; wait "$xpid" 2>/dev/null || :; fi
+              rm -rf "$conf"
+              exit "$rc"
+            }
+            trap cleanup EXIT
             pkg -R "$conf" update -f -r bk_local
             sh scripts/check-freebsd-repo-version.sh "$conf" "$1"
             pkg -R "$conf" install -y -r bk_local bitkeeper
@@ -180,8 +217,6 @@ jobs:
             if grep -E 'NEEDED.*lib(tommath|tomcrypt|ssl)[.]so' "/work/dynamic-$series.txt"; then exit 1; fi
             Xvfb :99 -screen 0 1024x768x24 -nolisten tcp -extension MIT-SHM > "/work/xvfb-$series.log" 2>&1 &
             xpid=$!
-            cleanup() { rc=$?; kill "$xpid" 2>/dev/null || :; wait "$xpid" 2>/dev/null || :; rm -rf "$conf"; exit "$rc"; }
-            trap cleanup EXIT
             for try in 1 2 3 4 5; do
               test -S /tmp/.X11-unix/X99 && break
               kill -0 "$xpid"
@@ -214,9 +249,30 @@ jobs:
                 /bin/sh /work/build-package.sh "$series" || status=$?
               guard
               test "$status" -eq 0
+              # A separate root-owned, read-only-to-nobody local repository
+              # configuration. Verify actual unprivileged read access before pkg.
+              conf="/var/tmp/bk-pkgconf-$series"
+              repo="/work/candidate-$series/build/pkg-repo"
+              mkdir -m 0755 "$jroot$conf"
+              printf 'bk_local: { url: "file://%s", enabled: yes }\n' "$repo" > "$jroot$conf/bk_local.conf"
+              chmod 0644 "$jroot$conf/bk_local.conf"
+              jexec -U nobody "$jailname" /bin/sh -eu -c '
+                test "$(id -un)" = nobody
+                test -r "$1/bk_local.conf"
+                test ! -w "$1"
+                test ! -w "$1/bk_local.conf"
+                test -r "$2/meta.conf"
+                if [ -r "$2/packagesite.pkg" ] || [ -r "$2/packagesite.txz" ]; then :; else exit 1; fi
+                set -- "$2"/All/bitkeeper-*.pkg
+                test "$#" -eq 1
+                test -f "$1"
+                test -r "$1"
+              ' sh "$conf" "$repo"
+              echo "PASS: nobody can read local catalogue, package and nonwritable config for Tcl/Tk $series"
+              guard
               status=0
               jexec "$jailname" /usr/bin/env -i HOME=/root PATH=/usr/local/sbin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin \
-                /bin/sh /root/install-package.sh "$series" || status=$?
+                /bin/sh /root/install-package.sh "$series" "$conf" || status=$?
               guard
               test "$status" -eq 0
               mkdir -p "$evidence/$series"
