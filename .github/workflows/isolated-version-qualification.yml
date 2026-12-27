@@ -23,7 +23,7 @@ jobs:
           test "$(git -C candidate rev-parse 'HEAD^{tree}')" = 271a91ffc078b047d01fd073985705137b790003
           git -C candidate show -s --format='%H %T'
           sudo apt-get update
-          sudo apt-get install -y build-essential pkgconf gperf groff ghostscript bison flex tcl libssl-dev libpcre2-dev liblz4-dev zlib1g-dev git file perl rcs openssh-client netcat-openbsd net-tools iproute2 util-linux binutils diffutils patch gzip dnsmasq-base
+          sudo apt-get install -y build-essential pkgconf gperf groff ghostscript bison flex tcl libssl-dev libpcre2-dev liblz4-dev zlib1g-dev git file perl rcs openssh-client netcat-openbsd net-tools iproute2 util-linux binutils diffutils patch gzip dnsmasq-base dnsutils
       - name: Run selected version fixture with loopback-only DNS and repositories
         shell: bash
         run: |
@@ -83,23 +83,33 @@ jobs:
           ip link set lo up
           guard
           echo 'PASS: private loopback-only network and resolver configuration'
+          command -v dnsmasq
+          dnsmasq --version > "$work/dns.version"
+          head -n 1 "$work/dns.version"
+          : > "$work/dns.log"
           dnsmasq --keep-in-foreground --bind-interfaces --listen-address=127.0.0.1 \
               --port=53 --no-resolv --no-poll --no-hosts --domain-needed \
-              --local=/invalid/ --address=/bk-ci-positive.test/127.0.0.1 \
+              --local=/invalid/ --local=/bk-ci-positive.test/ --address=/bk-ci-positive.test/127.0.0.1 \
               --user=bkci --group=bkci --pid-file="$work/dnsmasq.pid" \
               --log-queries --log-facility=- > "$work/dns.log" 2>&1 &
           dns=$!
-          cleanup() { kill "$dns" 2>/dev/null || :; wait "$dns" 2>/dev/null || :; }
+          cleanup() { rc=$?; kill "$dns" 2>/dev/null || :; wait "$dns" 2>/dev/null || :; test ! -f "$work/dns.log" || cat "$work/dns.log"; guard || rc=1; exit "$rc"; }
           trap cleanup EXIT
           for tries in 1 2 3 4 5; do
-              if getent ahostsv4 bk-ci-positive.test > "$work/positive"; then break; fi
+              if dig -r @127.0.0.1 bk-ci-positive.test A +time=1 +tries=1 +short > "$work/positive"; then
+                  if grep -Fxq 127.0.0.1 "$work/positive"; then break; fi
+              fi
               kill -0 "$dns"
               sleep 1
           done
           test -s "$work/positive"
-          awk '$1!="127.0.0.1"{bad=1} END{exit bad || NR==0}' "$work/positive"
+          awk '$1!="127.0.0.1"{bad=1} END{exit bad || NR!=1}' "$work/positive"
+          getent hosts bk-ci-positive.test > "$work/positive-nss"
+          grep -E '^127\.0\.0\.1[[:space:]]' "$work/positive-nss"
+          dig -r @127.0.0.1 bk-version-unresolvable.invalid A +time=1 +tries=1 +noall +comments > "$work/negative-dns"
+          grep -F 'status: NXDOMAIN' "$work/negative-dns"
           rc=0
-          getent ahostsv4 bk-version-unresolvable.invalid > "$work/negative" || rc=$?
+          getent hosts bk-version-unresolvable.invalid > "$work/negative" || rc=$?
           test "$rc" -eq 2
           test ! -s "$work/negative"
           grep -F 'bk-version-unresolvable.invalid is NXDOMAIN' "$work/dns.log"
