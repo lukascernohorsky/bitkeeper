@@ -151,9 +151,16 @@ databázi, starší kompatibilní zámek však používá `BK_DOTBK`.
 před transformací a neprázdný výstup. Čtyři dřívější falešné
 úspěchy jsou reprodukovány pomocí inertního fixture, které
 prošlo 20/20 kontrolami lokálně (sh/dash/bash a skutečné Perl).
-DNS test používá rezervovanou doménu `.invalid`; jeho reálný
-běh vyžaduje kontrolované resolverové prostředí a zatím nebyl
-kvalifikován.
+DNS test používá rezervovanou doménu `.invalid`; skutečný nativní
+běh [CI 52052882798](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52052882798)
+prošel všemi 3/3 kontrolami `t.version` včetně běžného a `-U` bkd,
+chybového hlášení a negativní resoluce. Privátní síťový a mount
+namespace měl jen loopback, vlastní hosts/nsswitch/resolv.conf a
+lokální DNS bez upstreamu: pozitivní `.test` vrátil 127.0.0.1 a
+rezervovaná `.invalid` skutečný NXDOMAIN. Počet místních NXDOMAIN
+odpovědí se při běhu samotného BitKeeperu zvýšil; izolace zůstala
+ověřena po testech. První pokus selhal před sestavením při přípravě
+resolveru, druhý ověřil přímý DNS dotaz i systémový resolver.
 
 Přesný kandidát #289 `eeaa8ac239a8bf46284f13192268b7d3053f30bf`,
 strom `271a91ffc078b047d01fd073985705137b790003`, prošel
