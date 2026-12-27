@@ -1,0 +1,147 @@
+name: FreeBSD 15.2 isolated native build fixture qualification
+on:
+  push:
+    branches: ['tests/bitkeeper-freebsd-native-corrections-*']
+permissions:
+  contents: read
+jobs:
+  native-build-fixtures:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 872b9eeab1f196035e808e81406131fc22971ff4
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Confirm candidate and install VM dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 872b9eeab1f196035e808e81406131fc22971ff4
+          test "$(git rev-parse 'HEAD^{tree}')" = f946da62e00fd30b386f67455bb5baaf26a05bc5
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-utils qemu-system-x86 ovmf
+      - uses: vmactions/freebsd-vm@ce0e1b31d546d0c27ad43c9ec18f10bca2487915
+        with:
+          release: '15.2'
+          copyback: false
+          prepare: |
+            mkdir -p /usr/local/etc/pkg/repos
+            printf '%s\n' 'FreeBSD-ports: { url: "pkg+https://pkg.FreeBSD.org/${ABI}/latest" }' > /usr/local/etc/pkg/repos/FreeBSD-ports.conf
+            pkg update -f
+            pkg install -y gmake tcl86 tcl git
+          run: |
+            set -eu
+            sh scripts/check-freebsd-test-release.sh --native-host
+            jroot=$(mktemp -d /tmp/bk-vnet-build-fixtures.XXXXXX)
+            jailname=bkqual
+            trap 'jail -r "$jailname" 2>/dev/null || true' EXIT
+            mkdir -p "$jroot/usr" "$jroot/etc" "$jroot/dev" "$jroot/tmp" "$jroot/var/run" "$jroot/root"
+            # Copy only guest base system directories; no host accounts, keys,
+            # resolver, user data or shared writable mounts. No BK is executed.
+            for d in bin sbin lib libexec; do cp -Rp "/$d" "$jroot/"; done
+            for d in bin sbin lib libexec; do cp -Rp "/usr/$d" "$jroot/usr/"; done
+            printf '%s\n' 'root:*:0:0::0:0:root:/root:/bin/sh' 'bkci:*:1001:1001::0:0:BK CI:/home/bkci:/bin/sh' > "$jroot/etc/master.passwd"
+            printf '%s\n' 'wheel:*:0:root' 'bkci:*:1001:' > "$jroot/etc/group"
+            pwd_mkdb -p -d "$jroot/etc" "$jroot/etc/master.passwd"
+            printf '127.0.0.1 localhost bkqual.invalid\n::1 localhost\n' > "$jroot/etc/hosts"
+            chmod 1777 "$jroot/tmp"
+            # No epair, bridge, NIC transfer, host route changes or shared IP.
+            jail -c name="$jailname" path="$jroot" host.hostname=bkqual.invalid vnet persist allow.raw_sockets=0 mount.devfs devfs_ruleset=4
+            jls -j "$jailname" -n jid path vnet allow.raw_sockets > "$jroot/jail-status"
+            cat "$jroot/jail-status"
+            grep -F 'vnet=new' "$jroot/jail-status"
+            grep -F "$jroot" "$jroot/jail-status"
+            test "$(jexec "$jailname" sysctl -n security.jail.jailed)" = 1
+            jexec "$jailname" uname -r | grep -E '^15\.2-RELEASE'
+            test ! -e "$jroot/dev/mem"
+            test ! -e "$jroot/dev/kmem"
+            test "$(jexec "$jailname" ifconfig -l | awk '{$1=$1;print}')" = lo0
+            jexec "$jailname" ifconfig lo0 inet 127.0.0.1 netmask 255.0.0.0 up
+            if ! jexec "$jailname" ifconfig lo0 | grep -F 'inet6 ::1 '; then
+              jexec "$jailname" ifconfig lo0 inet6 ::1 prefixlen 128
+            fi
+            jexec "$jailname" ifconfig lo0
+            jexec "$jailname" route -n get -inet 127.0.0.1 > "$jroot/v4-local"
+            grep -E 'interface: *lo0$' "$jroot/v4-local"
+            jexec "$jailname" route -n get -inet6 ::1 > "$jroot/v6-local"
+            grep -E 'interface: *lo0$' "$jroot/v6-local"
+            # Route table lookups only, no external packets.
+            if jexec "$jailname" route -n get -inet 192.0.2.1; then exit 1; fi
+            if jexec "$jailname" route -n get -inet6 2001:db8::1; then exit 1; fi
+            for fam in inet inet6; do
+              jexec "$jailname" netstat -rn -f "$fam" > "$jroot/routes-$fam"
+              cat "$jroot/routes-$fam"
+              awk '
+                /^Destination/ {for(i=1;i<=NF;i++) if($i=="Netif") idx=i; next}
+                idx && NF>=idx && $idx!="lo0" {bad=1}
+                $1=="default" {bad=1}
+                END {if(!idx || bad) exit 1}
+              ' "$jroot/routes-$fam"
+            done
+            test "$(jexec "$jailname" ifconfig -l | awk '{$1=$1;print}')" = lo0
+            echo 'PASS: actual FreeBSD 15.2 VNET loopback-only preflight; no BitKeeper execution before guard'
+            # Provision independent native userland and system-library dependencies
+            # from the guest before entering the isolated test. No host /etc,
+            # credential paths, source remotes or writable shared mounts.
+            for d in include share libdata; do cp -Rp "/usr/$d" "$jroot/usr/"; done
+            mkdir -p "$jroot/usr/local" "$jroot/home/bkci" "$jroot/work/candidate"
+            for d in bin sbin lib libdata include share libexec; do
+              if [ -d "/usr/local/$d" ]; then cp -Rp "/usr/local/$d" "$jroot/usr/local/"; fi
+            done
+            if [ -f /var/run/ld-elf.so.hints ]; then cp /var/run/ld-elf.so.hints "$jroot/var/run/"; fi
+            # Materialize the native env utility in the isolated root, even
+            # when the guest distribution supplies it through a symlink.
+            envbin=$(command -v env)
+            test -x "$envbin"
+            test -d "$jroot/usr/bin"
+            test ! -L "$jroot/usr/bin"
+            rm -f "$jroot/usr/bin/env"
+            cp -L "$envbin" "$jroot/usr/bin/env"
+            jexec "$jailname" /usr/bin/env /bin/sh -c 'test "$(sysctl -n security.jail.jailed)" = 1'
+            # Only exact candidate source scripts and extracted Make recipes;
+            # never copy or execute a BitKeeper binary in this proof.
+            test "$(git -c safe.directory="$PWD" rev-parse HEAD)" = 872b9eeab1f196035e808e81406131fc22971ff4
+            test "$(git -c safe.directory="$PWD" rev-parse 'HEAD^{tree}')" = f946da62e00fd30b386f67455bb5baaf26a05bc5
+            git -c safe.directory="$PWD" archive HEAD \
+              scripts/check-freebsd-test-release.sh scripts/gen-version.tcl \
+              scripts/test-version-metadata.tcl scripts/test-smoke-layout.sh \
+              scripts/smoke-installed.sh scripts/test-gui-probe.sh \
+              scripts/ci-checkout-evidence.sh scripts/test-ci-checkout-evidence.sh \
+              src/version.sh src/Makefile src/Makefile.objects src/t/doit.sh > "$jroot/work/candidate.tar"
+            tar -xf "$jroot/work/candidate.tar" -C "$jroot/work/candidate"
+            rm "$jroot/work/candidate.tar"
+            cat > "$jroot/work/run.sh" <<'SH'
+            #!/bin/sh
+            set -eu
+            test "$(id -u)" -eq 1001
+            test "$(sysctl -n security.jail.jailed)" = 1
+            test "$(ifconfig -l | awk '{$1=$1;print}')" = lo0
+            test "$(uname -r | cut -d- -f1-2)" = 15.2-RELEASE
+            export HOME=/home/bkci PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin LD_LIBRARY_PATH=/usr/local/lib
+            export BK_NONET=YES DO_REMOTE=NO LC_ALL=C
+            cd /work/candidate
+            sh scripts/check-freebsd-test-release.sh --native-host
+            test ! -e src/bk
+            printf 'puts [info patchlevel]\n' > /work/patchlevel.tcl
+            for version in 8.6 9.1; do
+              tcl=/usr/local/bin/tclsh$version
+              test -x "$tcl"
+              actual=$("$tcl" /work/patchlevel.tcl)
+              case "$actual" in "$version".*) ;; *) exit 1;; esac
+              printf 'Actual native FreeBSD Tcl %s\n' "$actual"
+              env MAKE=/usr/local/bin/gmake "$tcl" scripts/test-version-metadata.tcl
+              env TCLSH="$tcl" sh scripts/test-smoke-layout.sh
+            done
+            sh scripts/test-gui-probe.sh
+            sh scripts/test-ci-checkout-evidence.sh
+            echo 'PASS: actual FreeBSD 15.2 native Tcl 8.6/9.1, smoke, GUI preflight and checkout identity fixtures'
+            SH
+            chown -R 1001:1001 "$jroot/work" "$jroot/home/bkci"
+            jexec -U bkci "$jailname" /usr/bin/env -i HOME=/home/bkci PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin /bin/sh /work/run.sh
+            test "$(jexec "$jailname" sysctl -n security.jail.jailed)" = 1
+            test "$(jexec "$jailname" ifconfig -l | awk '{$1=$1;print}')" = lo0
+            if jexec "$jailname" route -n get -inet 192.0.2.1; then exit 1; fi
+            if jexec "$jailname" route -n get -inet6 2001:db8::1; then exit 1; fi
+            echo 'PASS: FreeBSD VNET isolation retained after tests'
