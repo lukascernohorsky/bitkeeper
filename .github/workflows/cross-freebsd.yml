@@ -3,10 +3,12 @@ on:
   push:
     branches: [build/deps]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
 permissions:
   contents: read
 jobs:
   cross:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     # Docker Official Images via ECR Public; avoid Docker Hub auth throttling.
     container: public.ecr.aws/docker/library/debian:trixie
@@ -73,6 +75,7 @@ jobs:
           path: build/freebsd-cross-stage.tar.gz
           if-no-files-found: error
   execute-freebsd:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     needs: cross
     runs-on: ubuntu-24.04
     timeout-minutes: 30

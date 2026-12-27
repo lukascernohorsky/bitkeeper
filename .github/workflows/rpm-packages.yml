@@ -1,6 +1,7 @@
 name: RPM packages
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'packaging/rpm/**'
       - 'scripts/package-rpm.sh'
@@ -15,6 +16,7 @@ permissions:
   contents: read
 jobs:
   rpm:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     strategy:

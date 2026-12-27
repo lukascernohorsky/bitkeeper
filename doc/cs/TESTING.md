@@ -83,6 +83,29 @@ t.compat-6.0 a t.compat-7.1. Nezapočítávejte je jako splněné bez doložené
 lokálního fixture nebo dostupného ověřeného referenčního materiálu.
 Plná Windows, GUI, balíčková a úplná regresní kvalifikace stále čeká.
 
+### Sjednocené izolované regresní testy (27. 12. 2026)
+
+PR #285 nahradil historický externí server `work` vlastním lokálním
+zdrojovým a cílovým repozitářem. Sedm kontrol ověřilo původní negativní
+scénáře, chybový návratový kód, nezměněný tip, nepřítomnost zámků
+a následný správný pull ([CI](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52033481719)).
+
+Integrovaný PR #286, commit `24665c04ff3cb67457080213c854437d703ddb21`,
+strom `e39359c28d91c9fa11ce127617549aa324993d62`, ověřil všech šest regresí ve společném
+izolovaném běhu ([CI 52034452602](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52034452602)):
+`t.bam2` 52, `t.bam3` 13, `t.nested-urllist` 35, `t.upgrade` 6,
+`t.proxy` 11 a `t.pull_push_err` 7, celkem 124/124 kontrol CLI.
+Oba lokální Tcl fixture prošly 9/9 a 6/6. Před i po testech byl
+ověřen izolovaný síťový namespace s jediným rozhraním loopback a bez
+externí trasy. Toto není kvalifikace všech 382 CLI testů ani celé
+matice balíčků.
+
+Návrhové PR mají podmínku na úrovni jobu, která zabraňuje spouštění
+obecných workflow při otevření či aktualizaci draftu. Přechod do
+ready-for-review je znovu vyhodnocen. Skutečné workflow draftu #286
+byly přeskočeny; explicitní izolovaná kvalifikace proběhla samostatně.
+Úspěch izolovaného testu neopravňuje k povýšení stable/master.
+
 ## Historicky doložená matice
 
 Dokument build-portability.md uvádí 22 úspěšných jobů pro commit c31c009ebfef5b488dd232c6d4f4152d5ef24d0c: Linux AMD64/ARM64, FreeBSD 15.0 CLI a 15.1 GUI, systémové a privátní závislosti, oddělené objekty, cross-buildy a reprodukovatelné balíčky. Nejde o kontrolu posledního CI ani důkaz funkčnosti všech pozdějších commitů.
