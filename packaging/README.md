@@ -2,7 +2,7 @@
 
 For remote source builds and publication, see the [build services guide](build-services.md) covering OBS, Fedora Copr, Launchpad and self-hosted builders.
 
-The package manager owns installation, upgrades, uninstallation and system dependencies. Use `--with-deps=system` for native packages, except for explicit, reviewed recipe exceptions: the experimental Alpine recipe pins the two Tom libraries from verified archives. Package builders must not invoke the historical BitKeeper installer.
+The package manager owns installation, upgrades, uninstallation and system dependencies. Use `--with-deps=system` for native packages. The current Alpine recipe, like the other Unix recipes, uses system OpenSSL 3.x libcrypto; it no longer pins standalone LibTomCrypt or LibTomMath archives. Keep the matching Tcl/Tk runtime and its own arithmetic dependency where required. Package builders must not invoke the historical BitKeeper installer.
 
 | Target | Recipe and scope |
 | --- | --- |
