@@ -10,6 +10,10 @@ if {[info exists env(MAKE)] && $env(MAKE) ne ""} {
     if {$makeCommand eq {}} {set makeCommand [auto_execok make]}
 }
 if {$makeCommand eq {}} {error "No make available for extracted recipe test"}
+# Extracted recipes run in their own fixture, not as recursive make jobs.
+# Inherited jobserver descriptors are closed by Tcl exec; GNU make warnings
+# would otherwise be reported as a Tcl error despite successful generation.
+unset -nocomplain env(MAKEFLAGS) env(MFLAGS) env(GNUMAKEFLAGS) env(MAKEOVERRIDES) env(MAKELEVEL)
 set old [pwd]
 set f [file tempfile work]
 close $f
