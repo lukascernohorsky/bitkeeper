@@ -90,3 +90,27 @@ or distribution approval. The shared pkgsrc recipe remains disabled until
 a complete native MINIX PLIST, dependency package inventory and reviewed
 license expression are available. Do not generate a native PLIST from
 the Linux/FreeBSD GUI stage.
+
+The named ledger is verified against an independent ordered list of
+all seven required source paths and scopes, with strict three-column
+SHA-256 rows and six inert rejection controls (duplicate, omission,
+relabel, reordering, extra column and changed digest). This does not
+turn source-level licenses into proof that the corresponding code is
+linked into the installed package. The project build's own patch wrapper
+invokes the system `patch` utility; keep the declared GNU diffutils and
+patch dependencies until native command compatibility is verified.
+
+For the system CLI profile, the installed compression wrapper scripts
+fall back to `gzip` in PATH when no private GNU runtime is packaged.
+Verify the actual native `gzip` executable and version before enabling
+the package; if absent, add the pkgsrc gzip runtime dependency, not just
+a build tool. Verify system tar, GNU diff/patch names and PATH in the
+same offline guest. Do not infer a mandatory Git dependency from optional
+import modes. Use the existing `cli-only` installed smoke with exact paths:
+
+    sh scripts/smoke-installed.sh "$PREFIX/bin/bk" cli-only \
+        "$PREFIX/libexec/bitkeeper" "$PREFIX/share/bitkeeper"
+
+The CLI contrib Emacs integration is an ordinary installed contrib asset,
+not evidence of an installed GUI tree. Tk and GUI assets remain a separate
+profile; actual native MINIX PLIST is still outstanding.
