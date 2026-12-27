@@ -143,6 +143,7 @@ sh "$root/scripts/test-ci-checkout-evidence.sh"
 sh "$root/scripts/test-provider-needed.sh"
 sh "$root/scripts/test-freebsd-package-profile.sh"
 CC="${BUILD_CC:-cc}" sh "$root/scripts/test-dependency-key.sh"
+CC="${BUILD_CC:-cc}" sh "$root/scripts/test-interpreter-selection.sh"
 # Test the production arithmetic helper with the native compiler and Tcl oracle.
 CC="${BUILD_CC:-cc}" TCLSH="$tcl" sh "$root/scripts/test-rootid-native.sh"
 CC="${BUILD_CC:-cc}" TCLSH="$tcl" sh "$root/scripts/test-digestfmt.sh"

@@ -40,6 +40,10 @@ if {[info exists ::env(BK_SMOKE_EXPECT_TCL_MIN)] &&
     [package vcompare [info patchlevel] $::env(BK_SMOKE_EXPECT_TCL_MIN)] < 0} {
     error "Unexpected Tcl version"
 }
+if {[info exists ::env(BK_SMOKE_EXPECT_TCL_SERIES)] &&
+    [join [lrange [split [info patchlevel] .] 0 1] .] ne $::env(BK_SMOKE_EXPECT_TCL_SERIES)} {
+    error "Unexpected Tcl series"
+}
 puts "Tcl [info patchlevel], msgcat [package require msgcat]"
 if {$::env(BK_SMOKE_MODE) eq "cli-only"} {
     # Tcl remains required; the installed image must not carry GUI assets or
@@ -70,7 +74,15 @@ BK_SMOKE_MODE="$mode" "$bk" tclsh "$tmp/cli-smoke.tcl"
 if [ "$mode" = gui ]; then
     cat > "$tmp/smoke.tcl" <<'EOF'
 if {[package vcompare [info patchlevel] 8.6] < 0} {exit 1}
-if {[package vcompare [package require Tk] 8.6] < 0} {exit 1}
+set tkVersion [package require Tk]
+if {[package vcompare $tkVersion 8.6] < 0} {exit 1}
+if {[info exists ::env(BK_SMOKE_EXPECT_TCL_SERIES)]} {
+    foreach version [list [info patchlevel] $tkVersion] {
+        if {[join [lrange [split $version .] 0 1] .] ne $::env(BK_SMOKE_EXPECT_TCL_SERIES)} {
+            error "Unexpected Wish Tcl/Tk series"
+        }
+    }
+}
 if {$argv ne {{two words}}} {exit 1}
 if {[info exists ::env(BK_SMOKE_EXPECT_TK_LIBRARY)]} {
     set actual [file dirname [file normalize [file join $::tk_library .bk-layout-probe]]]

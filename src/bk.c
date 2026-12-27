@@ -971,7 +971,8 @@ cmd_run(char *prog, int is_bk, int ac, char **av)
 	switch (ctype) {
 	    case CMD_INTERNAL:		/* handle internal command */
 		assert(cmd->fcn);
-		if ((ac == 2) && streq("--help", av[1])) {
+		if ((ac == 2) && streq("--help", av[1]) &&
+		    !streq(cmd->name, "wish")) {
 			sys("bk", "help", prog, SYS);
 			return (0);
 		}

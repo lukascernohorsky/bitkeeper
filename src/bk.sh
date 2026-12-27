@@ -1259,23 +1259,6 @@ _L() {
 	exec bk _tclsh "$@"
 }
 
-_wish() {
-	export BK_GUI=YES
-	if [ -n "$BK_WISH" ]; then
-		exec "$BK_WISH" "$@"
-	fi
-	if [ -x "$BK_BIN/runtime/bin/bk-wish" ]; then
-		exec "$BK_BIN/runtime/bin/bk-wish" "$@"
-	fi
-	for wish_exe in wish wish9.1 wish9.0 wish8.6; do
-		if command -v "$wish_exe" >/dev/null 2>&1; then
-			exec "$wish_exe" "$@"
-		fi
-	done
-	echo "Cannot find system Wish. Please install Tk." >&2
-	return 126
-}
-
 error() {
 	echo "$@" 1>&2
 }

@@ -66,7 +66,15 @@ if env BK_SMOKE_EXPECT_TCL_MIN=99.0 \
     echo "Smoke accepted wrong Tcl minimum" >&2; exit 1
 fi
 grep -q 'Unexpected Tcl version' "$tmp/rejected"
-printf '%s\n' 'PASS: exact/symlink Tcl library accepted; unrelated library and incorrect minimum rejected'
+printf 'puts [join [lrange [split [info patchlevel] .] 0 1] .]\n' > "$tmp/series.tcl"
+actual_series=$("$TCLSH" "$tmp/series.tcl")
+env BK_SMOKE_EXPECT_TCL_SERIES="$actual_series" sh "$root/scripts/smoke-installed.sh" "$tmp/bk" cli
+if env BK_SMOKE_EXPECT_TCL_SERIES=99.0 \
+    sh "$root/scripts/smoke-installed.sh" "$tmp/bk" cli > "$tmp/rejected" 2>&1; then
+    echo "Smoke accepted wrong Tcl series" >&2; exit 1
+fi
+grep -q 'Unexpected Tcl series' "$tmp/rejected"
+printf '%s\n' 'PASS: exact/symlink Tcl library accepted; unrelated library and incorrect minimum/series rejected'
 # Private Tcl (including its script/library and notice trees) is permitted.
 mkdir -p "$BK_BIN/runtime/lib/tcl9.1" "$BK_BIN/runtime/licenses/tcl"
 touch "$BK_BIN/runtime/bin/bk-tclsh"
