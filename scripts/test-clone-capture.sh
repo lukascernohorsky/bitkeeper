@@ -56,3 +56,18 @@ for CASE in gfilesfail wrongzero failed18; do
     test "$count" -eq "$expected"
     echo "PASS: old count pipeline falsely accepted $CASE"
 done
+# doit.sh and the parallel Makefile export BK_ROOT, not BKSRC.
+# Execute the actual test call sites from an unrelated test repository.
+for expected in 0 18; do
+    CASE=normal$expected; export CASE
+    line=$(grep -F "clone-pending-check.sh\" $expected || fail" "$root/src/t/t.clone")
+    test -n "$line"
+    (
+        cd "$work"
+        unset BKSRC
+        BK_ROOT=$root; export BK_ROOT
+        fail() { exit 1; }
+        eval "$line"
+    )
+    echo "PASS: actual clone test call resolves BK_ROOT for $expected"
+done
