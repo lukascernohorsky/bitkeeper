@@ -3,6 +3,7 @@ on:
   push:
     branches: [build/deps]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
 permissions:
   contents: read
 concurrency:
@@ -10,6 +11,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   debian:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     # Docker Official Images via ECR Public; avoid Docker Hub auth throttling.
     container: public.ecr.aws/docker/library/debian:trixie

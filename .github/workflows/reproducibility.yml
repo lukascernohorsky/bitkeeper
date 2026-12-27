@@ -3,10 +3,12 @@ on:
   push:
     branches: [build/deps]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
 permissions:
   contents: read
 jobs:
   debian:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     # Docker Official Images via ECR Public; avoid Docker Hub auth throttling.
     container: public.ecr.aws/docker/library/debian:trixie
@@ -101,6 +103,7 @@ jobs:
           '
 
   debian-package:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     # Docker Official Images via ECR Public; avoid Docker Hub auth throttling.
     container: public.ecr.aws/docker/library/debian:trixie
@@ -136,6 +139,7 @@ jobs:
             done
           '
   freebsd-package:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -194,6 +198,7 @@ jobs:
             '
 
   external-objects:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     # Docker Official Images via ECR Public; avoid Docker Hub auth throttling.
     container: public.ecr.aws/docker/library/debian:trixie

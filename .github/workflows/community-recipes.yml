@@ -1,12 +1,14 @@
 name: Alpine and Gentoo source recipes
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths: ['packaging/alpine/**', 'packaging/gentoo/**', 'scripts/package-community.sh', 'scripts/package-publish-dir.sh', 'scripts/test-community-*.sh', 'scripts/snapshot-version.sh', 'scripts/dist.sh', 'scripts/verify-source-archive.sh', 'vendor/sources.lock', '.github/workflows/community-recipes.yml']
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   inputs:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -45,6 +47,7 @@ jobs:
           if-no-files-found: error
 
   native:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     strategy:
