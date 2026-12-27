@@ -7,13 +7,14 @@ use warnings;
 use Dpkg::Control;
 use Digest::SHA;
 
-@ARGV >= 5 or die "Usage: $0 directory version architecture changes buildinfo [deb ...]\n";
+@ARGV >= 5 or die "Usage: $0 directory version architecture changes buildinfo [deb-or-ddeb ...]\n";
 my ($directory, $version, $architecture, $changes, $buildinfo, @debs) = @ARGV;
 @debs or die "Missing binary package inventory\n";
 
 my %binaries;
 foreach my $deb (@debs) {
-    $deb =~ /\A(bitkeeper(?:-dbgsym)?)_[^\/]+\.deb\z/
+    $deb =~ /\A(bitkeeper)_[^\/]+\.deb\z/ ||
+    $deb =~ /\A(bitkeeper-dbgsym)_[^\/]+\.d?deb\z/
         or die "Unexpected binary package name: $deb\n";
     die "Duplicate binary package: $1\n" if $binaries{$1}++;
 }

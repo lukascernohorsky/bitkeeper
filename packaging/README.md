@@ -69,7 +69,7 @@ From a clean Git checkout on Debian, install the Build-Depends from
 debian/control (as well as dpkg-dev), then run `make package-deb`.
 On FreeBSD, install the build dependencies listed in freebsd/Makefile,
 then run `gmake package-pkg`. Both targets build from a fresh core archive
-and put unsigned packages in build/packages. Move previous Debian .deb,
+and put unsigned packages in build/packages. Move previous Debian .deb, .ddeb,
 .changes and .buildinfo outputs aside before a new binary build; the
 builder verifies the copied source metadata, binary archive contents and
 the exact SHA256 artifact inventories in unsigned changes/buildinfo records.
@@ -88,7 +88,7 @@ timezone, and a standard umask. Debian uses dpkg-buildflags file-prefix
 mapping and a deterministic changelog date. FreeBSD uses compiler
 file-prefix mapping and an explicit pkg create timestamp (-t) with a single
 compression thread (-T 1). The
-reproducibility workflow compares complete .deb and .pkg files from two
+reproducibility workflow compares complete .deb/.ddeb and .pkg files from two
 independent build directories, not .buildinfo or .changes metadata. A
 matching toolchain, package set and compression software are required.
 

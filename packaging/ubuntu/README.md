@@ -41,7 +41,7 @@ test ! -e /usr/bin/bk
 test ! -L /usr/bin/bk
 ```
 
-Use a machine without an existing BitKeeper installation. The workflow retains
-only the tested binary package for each release. Keep local build logs,
-.changes and .buildinfo private. Review licensing and packaging metadata
-before any distribution. No upload to a package repository is configured.
+Use a machine without an existing BitKeeper installation. The workflow
+retains the primary binary package and any matching debug symbol package (`.ddeb` on Ubuntu, or `.deb`), together with their verified
+unsigned `.changes` and `.buildinfo` inventories. Keep build logs private.
+Review licensing and packaging metadata before any distribution. No upload to a package repository is configured.

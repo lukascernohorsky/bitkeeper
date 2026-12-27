@@ -11,11 +11,11 @@ make package-deb
 ls -l build/packages
 ```
 
-Před opakováním sestavení přesuňte všechny předchozí `.deb`,
+Před opakováním sestavení přesuňte všechny předchozí `.deb`, `.ddeb`,
 `.changes` a `.buildinfo` mimo výstupní adresář. Skript odmítne
 chybějící či neočekávaný binární balíček, ověřuje skutečné jméno,
 úplnou verzi (včetně epochy), architekturu a čitelnost obsahu.
-Případný odpovídající dbgsym balíček je volitelný.
+Případný odpovídající dbgsym balíček je volitelný. Debian používá `.deb`, Ubuntu může použít `.ddeb`; obě přípony se ověřují a uchovávají, ale z jednoho sestavení se nesmí objevit současně.
 Doprovodné nepodepsané záznamy Deb822 musí uvádět stejný zdroj,
 úplnou verzi, architekturu a přesný inventář binárních balíčků. Ověřují se
 velikosti a SHA256 všech očekávaných artefaktů včetně buildinfo
@@ -66,7 +66,7 @@ souběžně připravovaný výstup spolupracujícího generátoru se odmítne. P
 ## Další testovací balíčky a zdrojové archivy
 
 - Debian: `make package-deb-source` vytváří unsigned zdrojovou sadu pro testy v `build/debian-source/<SHA>`. Není to schválené vydání.
-- [Arch Linux](../../packaging/arch/README.md), [Ubuntu LTS](../../packaging/ubuntu/README.md), [RPM](../../packaging/rpm/README.md), [Alpine](../../packaging/alpine/README.md) a [Gentoo](../../packaging/gentoo/README.md) mají samostatné recepty a testovací postupy.
+- [Arch Linux](../../packaging/arch/README.md), [Ubuntu LTS](../../packaging/ubuntu/README.md), [RPM](../../packaging/rpm/README.md), [Alpine](../../packaging/alpine/README.md) a [Gentoo](../../packaging/gentoo/README.md) mají samostatné recepty a testovací postupy. Arch používá systémový kompatibilní balíček `openssl-3` s vlastní cestou pkg-config; výchozí OpenSSL 4.x ani přibalená náhrada se nepoužívají.
 - [Manifest](../../packaging/release-manifest.md) spojuje artefakty, revizi a kontrolní součty; samotný hash nepotvrzuje původ vydavatele. Vytvoření i samostatné ověření podporují systémové `sha256sum`, BSD `sha256 -q` a `shasum -a 256` (včetně macOS); bez dostupného nástroje skončí chybou.
 
 ## Open Build Service – budoucí integrace

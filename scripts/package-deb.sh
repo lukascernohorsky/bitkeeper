@@ -60,9 +60,10 @@ primary=$(bk_debian_binary_output "$work" "$version" "$architecture" "$root/scri
     echo "Missing or inconsistent Debian binary output" >&2
     exit 1
 }
-# Refuse to overwrite earlier artifacts, including metadata without a .deb.
+# Refuse to overwrite earlier artifacts, including debug and metadata.
 bk_debian_fresh_output "$root/build/packages"
-for f in "$work"/*.deb "$work"/*.changes "$work"/*.buildinfo; do
+for f in "$work"/*.deb "$work"/*.ddeb "$work"/*.changes "$work"/*.buildinfo; do
+    if [ "$f" = "$work/*.ddeb" ] && [ ! -e "$f" ] && [ ! -L "$f" ]; then continue; fi
     cp "$f" "$root/build/packages/"
 done
 published=$(bk_debian_binary_output "$root/build/packages" "$version" "$architecture" "$root/scripts/check-debian-binary-metadata.pl")

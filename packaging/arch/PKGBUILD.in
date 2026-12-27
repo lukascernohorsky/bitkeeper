@@ -7,7 +7,7 @@ pkgdesc='Distributed source control system with Tcl/Tk graphical tools'
 arch=('x86_64')
 url='https://github.com/lukascernohorsky/bitkeeper'
 license=('Apache-2.0')
-depends=('glibc' 'openssl' 'pcre2' 'lz4' 'zlib'
+depends=('glibc' 'openssl-3' 'pcre2' 'lz4' 'zlib'
          'tcl>=8.6' 'tk>=8.6' 'diffutils' 'patch' 'gzip')
 makedepends=('gperf' 'groff>=1.23' 'ghostscript' 'perl' 'pkgconf' 'bison' 'flex' 'file')
 options=('!lto')
@@ -21,7 +21,21 @@ prepare() {
     [[ $(<.bk-source-epoch) == '@EPOCH@' ]] || return 1
 }
 
+# Arch's unversioned openssl package is no longer the OpenSSL 3 ABI.
+# Select the independently installed, system-owned compatibility dev files.
+_system_crypto() {
+    export PKG_CONFIG=pkg-config PKG_CONFIG_PATH=/usr/lib/openssl-3/pkgconfig
+    unset PKG_CONFIG_LIBDIR PKG_CONFIG_SYSROOT_DIR
+    local pcdir version
+    [[ -r "$PKG_CONFIG_PATH/libcrypto.pc" ]] || return 1
+    pcdir=$(pkg-config --variable=pcfiledir libcrypto) || return 1
+    [[ "$pcdir" == "$PKG_CONFIG_PATH" ]] || return 1
+    version=$(pkg-config --modversion libcrypto) || return 1
+    case "$version" in 3.*) ;; *) return 1;; esac
+}
+
 build() {
+    _system_crypto || return 1
     cd "$srcdir/$_snapshot"
     export SOURCE_DATE_EPOCH=@EPOCH@ BK_NONET=YES
     ./configure --prefix=/usr --libexecdir=/usr/lib/bitkeeper --with-deps=system
@@ -29,11 +43,18 @@ build() {
 }
 
 check() {
+    _system_crypto || return 1
     cd "$srcdir/$_snapshot"
-    BK_NONET=YES make test-build
+    BK_NONET=YES make test-build || return 1
+    readelf -d src/bk > "$srcdir/crypto-needed" || return 1
+    awk '
+        /NEEDED/ && /\[libcrypto[.]so/ {n++; if ($0 !~ /\[libcrypto[.]so[.]3\]/) bad=1}
+        /NEEDED/ && /\[lib(tommath|tomcrypt|ssl)/ {bad=1}
+        END {exit bad || n!=1}' "$srcdir/crypto-needed" || return 1
 }
 
 package() {
+    _system_crypto || return 1
     cd "$srcdir/$_snapshot"
     export SOURCE_DATE_EPOCH=@EPOCH@ BK_NONET=YES
     make install DESTDIR="$pkgdir"

@@ -125,16 +125,19 @@ jobs:
             trap "rm -rf \"$work\"" 0
             mkdir "$work/one" "$work/two" "$work/first"
             TMPDIR="$work/one" make package-deb
-            for f in build/packages/*.deb build/packages/*.changes build/packages/*.buildinfo; do
+            for f in build/packages/*.deb build/packages/*.ddeb build/packages/*.changes build/packages/*.buildinfo; do
+              if [ "$f" = "build/packages/*.ddeb" ] && [ ! -e "$f" ] && [ ! -L "$f" ]; then continue; fi
               mv "$f" "$work/first/"
             done
             TMPDIR="$work/two" make package-deb
-            for f in "$work"/first/*.deb; do
+            for f in "$work"/first/*.deb "$work"/first/*.ddeb; do
+              if [ "$f" = "$work/first/*.ddeb" ] && [ ! -e "$f" ] && [ ! -L "$f" ]; then continue; fi
               second="build/packages/$(basename "$f")"
               sha256sum "$f" "$second"
               cmp "$f" "$second"
             done
-            for f in build/packages/*.deb; do
+            for f in build/packages/*.deb build/packages/*.ddeb; do
+              if [ "$f" = "build/packages/*.ddeb" ] && [ ! -e "$f" ] && [ ! -L "$f" ]; then continue; fi
               test -f "$work/first/$(basename "$f")"
             done
           '
