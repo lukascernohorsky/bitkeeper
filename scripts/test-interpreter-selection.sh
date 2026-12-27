@@ -78,32 +78,49 @@ compile() {
     "${CC:-cc}" -std=c99 -Wall -Wextra -Werror -I"$tmp" "$@" \
         "$tmp/selector.c" "$tmp/harness.c" -o "$tmp/probe"
 }
+# Never rely on assignments preceding shell functions reaching a child
+# process; FreeBSD sh differs from other common sh implementations.
+# Start every probe from the same controlled environment.
 probe() {
-    env -u BK_TCLSH -u BK_WISH -u BK_GUI PATH="$tmp/path" "$tmp/probe" "$@"
+    env -u BK_TCLSH -u BK_WISH -u BK_GUI -u FIXTURE_EXIT PATH="$tmp/path" "$tmp/probe" "$@"
+}
+fail() { printf '%s\n' "Interpreter fixture failed: $*" >&2; exit 1; }
+expect_output() {
+    label=$1
+    expected=$2
+    shift 2
+    if actual=$("$@"); then :; else
+        status=$?
+        fail "$label: exit $status (expected 0); output [$actual]"
+    fi
+    [ "$actual" = "$expected" ] || fail "$label: expected [$expected], got [$actual]"
 }
 for series in 8.6 9.1; do
     compile "-DBK_TCLSH_DEFAULT=\"tclsh$series\"" "-DBK_WISH_DEFAULT=\"wish$series\""
-    test "$(probe wish 'two words' '' --help)" = "wish$series|YES|3|<two words>|<>|<--help>"
-    test "$(probe tclsh 'two words' '')" = "tclsh$series||2|<two words>|<>"
-    test "$(env -u BK_GUI PATH="$tmp/path" BK_WISH="$tmp/path/override" "$tmp/probe" wish 'a b')" = 'override|YES|1|<a b>'
-    test "$(env -u BK_GUI PATH="$tmp/path" BK_TCLSH="$tmp/path/override" "$tmp/probe" tclsh 'a b')" = 'override||1|<a b>'
+    expect_output "$series raw Wish argv" "wish$series|YES|3|<two words>|<>|<--help>" probe wish 'two words' '' --help
+    expect_output "$series raw Tcl argv" "tclsh$series||2|<two words>|<>" probe tclsh 'two words' ''
+    expect_output "$series Wish override" 'override|YES|1|<a b>' \
+        env -u BK_GUI -u BK_TCLSH -u FIXTURE_EXIT PATH="$tmp/path" BK_WISH="$tmp/path/override" "$tmp/probe" wish 'a b'
+    expect_output "$series Tcl override" 'override||1|<a b>' \
+        env -u BK_GUI -u BK_WISH -u FIXTURE_EXIT PATH="$tmp/path" BK_TCLSH="$tmp/path/override" "$tmp/probe" tclsh 'a b'
     status=0
-    FIXTURE_EXIT=37 probe wish >/dev/null || status=$?
-    test "$status" -eq 37
+    env -u BK_TCLSH -u BK_WISH -u BK_GUI PATH="$tmp/path" FIXTURE_EXIT=37 "$tmp/probe" wish > "$tmp/exit-output" 2>&1 || status=$?
+    [ "$status" -eq 37 ] || fail "$series Wish exit propagation: expected 37, got $status; output [$(cat "$tmp/exit-output")]"
     for cmd in wish tclsh; do
         mv "$tmp/path/$cmd$series" "$tmp/missing"
         status=0
         probe "$cmd" > "$tmp/rejected" 2>&1 || status=$?
-        test "$status" -eq 126
-        grep -q 'Cannot find configured' "$tmp/rejected"
+        [ "$status" -eq 126 ] || fail "$series missing $cmd: expected 126, got $status; output [$(cat "$tmp/rejected")]"
+        grep -q 'Cannot find configured' "$tmp/rejected" || fail "$series missing $cmd: unexpected diagnostic [$(cat "$tmp/rejected")]"
         mv "$tmp/missing" "$tmp/path/$cmd$series"
     done
+    printf '%s\n' "PASS: $series exact configured selection, raw argv, overrides, exit 37 and missing runtime"
 done
 # Generic, unconfigured development builds retain their original search order.
 compile
-test "$(probe wish)" = 'wish|YES|0'
-test "$(probe tclsh)" = 'tclsh||0'
+expect_output 'generic Wish' 'wish|YES|0' probe wish
+expect_output 'generic Tcl' 'tclsh||0' probe tclsh
 rm "$tmp/path/wish" "$tmp/path/tclsh"
-test "$(probe wish)" = 'wish9.1|YES|0'
-test "$(probe tclsh)" = 'tclsh9.1||0'
+expect_output 'generic Wish fallback' 'wish9.1|YES|0' probe wish
+expect_output 'generic Tcl fallback' 'tclsh9.1||0' probe tclsh
 echo 'PASS: configured Tcl/Tk series, raw argv, exit, override, missing runtime and generic fallback'
