@@ -1,0 +1,362 @@
+name: Isolated exact Ubuntu LTO reproducible package qualification
+on:
+  push:
+    branches: ['tests/bitkeeper-isolated-ubuntu-lto-*']
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        target: [ubuntu-24.04]
+    env:
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 931f49441065aecf393b39c48de8d7afcb4d6052
+          fetch-depth: 0
+          persist-credentials: false
+          path: candidate
+      - name: Record candidate and provision trusted native dependencies without candidate inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C candidate rev-parse HEAD)" = 931f49441065aecf393b39c48de8d7afcb4d6052
+          test "$(git -C candidate rev-parse 'HEAD^{tree}')" = 5f6d919f889710c5fc4078fa96a5746a89a85004
+          git -C candidate show -s --format='%H %T'
+          git -C candidate bundle create "$RUNNER_TEMP/bk-candidate.bundle" HEAD
+          # Only trusted package-manager provisioning uses networking.
+          # The candidate bundle is not in this context or image.
+          mkdir "$RUNNER_TEMP/bk-package-context"
+          case "$TARGET" in
+            ubuntu-24.04) printf '%s\n' 'FROM public.ecr.aws/docker/library/ubuntu:24.04' > "$RUNNER_TEMP/bk-package-context/Dockerfile";;
+            *) exit 2;;
+          esac
+          cat >> "$RUNNER_TEMP/bk-package-context/Dockerfile" <<'DOCKER'
+          ENV DEBIAN_FRONTEND=noninteractive
+          RUN apt-get update && apt-get install -y --no-install-recommends \
+              build-essential dpkg-dev debhelper fakeroot pkgconf gperf groff ghostscript \
+              bison flex tcl tk libssl-dev libpcre2-dev liblz4-dev zlib1g-dev \
+              git file perl xvfb xauth xfonts-base fonts-dejavu-core binutils iproute2 util-linux diffutils patch gzip \
+              ca-certificates && rm -rf /var/lib/apt/lists/*
+          RUN useradd -m -s /bin/sh bkci && mkdir -p /input /work /evidence \
+              && chown bkci:bkci /work /evidence
+          DOCKER
+          test "$(find "$RUNNER_TEMP/bk-package-context" -type f | wc -l)" -eq 1
+          docker build --pull --tag bk-debian-package-test "$RUNNER_TEMP/bk-package-context"
+          docker image inspect --format '{{.Id}}' bk-debian-package-test
+      - name: Build, repeat, rebuild source, install and remove exact Debian-family package offline
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir packaging-evidence
+          cat > "$RUNNER_TEMP/bk-package-build.sh" <<'SH'
+          #!/bin/bash
+          set -euo pipefail
+          test "$(id -un)" = bkci
+          export BK_NONET=YES DO_REMOTE=NO BK_NEVER_NAG=1 LC_ALL=C TZ=UTC
+          export BK_DOTBK=/work/dotbk BK_TMP=/work/bktmp XDG_CONFIG_HOME=/work/config
+          mkdir -p "$BK_DOTBK" "$BK_TMP" "$XDG_CONFIG_HOME"
+          git clone --no-checkout /input/source.bundle /work/candidate
+          cd /work/candidate
+          git checkout --detach 931f49441065aecf393b39c48de8d7afcb4d6052
+          test "$(git rev-parse HEAD)" = 931f49441065aecf393b39c48de8d7afcb4d6052
+          test "$(git rev-parse 'HEAD^{tree}')" = 5f6d919f889710c5fc4078fa96a5746a89a85004
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git show -s --format='%H %T'
+          sh scripts/test-debian-package-output.sh
+          sh scripts/test-debian-hardening-rules.sh
+          sh scripts/test-debian-lto-reproducibility.sh
+          sh scripts/test-release-manifest.sh
+          CC=cc sh scripts/test-interpreter-selection.sh
+          # Both native debug package forms and both metadata ledgers are retained.
+          shopt -s nullglob
+          copy_binary_output() {
+              local from=$1 to=$2
+              local binaries=("$from"/*.deb "$from"/*.ddeb)
+              local changes=("$from"/*.changes)
+              local info=("$from"/*.buildinfo)
+              test ${#binaries[@]} -ge 1 && test ${#changes[@]} -eq 1 && test ${#info[@]} -eq 1 || exit 1
+              mkdir "$to"
+              cp "${binaries[@]}" "${changes[@]}" "${info[@]}" "$to/"
+              (cd "$to"; sha256sum -- *.deb *.ddeb *.changes *.buildinfo) > "$to.SHA256SUMS"
+          }
+          manifest() {
+              local folder=$1
+              local inputs=("$folder"/*.deb "$folder"/*.ddeb "$folder"/*.changes "$folder"/*.buildinfo)
+              sh scripts/release-manifest.sh "${inputs[@]}" > "$folder.tsv"
+              sh scripts/verify-release-manifest.sh "$folder.tsv" "$(git rev-parse HEAD)" "${inputs[@]}"
+          }
+          make package-deb
+          copy_binary_output build/packages /evidence/first
+          manifest /evidence/first
+          # Actual independent build from a fresh private source tree.
+          old=(build/packages/*.deb build/packages/*.ddeb build/packages/*.changes build/packages/*.buildinfo)
+          rm -- "${old[@]}"
+          make package-deb
+          copy_binary_output build/packages /evidence/second
+          manifest /evidence/second
+          (cd /evidence/first; printf '%s\n' *.deb *.ddeb | LC_ALL=C sort) > /evidence/first.debs
+          (cd /evidence/second; printf '%s\n' *.deb *.ddeb | LC_ALL=C sort) > /evidence/second.debs
+          # Compare every binary; retain both independent raw package sets.
+          mismatch=0
+          if ! cmp /evidence/first.debs /evidence/second.debs; then mismatch=1; fi
+          while IFS= read -r name; do
+              if ! test -f "/evidence/second/$name"; then
+                  printf 'Missing second binary %s\n' "$name"
+                  mismatch=1
+                  continue
+              fi
+              sha256sum "/evidence/first/$name" "/evidence/second/$name"
+              if ! cmp "/evidence/first/$name" "/evidence/second/$name"; then mismatch=1; fi
+          done < /evidence/first.debs
+          # Local read-only inspection. No package install, no ELF execution.
+          # Preserve archive headers, compressed/decompressed member hashes,
+          # native metadata and actual per-ELF Build IDs/debug compilation dirs.
+          if [ "$mismatch" -ne 0 ]; then
+              diagnose() {
+                  local set=$1 pkg=$2 name work file
+                  name=${pkg##*/}
+                  work=$(mktemp -d)
+                  (
+                      set -euo pipefail
+                      printf '\n=== %s/%s ===\n' "$set" "$name"
+                      sha256sum "$pkg" || exit 1
+                      ar tv "$pkg" || exit 1
+                      ar t "$pkg" > "$work/ar-members" || exit 1
+                      while IFS= read -r member; do
+                          case "$member" in debian-binary|control.tar.*|data.tar.*) ;; *) exit 1;; esac
+                          printf '%s: ' "$member"
+                          ar p "$pkg" "$member" | sha256sum || exit 1
+                      done < "$work/ar-members"
+                      printf 'control tar stream: '; dpkg-deb --ctrl-tarfile "$pkg" | sha256sum || exit 1
+                      printf 'data tar stream: '; dpkg-deb --fsys-tarfile "$pkg" | sha256sum || exit 1
+                      dpkg-deb -f "$pkg" Package Version Architecture Build-Ids || exit 1
+                      mkdir "$work/stage" || exit 1
+                      dpkg-deb -x "$pkg" "$work/stage" || exit 1
+                      cd "$work/stage" || exit 1
+                      find . -type f -print0 | LC_ALL=C sort -z > "$work/files" || exit 1
+                      while IFS= read -r -d '' file; do
+                          sha256sum "$file" || exit 1
+                          case "$file" in
+                            ./usr/lib/bitkeeper/bk|*.debug)
+                              printf '%s ELF notes:\n' "$file"
+                              readelf -n "$file" || exit 1
+                              printf '%s compile directories:\n' "$file"
+                              readelf --debug-dump=info "$file" > "$work/dwarf" || exit 1
+                              awk '/DW_AT_comp_dir/{print}' "$work/dwarf" | LC_ALL=C sort -u || exit 1
+                              ;;
+                          esac
+                      done < "$work/files"
+                  )
+                  result=$?
+                  rm -rf "$work"
+                  return "$result"
+              }
+              mkdir /evidence/repro-diagnostics
+              # Diagnostics cannot turn an actual mismatch into a pass.
+              for set in first second; do
+                  for pkg in /evidence/"$set"/*.deb /evidence/"$set"/*.ddeb; do
+                      name=${pkg##*/}
+                      rc=0
+                      diagnose "$set" "$pkg" > "/evidence/repro-diagnostics/$set-$name.txt" 2>&1 || rc=$?
+                      printf 'Diagnostic status %s for %s/%s\n' "$rc" "$set" "$name"
+                  done
+              done
+              echo 'FAIL: independent binary packages differ; both raw sets and diagnostics retained'
+              exit 1
+          fi
+          echo 'PASS: byte-identical Debian-family binary package artifacts from independent native builds'
+          make package-deb-source
+          commit=$(git rev-parse HEAD)
+          set -- "$PWD/build/debian-source/$commit"/bitkeeper_*.dsc
+          test "$#" -eq 1
+          test -s "$1"
+          mkdir /evidence/debian-source
+          cp "$PWD/build/debian-source/$commit/"* /evidence/debian-source/
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          cd "$work"
+          dpkg-source -x "$1" bitkeeper
+          cd bitkeeper
+          test ! -d .git
+          test "$(cat .bk-source-revision)" = "$commit"
+          dpkg-buildpackage -b -us -uc
+          set -- ../bitkeeper_*.deb
+          test "$#" -eq 1
+          test "$(dpkg-deb -f "$1" Package)" = bitkeeper
+          test "$(dpkg-deb -f "$1" Version)" = "$(dpkg-parsechangelog -S Version)"
+          version=$(dpkg-parsechangelog -S Version)
+          architecture=$(dpkg-architecture -qDEB_HOST_ARCH)
+          . /work/candidate/scripts/debian-package-output.sh
+          bk_debian_binary_output "$work" "$version" "$architecture" /work/candidate/scripts/check-debian-binary-metadata.pl
+          copy_binary_output "$work" /evidence/source-rebuild
+          cd /work/candidate
+          manifest /evidence/source-rebuild
+          archive_inputs=(/evidence/debian-source/bitkeeper_*.dsc /evidence/debian-source/bitkeeper_*.orig.tar.gz /evidence/debian-source/bitkeeper_*.debian.tar.xz)
+          test "${#archive_inputs[@]}" -eq 3
+          sh scripts/release-manifest.sh "${archive_inputs[@]}" > /evidence/debian-source.tsv
+          sh scripts/verify-release-manifest.sh /evidence/debian-source.tsv "$(git rev-parse HEAD)" "${archive_inputs[@]}"
+          echo 'PASS: verified Debian-family source package rebuild outside Git and standalone artifact inventories'
+          SH
+          cat > "$RUNNER_TEMP/bk-package-container.sh" <<'SH'
+          #!/bin/bash
+          set -euo pipefail
+          guard() {
+              test "$(ip -o link show | wc -l)" -eq 1
+              ip link show lo
+              test -z "$(ip route show)"
+              test -z "$(ip -6 route show default)"
+          }
+          guard
+          echo 'PASS: container loopback-only before candidate execution'
+          . /etc/os-release
+          test "$#" -eq 1
+          target=$1
+          case "$target" in
+            ubuntu-24.04) test "$ID:$VERSION_ID" = ubuntu:24.04;;
+            *) exit 2;;
+          esac
+          printf 'Actual %s %s\n' "$ID" "$VERSION_ID"
+          dpkg-buildflags --get LDFLAGS
+          DEB_BUILD_MAINT_OPTIONS="reproducible=+fixfilepath hardening=+bindnow" dpkg-buildflags --get LDFLAGS
+          pkg-config --exists 'libcrypto >= 3.0' 'libcrypto < 4'
+          pkg-config --modversion libcrypto
+          cp /etc/os-release /evidence/os-release
+          # Read trusted distro interpreter versions before any candidate
+          # execution. Assert the GUI pair agrees with the CLI default.
+          profiles=$(mktemp -d)
+          trap 'rm -rf "$profiles"' EXIT
+          printf 'puts [info patchlevel]\nexit 0\n' > "$profiles/tcl.tcl"
+          printf 'puts [info patchlevel]\nputs [package require Tk]\nexit 0\n' > "$profiles/tk.tcl"
+          tcl_version=$(/usr/bin/tclsh "$profiles/tcl.tcl")
+          tcl_series=$(printf '%s\n' "$tcl_version" | awk -F. '
+              {n++; if (NF!=3 || $1 !~ /^[0-9]+$/ || $2 !~ /^[0-9]+$/ || $3 !~ /^[0-9]+$/) bad=1}
+              END {if(n!=1 || bad) exit 1; print $1 "." $2}')
+          test -n "$tcl_series"
+          test -x "/usr/bin/wish$tcl_series"
+          wish_versions=$(xvfb-run -a "/usr/bin/wish$tcl_series" "$profiles/tk.tcl")
+          # Patchlevels need not be identical; both major/minor series must.
+          printf '%s\n' "$wish_versions" | awk -F. -v series="$tcl_series" '
+              {n++; if (NF!=3 || $1 !~ /^[0-9]+$/ || $2 !~ /^[0-9]+$/ || $3 !~ /^[0-9]+$/ || $1 "." $2 != series) bad=1}
+              END {exit bad || n!=2}'
+          printf 'Trusted Debian-family Tcl patchlevel %s; expected Tcl/Tk series %s; Wish Tcl and Tk: %s\n' "$tcl_version" "$tcl_series" "$wish_versions" | tee /evidence/trusted-runtime-profile.txt
+          rm -rf "$profiles"
+          trap - EXIT
+          dpkg-query -W -f='${Package}\t${Version}\n' > /evidence/debian-dependencies.tsv
+          chown -R bkci:bkci /work /evidence
+          status=0
+          runuser -u bkci -- env -i HOME=/home/bkci USER=bkci LOGNAME=bkci PATH=/usr/local/bin:/usr/bin:/bin \
+              bash /input/build.sh || status=$?
+          guard
+          approve_evidence() {
+              find /evidence ! -type f ! -type d -print > /input/nonregular-evidence
+              test ! -s /input/nonregular-evidence
+              printf '%s\n' BK_EVIDENCE_REGULAR_ONLY > /input/evidence-approved
+          }
+          if [ "$status" -ne 0 ]; then
+              approve_evidence
+              exit "$status"
+          fi
+          export BK_NONET=YES DO_REMOTE=NO BK_NEVER_NAG=1
+          cd /work/candidate
+          set -- /evidence/second/bitkeeper_*.deb
+          test "$#" -eq 1
+          dpkg-deb -I "$1"
+          stage=$(mktemp -d)
+          trap 'rm -rf "$stage"' EXIT
+          dpkg-deb -x "$1" "$stage"
+          sh scripts/check-staged-permissions.sh "$stage" usr
+          sh scripts/check-elf-hardening.sh readelf "$stage/usr/lib/bitkeeper/bk" | tee /evidence/extracted-hardening.txt
+          grep -Fx 'OBSERVED: immediate binding' /evidence/extracted-hardening.txt
+          grep -Fx 'OBSERVED: stack protector runtime reference' /evidence/extracted-hardening.txt
+          dpkg -i "$1"
+          test "$(dpkg-query -W -f='${Status}' bitkeeper)" = 'install ok installed'
+          sh scripts/check-elf-hardening.sh readelf /usr/bin/bk | tee /evidence/installed-hardening.txt
+          grep -Fx 'OBSERVED: immediate binding' /evidence/installed-hardening.txt
+          grep -Fx 'OBSERVED: stack protector runtime reference' /evidence/installed-hardening.txt
+          readelf -d /usr/bin/bk > /evidence/debian-dynamic.txt
+          awk '
+              /NEEDED/ && /\[libcrypto[.]so/ {n++; if ($0 !~ /\[libcrypto[.]so[.]3\]/) bad=1}
+              /NEEDED/ && /\[lib(tommath|tomcrypt|ssl)/ {bad=1}
+              END {exit bad || n!=1}' /evidence/debian-dynamic.txt
+          # Real retained debug artifact and installed ELF identity, not only
+          # the metadata name. Both of these distributions emitted dbgsym in
+          # their earlier native runs; retain the exact matching debug payload.
+          shopt -s nullglob
+          debug=(/evidence/second/bitkeeper-dbgsym_*.deb /evidence/second/bitkeeper-dbgsym_*.ddeb)
+          test "${#debug[@]}" -eq 1
+          test "$(dpkg-deb -f "${debug[0]}" Package)" = bitkeeper-dbgsym
+          test "$(dpkg-deb -f "${debug[0]}" Version)" = "$(dpkg-query -W -f='${Version}' bitkeeper)"
+          readelf -n /usr/bin/bk > /evidence/installed-build-id.txt
+          build_id=$(awk '/Build ID:/{n++; id=$NF} END{if(n!=1 || id !~ /^[0-9a-f]+$/ || length(id)<3) exit 1; print id}' /evidence/installed-build-id.txt)
+          runuser -u bkci -- env -i HOME=/home/bkci USER=bkci LOGNAME=bkci PATH=/usr/local/bin:/usr/bin:/bin \
+              bash -ceu '
+                  pkg=$1; id=$2
+                  work=$(mktemp -d)
+                  trap "rm -rf -- \"$work\"" EXIT
+                  dpkg-deb -x "$pkg" "$work"
+                  file="$work/usr/lib/debug/.build-id/${id:0:2}/${id:2}.debug"
+                  test -f "$file" && test ! -L "$file" || exit 1
+                  readelf -n "$file" > "$work/notes"
+                  actual=$(sed -n "s/^.*Build ID: //p" "$work/notes")
+                  test "$actual" = "$id"
+                  printf "PASS: actual retained debug ELF contains installed build ID %s\n" "$id"
+              ' bash "${debug[0]}" "$build_id"
+          status=0
+          runuser -u bkci -- env -i HOME=/home/bkci USER=bkci LOGNAME=bkci PATH=/usr/local/bin:/usr/bin:/bin \
+              BK_NONET=YES DO_REMOTE=NO BK_NEVER_NAG=1 BK_DOTBK=/work/dotbk BK_TMP=/work/bktmp XDG_CONFIG_HOME=/work/config \
+              BK_SMOKE_EXPECT_TCL_SERIES="$tcl_series" xvfb-run -a sh scripts/smoke-installed.sh /usr/bin/bk gui /usr/lib/bitkeeper /usr/share/bitkeeper || status=$?
+          guard
+          test "$status" -eq 0
+          dpkg -r bitkeeper
+          test ! -e /usr/bin/bk && test ! -L /usr/bin/bk || exit 1
+          test ! -e /usr/lib/bitkeeper/bk
+          if test "$(dpkg-query -W -f='${db:Status-Status}' bitkeeper 2>/dev/null || true)" = installed; then exit 1; fi
+          guard
+          approve_evidence
+          echo "PASS: $target installed package metadata, mandatory full RELRO and canary, GUI repository and removal; network remained isolated"
+          SH
+          name="bk-debian-package-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          trap 'docker rm -f "$name" >/dev/null 2>&1 || :' EXIT
+          docker create --name "$name" --hostname bkqual.example.test --network none --cap-drop NET_ADMIN --cap-drop NET_RAW \
+              --security-opt no-new-privileges bk-debian-package-test bash /input/container.sh "$TARGET"
+          test "$(docker inspect -f '{{.HostConfig.NetworkMode}}' "$name")" = none
+          test "$(docker inspect -f '{{.HostConfig.Privileged}}' "$name")" = false
+          test "$(docker inspect -f '{{len .Mounts}}' "$name")" -eq 0
+          docker cp "$RUNNER_TEMP/bk-candidate.bundle" "$name":/input/source.bundle
+          docker cp "$RUNNER_TEMP/bk-package-build.sh" "$name":/input/build.sh
+          docker cp "$RUNNER_TEMP/bk-package-container.sh" "$name":/input/container.sh
+          set +e
+          docker start -a "$name" 2>&1 | tee packaging-evidence/debian.log
+          status=$?
+          set -e
+          # The isolated root wrapper checks all evidence file types even on
+          # reproducibility failure, and writes a root-owned approval marker.
+          copied=0
+          if docker cp "$name":/input/evidence-approved "$RUNNER_TEMP/evidence-approved"; then
+              test "$(cat "$RUNNER_TEMP/evidence-approved")" = BK_EVIDENCE_REGULAR_ONLY
+              mkdir packaging-evidence/native
+              docker cp "$name":/evidence/. packaging-evidence/native/
+              find packaging-evidence/native ! -type f ! -type d -print > "$RUNNER_TEMP/nonregular-evidence"
+              if [ -s "$RUNNER_TEMP/nonregular-evidence" ]; then
+                  rm -rf packaging-evidence/native
+                  exit 1
+              fi
+              copied=1
+          fi
+          test "$status" -eq 0
+          test "$(docker inspect -f '{{.State.ExitCode}}' "$name")" -eq 0
+          test "$copied" -eq 1
+          grep -F "PASS: $TARGET installed package metadata, mandatory full RELRO and canary, GUI repository and removal; network remained isolated" packaging-evidence/debian.log
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: isolated-ubuntu-24.04-lto-packages
+          path: packaging-evidence/
+          if-no-files-found: warn
