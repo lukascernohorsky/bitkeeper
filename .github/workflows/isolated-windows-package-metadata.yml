@@ -1,0 +1,89 @@
+name: Inert exact Windows package metadata qualification
+on:
+  push:
+    branches: ['tests/bitkeeper-isolated-windows-package-metadata-*']
+permissions:
+  contents: read
+jobs:
+  package-metadata:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 82dca18b4975420f4388db9d01b943ac46547ff6
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Verify exact candidate and reviewed local-only PowerShell scripts
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (!$IsWindows) { throw 'Native Windows runner required' }
+          $expectedSha = '82dca18b4975420f4388db9d01b943ac46547ff6'
+          $expectedTree = 'c408aa7eae3305db6ab33c950041f2386a074093'
+          $sha = & git rev-parse HEAD
+          if ($LASTEXITCODE -ne 0 -or "$sha" -cne $expectedSha) { throw 'Wrong candidate commit' }
+          $tree = & git rev-parse 'HEAD^{tree}'
+          if ($LASTEXITCODE -ne 0 -or "$tree" -cne $expectedTree) { throw 'Wrong candidate tree' }
+          Write-Host "Candidate $sha tree $tree"
+          $files = [ordered]@{
+              'scripts/test-windows-package-metadata.ps1' = '03c1f1054ee50cf202399487f655ffe68b456852'
+              'scripts/package-windows.ps1' = '697ca14f74057af60b7632d473e9305469336770'
+              'scripts/windows-payload.ps1' = '7a48904b52fb1368609204d21c98e68ce7e5fff9'
+              'scripts/windows-pe-machine.ps1' = '24d4195e6116d4ccda86ef40102f0df08b5b10c9'
+          }
+          # Exact reviewed file-only inputs. No build dependency downloads,
+          # native candidate executables, installer launch, signing, remote
+          # repository operations, or actual network requests in this proof.
+          $forbidden = @('Invoke-WebRequest','Invoke-RestMethod','Invoke-Command','Invoke-Expression',
+              'Start-Process','New-PSSession','Enter-PSSession','curl','curl.exe','wget','wget.exe',
+              'ssh','ssh.exe','scp','scp.exe','sftp','git','git.exe','cmd','cmd.exe','pwsh',
+              'pwsh.exe','powershell','powershell.exe','iwr','irm','iex')
+          foreach ($item in $files.GetEnumerator()) {
+              $actual = & git hash-object --no-filters $item.Key
+              if ($LASTEXITCODE -ne 0 -or "$actual" -cne $item.Value) {
+                  throw "Unexpected checkout bytes: $($item.Key)"
+              }
+              $tokens = $null
+              $errors = $null
+              $ast = [System.Management.Automation.Language.Parser]::ParseFile(
+                  (Get-Item -LiteralPath $item.Key).FullName,[ref]$tokens,[ref]$errors)
+              if ($errors.Count -ne 0) { throw "PowerShell syntax errors in $($item.Key): $errors" }
+              $commands = $ast.FindAll({param($n) $n -is [System.Management.Automation.Language.CommandAst]},$true)
+              foreach ($command in $commands) {
+                  $name = $command.GetCommandName()
+                  if ($name -in $forbidden -or $name -match '\.exe$') {
+                      throw "Unexpected process or network command in $($item.Key): $name"
+                  }
+              }
+              Write-Host "PASS exact reviewed PowerShell source: $($item.Key) $actual"
+          }
+          $localTemp = [IO.Path]::GetTempPath()
+          if ([IO.Path]::GetPathRoot($localTemp) -cnotmatch '^[A-Za-z]:\\$') {
+              throw "Inert fixture requires a local drive: $localTemp"
+          }
+      - name: Execute only the inert metadata fixture on native Windows
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $log = Join-Path $env:RUNNER_TEMP 'bk-inert-windows-metadata.log'
+          $PSVersionTable | Out-String | Write-Host
+          & ./scripts/test-windows-package-metadata.ps1 *>&1 | Tee-Object -FilePath $log
+          $lines = @(Get-Content -LiteralPath $log)
+          $expected = @(
+              'PASS Windows metadata SFX: 18 exact directory/file records, changed digest rejected',
+              'PASS Windows package metadata: complete pair, exact SFX and portable ledgers, occupied/missing/inside-stage/architecture/changed-stage rejection',
+              'BK_WINDOWS_DISTRIBUTIONS_OK arch=x86_64'
+          )
+          foreach ($marker in $expected) {
+              if (@($lines | Where-Object { $_ -ceq $marker }).Count -ne 1) {
+                  throw "Missing or duplicate actual metadata evidence: $marker"
+              }
+          }
+          Write-Host 'PASS actual native Windows inert metadata; no generated setup, executable or DLL executed'
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: isolated-windows-package-metadata
+          path: ${{ runner.temp }}/bk-inert-windows-metadata.log
+          if-no-files-found: warn
