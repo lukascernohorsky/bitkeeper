@@ -40,7 +40,9 @@ if [ $? -ne 0 ]; then echo Failed to get correct diffs.; exit 1; fi
 echo OK
 
 echo $N Checking -F option to diffs..................................$NL
-bk diffs -F^1 Mydiffs | grep -v ^+++ | grep -v ^--- > GOT
+bk diffs -F^1 Mydiffs > RAW || fail -f RAW
+grep -v '^+++' RAW > FILTERED || fail -f RAW
+grep -v '^---' FILTERED > GOT || fail -f FILTERED
 cat <<EOF > WANT
 ===== Mydiffs 1.10 vs edited =====
 @@ -9,3 +9,4 @@ 1.10
@@ -50,7 +52,9 @@ cat <<EOF > WANT
 +foo
 EOF
 cmpfiles WANT GOT
-bk diffs -F'^(?=1\K)' Mydiffs | grep -v ^+++ | grep -v ^--- > GOT
+bk diffs -F'^(?=1\K)' Mydiffs > RAW || fail -f RAW
+grep -v '^+++' RAW > FILTERED || fail -f RAW
+grep -v '^---' FILTERED > GOT || fail -f FILTERED
 cmpfiles WANT GOT
 echo OK
 
@@ -291,7 +295,7 @@ cat > sub/dir/junk/file <<EOF
 2
 3
 EOF
-bk diffs -Nu sub/dir/junk/file > DIFFS
+bk diffs -Nu sub/dir/junk/file > DIFFS || fail -f DIFFS
 grep -q "^+++ project/sub/dir/junk/file" DIFFS || {
 	echo failed to put in proper header for patch
 	cat DIFFS
@@ -301,7 +305,7 @@ echo OK
 
 echo $N Checking diffs with non-versioned read-only file ............$NL
 chmod -w sub/dir/junk/file
-bk diffs -Nu sub/dir/junk/file > DIFFS
+bk diffs -Nu sub/dir/junk/file > DIFFS || fail -f DIFFS
 grep -q "^+++ project/sub/dir/junk/file" DIFFS || {
 	echo failed to put in proper header for patch
 	cat DIFFS
@@ -330,7 +334,7 @@ DATE="98/05/20 16:23:17"
 bk edit $Q foo
 echo bar > foo
 TZ=GMT BK_DATE_TIME_ZONE=$DATE bk delta -fydate $Q foo
-TZ=GMT bk diffs -R1.2 foo > GOT
+TZ=GMT bk diffs -R1.2 foo > GOT || fail -f GOT
 cat - <<'EOF' > WANT
 ===== foo 1.1 vs 1.2 =====
 --- 1.1/date/foo	1997-05-20 18:48:02 +00:00
@@ -360,11 +364,11 @@ bk edit $Q file
 echo Some new stuff >> file
 # Should be something like
 #     +++ edited/sub/dir/file
-bk diffs -N | fgrep '+++ edited/file' > /dev/null && {
-	echo failed
-	bk diffs -N
-	exit 1
-}
+bk diffs -N > RAW || fail -f RAW
+grep -q '^+++ edited/sub/dir/file[[:space:]]' RAW || fail -f RAW
+rc=0
+grep -q '^+++ edited/file[[:space:]]' RAW || rc=$?
+test "$rc" -eq 1 || fail -f RAW
 echo OK
 
 echo $N Demonstrate diffs -Lrepo ....................................$NL
@@ -426,7 +430,7 @@ echo bye > foo
 bk ci -u -yy $Q foo
 chmod +w foo
 echo goodbye > foo
-bk diffs --normal foo > GOT
+bk diffs --normal foo > GOT || fail -f GOT
 cat <<EOF > WANT
 ===== foo 1.2 vs edited =====
 1c1
@@ -435,9 +439,9 @@ cat <<EOF > WANT
 > goodbye
 EOF
 cmpfiles WANT GOT
-bk diffs --normal -r+ foo > GOT
+bk diffs --normal -r+ foo > GOT || fail -f GOT
 cmpfiles WANT GOT
-bk diffs --normal -r1.1 foo > GOT
+bk diffs --normal -r1.1 foo > GOT || fail -f GOT
 cat <<EOF > WANT
 ===== foo 1.1 vs edited =====
 1c1
@@ -449,7 +453,7 @@ cmpfiles WANT GOT
 echo OK
 
 echo $N Test diffs -s................................................$NL
-COLUMNS=46 bk diffs -s foo > GOT
+COLUMNS=46 bk diffs -s foo > GOT || fail -f GOT
 cat <<EOF > WANT
 ===== foo 1.2 vs edited =====
 bye                   | goodbye
@@ -483,25 +487,27 @@ mkdir dir
 echo stuff > dir/extra1
 echo stuff > dir/extra2
 echo stuff > dir/extra3
-bk sfiles -cxg dir | bk diffs -u -N - > ../GOT
-GOT=`wc -l < ../GOT`
+bk sfiles -cxg dir > ../DIFFFILES || fail -f ../DIFFFILES
+test -s ../DIFFFILES || fail -f ../DIFFFILES
+bk diffs -u -N - < ../DIFFFILES > ../GOT || fail -f ../GOT
+GOT=$(wc -l < ../GOT) || fail -f ../GOT
 WANT=15
 test $GOT -eq $WANT || fail -f ../GOT wrong output
 echo OK
 
 echo $N Show the same thing a different way .........................$NL
-bk -Ucx diffs -N > ../GOT
-GOT=`wc -l < ../GOT`
+bk -Ucx diffs -N > ../GOT || fail -f ../GOT
+GOT=$(wc -l < ../GOT) || fail -f ../GOT
 WANT=15
 test $GOT -eq $WANT || fail -f ../GOT wrong output
 echo OK
 
 echo $N Test bk diffs -NL............................................$NL
 rm -f ../WANT ; touch ../WANT
-bk diffs -L../proj2-copy > ../GOT
+bk diffs -L../proj2-copy > ../GOT || fail -f ../GOT
 cmpfiles ../WANT ../GOT
-bk diffs -NL../proj2-copy > ../OUT
-perl -pe "s,^---.*,--- /dev/null,g ; s,^\+\+\+ ([a-z0-9/]+).*,+++ \\1,g" < ../OUT > ../GOT
+bk diffs -NL../proj2-copy > ../OUT || fail -f ../OUT
+perl -pe "s,^---.*,--- /dev/null,g ; s,^\+\+\+ ([a-z0-9/]+).*,+++ \\1,g" < ../OUT > ../GOT || fail -f ../OUT
 cat <<EOF > ../WANT
 ===== New file: dir/extra1 =====
 --- /dev/null
@@ -523,7 +529,7 @@ cmpfiles ../WANT ../GOT
 echo OK
 
 echo $N Test diffs -R+ file for non-existent file....................$NL
-bk diffs -R+ this-file-does-not-exist > GOT
+bk diffs -R+ this-file-does-not-exist > GOT || fail -f GOT
 cat <<EOF > WANT
 EOF
 cmpfiles WANT GOT
