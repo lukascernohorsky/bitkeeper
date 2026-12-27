@@ -1,4 +1,4 @@
-name: Isolated exact FreeBSD package qualification retained base accounts
+name: Isolated exact FreeBSD package qualification preserved installer arguments
 on:
   push:
     branches: ['tests/bitkeeper-isolated-freebsd-package-*']
@@ -186,16 +186,22 @@ jobs:
             cat > "$jroot/root/install-package.sh" <<'SH'
             #!/bin/sh
             set -eu
+            test "$#" -eq 2
             series=$1
-            cd "/work/candidate-$series"
-            export BK_NONET=YES DO_REMOTE=NO BK_NEVER_NAG=1
-            set -- build/packages/bitkeeper-*.pkg
-            test "$#" -eq 1
             conf=$2
+            case "$series" in 8.6|9.1) ;; *) exit 2;; esac
             test "$conf" = "/var/tmp/bk-pkgconf-$series"
             test -d "$conf"
             test ! -L "$conf"
             test -r "$conf/bk_local.conf"
+            cd "/work/candidate-$series"
+            export BK_NONET=YES DO_REMOTE=NO BK_NEVER_NAG=1
+            set -- build/packages/bitkeeper-*.pkg
+            test "$#" -eq 1
+            package=$1
+            test -f "$package"
+            test ! -L "$package"
+            test -s "$package"
             xpid=
             cleanup() {
               rc=$?
@@ -205,7 +211,7 @@ jobs:
             }
             trap cleanup EXIT
             pkg -R "$conf" update -f -r bk_local
-            sh scripts/check-freebsd-repo-version.sh "$conf" "$1"
+            sh scripts/check-freebsd-repo-version.sh "$conf" "$package"
             pkg -R "$conf" install -y -r bk_local bitkeeper
             pkg check -s bitkeeper
             pkg check -d bitkeeper
@@ -274,11 +280,18 @@ jobs:
               jexec "$jailname" /usr/bin/env -i HOME=/root PATH=/usr/local/sbin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin \
                 /bin/sh /root/install-package.sh "$series" "$conf" || status=$?
               guard
-              test "$status" -eq 0
+              # Preserve stage evidence even if installation failed. Copy only
+              # known regular, nonsymlink diagnostic files; package artifacts
+              # are kept only after successful full per-profile qualification.
               mkdir -p "$evidence/$series"
+              printf '%s\n' "$status" > "$evidence/$series/install-exit-status"
+              for log in "deps-$series" "dynamic-$series.txt" "xvfb-$series.log"; do
+                path="$jroot/work/$log"
+                if [ -f "$path" ] && [ ! -L "$path" ]; then cp "$path" "$evidence/$series/"; fi
+              done
+              test "$status" -eq 0
               cp -Rp "$jroot/work/candidate-$series/build/packages" "$evidence/$series/"
               cp -Rp "$jroot/work/candidate-$series/build/pkg-repo" "$evidence/$series/"
-              cp "$jroot/work/deps-$series" "$jroot/work/dynamic-$series.txt" "$jroot/work/xvfb-$series.log" "$evidence/$series/"
             done
             guard
             echo 'PASS: FreeBSD 15.2 actual package qualification both Tcl/Tk profiles; VNET isolation retained'
