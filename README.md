@@ -112,7 +112,7 @@ make -j4
 make install DESTDIR="$PWD/pkgroot"
 ```
 
-Use `gmake` on FreeBSD. `DESTDIR` stages files for inspection; it is not a live system installation. For a CLI-only package use `--disable-gui`. Direct installation over an old GUI or private Tk layout is rejected for a CLI-only build; use a clean `DESTDIR`/prefix or an explicit package-manager migration instead. The installer does not delete old assets.
+Use `gmake` on FreeBSD. `DESTDIR` stages files for inspection; it is not a live system installation. For a CLI-only package use `--disable-gui`. Direct installation over an old GUI or private Tk layout is rejected for a CLI-only build; use a clean `DESTDIR`/prefix or an explicit package-manager migration instead. The installer does not delete old assets. It also checks the existing canonical relative data-path descriptor and known destination type conflicts before copying; changing `--datadir` requires an explicit migration. These checks are not a full rollback guarantee for later I/O failures.
 
 Unix builds require system OpenSSL 3.x libcrypto, including with bundled
 dependencies. Windows uses the system CNG library. BitKeeper no longer links

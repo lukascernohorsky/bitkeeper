@@ -126,6 +126,7 @@ if sh "$tmp/scripts/install.sh" "$tmp/image" "$tmp/no-notice" /usr/bin /usr/lib/
 test ! -e "$tmp/no-notice"
 # An inert installer fixture verifies profile transitions and preflight atomicity.
 sh "$root/scripts/test-install-profile.sh"
+sh "$root/scripts/test-install-preflight.sh"
 # Native Tcl filters must preserve bytes and match the legacy formats.
 tcl=${BUILD_TCLSH:-${TCLSH:-}}
 if [ -z "$tcl" ]; then

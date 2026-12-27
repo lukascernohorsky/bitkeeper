@@ -19,7 +19,7 @@ done
 [ "$bindir" != "$bkdir" ] || die "bindir and private runtime directory must differ"
 case "$datadir/" in "$bkdir/"*|"$bindir/"*) die "data directory overlaps executable directories";; esac
 case "$bkdir/" in "$datadir/"*) die "private runtime overlaps data directory";; esac
-[ -x "$img/bk" ] || die "missing staged bk executable"
+[ -f "$img/bk" ] && [ -x "$img/bk" ] && [ ! -L "$img/bk" ] || die "missing or invalid staged bk executable"
 target="$dest$bindir/bk"
 if [ -e "$target" ] && [ ! -L "$target" ]; then
     die "refusing to overwrite existing non-symlink $target"
@@ -87,12 +87,77 @@ check_link() {
         die "existing file or directory $1; use a clean staging tree or migrate explicitly"
     fi
 }
+# Check known destination paths before mkdir/copy. A directory ancestor
+# may be an intentional system symlink to a directory, but a broken
+# link or non-directory in its place cannot be a valid installation root.
+check_directory_chain() {
+    current=$1
+    while [ ! -d "$current" ]; do
+        if present "$current"; then
+            die "invalid installation directory: $current"
+        fi
+        parent=$(dirname -- "$current")
+        [ "$parent" != "$current" ] || die "invalid installation directory: $current"
+        current=$parent
+    done
+}
+regular_file_or_absent() {
+    if present "$1"; then
+        [ -f "$1" ] && [ ! -L "$1" ] || die "invalid $2 file: $1"
+    fi
+}
+check_payload() {
+    if [ -L "$1" ]; then
+        check_link "$2" "$(readlink "$1")"
+    elif [ -d "$1" ]; then
+        real_directory_or_absent "$2" "existing payload"
+    elif [ -f "$1" ]; then
+        regular_file_or_absent "$2" "existing payload"
+    else
+        die "invalid staged payload entry: $1"
+    fi
+}
 rel=$(relative "$bindir" "$bkdir/bk")
 check_link "$target" "$rel"
+for directory in "$dest$bkdir" "$dest$bindir" "$dest$datadir" \
+    "$dest$mandir/man1" "$dest$docdir/licenses/diffutils" "$dest$docdir/licenses/patch"; do
+    check_directory_chain "$directory"
+done
+# This descriptor is the installer's own canonical relative path plus
+# exactly one newline. A different or malformed existing file is not
+# an upgrade request: redirecting data needs an explicit migration.
+descriptor="$dest$bkdir/.bk-data-path"
+data_path=$(relative "$bkdir" "$datadir")
+if present "$descriptor"; then
+    regular_file_or_absent "$descriptor" "existing data descriptor"
+    if ! printf '%s\n' "$data_path" | cmp -s "$descriptor" -; then
+        die "existing data descriptor differs from the requested layout: $descriptor; migrate explicitly"
+    fi
+fi
 for entry in "$img"/*; do
     name=$(basename -- "$entry")
     if is_data "$name"; then
         check_link "$dest$bkdir/$name" "$(relative "$bkdir" "$datadir/$name")"
+        check_payload "$entry" "$dest$datadir/$name"
+    else
+        check_payload "$entry" "$dest$bkdir/$name"
+    fi
+done
+# Preflight the explicit files installed after the payload copy as well.
+for page in "$img"/man/man1/bk*.1; do
+    if [ -f "$page" ]; then
+        regular_file_or_absent "$dest$mandir/man1/$(basename -- "$page")" "existing manual page"
+    fi
+done
+for notice in LICENSE NOTICE; do
+    regular_file_or_absent "$dest$docdir/$notice" "existing notice"
+done
+for component in diffutils patch; do
+    regular_file_or_absent "$dest$docdir/licenses/$component/COPYING" "existing component notice"
+done
+for file in RELEASE-NOTES.md bk_refcard.pdf bk_refcard.ps; do
+    if [ -f "$img/$file" ]; then
+        regular_file_or_absent "$dest$docdir/$file" "existing reference documentation"
     fi
 done
 mkdir -p "$dest$bkdir" "$dest$bindir" "$dest$datadir" "$dest$mandir/man1" "$dest$docdir"
@@ -110,15 +175,10 @@ for entry in "$img"/*; do
     fi
 done
 # A single relative descriptor allows data lookup after relocating DESTDIR.
-descriptor="$dest$bkdir/.bk-data-path"
-if [ -e "$descriptor" ] && [ ! -f "$descriptor" ]; then
-    die "invalid existing data descriptor: $descriptor"
-fi
-[ ! -L "$descriptor" ] || die "refusing to overwrite descriptor symlink"
 tmp=$(mktemp "$dest$bkdir/.data-path.XXXXXX")
 trap 'rm -f "$tmp"' 0
 trap 'exit 1' HUP INT TERM
-printf '%s\n' "$(relative "$bkdir" "$datadir")" > "$tmp"
+printf '%s\n' "$data_path" > "$tmp"
 chmod 0644 "$tmp"
 mv -f "$tmp" "$descriptor"
 # Preserve the full private manual tree for bk help, but only publish
