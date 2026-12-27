@@ -11,15 +11,15 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 0f3cbfba0ad7a9355f62674a6feeebf821675e67
+          ref: 80c4de9515168a59ca4f0e3bbbbf8846e6ed9ec6
           fetch-depth: 0
           persist-credentials: false
       - name: Record exact candidate and prepare VM dependencies
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = 0f3cbfba0ad7a9355f62674a6feeebf821675e67
-          test "$(git rev-parse 'HEAD^{tree}')" = 1e6ecfdbfa450ac4b1875afcf4d16170d095592e
+          test "$(git rev-parse HEAD)" = 80c4de9515168a59ca4f0e3bbbbf8846e6ed9ec6
+          test "$(git rev-parse 'HEAD^{tree}')" = 17e5d39d138e985ed57c5c19f1c659346ac799ed
           git show -s --format='%H %T'
           test -s /etc/apt/sources.list.d/ubuntu.sources
           sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=3 -o APT::Update::Error-Mode=any update
@@ -146,8 +146,8 @@ jobs:
             test "$jail_version_r" = "$jail_running"
             printf 'Actual FreeBSD jail running kernel %s (host-shared), userland %s\n' "$jail_running" "$jail_userland"
             echo 'PASS: FreeBSD 15.2 VNET loopback-only before candidate execution'
-            test "$(git -c safe.directory="$PWD" rev-parse HEAD)" = 0f3cbfba0ad7a9355f62674a6feeebf821675e67
-            test "$(git -c safe.directory="$PWD" rev-parse 'HEAD^{tree}')" = 1e6ecfdbfa450ac4b1875afcf4d16170d095592e
+            test "$(git -c safe.directory="$PWD" rev-parse HEAD)" = 80c4de9515168a59ca4f0e3bbbbf8846e6ed9ec6
+            test "$(git -c safe.directory="$PWD" rev-parse 'HEAD^{tree}')" = 17e5d39d138e985ed57c5c19f1c659346ac799ed
             git -c safe.directory="$PWD" bundle create "$jroot/work/source.bundle" HEAD
             cat > "$jroot/work/build-package.sh" <<'SH'
             #!/bin/sh
@@ -162,9 +162,9 @@ jobs:
             src="/work/candidate-$series"
             git clone --no-checkout /work/source.bundle "$src"
             cd "$src"
-            git checkout --detach 0f3cbfba0ad7a9355f62674a6feeebf821675e67
-            test "$(git rev-parse HEAD)" = 0f3cbfba0ad7a9355f62674a6feeebf821675e67
-            test "$(git rev-parse 'HEAD^{tree}')" = 1e6ecfdbfa450ac4b1875afcf4d16170d095592e
+            git checkout --detach 80c4de9515168a59ca4f0e3bbbbf8846e6ed9ec6
+            test "$(git rev-parse HEAD)" = 80c4de9515168a59ca4f0e3bbbbf8846e6ed9ec6
+            test "$(git rev-parse 'HEAD^{tree}')" = 17e5d39d138e985ed57c5c19f1c659346ac799ed
             test -z "$(git status --porcelain --untracked-files=no)"
             sh scripts/check-freebsd-test-release.sh --native-host
             printf 'puts [info patchlevel]\n' > "/work/tcl-version-$series.tcl"
@@ -173,6 +173,7 @@ jobs:
             pkg query '%n %o %v' "$TCL_PACKAGE"
             pkg query '%n %o %v' "$TK_PACKAGE"
             sh scripts/test-gui-repository-isolation.sh
+            CC=cc sh scripts/test-interpreter-selection.sh
             gmake package-pkg
             set -- build/packages/bitkeeper-*.pkg
             test "$#" -eq 1
