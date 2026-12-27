@@ -20,29 +20,36 @@ bk bkd -d -aPORT -ikill
 P=`cat PORT`
 trap "bk _kill bk://localhost:$P" 0
 # get a baseline
-bk version | perl -pe 's/^Latest.*\n//; s/\d+ \S+ ago/5 secs ago/' > locver
+bk version > locver.input || fail
+perl -pe 's/^Latest.*\n//; s/\d+ \S+ ago/5 secs ago/' < locver.input > locver || fail
+test -s locver || fail
 # Use the raw form of remote to fetch
-bk -q@bk://localhost:$P version | perl -pe 's/^Latest.*\n//' > remver.raw || fail
-perl -pe 's/\d+ \S+ ago/5 secs ago/' < remver.raw > remver
+bk -q@bk://localhost:$P version > remver.input || fail
+perl -pe 's/^Latest.*\n//' < remver.input > remver.raw || fail
+perl -pe 's/\d+ \S+ ago/5 secs ago/' < remver.raw > remver || fail
+test -s remver || fail
 cmpfiles remver locver
-# Now, test out the param form, starting with a bad name
-bk version bk://foo.foo.foo.foo.bitkeeper.com/bar 2> ERR && {
+# Now test the parameter form using the reserved non-existent .invalid name.
+# The DNS-specific check must be qualified with a controlled resolver.
+bk version bk://bk-version-unresolvable.invalid/bar 2> ERR && {
 	fail -f ERR should fail
 }
-grep -q "Cannot resolve host 'foo.foo.foo.foo.bitkeeper.com'" ERR || fail
+grep -q "Cannot resolve host 'bk-version-unresolvable.invalid'" ERR || fail
 # deal with some race on win8-vm
 bk _rm remver.raw
 # Now use the bkd we set up
 bk version bk://localhost:$P > remver.raw
-perl -pe 's/^Latest.*\n//; s/\d+ \S+ ago/5 secs ago/' < remver.raw > remver
+perl -pe 's/^Latest.*\n//; s/\d+ \S+ ago/5 secs ago/' < remver.raw > remver || fail
+test -s remver || fail
 cmpfiles remver locver
 # See that short version works
 bk version -s bk://localhost:$P > remver
 bk version -s > locver
+test -s locver && test -s remver || fail
 cmpfiles remver locver
 echo OK
 
-echo $N Again with bk bkd -U started, like we do on bk://work .......$NL
+echo $N Again with local bk bkd -U started .......$NL
 bk _kill bk://localhost:$P
 bk bkd -d -aPORT -ikill -U
 P=`cat PORT`
@@ -50,6 +57,7 @@ trap "bk _kill bk://localhost:$P" 0
 # See that short version works
 bk version -s bk://localhost:$P > remver
 bk version -s > locver
+test -s locver && test -s remver || fail
 cmpfiles remver locver
 echo OK
 

@@ -132,6 +132,8 @@ fi
 TCLSH="$tcl" sh "$root/scripts/test-smoke-layout.sh"
 MAKE="$makecmd" "$tcl" "$root/scripts/test-version-metadata.tcl"
 sh "$root/scripts/test-gui-probe.sh"
+sh "$root/scripts/test-version-capture.sh"
+sh "$root/scripts/test-gui-repository-isolation.sh"
 sh "$root/scripts/test-ci-checkout-evidence.sh"
 "$tcl" "$root/scripts/test-regression-evidence.tcl"
 "$tcl" "$root/scripts/test-workflow-evidence.tcl"

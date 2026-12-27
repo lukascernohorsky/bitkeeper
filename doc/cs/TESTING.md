@@ -134,6 +134,39 @@ k sestavení: veřejný registr ECR vrátil `Data limit exceeded`.
 Toto nejsou doložené chyby samotného BitKeeperu. Plná matice a release
 zůstávají nekvalifikované.
 
+## Nativní systémové GUI a relokace (#288–289)
+
+Izolovaný systémový build na Ubuntu 24.04 s Tcl/Tk 8.6.14 skutečně
+ověřil instalovaný repozitář a pět GUI testů:
+`g.wish`, `g.tkextensions`, `g._guitest`, `g.helptool` a
+`g.gui-prompt` (12/12 kontrol). První pokus selhal až při kontrole
+odlišného závěrečného hlášení GUI; druhý při následné relokaci
+odhalil konflikt kompatibilního zámku uniqdb. Nešlo o selhání
+těchto dvanácti testů. Stávající `_BK_UNIQ_DIR` separuje novou
+databázi, starší kompatibilní zámek však používá `BK_DOTBK`.
+#289 přidává vlastní `BK_DOTBK` a `BK_TMP` ke každému GUI fixture;
+žádné změny algoritmu zámku ani mazání cizích dat.
+
+#288 opravuje test `t.version`: očekává úspěch původního příkazu
+před transformací a neprázdný výstup. Čtyři dřívější falešné
+úspěchy jsou reprodukovány pomocí inertního fixture, které
+prošlo 20/20 kontrolami lokálně (sh/dash/bash a skutečné Perl).
+DNS test používá rezervovanou doménu `.invalid`; jeho reálný
+běh vyžaduje kontrolované resolverové prostředí a zatím nebyl
+kvalifikován.
+
+Přesný kandidát #289 `eeaa8ac239a8bf46284f13192268b7d3053f30bf`,
+strom `271a91ffc078b047d01fd073985705137b790003`, prošel
+[izolovaným CI 52046242354](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52046242354).
+Skutečný systémový build, GUI smoke s operacemi v repozitáři,
+všech 12 vybraných kontrol i dvě fyzické relokace instalace
+(public/direct executable) proběhly úspěšně, včetně ověření
+obou revizí, původního kořenového klíče a kontroly repozitáře.
+Nových 5 kontrol verzovacího fixture a oba případy izolace
+GUI zámku prošly rovněž v `make test-build`. Síťový namespace
+před i po běhu měl pouze loopback a žádnou vnější trasu.
+Plná historická CLI/GUI matice a release dosud nejsou kvalifikovány.
+
 ## Historicky doložená matice
 
 Dokument build-portability.md uvádí 22 úspěšných jobů pro commit c31c009ebfef5b488dd232c6d4f4152d5ef24d0c: Linux AMD64/ARM64, FreeBSD 15.0 CLI a 15.1 GUI, systémové a privátní závislosti, oddělené objekty, cross-buildy a reprodukovatelné balíčky. Nejde o kontrolu posledního CI ani důkaz funkčnosti všech pozdějších commitů.
