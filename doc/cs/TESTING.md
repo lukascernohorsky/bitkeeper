@@ -174,6 +174,25 @@ GUI zámku prošly rovněž v `make test-build`. Síťový namespace
 před i po běhu měl pouze loopback a žádnou vnější trasu.
 Plná historická CLI/GUI matice a release dosud nejsou kvalifikovány.
 
+
+## Regrese clone a negativní resoluce (#290)
+
+Přesný kandidát `3feadc1c7132a9045ecfed7d2338d5d573bef641`, strom
+`416bb737591016ae16ce8da5745357b27c08c09f`, prošel
+[izolovaným CI 52058094218](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52058094218):
+všech 40/40 kontrol skutečného `t.clone`. Historický neplatný
+vzdálený endpoint byl nahrazen ověřeným uzavřeným loopback portem;
+chybový návratový kód i hlášení zůstaly zachovány. Negativní DNS
+scénář dosáhl výhradně lokálního NXDOMAIN resolveru bez upstreamu.
+Kontroly pending samostatně vyžadují správný stav příkazů, výstup
+i počet. Deset inertních kontrol na každém z sh/dash/bash prošlo
+(30 celkem); třikrát na každém shellu je reprodukována stará
+chyba maskující stav příkazu pouhým počtem řádků.
+První skutečný pokus selhal před clone scénáři kvůli neexportované
+cestě helperu; druhý používá zdrojový `BK_ROOT` testovacího harnessu.
+Izolace byla ověřena před i po běhu. Výsledek nepokrývá kompletní
+historickou regresní sadu ani plnou CI matici.
+
 ## Historicky doložená matice
 
 Dokument build-portability.md uvádí 22 úspěšných jobů pro commit c31c009ebfef5b488dd232c6d4f4152d5ef24d0c: Linux AMD64/ARM64, FreeBSD 15.0 CLI a 15.1 GUI, systémové a privátní závislosti, oddělené objekty, cross-buildy a reprodukovatelné balíčky. Nejde o kontrolu posledního CI ani důkaz funkčnosti všech pozdějších commitů.
