@@ -1,5 +1,11 @@
 # Ubuntu LTS testing builds
 
+The shared [Debian rules](../debian/rules) export native `dpkg-buildflags`,
+retain the distribution policy and request `hardening=+bindnow`. The actual
+staged CLI ELF must satisfy PIE, interpreter, NX, RELRO, immediate binding
+and stack-protector reference checks before packaging. Native Ubuntu testing
+is distinct from Debian evidence.
+
 Build separately on Ubuntu 24.04 and 26.04 amd64 with Universe enabled.
 Use a fresh disposable container for each release. The Ubuntu workflow
 reuses the Debian source recipe, including its UNRELEASED metadata.
