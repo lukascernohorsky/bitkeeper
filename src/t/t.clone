@@ -17,8 +17,7 @@ echo $N Create initial repository ...................................$NL
 commercial project
 if [ ! -d BitKeeper/etc ]; then echo failed to make BitKeeper/etc; exit 1; fi
 if bk _test ! -f SCCS/s.ChangeSet; then echo failed to make ChangeSet; exit 1; fi
-P=`bk pending | wc -l`
-if [ $P -ne 0 ]; then echo files are pending; bk pending; exit 1; fi
+sh "${BK_ROOT:?missing test source root}/src/t/clone-pending-check.sh" 0 || fail
 mkdir src
 cd src
 echo foo > 'F!O#O$ B%A^R&RR(R)RR'
@@ -27,8 +26,7 @@ echo h > CHANGESET
 bk ci $Q -i 'F!O#O$ B%A^R&RR(R)RR' beam.c CHANGESET
 bk mv beam.c bar.c
 if bk _test ! -f SCCS/s.'F!O#O$ B%A^R&RR(R)RR'; then echo failed to create history; exit 1; fi
-P=`bk pending | wc -l`
-if [ $P -ne 18 ]; then echo wrong pending result $P; bk pending; exit 1; fi
+sh "${BK_ROOT:?missing test source root}/src/t/clone-pending-check.sh" 18 || fail
 # setup for a later clone -r test
 cat > INITX <<EOF
 D 1.1 97/05/28 23:49:57 joe_user@joes_hostname 0 0 0/0/0
@@ -83,11 +81,12 @@ cmpfiles ERR WANT
 echo OK
 
 echo $N Test clone from bogus URL ...................................$NL
-bk clone -q bk://bad.bitkeeper.com:1/foo copy2 2>ERR && \
+# Fixed loopback endpoint; qualification must confirm port 1 is closed.
+bk clone -q bk://127.0.0.1:1/foo copy2 2>ERR && \
    fail -f ERR should have failed
 test $? = 5 || fail -f ERR
 cat <<EOF > WANT
-Unable to connect to host 'bad.bitkeeper.com'.
+Unable to connect to host '127.0.0.1'.
 EOF
 cmpfiles ERR WANT
 echo OK
@@ -305,7 +304,7 @@ echo OK
 echo $N Test clone will emit cannot resolve message even with -q ....$NL
 cd "$HERE"
 rm -rf foo
-bk clone -q bk://doesntexist/foo 2> ERR && {
+bk clone -q bk://bk-clone-unresolvable.invalid/foo 2> ERR && {
 	echo should have failed
 	exit 1
 }
@@ -483,7 +482,7 @@ echo $N Show that we can clone a repo and with it\'s parents .........$NL
 cd "$HERE"
 commercial parent
 bk parent $Q -r
-bk parent $Q bk://some-server
+bk parent $Q bk://bk-ci-parent.invalid
 bk parent > ../WANT
 cd ..
 bk clone $Q --parents parent parents
@@ -496,9 +495,9 @@ echo OK
 echo $N Same thing with multiple parents ............................$NL
 cd "$HERE/parent"
 bk parent $Q -r
-bk parent $Q bk://some-server
-bk parent $Q -ai bk://some-server/incoming
-bk parent $Q -ao bk://some-server/outgoing
+bk parent $Q bk://bk-ci-parent.invalid
+bk parent $Q -ai bk://bk-ci-parent.invalid/incoming
+bk parent $Q -ao bk://bk-ci-parent.invalid/outgoing
 bk parent > ../WANT
 cd ..
 rm -rf parents
