@@ -5,6 +5,7 @@ on:
       - build/deps
       - 'tests/bitkeeper-windows-qualification-*'
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     branches: [master, build/deps, windows/authenticode-preview, windows/release-signing, windows/update-recovery]
     paths:
       - 'scripts/windows-integration.tcl'
@@ -26,6 +27,7 @@ permissions:
   contents: read
 jobs:
   osslsigncode:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     needs: gui-consumer
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -54,7 +56,7 @@ jobs:
           python3 scripts/test_sign_windows.py '${{ matrix.arch }}' unsigned
 
   native:
-    if: github.ref == 'refs/heads/build/deps' || github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/tests/bitkeeper-windows-qualification-')
+    if: (github.event_name != 'pull_request' || !github.event.pull_request.draft) && (github.ref == 'refs/heads/build/deps' || github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/tests/bitkeeper-windows-qualification-'))
     runs-on: windows-2022
     timeout-minutes: 20
     steps:
@@ -149,7 +151,7 @@ jobs:
           path: ${{ runner.temp }}/bk-native-probe/probe.exe
           if-no-files-found: error
   cross:
-    if: github.ref == 'refs/heads/build/deps' || github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/tests/bitkeeper-windows-qualification-')
+    if: (github.event_name != 'pull_request' || !github.event.pull_request.draft) && (github.ref == 'refs/heads/build/deps' || github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/tests/bitkeeper-windows-qualification-'))
     needs: native
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -286,6 +288,7 @@ jobs:
           path: ${{ runner.temp }}/windows-compat-audit.tsv
           if-no-files-found: warn
   linked-lfs:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     needs: cross
     runs-on: windows-2022
     steps:
@@ -299,7 +302,7 @@ jobs:
           & .\bk-linked-lfs.exe
           if ($LASTEXITCODE -ne 0) { throw 'Linked LFS regression failed' }
   dependency-cross:
-    if: github.ref == 'refs/heads/build/deps' || github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/tests/bitkeeper-windows-qualification-')
+    if: (github.event_name != 'pull_request' || !github.event.pull_request.draft) && (github.ref == 'refs/heads/build/deps' || github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/tests/bitkeeper-windows-qualification-'))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -349,6 +352,7 @@ jobs:
           path: ${{ runner.temp }}/bk-windows-deps/
           if-no-files-found: error
   dependency-runtime:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     needs: dependency-cross
     runs-on: windows-2022
     steps:
@@ -367,6 +371,7 @@ jobs:
           }
           Write-Host $out
   native-cli:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     needs: [native, dependency-runtime, tcl-tommath-cross]
     runs-on: windows-2022
     timeout-minutes: 45
@@ -428,6 +433,7 @@ jobs:
           path: ${{ runner.temp }}/bk-native-cli/
           if-no-files-found: warn
   gui-help:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     needs: native-cli
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -454,6 +460,7 @@ jobs:
           path: ${{ runner.temp }}/bk-gui-help/helptxt
           if-no-files-found: error
   native-gui:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     needs: [native-cli, gui-help, tcl-tommath-cross]
     runs-on: windows-2022
     timeout-minutes: 25
@@ -504,6 +511,7 @@ jobs:
           if-no-files-found: error
           include-hidden-files: true
   native-repository:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     needs: native-cli
     runs-on: windows-2022
     timeout-minutes: 10
@@ -547,7 +555,7 @@ jobs:
       fail-fast: false
       matrix:
         arch: [i686, aarch64]
-    if: github.ref == 'refs/heads/build/deps' || github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/tests/bitkeeper-windows-qualification-')
+    if: (github.event_name != 'pull_request' || !github.event.pull_request.draft) && (github.ref == 'refs/heads/build/deps' || github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/tests/bitkeeper-windows-qualification-'))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -603,6 +611,7 @@ jobs:
           path: ${{ runner.temp }}/bk-windows-deps/
           if-no-files-found: error
   multiarch-cli:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     needs: [multiarch-dependency-cross, tcl-tommath-cross]
     strategy:
       fail-fast: false
@@ -670,6 +679,7 @@ jobs:
           path: ${{ runner.temp }}/bk-native-cli/
           if-no-files-found: warn
   multiarch-repository:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     needs: [multiarch-cli, multiarch-dependency-cross]
     strategy:
       fail-fast: false
@@ -749,6 +759,7 @@ jobs:
             ${{ runner.temp }}/bk-native-repository-test/trace-uniq-server.tsv
           if-no-files-found: warn
   multiarch-gui:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     needs: [multiarch-cli, gui-help, tcl-tommath-cross]
     strategy:
       fail-fast: false
@@ -810,6 +821,7 @@ jobs:
           include-hidden-files: true
 
   gui-consumer:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     needs: [native-gui, multiarch-gui, native-cli, multiarch-cli]
     strategy:
       fail-fast: false
@@ -981,6 +993,7 @@ jobs:
           if-no-files-found: warn
 
   external-tcl-compat:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     # Separate from release assembly: these versions are never packaged.
     needs: [native-gui, multiarch-gui, native-cli, multiarch-cli]
     strategy:
@@ -1029,7 +1042,7 @@ jobs:
             -Work (Join-Path $env:RUNNER_TEMP 'bk-external-test') -Version '${{ matrix.version }}' -Architecture '${{ matrix.arch }}'
 
   tcl-tommath-cross:
-    if: github.ref == 'refs/heads/build/deps' || github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/tests/bitkeeper-windows-qualification-')
+    if: (github.event_name != 'pull_request' || !github.event.pull_request.draft) && (github.ref == 'refs/heads/build/deps' || github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/tests/bitkeeper-windows-qualification-'))
     strategy:
       fail-fast: false
       matrix:

@@ -35,7 +35,7 @@ bk commit $Q -yHello
 cd "$HERE/proj"
 bk edit $Q foo5
 echo "Bye" > foo5
-bk pull "$HERE/copy" >"$HERE/out" 2>&1
+bk pull "$HERE/copy" >"$HERE/out" 2>&1 && fail -f "$HERE/out" should have failed
 grep -q "takepatch exited 1" "$HERE/out" || {
 	echo failed; exit 1; }
 echo OK
@@ -43,7 +43,7 @@ echo OK
 echo $N Make sure push print error if takepatch failed ..............$NL
 cd "$HERE/copy"
 rm -f "$HERE/out"
-bk push "$HERE/proj" > "$HERE/out" 2>&1
+bk push "$HERE/proj" > "$HERE/out" 2>&1 && fail -f "$HERE/out" should have failed
 grep -q "takepatch (.*) exited 1" "$HERE/out" || {
 	echo failed; exit 1; }
 echo OK
@@ -68,7 +68,7 @@ grep -q "Missing file.*foo5" ERR || fail
 echo OK
 
 echo $N Make sure resolve fails if RESYNC is missing deltas .........$NL
-bk _mv FOO5 RESYNC/SCCS/s.foo5
+bk _mv FOO5 RESYNC/SCCS/s.foo5 || fail
 cd RESYNC
 bk stripdel $Q -Cr+ foo5 || fail
 bk -r check -aR 2>ERR && {
@@ -78,8 +78,96 @@ bk -r check -aR 2>ERR && {
 grep -q "Missing delta.*foo5" ERR || fail
 echo OK
 
-echo $N Pull from a non-existent source..............................$NL
-bk pull bk://work/this_repo_does_not_exist >OUT 2>&1 && fail -f should have failed
-grep -q WARNING: OUT && fail -f OUT locking problems
+# The preceding fixture deliberately damages RESYNC. Start the remote-error
+# regression from a new ordinary repository so the failure cannot be caused
+# by that state. All remote operations use only our own numeric loopback bkd.
+echo $N Verify isolated source tip before missing-repository pull...$NL
+(
+    unsetHttpProxy
+    cd "$HERE" || fail
+    mkdir local-pull-server || fail
+    cd local-pull-server || fail
+    commercial source
+    printf '%s\n' 'existing fixture' >existing
+    bk new $Q existing || fail
+    bk commit $Q -yexisting || fail
+    bk clone $Q "$HERE/local-pull-server/source" "$HERE/local-pull-receiver" || fail
+    printf '%s\n' 'incoming fixture' >incoming
+    bk new $Q incoming || fail
+    bk commit $Q -yincoming || fail
+    expected=$(bk prs -hnd:MD5KEY: -r+ ChangeSet) || fail
+    test -n "$expected" || fail
+    cd "$HERE/local-pull-receiver" || fail
+    before=$(bk prs -hnd:MD5KEY: -r+ ChangeSet) || fail
+    test -n "$before" && test "$before" != "$expected" || fail
+    test ! -f "$HERE/local-pull-server/this_repo_does_not_exist" &&
+        test ! -d "$HERE/local-pull-server/this_repo_does_not_exist" || fail
+    portfile="$HERE/local-pull-port"
+    server_pid=
+    cleanup_local_server() {
+        rc=$?
+        trap - 0 HUP INT TERM
+        if test -n "$server_pid"; then
+            kill "$server_pid" 2>/dev/null || :
+            wait "$server_pid" 2>/dev/null || :
+        fi
+        exit "$rc"
+    }
+    trap cleanup_local_server 0
+    trap 'exit 1' HUP INT TERM
+    (
+        cd "$HERE/local-pull-server" || exit 1
+        exec bk bkd -q -d -D -C -p127.0.0.1:0 -a"$portfile" -ikill
+    ) >"$HERE/local-pull-bkd.log" 2>&1 &
+    server_pid=$!
+    for i in 1 2 3 4 5 6 7 8 9 10; do
+        test -s "$portfile" && break
+        kill -0 "$server_pid" 2>/dev/null || fail -f "$HERE/local-pull-bkd.log"
+        sleep 1
+    done
+    test -s "$portfile" || fail -f "$HERE/local-pull-bkd.log"
+    P=$(cat "$portfile") || fail
+    case "$P" in ''|*[!0-9]*) fail;; esac
+    test "$P" -gt 0 && test "$P" -le 65535 || fail
+    base="bk://127.0.0.1:$P"
+    valid="$base/source"
+    remote=
+    for i in 1 2 3 4 5; do
+        if remote=$(bk changes -q -r+ -nd:MD5KEY: "$valid" 2>"$HERE/local-pull-query.log") &&
+           test "$remote" = "$expected"; then break; fi
+        kill -0 "$server_pid" 2>/dev/null || fail -f "$HERE/local-pull-bkd.log"
+        sleep 1
+    done
+    test "$remote" = "$expected" || fail -f "$HERE/local-pull-query.log"
+    echo OK
+    echo $N Pull from a non-existent source..............................$NL
+    if bk pull "$base/this_repo_does_not_exist" >OUT 2>&1; then
+        fail -f OUT should have failed
+    fi
+    grep -q 'ERROR-cannot cd to .*this_repo_does_not_exist' OUT || fail -f OUT
+    if grep -q WARNING: OUT; then
+        fail -f OUT locking problems
+    else
+        test "$?" -eq 1 || fail
+    fi
+    after=$(bk prs -hnd:MD5KEY: -r+ ChangeSet) || fail
+    test "$after" = "$before" || fail
+    test ! -e RESYNC && test ! -e incoming || fail
+    checkLocks
+    echo OK
+    echo $N Valid pull after missing source preserves repository health.$NL
+    bk pull $Q "$valid" || fail
+    after=$(bk prs -hnd:MD5KEY: -r+ ChangeSet) || fail
+    test "$after" = "$expected" || fail
+    bk cat incoming >GOT || fail
+    printf '%s\n' 'incoming fixture' >WANT
+    checkfiles GOT WANT
+    checkLocks
+    bk _kill "$base" || fail
+    wait_status=0
+    wait "$server_pid" || wait_status=$?
+    server_pid=
+    # The existing foreground bkd exits 1 after the successful kill handshake.
+    test "$wait_status" -eq 1 || fail
+) || fail
 echo OK
-
