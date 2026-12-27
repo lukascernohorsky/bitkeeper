@@ -51,6 +51,20 @@ case "$1" in
 esac
 MOCK
 chmod +x "$work/bk"
+# BSD wc pads its count; the find producer must succeed independently
+# before its output can establish an exact two-record inventory.
+assert_clean_directory()
+{
+    if ! find "$1" -print > "$work/find.paths"; then
+        echo "Cannot inventory $1" >&2
+        return 1
+    fi
+    count=$(awk 'END {print NR}' "$work/find.paths") || return 1
+    if [ "$count" -ne 2 ]; then
+        echo "Unexpected inventory for $1: $count records" >&2
+        return 1
+    fi
+}
 for attempt in success failure; do
     : > "$FAKE_AUDIT"
     FAKE_CITOOL_FAIL=0
@@ -66,11 +80,13 @@ for attempt in success failure; do
         grep -Fx 'Installed citool test failed' "$work/$attempt.log" >/dev/null
         if grep -F BK_POSIX_GUI_REPO_OK "$work/$attempt.log"; then exit 1; fi
     fi
-    test "$(grep -c '^uniq_server$' "$FAKE_AUDIT")" = 1
-    test "$(find "$TMPDIR" -print | wc -l)" = 2
+    quit_count=$(awk '$0=="uniq_server" {n++} END {print n+0}' "$FAKE_AUDIT") || exit 1
+    test "$quit_count" -eq 1
+    assert_clean_directory "$TMPDIR"
     for d in "$work"/outer-*; do
-        test "$(cat "$d/keep")" = preserved
-        test "$(find "$d" -print | wc -l)" = 2
+        marker=$(cat "$d/keep") || exit 1
+        test "$marker" = preserved
+        assert_clean_directory "$d"
     done
     echo "PASS: GUI smoke $attempt uses private database and compatibility lock and cleans up"
 done
