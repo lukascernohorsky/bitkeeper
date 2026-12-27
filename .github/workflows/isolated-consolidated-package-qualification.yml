@@ -1,0 +1,392 @@
+name: Isolated exact Debian and FreeBSD package qualification
+on:
+  push:
+    branches: ['tests/bitkeeper-isolated-package-*']
+permissions:
+  contents: read
+jobs:
+  debian-package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 3d696734ad83149dbf25219be95346df567698a6
+          fetch-depth: 0
+          persist-credentials: false
+          path: candidate
+      - name: Record candidate and provision Debian 13 without candidate inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C candidate rev-parse HEAD)" = 3d696734ad83149dbf25219be95346df567698a6
+          test "$(git -C candidate rev-parse 'HEAD^{tree}')" = 81ba203ba1af0086db8e7ff7ed218ae43e68af8c
+          git -C candidate show -s --format='%H %T'
+          git -C candidate bundle create "$RUNNER_TEMP/bk-candidate.bundle" HEAD
+          # Only trusted package-manager provisioning uses networking.
+          # The candidate bundle is not in this context or image.
+          mkdir "$RUNNER_TEMP/bk-package-context"
+          cat > "$RUNNER_TEMP/bk-package-context/Dockerfile" <<'DOCKER'
+          FROM public.ecr.aws/docker/library/debian:trixie
+          RUN apt-get update && apt-get install -y --no-install-recommends \
+              build-essential dpkg-dev debhelper fakeroot pkgconf gperf groff ghostscript \
+              bison flex tcl tk libssl-dev libpcre2-dev liblz4-dev zlib1g-dev \
+              git file perl xvfb xauth xfonts-base binutils iproute2 util-linux diffutils patch gzip \
+              ca-certificates && rm -rf /var/lib/apt/lists/*
+          RUN useradd -m -s /bin/sh bkci && mkdir -p /input /work /evidence \
+              && chown bkci:bkci /work /evidence
+          DOCKER
+          docker build --tag bk-debian-package-test "$RUNNER_TEMP/bk-package-context"
+          docker image inspect --format '{{.Id}}' bk-debian-package-test
+      - name: Build, repeat, rebuild source, install and remove Debian package offline
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir packaging-evidence
+          cat > "$RUNNER_TEMP/bk-package-build.sh" <<'SH'
+          #!/bin/bash
+          set -euo pipefail
+          test "$(id -un)" = bkci
+          export BK_NONET=YES DO_REMOTE=NO BK_NEVER_NAG=1 LC_ALL=C TZ=UTC
+          export BK_DOTBK=/work/dotbk BK_TMP=/work/bktmp XDG_CONFIG_HOME=/work/config
+          mkdir -p "$BK_DOTBK" "$BK_TMP" "$XDG_CONFIG_HOME"
+          git clone --no-checkout /input/source.bundle /work/candidate
+          cd /work/candidate
+          git checkout --detach 3d696734ad83149dbf25219be95346df567698a6
+          test "$(git rev-parse HEAD)" = 3d696734ad83149dbf25219be95346df567698a6
+          test "$(git rev-parse 'HEAD^{tree}')" = 81ba203ba1af0086db8e7ff7ed218ae43e68af8c
+          test -z "$(git status --porcelain --untracked-files=no)"
+          git show -s --format='%H %T'
+          sh scripts/test-debian-package-output.sh
+          make package-deb
+          mkdir /evidence/first
+          cp build/packages/*.deb build/packages/*.changes build/packages/*.buildinfo /evidence/first/
+          # Repeat with fresh package output (the production entrypoint uses
+          # a fresh committed source archive and fresh private work tree).
+          rm build/packages/*.deb build/packages/*.changes build/packages/*.buildinfo
+          make package-deb
+          mkdir /evidence/second
+          cp build/packages/*.deb build/packages/*.changes build/packages/*.buildinfo /evidence/second/
+          (cd /evidence/first; printf '%s\n' *.deb | LC_ALL=C sort) > /evidence/first.debs
+          (cd /evidence/second; printf '%s\n' *.deb | LC_ALL=C sort) > /evidence/second.debs
+          cmp /evidence/first.debs /evidence/second.debs
+          while IFS= read -r name; do
+              cmp "/evidence/first/$name" "/evidence/second/$name"
+              sha256sum "/evidence/second/$name"
+          done < /evidence/first.debs
+          echo 'PASS: byte-identical Debian binary package artifacts from independent native builds'
+          make package-deb-source
+          commit=$(git rev-parse HEAD)
+          set -- "$PWD/build/debian-source/$commit"/bitkeeper_*.dsc
+          test "$#" -eq 1
+          test -s "$1"
+          mkdir /evidence/debian-source
+          cp "$PWD/build/debian-source/$commit/"* /evidence/debian-source/
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          cd "$work"
+          dpkg-source -x "$1" bitkeeper
+          cd bitkeeper
+          test ! -d .git
+          test "$(cat .bk-source-revision)" = "$commit"
+          dpkg-buildpackage -b -us -uc
+          set -- ../bitkeeper_*.deb
+          test "$#" -eq 1
+          test "$(dpkg-deb -f "$1" Package)" = bitkeeper
+          test "$(dpkg-deb -f "$1" Version)" = "$(dpkg-parsechangelog -S Version)"
+          version=$(dpkg-parsechangelog -S Version)
+          architecture=$(dpkg-architecture -qDEB_HOST_ARCH)
+          . /work/candidate/scripts/debian-package-output.sh
+          bk_debian_binary_output "$work" "$version" "$architecture" /work/candidate/scripts/check-debian-binary-metadata.pl
+          mkdir /evidence/source-rebuild
+          cp ../*.deb ../*.changes ../*.buildinfo /evidence/source-rebuild/
+          echo 'PASS: verified Debian source package rebuild outside Git'
+          SH
+          cat > "$RUNNER_TEMP/bk-package-container.sh" <<'SH'
+          #!/bin/bash
+          set -euo pipefail
+          guard() {
+              test "$(ip -o link show | wc -l)" -eq 1
+              ip link show lo
+              test -z "$(ip route show)"
+              test -z "$(ip -6 route show default)"
+          }
+          guard
+          echo 'PASS: container loopback-only before candidate execution'
+          . /etc/os-release
+          test "$ID" = debian
+          test "$VERSION_ID" = 13
+          printf 'Actual Debian %s\n' "$VERSION_ID"
+          dpkg-query -W -f='${Package}\t${Version}\n' > /evidence/debian-dependencies.tsv
+          chown -R bkci:bkci /work /evidence
+          status=0
+          runuser -u bkci -- env -i HOME=/home/bkci USER=bkci LOGNAME=bkci PATH=/usr/local/bin:/usr/bin:/bin \
+              bash /input/build.sh || status=$?
+          guard
+          test "$status" -eq 0
+          export BK_NONET=YES DO_REMOTE=NO BK_NEVER_NAG=1
+          cd /work/candidate
+          set -- /evidence/second/bitkeeper_*.deb
+          test "$#" -eq 1
+          dpkg-deb -I "$1"
+          stage=$(mktemp -d)
+          trap 'rm -rf "$stage"' EXIT
+          dpkg-deb -x "$1" "$stage"
+          sh scripts/check-staged-permissions.sh "$stage" usr
+          dpkg -i "$1"
+          test "$(dpkg-query -W -f='${Status}' bitkeeper)" = 'install ok installed'
+          sh scripts/check-elf-hardening.sh readelf /usr/bin/bk
+          readelf -d /usr/bin/bk > /evidence/debian-dynamic.txt
+          grep -E 'NEEDED.*libcrypto[.]so' /evidence/debian-dynamic.txt
+          if grep -E 'NEEDED.*lib(tommath|tomcrypt|ssl)[.]so' /evidence/debian-dynamic.txt; then exit 1; fi
+          status=0
+          runuser -u bkci -- env -i HOME=/home/bkci USER=bkci LOGNAME=bkci PATH=/usr/local/bin:/usr/bin:/bin \
+              BK_NONET=YES DO_REMOTE=NO BK_NEVER_NAG=1 BK_DOTBK=/work/dotbk BK_TMP=/work/bktmp XDG_CONFIG_HOME=/work/config \
+              xvfb-run -a sh scripts/smoke-installed.sh /usr/bin/bk gui /usr/lib/bitkeeper /usr/share/bitkeeper || status=$?
+          guard
+          test "$status" -eq 0
+          dpkg -r bitkeeper
+          test ! -e /usr/bin/bk
+          test ! -L /usr/bin/bk
+          guard
+          echo 'PASS: Debian 13 installed package metadata, ELF hardening, GUI repository and removal; network remained isolated'
+          SH
+          name="bk-debian-package-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          trap 'docker rm -f "$name" >/dev/null 2>&1 || :' EXIT
+          docker create --name "$name" --hostname bkqual.example.test --network none --cap-drop NET_ADMIN --cap-drop NET_RAW \
+              --security-opt no-new-privileges bk-debian-package-test bash /input/container.sh
+          test "$(docker inspect -f '{{.HostConfig.NetworkMode}}' "$name")" = none
+          test "$(docker inspect -f '{{.HostConfig.Privileged}}' "$name")" = false
+          test "$(docker inspect -f '{{len .Mounts}}' "$name")" -eq 0
+          docker cp "$RUNNER_TEMP/bk-candidate.bundle" "$name":/input/source.bundle
+          docker cp "$RUNNER_TEMP/bk-package-build.sh" "$name":/input/build.sh
+          docker cp "$RUNNER_TEMP/bk-package-container.sh" "$name":/input/container.sh
+          set +e
+          docker start -a "$name" 2>&1 | tee packaging-evidence/debian.log
+          status=$?
+          set -e
+          test "$status" -eq 0
+          test "$(docker inspect -f '{{.State.ExitCode}}' "$name")" -eq 0
+          docker cp "$name":/evidence/. packaging-evidence/
+          grep -F 'PASS: Debian 13 installed package metadata, ELF hardening, GUI repository and removal; network remained isolated' packaging-evidence/debian.log
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: isolated-debian-13-packages
+          path: packaging-evidence/
+          if-no-files-found: warn
+
+  freebsd-package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 3d696734ad83149dbf25219be95346df567698a6
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Record exact candidate and prepare VM dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 3d696734ad83149dbf25219be95346df567698a6
+          test "$(git rev-parse 'HEAD^{tree}')" = 81ba203ba1af0086db8e7ff7ed218ae43e68af8c
+          git show -s --format='%H %T'
+          test -s /etc/apt/sources.list.d/ubuntu.sources
+          sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=3 -o APT::Update::Error-Mode=any update
+          sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=3 install -y --no-install-recommends qemu-utils qemu-system-x86 ovmf
+      - uses: vmactions/freebsd-vm@ce0e1b31d546d0c27ad43c9ec18f10bca2487915
+        with:
+          release: '15.2'
+          copyback: true
+          prepare: |
+            mkdir -p /usr/local/etc/pkg/repos
+            printf '%s\n' 'FreeBSD-ports: { url: "pkg+https://pkg.FreeBSD.org/${ABI}/latest" }' > /usr/local/etc/pkg/repos/FreeBSD-ports.conf
+            pkg update -f
+            pkg install -y gmake pkgconf gperf groff ghostscript10 bison flex \
+              pcre2 liblz4 tcl86 tk86 tcl tk git xorg-vfbserver xauth
+          run: |
+            set -eu
+            case "$(freebsd-version -k)" in 15.2-RELEASE*) ;; *) exit 1;; esac
+            case "$(freebsd-version -u)" in 15.2-RELEASE*) ;; *) exit 1;; esac
+            mkdir -p package-evidence
+            evidence="$PWD/package-evidence"
+            pkg query '%n %o %v' > "$evidence/native-dependencies.txt"
+            jroot=$(mktemp -d /tmp/bk-vnet-package.XXXXXX)
+            jailname=bkqual
+            trap 'jail -r "$jailname" 2>/dev/null || true' EXIT
+            basefile=$(mktemp /tmp/bk-freebsd152-base.XXXXXX)
+            # Trusted OS provisioning only, before candidate enters the jail.
+            fetch -o "$basefile" https://download.freebsd.org/releases/amd64/amd64/15.2-RELEASE/base.txz
+            test "$(sha256 -q "$basefile")" = 832a89c513861f73a8e5c13ef36be481dc06e4d3375c82c306ec76c239437a17
+            tar -xpf "$basefile" -C "$jroot"
+            rm "$basefile"
+            chflags -R noschg,nouchg "$jroot"
+            mkdir -p "$jroot/etc" "$jroot/dev" "$jroot/tmp" "$jroot/var/run" "$jroot/root"
+            rm -f "$jroot/etc/resolv.conf"
+            printf '%s\n' 'root:*:0:0::0:0:root:/root:/bin/sh' 'bkci:*:1001:1001::0:0:BK CI:/home/bkci:/bin/sh' > "$jroot/etc/master.passwd"
+            printf '%s\n' 'wheel:*:0:root' 'bkci:*:1001:' > "$jroot/etc/group"
+            pwd_mkdb -p -d "$jroot/etc" "$jroot/etc/master.passwd"
+            printf '127.0.0.1 localhost bkqual.invalid\n::1 localhost\n' > "$jroot/etc/hosts"
+            chmod 1777 "$jroot/tmp"
+            # Copy package-managed files and local installed package database,
+            # never guest credentials, repository configs, host routes, or
+            # any writable shared mount. All candidate work is VNET-local.
+            mkdir -p "$jroot/usr/local" "$jroot/home/bkci" "$jroot/work" "$jroot/var/db/pkg"
+            for d in bin sbin lib libdata include share libexec; do
+              if [ -d "/usr/local/$d" ]; then cp -Rp "/usr/local/$d" "$jroot/usr/local/"; fi
+            done
+            for d in fonts X11; do
+              if [ -d "/usr/local/etc/$d" ]; then
+                mkdir -p "$jroot/usr/local/etc"
+                cp -Rp "/usr/local/etc/$d" "$jroot/usr/local/etc/"
+              fi
+            done
+            test -s /var/db/pkg/local.sqlite
+            cp -p /var/db/pkg/local.sqlite "$jroot/var/db/pkg/"
+            if [ -f /var/run/ld-elf.so.hints ]; then cp /var/run/ld-elf.so.hints "$jroot/var/run/"; fi
+            jail -c name="$jailname" path="$jroot" host.hostname=bkqual.invalid vnet persist allow.raw_sockets=0 mount.devfs devfs_ruleset=4
+            jls -j "$jailname" -n jid path vnet allow.raw_sockets > "$evidence/jail-status"
+            grep -F 'vnet=new' "$evidence/jail-status"
+            grep -F "$jroot" "$evidence/jail-status"
+            test ! -e "$jroot/dev/mem"
+            test ! -e "$jroot/dev/kmem"
+            jexec "$jailname" ifconfig lo0 inet 127.0.0.1 netmask 255.0.0.0 up
+            if ! jexec "$jailname" ifconfig lo0 | grep -F 'inet6 ::1 '; then
+              jexec "$jailname" ifconfig lo0 inet6 ::1 prefixlen 128
+            fi
+            guard() {
+              test "$(jexec "$jailname" sysctl -n security.jail.jailed)" = 1
+              interfaces=$(jexec "$jailname" ifconfig -l)
+              test "$(printf '%s\n' "$interfaces" | awk '{$1=$1;print}')" = lo0
+              jexec "$jailname" route -n get -inet 127.0.0.1 > "$jroot/v4-local"
+              grep -E 'interface: *lo0$' "$jroot/v4-local"
+              jexec "$jailname" route -n get -inet6 ::1 > "$jroot/v6-local"
+              grep -E 'interface: *lo0$' "$jroot/v6-local"
+              if jexec "$jailname" route -n get -inet 192.0.2.1; then exit 1; fi
+              if jexec "$jailname" route -n get -inet6 2001:db8::1; then exit 1; fi
+              for fam in inet inet6; do
+                jexec "$jailname" netstat -rn -f "$fam" > "$jroot/routes-$fam"
+                awk '
+                  /^Destination/ {for(i=1;i<=NF;i++) if($i=="Netif") idx=i; next}
+                  idx && NF>=idx && $idx!="lo0" {bad=1}
+                  $1=="default" {bad=1}
+                  END {if(!idx || bad) exit 1}
+                ' "$jroot/routes-$fam"
+              done
+            }
+            guard
+            jexec "$jailname" freebsd-version -k
+            jexec "$jailname" freebsd-version -u
+            echo 'PASS: FreeBSD 15.2 VNET loopback-only before candidate execution'
+            test "$(git -c safe.directory="$PWD" rev-parse HEAD)" = 3d696734ad83149dbf25219be95346df567698a6
+            test "$(git -c safe.directory="$PWD" rev-parse 'HEAD^{tree}')" = 81ba203ba1af0086db8e7ff7ed218ae43e68af8c
+            git -c safe.directory="$PWD" bundle create "$jroot/work/source.bundle" HEAD
+            cat > "$jroot/work/build-package.sh" <<'SH'
+            #!/bin/sh
+            set -eu
+            series=$1
+            case "$series" in 8.6) TCL_PACKAGE=tcl86 TK_PACKAGE=tk86;; 9.1) TCL_PACKAGE=tcl TK_PACKAGE=tk;; *) exit 2;; esac
+            export TCL_PACKAGE TK_PACKAGE
+            export TCLSH=/usr/local/bin/tclsh$series WISH=/usr/local/bin/wish$series
+            test -x "$TCLSH"
+            test -x "$WISH"
+            export BK_NONET=YES DO_REMOTE=NO BK_NEVER_NAG=1 LC_ALL=C TZ=UTC
+            src="/work/candidate-$series"
+            git clone --no-checkout /work/source.bundle "$src"
+            cd "$src"
+            git checkout --detach 3d696734ad83149dbf25219be95346df567698a6
+            test "$(git rev-parse HEAD)" = 3d696734ad83149dbf25219be95346df567698a6
+            test "$(git rev-parse 'HEAD^{tree}')" = 81ba203ba1af0086db8e7ff7ed218ae43e68af8c
+            test -z "$(git status --porcelain --untracked-files=no)"
+            sh scripts/check-freebsd-test-release.sh --native-host
+            printf 'puts [info patchlevel]\n' > "/work/tcl-version-$series.tcl"
+            version=$("$TCLSH" "/work/tcl-version-$series.tcl")
+            case "$version" in "$series".*) ;; *) exit 1;; esac
+            pkg query '%n %o %v' "$TCL_PACKAGE"
+            pkg query '%n %o %v' "$TK_PACKAGE"
+            gmake package-pkg
+            set -- build/packages/bitkeeper-*.pkg
+            test "$#" -eq 1
+            test -s "$1"
+            pkg info -F "$1"
+            pkg query -F "$1" '%dn' > "/work/deps-$series"
+            grep -Fx "$TCL_PACKAGE" "/work/deps-$series"
+            grep -Fx "$TK_PACKAGE" "/work/deps-$series"
+            sh scripts/freebsd-repo.sh "$1" "$series" build/pkg-repo
+            SH
+            cat > "$jroot/root/install-package.sh" <<'SH'
+            #!/bin/sh
+            set -eu
+            series=$1
+            cd "/work/candidate-$series"
+            export BK_NONET=YES DO_REMOTE=NO BK_NEVER_NAG=1
+            set -- build/packages/bitkeeper-*.pkg
+            test "$#" -eq 1
+            conf=$(mktemp -d)
+            printf 'bk_local: { url: "file://%s/build/pkg-repo", enabled: yes }\n' "$PWD" > "$conf/bk_local.conf"
+            pkg -R "$conf" update -f -r bk_local
+            sh scripts/check-freebsd-repo-version.sh "$conf" "$1"
+            pkg -R "$conf" install -y -r bk_local bitkeeper
+            pkg check -s bitkeeper
+            pkg check -d bitkeeper
+            test "$(pkg which -qo /usr/local/bin/bk)" = devel/bitkeeper
+            test -s /usr/local/share/licenses/bitkeeper/LICENSE
+            test -s /usr/local/share/licenses/bitkeeper/NOTICE
+            readelf -d /usr/local/bin/bk > "/work/dynamic-$series.txt"
+            grep -E 'NEEDED.*libcrypto[.]so' "/work/dynamic-$series.txt"
+            if grep -E 'NEEDED.*lib(tommath|tomcrypt|ssl)[.]so' "/work/dynamic-$series.txt"; then exit 1; fi
+            Xvfb :99 -screen 0 1024x768x24 -nolisten tcp -extension MIT-SHM > "/work/xvfb-$series.log" 2>&1 &
+            xpid=$!
+            cleanup() { rc=$?; kill "$xpid" 2>/dev/null || :; wait "$xpid" 2>/dev/null || :; rm -rf "$conf"; exit "$rc"; }
+            trap cleanup EXIT
+            for try in 1 2 3 4 5; do
+              test -S /tmp/.X11-unix/X99 && break
+              kill -0 "$xpid"
+              sleep 1
+            done
+            test -S /tmp/.X11-unix/X99
+            export DISPLAY=:99 BK_SMOKE_EXPECT_TCL_MIN="$series" HOME=/home/bkci USER=bkci LOGNAME=bkci
+            export BK_DOTBK="/home/bkci/dotbk-$series" BK_TMP="/home/bkci/bktmp-$series"
+            mkdir -p "$BK_DOTBK" "$BK_TMP"
+            chown -R 1001:1001 "$BK_DOTBK" "$BK_TMP"
+            su -m bkci -c "sh scripts/smoke-installed.sh /usr/local/bin/bk gui /usr/local/libexec/bitkeeper /usr/local/share/bitkeeper"
+            actual=$(su -m bkci -c "/usr/local/bin/bk tclsh /work/tcl-version-$series.tcl")
+            case "$actual" in "$series".*) ;; *) exit 1;; esac
+            printf 'Actual installed Tcl %s\n' "$actual"
+            printf 'puts [package require Tk]\nexit 0\n' > "/work/tk-version-$series.tcl"
+            actual=$(su -m bkci -c "/usr/local/bin/bk wish /work/tk-version-$series.tcl")
+            case "$actual" in "$series".*) ;; *) exit 1;; esac
+            printf 'Actual installed Tk %s\n' "$actual"
+            pkg delete -y bitkeeper
+            test ! -e /usr/local/bin/bk
+            test ! -L /usr/local/bin/bk
+            echo "PASS: FreeBSD 15.2 actual package, local catalogue, installed CLI/GUI and removal Tcl/Tk $series"
+            SH
+            chown -R 1001:1001 "$jroot/work" "$jroot/home/bkci"
+            chown root:wheel "$jroot/root/install-package.sh"
+            chmod 0400 "$jroot/root/install-package.sh"
+            for series in 8.6 9.1; do
+              status=0
+              jexec -U bkci "$jailname" /usr/bin/env -i HOME=/home/bkci USER=bkci LOGNAME=bkci PATH=/usr/local/sbin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin \
+                /bin/sh /work/build-package.sh "$series" || status=$?
+              guard
+              test "$status" -eq 0
+              status=0
+              jexec "$jailname" /usr/bin/env -i HOME=/root PATH=/usr/local/sbin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin \
+                /bin/sh /root/install-package.sh "$series" || status=$?
+              guard
+              test "$status" -eq 0
+              mkdir -p "$evidence/$series"
+              cp -Rp "$jroot/work/candidate-$series/build/packages" "$evidence/$series/"
+              cp -Rp "$jroot/work/candidate-$series/build/pkg-repo" "$evidence/$series/"
+              cp "$jroot/work/deps-$series" "$jroot/work/dynamic-$series.txt" "$jroot/work/xvfb-$series.log" "$evidence/$series/"
+            done
+            guard
+            echo 'PASS: FreeBSD 15.2 actual package qualification both Tcl/Tk profiles; VNET isolation retained'
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: isolated-freebsd-15-2-packages
+          path: package-evidence/
+          if-no-files-found: warn
