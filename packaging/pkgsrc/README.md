@@ -146,3 +146,42 @@ implementation and false-success rejection. Both were checked on a
 Linux host with GNU diffutils 3.10, GNU patch 2.8, gzip 1.13 and GNU tar
 1.35 under sh/dash/bash. This is host-only compatibility evidence; the
 native MINIX package and offline dependency bootstrap are still pending.
+
+## Local dependency package evidence
+
+After the native offline bootstrap, record the actual selected dependency
+paths and package database evidence with:
+
+    sh scripts/check-pkgsrc-dependency-inventory.sh > dependency-inventory.tsv
+
+Use the trusted guest PATH, local package database and pkg-config search
+path. This is read-only. The first lines identify the host and pkg_info
+version; the following eight-column table records the current CLI
+runtime commands, build tools (Perl separately marked provisional), and
+the four development modules. For commands it records the actual resolved
+path; for libraries it resolves the selected module version and
+`pcfiledir` and checks that the corresponding regular metadata file
+exists. It checks the libcrypto module minimum (3.0). It uses the official
+local [pkg_info](https://man.netbsd.org/pkg_info.1) file-ownership query
+and confirms the exact installed package, origin and recorded LICENSE.
+The pinned 2026Q4 pkgsrc source records PKGPATH and LICENSE in its
+[build-info definitions](https://github.com/NetBSD/pkgsrc/blob/b2f8eccced0d3f2789c4c712c88322c0c80da70d/mk/bsd.pkg.mk).
+
+Missing, ambiguous or stale ownership, an unexpected origin, missing
+declared license or missing module metadata produce a nonzero result and
+`BK_PKGSRC_DEPENDENCY_INVENTORY_REVIEW_REQUIRED`. An unregistered executable
+may be a base-system tool, but this script does not infer that; resolve its
+origin separately. A provisional Perl row is not a new unconditional
+runtime dependency. A complete report ends in
+`BK_PKGSRC_DEPENDENCY_METADATA_COMPLETE`. That marker is NOT a native
+BitKeeper build, binary linkage check, PLIST, or completed license review.
+Package-declared licenses and compiled-in notices remain separate evidence.
+
+    sh scripts/test-pkgsrc-dependency-inventory.sh
+
+The regression uses a real local pkg-config against isolated literal
+metadata and an inert local package-database fixture. The checker ran
+under sh, dash and bash: one complete 16-row inventory and fourteen
+rejection cases in each shell. The actual Linux development environment
+does not supply pkg_info, so the real native dependency inventory remains
+unqualified. Do not update the #303 distfile pin from these tests.

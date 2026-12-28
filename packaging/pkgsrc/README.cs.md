@@ -37,3 +37,32 @@ Tato druhá kontrola ověřuje, že chybějící příkaz, nesprávná implement
 a falešně úspěšný výsledek vedou k selhání. Funkční zkoušky a devět
 negativních kontrol prošly lokálně v Linuxu pod sh/dash/bash; nejde o
 výsledek nativního MINIXu. Původní zdrojový pin #303 se zatím nemění.
+
+## Evidence skutečných pkgsrc závislostí
+
+Po offline bootstrapu v nativním MINIXu spusťte s důvěryhodnou PATH,
+lokální databází balíčků a cestami pkg-config:
+
+    sh scripts/check-pkgsrc-dependency-inventory.sh > dependency-inventory.tsv
+
+Kontrola pouze čte metadata. Vypíše skutečný host, verzi pkg_info a
+tabulku 16 položek: běhové příkazy, nástroje sestavení (Perl provizorně)
+a čtyři vývojové knihovny. U knihoven ověří vybranou verzi modulu,
+konkrétní soubor .pc a minimum libcrypto 3.0. U každé položky zaznamená
+konkrétní cestu, název/verzi nainstalovaného pkgsrc balíčku, původ a
+deklarovaný LICENSE. Neověřený vlastník neznamená automaticky součást
+základního systému. Chybějící či nejednoznačná evidence, nepředpokládaný
+původ nebo chybějící metadata vyžadují kontrolu, nikoli falešný úspěch.
+
+`BK_PKGSRC_DEPENDENCY_METADATA_COMPLETE` znamená pouze úplná metadata,
+nikoli nativní sestavení, skutečné linkování, nativní PLIST nebo dokončenou
+licenční kontrolu. Deklarované licence závislostí a skutečně přibalené
+licenční texty zůstávají oddělené.
+
+    sh scripts/test-pkgsrc-dependency-inventory.sh
+
+Lokální regresní kontrola se skutečným pkg-config, izolovanými textovými
+metadaty a inertní testovací databází balíčků ověřila jeden kompletní
+inventář a čtrnáct negativních případů pro sh, dash i bash. Na skutečném
+linuxovém vývojovém hostu pkg_info chybí; nativní důkaz MINIXu zůstává
+otevřený. Pin zdrojového archivu #303 se nemění.
