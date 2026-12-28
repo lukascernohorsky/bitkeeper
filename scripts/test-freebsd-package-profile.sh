@@ -57,6 +57,52 @@ for profile in 'tcl86 tk86 8.6' 'tcl tk 9.1'; do
     : > "$work/wrong"
     reject bk_freebsd_deps "$work/wrong"
 done
+# The independently installable CLI profile must never pull in Tk.
+for profile in 'tcl86 8.6 tk86' 'tcl 9.1 tk'; do
+    set -- $profile
+    pass bk_freebsd_profile "$1" "" cli
+    pass test "$bk_series" = "$2"
+    pass bk_freebsd_interpreters "/usr/local/bin/tclsh$2" ""
+    reject bk_freebsd_interpreters "/usr/local/bin/tclsh$2" "/usr/local/bin/wish$2"
+    printf '%s\n' "BK_TCLSH_NAME := tclsh$2" 'BK_WISH_NAME := wish' 'TCL_ORIGIN := system' 'GUI_ENABLED := no' 'WISH := ' > "$work/config"
+    pass bk_freebsd_config "$work/config"
+    sed 's/GUI_ENABLED := no/GUI_ENABLED := yes/' "$work/config" > "$work/wrong"
+    reject bk_freebsd_config "$work/wrong"
+    sed 's/WISH := $/WISH := wish/' "$work/config" > "$work/wrong"
+    reject bk_freebsd_config "$work/wrong"
+    sed '/^WISH :=/d' "$work/config" > "$work/wrong"
+    reject bk_freebsd_config "$work/wrong"
+    printf '%s\n' "$1" liblz4 pcre2 > "$work/deps"
+    pass bk_freebsd_deps "$work/deps"
+    cp "$work/deps" "$work/wrong"; echo "$3" >> "$work/wrong"
+    reject bk_freebsd_deps "$work/wrong"
+    sed '/^liblz4$/d' "$work/deps" > "$work/wrong"
+    reject bk_freebsd_deps "$work/wrong"
+    reject bk_freebsd_profile "$1" "$3" cli
+    reject bk_freebsd_profile "$1" "" gui
+    reject bk_freebsd_profile "$1" "" ""
+done
+stage="$work/stage"
+private="$stage/usr/local/libexec/bitkeeper"
+data="$stage/usr/local/share/bitkeeper"
+mkdir -p "$private" "$data"
+printf 'inert fixture\n' > "$private/bk"; chmod +x "$private/bk"
+printf 'help\n' > "$data/bkhelp.txt"
+pass bk_freebsd_profile tcl86 "" cli
+pass bk_freebsd_stage "$stage"
+ln -s "$work/missing" "$private/gui"
+reject bk_freebsd_stage "$stage"
+rm "$private/gui"
+mkdir -p "$data/gui/lib"
+printf 'inert citool\n' > "$data/gui/lib/citool"
+reject bk_freebsd_stage "$stage"
+ln -s ../../share/bitkeeper/gui "$private/gui"
+pass bk_freebsd_profile tcl86 tk86 gui
+pass bk_freebsd_stage "$stage"
+ln -s "$work/missing" "$private/runtime"
+reject bk_freebsd_stage "$stage"
+rm "$private/runtime" "$private/gui"
+reject bk_freebsd_stage "$stage"
 pass bk_freebsd_origin lang/tcl86 lang/tcl86
 pass bk_freebsd_origin x11-toolkits/tk x11-toolkits/tk
 reject bk_freebsd_origin lang/tcl86 lang/tcl

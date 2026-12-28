@@ -4,14 +4,16 @@
 set -eu
 umask 022
 export LC_ALL=C
-[ "$#" -eq 3 ] || { echo "usage: $0 PACKAGE.pkg 8.6|9.1 NEW_DIRECTORY" >&2; exit 2; }
+[ "$#" -eq 3 ] || [ "$#" -eq 4 ] || { echo "usage: $0 PACKAGE.pkg 8.6|9.1 NEW_DIRECTORY [gui|cli]" >&2; exit 2; }
 package=$1
 case "$package" in -*) package=./$package;; esac
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 . "$root/scripts/freebsd-package-profile.sh"
-case $2 in
-    8.6) bk_freebsd_profile tcl86 tk86;;
-    9.1) bk_freebsd_profile tcl tk;;
+case "$2:${4-gui}" in
+    8.6:gui) bk_freebsd_profile tcl86 tk86 gui;;
+    9.1:gui) bk_freebsd_profile tcl tk gui;;
+    8.6:cli) bk_freebsd_profile tcl86 "" cli;;
+    9.1:cli) bk_freebsd_profile tcl "" cli;;
     *) exit 2;;
 esac
 out=$3
