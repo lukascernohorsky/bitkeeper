@@ -11,6 +11,16 @@ include /usr/share/dpkg/buildflags.mk
 ifneq ($(filter -flto -flto=%,$(CFLAGS) $(LDFLAGS)),)
 LDFLAGS += $(filter -ffile-prefix-map=% -fdebug-prefix-map=% -fmacro-prefix-map=%,$(CFLAGS))
 endif
+# Standard Debian nogui build profile; the default remains GUI-enabled.
+ifneq ($(filter nogui,$(DEB_BUILD_PROFILES)),)
+BK_PROFILE_CONFIGURE = --disable-gui --with-tcl=system
+BK_PROFILE_TK =
+BK_PROFILE_NAME = cli
+else
+BK_PROFILE_CONFIGURE =
+BK_PROFILE_TK = tk
+BK_PROFILE_NAME = gui
+endif
 %:
 	dh $@
 
@@ -20,7 +30,7 @@ override_dh_auto_clean:
 	if test -f build/config.mk; then $(MAKE) clean; fi
 
 override_dh_auto_configure:
-	./configure --prefix=/usr --libexecdir=/usr/lib/bitkeeper --with-deps=system
+	./configure --prefix=/usr --libexecdir=/usr/lib/bitkeeper --with-deps=system $(BK_PROFILE_CONFIGURE)
 
 override_dh_auto_install:
 	$(MAKE) install DESTDIR="$(CURDIR)/debian/bitkeeper"
@@ -31,7 +41,23 @@ override_dh_auto_install:
 	        printf '%s\n' "$$hardening" >&2; exit 1; \
 	    fi; \
 	    printf '%s\n' "$$hardening" | grep -Fx 'OBSERVED: immediate binding'; \
-	    printf '%s\n' "$$hardening" | grep -Fx 'OBSERVED: stack protector runtime reference'
+	    printf '%s\n' "$$hardening" | grep -Fx 'OBSERVED: stack protector runtime reference'; \
+	    private="$(CURDIR)/debian/bitkeeper/usr/lib/bitkeeper"; \
+	    data="$(CURDIR)/debian/bitkeeper/usr/share/bitkeeper"; \
+	    test ! -e "$$private/runtime" && test ! -L "$$private/runtime" || exit 1; \
+	    if [ "$(BK_PROFILE_NAME)" = cli ]; then \
+	        for path in "$$private/gui" "$$data/gui"; do \
+	            test ! -e "$$path" && test ! -L "$$path" || exit 1; \
+	        done; \
+	    else \
+	        test -f "$$data/gui/lib/citool"; \
+	        test -f "$$data/gui/images/bklogo.gif"; \
+	        test -L "$$private/gui"; \
+	        test "$$(readlink "$$private/gui")" = "../../share/bitkeeper/gui"; \
+	    fi
+
+override_dh_gencontrol:
+	dh_gencontrol -- -Vbitkeeper:TkDepends=$(BK_PROFILE_TK)
 
 override_dh_auto_test:
 	$(MAKE) test-build

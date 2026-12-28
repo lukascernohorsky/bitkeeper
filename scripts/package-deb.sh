@@ -8,7 +8,20 @@ cd "$root"
 command -v dpkg-buildpackage >/dev/null 2>&1 || { echo "Install dpkg-dev and the debian/control build dependencies." >&2; exit 1; }
 . ./scripts/snapshot-version.sh
 . ./scripts/debian-package-output.sh
-version=${PACKAGE_VERSION:-$snapshot-1}
+# Keep the CLI and default local binary artifacts distinguishable.
+profile=gui
+set -f
+for selected in ${DEB_BUILD_PROFILES:-}; do
+    [ "$selected" != nogui ] || profile=cli
+done
+set +f
+if [ "$profile" = cli ]; then
+    version=${PACKAGE_VERSION:-$snapshot-1+nogui}
+    case "$version" in *+nogui) ;; *) echo "nogui local PACKAGE_VERSION must end in +nogui" >&2; exit 2;; esac
+else
+    version=${PACKAGE_VERSION:-$snapshot-1}
+    case "$version" in *+nogui) echo "GUI local package must not use a +nogui version" >&2; exit 2;; esac
+fi
 maintainer=${PACKAGE_MAINTAINER:-Local BitKeeper build <maintainer@example.invalid>}
 case "$version" in ''|*[!0-9A-Za-z.+:~-]*) echo "Invalid Debian version" >&2; exit 2;; esac
 case "$maintainer" in *'

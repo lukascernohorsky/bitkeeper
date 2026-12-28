@@ -84,3 +84,29 @@ client settings, logs, signing material, .changes and .buildinfo outside it.
 No OBS credentials or signing keys are required for local preparation.
 The target performs no upload. A successful local rebuild still requires
 separate validation against the configured OBS repositories.
+
+## Optional command-line-only build (Debian and Ubuntu)
+
+GUI support remains the default. To build a local CLI package using the
+system Tcl without Tk or a private Tcl/Tk runtime, activate the standard
+Debian `nogui` build profile in a clean reviewed checkout:
+
+```sh
+DEB_BUILD_PROFILES=nogui make package-deb
+```
+
+The local builder adds `+nogui` to its default package revision. An explicit
+`PACKAGE_VERSION` must also end in `+nogui`; the GUI profile refuses this
+suffix to distinguish the artifacts. The package is still named `bitkeeper`,
+so CLI and GUI packages are alternatives, not side-by-side installations.
+For a source-package rebuild in a separate clean workspace, use
+`dpkg-buildpackage -Pnogui -b -us -uc`; keep the release's versioning and
+catalogue policy explicit if publishing different profiles.
+
+The build dependencies omit Tk only for this profile, and the final control
+metadata retains Tcl while omitting its Tk dependency. All ELF hardening
+checks still apply. The staging check rejects GUI payloads and private
+runtimes, including dangling links; the default GUI build must have the
+actual GUI assets and relocation link. The real dpkg metadata and staged
+fixture checks exercise both profiles without executing package contents.
+A complete native package build/install/remove is a separate qualification.

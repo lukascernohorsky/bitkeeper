@@ -123,3 +123,25 @@ soukromá kopie závislostí, nikoliv jiná mezipaměť. Také FreeBSD recept
 ověřuje vlastní kopii zdrojového archivu před rozbalením.
 Lokální test používá jen dočasný Git repozitář a neprovádí síťové
 stahování ani sestavení BitKeeperu. Viz [identita archivů](../../packaging/release-manifest.md).
+
+### Volitelný CLI balíček pro Debian/Ubuntu
+
+Výchozí balíček obsahuje GUI. Pro sestavení pouze příkazové varianty se
+systémovým Tcl bez Tk aktivujte standardní profil Debianu:
+
+```sh
+DEB_BUILD_PROFILES=nogui make package-deb
+```
+
+Lokální sestavení dostane příponu verze `+nogui`. Pokud zadáte vlastní
+`PACKAGE_VERSION`, musí v tomto profilu končit stejně; výchozí GUI
+varianta tuto příponu odmítá. Jméno balíčku je stále `bitkeeper`, proto
+jde o alternativy, nikoliv souběžnou instalaci. Ze zdrojového balíčku
+lze v odděleném čistém adresáři použít `dpkg-buildpackage -Pnogui -b -us -uc`.
+
+Tk je vynecháno pouze u tohoto profilu; Tcl a všechny ostatní závislosti
+zůstávají. Kontrola připraveného ELF stále vyžaduje původní hardening.
+CLI odmítá grafické soubory i soukromý runtime včetně neplatných odkazů;
+GUI varianta kontroluje požadované soubory a relokační odkaz. Ověření
+skutečných metadat dpkg a inertního připraveného stromu není totéž jako
+nativní instalace a spuštění celého balíčku; ty čekají na následné testy.
