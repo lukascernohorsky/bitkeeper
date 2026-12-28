@@ -142,6 +142,31 @@ lze v odděleném čistém adresáři použít `dpkg-buildpackage -Pnogui -b -us
 Tk je vynecháno pouze u tohoto profilu; Tcl a všechny ostatní závislosti
 zůstávají. Kontrola připraveného ELF stále vyžaduje původní hardening.
 CLI odmítá grafické soubory i soukromý runtime včetně neplatných odkazů;
-GUI varianta kontroluje požadované soubory a relokační odkaz. Ověření
-skutečných metadat dpkg a inertního připraveného stromu není totéž jako
-nativní instalace a spuštění celého balíčku; ty čekají na následné testy.
+GUI varianta kontroluje požadované soubory a relokační odkaz. Skutečnou nativní instalaci, místní změnu repozitáře a odinstalaci
+na Debianu 13 a Ubuntu 24.04 následně ověřilo CI
+[Native Debian-family CLI package #1](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52361755245)
+(2/2). Jiné distribuce zůstávají samostatnými kvalifikačními kroky.
+
+### Volitelný CLI balíček RPM (bez Tk)
+
+Výchozí RPM stále obsahuje Tcl/Tk GUI. Pro variantu příkazové řádky
+ponechte systémové Tcl a zvolte standardní podmínku RPM `--without gui`
+při obou sestaveních:
+
+```sh
+top=$(sh scripts/package-rpm.sh)
+rpmbuild --define "_topdir $top" --without gui -bs "$top/SPECS/bitkeeper.spec"
+set -- "$top"/SRPMS/bitkeeper-*.src.rpm
+test "$#" -eq 1
+rebuild=$(mktemp -d)
+(cd "$rebuild" && rpmbuild --define "_topdir $rebuild" --without gui --rebuild "$1")
+```
+
+CLI má příponu release `1.nogui`, jméno balíčku je stále `bitkeeper`.
+Obě varianty nelze instalovat vedle sebe. CLI nevyžaduje Tk ani Xvfb,
+zachovává Tcl, ostatní systémové knihovny, běžné testy a původní kontrolu
+ELF na openSUSE. Kontroluje se skutečný připravený strom bez soukromého
+runtime a bez grafických souborů či odkazů včetně neplatných odkazů.
+Lokální testy pracují s inertními soubory; samostatný návrh Fedora 44
+CI ověřuje i nativní sestavení zdrojového a binárního RPM, místní
+repozitář a odinstalaci. Není to doklad kvalifikace všech RPM distribucí.

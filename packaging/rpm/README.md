@@ -96,3 +96,37 @@ test ! -L /usr/bin/bk
 CI retains the source RPM and binary RPM after a successful test. No
 signing or external repository upload is configured. OBS integration is
 deferred until the distribution recipes have been tested.
+
+## Optional CLI-only RPM (no Tk dependency)
+
+The default remains the Tcl/Tk GUI package. The RPM build conditional
+`gui` can be disabled for a smaller command-line installation using the
+system Tcl. Keep the same conditional at both source and binary stages:
+
+```bash
+top=$(sh scripts/package-rpm.sh)
+rpmbuild --define "_topdir $top" --without gui -bs "$top/SPECS/bitkeeper.spec"
+set -- "$top"/SRPMS/bitkeeper-*.src.rpm
+test "$#" -eq 1
+rebuild=$(mktemp -d)
+(cd "$rebuild" && rpmbuild --define "_topdir $rebuild" --without gui --rebuild "$1")
+```
+
+The CLI release has a distinct `1.nogui` suffix, but the package name
+remains `bitkeeper`; choose one variant, not a side-by-side installation.
+The CLI build and runtime metadata omit Tk, retain Tcl and all remaining
+system dependencies, and do not require Xvfb or bundled runtime files.
+Both variants validate the installed stage before packaging, and preserve
+the existing normal build tests and SUSE ELF checks. The CLI variant
+rejects GUI files and even dangling GUI/runtime symlinks.
+
+`sh scripts/test-package-runtime-profile.sh` exercises the real stage
+checker on inert temporary files; it does not build or execute BitKeeper.
+The isolated `tests/bitkeeper-rpm-nogui-*` workflow is the proposed
+native Fedora 44 qualification: actual RPM parsing for both profile
+choices, source and binary rebuild, dependency checks, install, Tcl and
+ordinary local repository roundtrip, and package removal. The local
+recipe tests by themselves do not establish native RPM qualification.
+
+For conditional build syntax see the
+[RPM conditional builds manual](https://rpm.org/docs/6.0.x/manual/conditionalbuilds.html).

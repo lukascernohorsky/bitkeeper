@@ -1,0 +1,106 @@
+name: Native RPM CLI package
+on:
+  push:
+    branches: ['tests/bitkeeper-rpm-nogui-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  fedora-cli:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    container: registry.fedoraproject.org/fedora:44
+    steps:
+      - name: Install system CLI build dependencies only
+        shell: bash
+        run: |
+          set -eu
+          dnf -y --setopt=install_weak_deps=False install rpm-build gcc make git gperf bison flex file perl tar gzip \
+            openssl-devel tcl diffutils patch 'pkgconfig(libpcre2-8)' 'pkgconfig(liblz4)' 'pkgconfig(zlib)' \
+            util-linux which findutils shadow-utils pkgconf-pkg-config groff ghostscript redhat-rpm-config perl-core
+          if rpm -q tk >/dev/null 2>&1 || command -v wish >/dev/null 2>&1; then
+              echo 'Unexpected Tk package or interpreter in CLI build host' >&2
+              exit 1
+          fi
+          rpm -q tcl openssl-devel rpm-build
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build exact source RPM and rebuild CLI package outside Git
+        shell: bash
+        run: |
+          set -eu
+          useradd -m -s /bin/bash bkci
+          chown -R bkci:bkci .
+          runuser -u bkci -- env HOME=/home/bkci BK_NONET=YES bash -eu <<'BUILD'
+          git rev-parse HEAD
+          sh scripts/test-package-runtime-profile.sh
+          top=$(sh scripts/package-rpm.sh)
+          test "$top" = "$PWD/build/rpm/$(git rev-parse HEAD)"
+          spec="$top/SPECS/bitkeeper.spec"
+          rpmspec -P "$spec" > "$top/gui-expanded.spec"
+          rpmspec -P --define "_without_gui 1" "$spec" > "$top/cli-expanded.spec"
+          grep -Eq '^BuildRequires:[[:space:]]+tk([[:space:]]|$)' "$top/gui-expanded.spec"
+          grep -Eq '^BuildRequires:[[:space:]]+tcl([[:space:]]|$)' "$top/cli-expanded.spec"
+          if grep -Eq '^(BuildRequires|Requires):[[:space:]]+tk([[:space:]]|$)' "$top/cli-expanded.spec"; then exit 1; fi
+          rpmbuild --define "_topdir $top" --without gui -bs "$spec"
+          set -- "$top"/SRPMS/bitkeeper-*.src.rpm
+          test "$#" -eq 1 && test -s "$1"
+          mkdir "$top/export"
+          cp "$1" "$top/export/"
+          cd /home/bkci
+          rpmbuild --define "_topdir /home/bkci/rebuild" --without gui --rebuild "$1"
+          arch=$(rpm --eval '%{_target_cpu}')
+          case "$arch" in x86_64|x86_64_v2) ;; *) exit 1;; esac
+          set -- /home/bkci/rebuild/RPMS/"$arch"/bitkeeper-[0-9]*."$arch".rpm
+          test "$#" -eq 1 && test -f "$1"
+          test "$(rpm -qp --qf '%{NAME}' "$1")" = bitkeeper
+          test "$(rpm -qp --qf '%{ARCH}' "$1")" = "$arch"
+          case "$(rpm -qp --qf '%{RELEASE}' "$1")" in 1.nogui*) ;; *) exit 1;; esac
+          rpm -qpR "$1" > "$top/cli-runtime-deps"
+          cat "$top/cli-runtime-deps"
+          grep -Eq '^tcl([[:space:]]|$)' "$top/cli-runtime-deps"
+          if grep -Ei '(^tk([[:space:]]|$)|^libtk|/wish([0-9.]*)?($|[[:space:]]))' "$top/cli-runtime-deps"; then
+              echo 'Unexpected Tk runtime dependency' >&2; exit 1
+          fi
+          cp "$1" "$top/export/"
+          BUILD
+      - name: Install and verify actual CLI package and local repository
+        shell: bash
+        run: |
+          set -eu
+          arch=$(rpm --eval '%{_target_cpu}')
+          private=$(rpm --eval '%{_libexecdir}')/bitkeeper
+          data=$(rpm --eval '%{_datadir}')/bitkeeper
+          set -- build/rpm/*/export/bitkeeper-*."$arch".rpm
+          test "$#" -eq 1 && test -f "$1"
+          rpm -ivh "$1"
+          rpm -V bitkeeper
+          if rpm -q tk >/dev/null 2>&1 || command -v wish >/dev/null 2>&1; then exit 1; fi
+          sh scripts/check-package-runtime-profile.sh cli "$private" "$data"
+          runuser -u bkci -- env HOME=/home/bkci BK_NONET=YES BK_HOST=bkci.example.test \
+            sh scripts/smoke-installed.sh /usr/bin/bk cli-only "$private" "$data"
+          runuser -u bkci -- env HOME=/home/bkci BK_NONET=YES BK_HOST=bkci.example.test sh -eu <<'SMOKE'
+          cd "$HOME"
+          export BK_TEST_HOME="$HOME"
+          bk=/usr/bin/bk
+          "$bk" setup -Fcheckout=get repository
+          cd repository
+          trap '"$bk" uniq_server --quit >/dev/null 2>&1 || :' EXIT
+          printf 'local CLI RPM test\n' > tracked
+          "$bk" new -q tracked
+          "$bk" commit -qycli-rpm-test
+          "$bk" changes > history
+          grep -q cli-rpm-test history
+          test "$("$bk" get -p -r1.1 tracked)" = 'local CLI RPM test'
+          SMOKE
+          rpm -e bitkeeper
+          for path in /usr/bin/bk "$private/bk" "$private/gui" "$data/gui"; do
+            test ! -e "$path" && test ! -L "$path"
+          done
+          echo 'PASS: native Fedora CLI RPM without Tk, local repository and uninstall'
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: bitkeeper-nogui-fedora44-testing
+          path: build/rpm/*/export/*.rpm
+          if-no-files-found: error
