@@ -1,0 +1,103 @@
+name: Native Debian-family CLI package
+on:
+  push:
+    branches: ['tests/bitkeeper-debian-nogui-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  cli-package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include:
+          - id: debian13
+            image: public.ecr.aws/docker/library/debian:trixie
+          - id: ubuntu24
+            image: public.ecr.aws/docker/library/ubuntu:24.04
+    container: ${{ matrix.image }}
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: Install system CLI build dependencies only
+        run: |
+          set -eu
+          apt-get update
+          apt-get install -y --no-install-recommends build-essential dpkg-dev debhelper pkgconf gperf groff \
+            ghostscript bison flex tcl libssl-dev libpcre2-dev liblz4-dev zlib1g-dev \
+            git file perl diffutils patch gzip ca-certificates
+          if command -v wish >/dev/null 2>&1; then
+            echo 'Unexpected Tk executable in CLI-only build host' >&2
+            exit 1
+          fi
+          dpkg-query -W -f='${Package} ${Version}\n' tcl groff libssl-dev dpkg-dev
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build exact committed CLI snapshot without Tk
+        run: |
+          set -eu
+          useradd -m -s /bin/sh bkci
+          chown -R bkci:bkci .
+          runuser -u bkci -- env HOME=/home/bkci BK_NONET=YES DEB_BUILD_PROFILES=nogui sh -eu <<'BUILD'
+          git rev-parse HEAD
+          dpkg-checkbuilddeps -Pnogui packaging/debian/control
+          make package-deb
+          set -- build/packages/bitkeeper_*.deb
+          test "$#" -eq 1
+          test -f "$1"
+          test "$(dpkg-deb -f "$1" Package)" = bitkeeper
+          test "$(dpkg-deb -f "$1" Architecture)" = amd64
+          version=$(dpkg-deb -f "$1" Version)
+          case "$version" in *+nogui) ;; *) exit 1;; esac
+          deps=$(dpkg-deb -f "$1" Depends)
+          printf '%s\n' "$deps"
+          printf '%s\n' "$deps" | grep -Eq '(^|[ ,|])tcl([ (,:|]|$)'
+          if printf '%s\n' "$deps" | grep -Ei '(^|[ ,|])((lib)?tk[0-9.]*|wish)([ (,:|]|$)'; then
+              echo 'Unexpected Tk runtime dependency' >&2
+              exit 1
+          fi
+          BUILD
+      - name: Install and verify actual CLI package and local repository
+        run: |
+          set -eu
+          set -- build/packages/bitkeeper_*.deb
+          test "$#" -eq 1 && test -f "$1"
+          dpkg -i "$1"
+          for path in /usr/lib/bitkeeper/runtime /usr/lib/bitkeeper/gui /usr/share/bitkeeper/gui; do
+            test ! -e "$path" && test ! -L "$path"
+          done
+          if command -v wish >/dev/null 2>&1; then exit 1; fi
+          runuser -u bkci -- env HOME=/home/bkci BK_NONET=YES BK_HOST=bkci.example.test \
+            sh scripts/smoke-installed.sh /usr/bin/bk cli-only /usr/lib/bitkeeper /usr/share/bitkeeper
+          runuser -u bkci -- env HOME=/home/bkci BK_NONET=YES BK_HOST=bkci.example.test sh -eu <<'SMOKE'
+          cd "$HOME"
+          export BK_TEST_HOME="$HOME"
+          bk=/usr/bin/bk
+          "$bk" setup -Fcheckout=get repository
+          cd repository
+          trap '"$bk" uniq_server --quit >/dev/null 2>&1 || :' EXIT
+          printf 'local CLI package test\n' > tracked
+          "$bk" new -q tracked
+          "$bk" commit -qycli-package-test
+          "$bk" changes > history
+          grep -q cli-package-test history
+          test "$("$bk" get -p -r1.1 tracked)" = 'local CLI package test'
+          SMOKE
+          dpkg -r bitkeeper
+          for path in /usr/bin/bk /usr/lib/bitkeeper/bk /usr/lib/bitkeeper/gui /usr/share/bitkeeper/gui; do
+            test ! -e "$path" && test ! -L "$path"
+          done
+          echo 'PASS: native CLI package without Tk, local repository and uninstall'
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: bitkeeper-nogui-${{ matrix.id }}-amd64
+          path: |
+            build/packages/bitkeeper*.deb
+            build/packages/bitkeeper*.ddeb
+            build/packages/bitkeeper*.changes
+            build/packages/bitkeeper*.buildinfo
+          if-no-files-found: error
