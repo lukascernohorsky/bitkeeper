@@ -1,8 +1,17 @@
 # SPDX-License-Identifier: Apache-2.0
+%bcond_without gui
 Name:           bitkeeper
 Version:        @BASE_VERSION@.git@STAMP@.@REV@
+%if %{with gui}
 Release:        1%{?dist}
+%else
+Release:        1.nogui%{?dist}
+%endif
+%if %{with gui}
 Summary:        Distributed source control system with Tcl/Tk graphical tools
+%else
+Summary:        Distributed source control system (command-line tools)
+%endif
 License:        Apache-2.0
 URL:            https://github.com/lukascernohorsky/bitkeeper
 Source0:        bitkeeper-@REV@-core.tar.gz
@@ -11,7 +20,9 @@ BuildRequires:  gcc make git gperf bison flex file perl
 BuildRequires:  openssl-devel
 BuildRequires:  pkgconfig(libpcre2-8) pkgconfig(liblz4) pkgconfig(zlib)
 BuildRequires:  tcl >= 8.6
+%if %{with gui}
 BuildRequires:  tk >= 8.6
+%endif
 BuildRequires:  /usr/bin/gs
 BuildRequires:  /usr/bin/groff
 BuildRequires:  /usr/bin/pkg-config
@@ -20,12 +31,17 @@ BuildRequires:  diffutils patch gzip tar
 BuildRequires:  binutils
 %endif
 Requires:       tcl >= 8.6
+%if %{with gui}
 Requires:       tk >= 8.6
+%endif
 Requires:       diffutils patch gzip
 
 %description
-BitKeeper provides distributed version control with command-line and
-graphical tools for reviewing history, comparing files and committing changes.
+BitKeeper provides distributed version control with command-line tools.
+%if %{with gui}
+This package also provides graphical tools for reviewing history, comparing
+files and committing changes.
+%endif
 
 %prep
 echo '@SHA256@  %{SOURCE0}' | sha256sum -c -
@@ -41,14 +57,24 @@ export BK_NONET=YES SOURCE_DATE_EPOCH=@EPOCH@
 export CFLAGS="%{optflags} -fPIE -fstack-protector-strong"
 export LDFLAGS="%{?build_ldflags} -pie -Wl,-z,relro,-z,now,-z,noexecstack"
 %endif
+%if %{with gui}
+profile_flags=""
+%else
+profile_flags="--disable-gui --with-tcl=system"
+%endif
 ./configure --prefix=%{_prefix} --bindir=%{_bindir} \
     --libexecdir=%{_libexecdir}/bitkeeper --datadir=%{_datadir}/bitkeeper \
-    --mandir=%{_mandir} --docdir=%{_docdir}/bitkeeper --with-deps=system
+    --mandir=%{_mandir} --docdir=%{_docdir}/bitkeeper --with-deps=system $profile_flags
 make %{?_smp_mflags}
 
 %install
 export BK_NONET=YES SOURCE_DATE_EPOCH=@EPOCH@
 make install DESTDIR="%{buildroot}"
+%if %{with gui}
+sh scripts/check-package-runtime-profile.sh gui "%{buildroot}%{_libexecdir}/bitkeeper" "%{buildroot}%{_datadir}/bitkeeper"
+%else
+sh scripts/check-package-runtime-profile.sh cli "%{buildroot}%{_libexecdir}/bitkeeper" "%{buildroot}%{_datadir}/bitkeeper"
+%endif
 
 %check
 export BK_NONET=YES SOURCE_DATE_EPOCH=@EPOCH@
