@@ -5,6 +5,12 @@ set -eu
 test -f /.dockerenv
 test -d /test/input
 test ! -e /usr/bin/bk
+profile=${BK_COMMUNITY_PROFILE:-cli}
+case "$1:$profile" in
+    alpine:cli|gentoo:cli|gentoo:cli-only|portage:cli|portage:cli-only) ;;
+    *) echo "Unsupported community package profile" >&2; exit 2 ;;
+esac
+export BK_COMMUNITY_PROFILE="$profile"
 mkdir -p /out
 case "$1" in
 alpine)
@@ -73,16 +79,40 @@ REPO
     atom=dev-vcs/bitkeeper::bitkeeper-local
     mkdir -p /etc/portage/package.accept_keywords
     echo "$atom ~amd64" >> /etc/portage/package.accept_keywords/bitkeeper-local
+    if [ "$profile" = cli-only ]; then
+        mkdir -p /etc/portage/package.use
+        printf '%s -tk\n' "$atom" > /etc/portage/package.use/bitkeeper-local
+    fi
     emerge --oneshot --getbinpkg --onlydeps "$atom"
+    check_no_tk() {
+        for pkg in /var/db/pkg/dev-lang/tk-*; do
+            test ! -d "$pkg" || return 1
+        done
+        ! command -v wish >/dev/null 2>&1
+    }
+    if [ "$profile" = cli-only ]; then check_no_tk; fi
     export BK_NONET=YES PKGDIR=/var/tmp/bitkeeper-packages
     FEATURES="test" emerge --oneshot --buildpkgonly --usepkg=n "$atom"
     find "$PKGDIR/dev-vcs" -type f -name 'bitkeeper-*.gpkg.tar' -exec cp {} /out/ \;
     set -- /out/bitkeeper-*.gpkg.tar
     test "$#" -eq 1 && test -s "$1" || exit 1
-    emerge --oneshot --usepkgonly "$atom"
+    emerge --oneshot --usepkgonly --binpkg-respect-use=y "$atom"
+    if [ "$profile" = cli-only ]; then
+        check_no_tk
+        set -- /var/db/pkg/dev-vcs/bitkeeper-*/USE
+        test "$#" -eq 1 && test -f "$1"
+        if grep -Eq '(^|[[:space:]])tk([[:space:]]|$)' "$1"; then exit 1; fi
+        sh /test/scripts/check-package-runtime-profile.sh cli /usr/libexec/bitkeeper /usr/share/bitkeeper
+    fi
     useradd -m bkci
-    su -s /bin/sh -c 'sh /test/scripts/test-community-installed.sh' bkci
+    su -s /bin/sh -c "BK_COMMUNITY_PROFILE=$profile sh /test/scripts/test-community-installed.sh" bkci
     emerge --unmerge dev-vcs/bitkeeper
+    if [ "$profile" = cli-only ]; then
+        for path in /usr/libexec/bitkeeper/bk /usr/libexec/bitkeeper/gui /usr/share/bitkeeper/gui; do
+            test ! -e "$path" && test ! -L "$path"
+        done
+        echo 'PASS: native Gentoo CLI gpkg without Tk, local repository and uninstall'
+    fi
     ;;
 *) exit 2 ;;
 esac

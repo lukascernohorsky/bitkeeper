@@ -1,0 +1,51 @@
+name: Native Gentoo CLI package
+on:
+  push:
+    branches: ['tests/bitkeeper-gentoo-nogui-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  gentoo-cli:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Generate and verify local recipe and source
+        shell: bash
+        run: |
+          set -eu
+          sh scripts/test-package-runtime-profile.sh
+          bash scripts/test-gentoo-profile.sh
+          out=$(sh scripts/package-community.sh gentoo)
+          test "$out" = "build/gentoo/$(git rev-parse HEAD)"
+          mkdir -p "$RUNNER_TEMP/bk-native/scripts"
+          cp scripts/test-community-*.sh scripts/smoke-installed.sh scripts/check-package-runtime-profile.sh "$RUNNER_TEMP/bk-native/scripts/"
+          mv "$out" "$RUNNER_TEMP/bk-native/input"
+      - name: Native Portage CLI build, installation and local repository
+        shell: bash
+        run: |
+          set -eu
+          root="$RUNNER_TEMP/bk-native"
+          name="bk-gentoo-cli-$GITHUB_RUN_ID"
+          cleanup() {
+            docker rm -fv "$name" >/dev/null 2>&1 || :
+            docker rm -fv "$name-tree" >/dev/null 2>&1 || :
+          }
+          trap cleanup EXIT
+          docker create --name "$name-tree" gentoo/portage:latest /bin/true
+          docker run --name "$name" --volumes-from "$name-tree:ro" \
+            -e BK_COMMUNITY_PROFILE=cli-only -v "$root:/test:ro" \
+            --entrypoint /bin/sh gentoo/stage3:amd64-openrc \
+            /test/scripts/test-community-native.sh gentoo
+          mkdir -p build/native
+          docker cp "$name:/out/." build/native/
+          test -s build/native/SHA256SUMS
+          (cd build/native && sha256sum -c SHA256SUMS)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: bitkeeper-gentoo-cli-native-testing
+          path: build/native/
+          if-no-files-found: error
