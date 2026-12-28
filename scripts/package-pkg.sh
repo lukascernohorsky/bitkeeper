@@ -11,12 +11,27 @@ sh scripts/check-freebsd-test-release.sh --native-host
 version=${PACKAGE_VERSION:-$base_version.g$stamp.$rev}
 maintainer=${PACKAGE_MAINTAINER:-maintainer@example.invalid}
 tclpkg=${TCL_PACKAGE:-tcl86}
-tkpkg=${TK_PACKAGE:-tk86}
-bk_freebsd_profile "$tclpkg" "$tkpkg"
+profile=${PACKAGE_PROFILE-gui}
+case "$profile" in
+    gui) tkpkg=${TK_PACKAGE:-tk86};;
+    cli)
+        [ -z "${TK_PACKAGE:-}${WISH:-}" ] || {
+            echo "CLI package cannot select Tk or Wish" >&2; exit 2;
+        }
+        tkpkg=;;
+    *) echo "PACKAGE_PROFILE must be gui or cli" >&2; exit 2;;
+esac
+bk_freebsd_profile "$tclpkg" "$tkpkg" "$profile"
 TCLSH="${TCLSH:-/usr/local/bin/$bk_tclsh}"
-WISH="${WISH:-/usr/local/bin/$bk_wish}"
+kinds=tcl
+if [ "$bk_gui" = yes ]; then
+    WISH="${WISH:-/usr/local/bin/$bk_wish}"
+    kinds="tcl tk"
+else
+    WISH=
+fi
 bk_freebsd_interpreters "$TCLSH" "$WISH"
-for kind in tcl tk; do
+for kind in $kinds; do
     case "$kind" in tcl) interpreter=$TCLSH; dependency=$tclpkg;; tk) interpreter=$WISH; dependency=$tkpkg;; esac
     command_path=$(command -v "$interpreter") || exit 1
     [ -x "$command_path" ] || exit 1
@@ -49,23 +64,33 @@ mkdir -p "$stage" "$meta"
     if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then exit 1; fi
     CFLAGS="${CFLAGS:--O2 -g} -ffile-prefix-map=$tree=/usr/src/bitkeeper"
     export CFLAGS
-    ./configure --prefix=/usr/local --with-deps=system --with-tcl=system --with-tk=system
+    if [ "$bk_gui" = yes ]; then
+        ./configure --prefix=/usr/local --with-deps=system --with-tcl=system --with-tk=system
+    else
+        ./configure --prefix=/usr/local --disable-gui --with-deps=system --with-tcl=system
+    fi
     bk_freebsd_config build/config.mk
     grep -qx LEGACY_DIGEST_PROVIDER=libcrypto src/conf.mk
     gmake -j"${JOBS:-2}"
     gmake test-build
     gmake install DESTDIR="$stage"
 )
+bk_freebsd_stage "$stage" || { echo "Staged runtime does not match package profile" >&2; exit 1; }
 mkdir -p "$stage/usr/local/share/licenses/bitkeeper"
 cp "$tree/LICENSE" "$tree/NOTICE" "$stage/usr/local/share/licenses/bitkeeper/"
 # pkg create consumes an explicit manifest and plist; use the installed
 # package database for the exact dependency names, origins and versions.
 {
     printf 'name: "bitkeeper"\nversion: "%s"\norigin: "devel/bitkeeper"\n' "$version"
-    printf 'comment: "Distributed source control system"\ndesc: "BitKeeper development snapshot with command-line and Tcl/Tk graphical tools."\n'
+    if [ "$bk_gui" = yes ]; then
+        description="BitKeeper development snapshot with command-line and Tcl/Tk graphical tools."
+    else
+        description="BitKeeper development snapshot with command-line tools and system Tcl."
+    fi
+    printf 'comment: "Distributed source control system"\ndesc: "%s"\n' "$description"
     printf 'maintainer: "%s"\nwww: "https://github.com/lukascernohorsky/bitkeeper"\nprefix: "/usr/local"\n' "$maintainer"
     printf 'categories: ["devel"]\nlicenses: ["APACHE20"]\nlicenselogic: "single"\ndeps: {\n'
-    for dep in pcre2 liblz4 "$tclpkg" "$tkpkg"; do
+    for dep in pcre2 liblz4 "$tclpkg" ${tkpkg:+"$tkpkg"}; do
         record=$(pkg query '%n %o %v' "$dep") || exit 1
         set -- $record
         [ "$#" -eq 3 ] && [ "$1" = "$dep" ] || exit 1

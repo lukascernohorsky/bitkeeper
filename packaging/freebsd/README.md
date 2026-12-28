@@ -32,6 +32,26 @@ checks the copied archive, a successful checksum command and the actual
 output directory; it refuses existing or concurrently prepared outputs
 from cooperating generators. Record the chosen profile alongside the
 package and repository.
+For a command-line-only package, keep system Tcl but do not install or
+select Tk:
+
+```sh
+unset TK_PACKAGE WISH
+export PACKAGE_PROFILE=cli TCL_PACKAGE=tcl86
+export TCLSH=/usr/local/bin/tclsh8.6
+gmake package-pkg
+set -- build/packages/bitkeeper-*.pkg
+test "$#" -eq 1 && test -s "$1" && test -f "$1" && test ! -L "$1" || exit 1
+sh scripts/freebsd-repo.sh "$1" 8.6 build/pkg-repo cli
+```
+
+For Tcl 9.1 use `TCL_PACKAGE=tcl` and `TCLSH=/usr/local/bin/tclsh9.1`,
+and catalogue series `9.1`. GUI is the backward-compatible default
+(`PACKAGE_PROFILE=gui`). CLI packages declare exactly pcre2, liblz4 and
+the selected Tcl dependency, reject any Tk/Wish selection and contain
+no private runtime or GUI data. Use a separate clean checkout and local
+catalogue for each profile; filenames coincide for a given commit.
+The CLI native install smoke mode is `cli-only`; no display is needed.
 Run the offline metadata fixtures with
 `sh scripts/test-freebsd-package-profile.sh` and
 `sh scripts/test-freebsd-repo-metadata.sh`; the latter uses inert package

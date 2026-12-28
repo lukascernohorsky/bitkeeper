@@ -46,6 +46,24 @@ test "$#" -eq 1 && test -s "$1" && test -f "$1" && test ! -L "$1" || exit 1
 sh scripts/freebsd-repo.sh "$1" 8.6 build/pkg-repo
 ```
 
+Pro variantu pouze s příkazovou řádkou použijte samostatný čistý checkout
+a vypněte Tk/Wish:
+
+```sh
+unset TK_PACKAGE WISH
+export PACKAGE_PROFILE=cli TCL_PACKAGE=tcl86
+export TCLSH=/usr/local/bin/tclsh8.6
+gmake package-pkg
+set -- build/packages/bitkeeper-*.pkg
+test "$#" -eq 1 && test -s "$1" && test -f "$1" && test ! -L "$1" || exit 1
+sh scripts/freebsd-repo.sh "$1" 8.6 build/pkg-repo cli
+```
+
+Pro Tcl 9.1 použijte `TCL_PACKAGE=tcl`, `TCLSH=/usr/local/bin/tclsh9.1`
+a řadu `9.1`. Výchozí profil zůstává GUI. CLI neobsahuje Tk ani
+soukromý runtime, závisí na pcre2, liblz4 a příslušném Tcl;
+katalog i checkout musí být oddělené, názvy balíčků jsou shodné.
+Instalační kouřový test používejte v režimu `cli-only`.
 Výsledný balíček instalujte pomocí `pkg add` se skutečnou cestou k souboru. Pro Tcl/Tk 9.1 použijte přesně `TCL_PACKAGE=tcl`, `TK_PACKAGE=tk`,
 `TCLSH=/usr/local/bin/tclsh9.1`, `WISH=/usr/local/bin/wish9.1` a argument
 `9.1` pro tvorbu repozitáře. Konfigurace a seznam závislostí musí souhlasit

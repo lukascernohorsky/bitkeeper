@@ -26,7 +26,8 @@ query)
     '%dn')
         printf '%s\n' pcre2 liblz4
         case "$MODE" in mixed-deps) printf '%s\n' tcl tk86;;
-        *) if [ "$SERIES" = 8.6 ]; then printf '%s\n' tcl86 tk86; else printf '%s\n' tcl tk; fi;; esac
+        *) if [ "$SERIES" = 8.6 ]; then printf '%s\n' tcl86; tk=tk86; else printf '%s\n' tcl; tk=tk; fi
+           if [ "${PROFILE:-gui}" = gui ]; then printf '%s\n' "$tk"; fi;; esac
         [ "$MODE" != failed-deps ];;
     '%v')
         case "$MODE" in empty-version|both-fail) :;;
@@ -68,6 +69,7 @@ if command -v sha256sum >/dev/null 2>&1; then REAL_SHA=$(command -v sha256sum); 
 export REAL_SHA
 PATH="$work/bin:$PATH"
 export PATH
+unset PROFILE
 count=0
 for SERIES in 8.6 9.1; do
     export SERIES
@@ -83,6 +85,25 @@ for SERIES in 8.6 9.1; do
     cmp "$work/expected" "$OUTPUT/SHA256SUMS"
     count=$((count + 2))
 done
+for SERIES in 8.6 9.1; do
+    PROFILE=cli; MODE=ok; export PROFILE MODE SERIES
+    OUTPUT="$work/cli-$SERIES"
+    sh "$repo" "$package" "$SERIES" "$OUTPUT" cli
+    cmp "$package" "$OUTPUT/All/bitkeeper-fixture.pkg"
+    test -s "$OUTPUT/meta.conf" && test -s "$OUTPUT/packagesite.pkg"
+    count=$((count + 1))
+    # A CLI archive cannot be indexed under the default GUI profile.
+    OUTPUT="$work/reject-cli-as-gui-$SERIES"
+    ! sh "$repo" "$package" "$SERIES" "$OUTPUT" > "$work/log" 2>&1 || exit 1
+    test ! -e "$OUTPUT" && test ! -e "$OUTPUT.lock"
+    count=$((count + 1))
+    PROFILE=gui
+    OUTPUT="$work/reject-gui-as-cli-$SERIES"
+    ! sh "$repo" "$package" "$SERIES" "$OUTPUT" cli > "$work/log" 2>&1 || exit 1
+    test ! -e "$OUTPUT" && test ! -e "$OUTPUT.lock"
+    count=$((count + 1))
+done
+unset PROFILE
 MODE=old-catalog; OUTPUT="$work/old-catalog"
 sh "$repo" "$package" 9.1 "$OUTPUT"
 test -s "$OUTPUT/packagesite.txz"; count=$((count + 1))
