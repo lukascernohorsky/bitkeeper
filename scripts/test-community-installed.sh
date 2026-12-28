@@ -6,7 +6,11 @@ test "$(id -u)" -ne 0
 export BK_NONET=YES BK_HOST=bkci.example.test BK_TEST_HOME="$HOME"
 cd "$HOME"
 bk=/usr/bin/bk
-sh /test/scripts/smoke-installed.sh "$bk" cli
+case "${BK_COMMUNITY_PROFILE:-cli}" in
+    cli) sh /test/scripts/smoke-installed.sh "$bk" cli ;;
+    cli-only) sh /test/scripts/smoke-installed.sh "$bk" cli-only /usr/libexec/bitkeeper /usr/share/bitkeeper ;;
+    *) exit 2 ;;
+esac
 "$bk" setup -Fcheckout=get repository
 cd repository
 trap '"$bk" uniq_server --quit >/dev/null 2>&1 || :' EXIT

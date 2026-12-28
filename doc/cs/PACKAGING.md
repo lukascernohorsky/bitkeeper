@@ -170,3 +170,16 @@ runtime a bez grafických souborů či odkazů včetně neplatných odkazů.
 Lokální testy pracují s inertními soubory; samostatný návrh Fedora 44
 CI ověřuje i nativní sestavení zdrojového a binárního RPM, místní
 repozitář a odinstalaci. Není to doklad kvalifikace všech RPM distribucí.
+
+### Gentoo bez Tk
+
+Výchozí ebuild má příznak USE `+tk`. Pro CLI-only variantu zapište
+`dev-vcs/bitkeeper::bitkeeper-local -tk` do
+`/etc/portage/package.use/bitkeeper-local`. Používejte systémové Tcl;
+Tk ani GUI prostředky BitKeeperu se do této varianty nepřidávají.
+Sestavení a kontrola: `FEATURES="test buildpkg" emerge --oneshot dev-vcs/bitkeeper::bitkeeper-local`.
+Pro instalaci již sestaveného balíčku použijte
+`emerge --oneshot --usepkgonly --binpkg-respect-use=y dev-vcs/bitkeeper::bitkeeper-local`.
+GUI a CLI výstupy držte odděleně: jméno/verze jsou shodné, USE příznaky
+jsou součástí metadat. Samostatný nativní CI test ověřuje i skutečný
+lokální repozitář a odinstalování.

@@ -38,3 +38,28 @@ BitKeeper itself is built from the generated overlay with tests enabled,
 installed from the locally created binary package, exercised as a normal
 user and removed. The job checks CLI, Tcl and local repository history.
 It exports only the test gpkg and SHA256SUMS. GUI testing remains separate.
+
+## Optional CLI-only package
+
+The ebuild enables the `tk` USE flag by default. To use the system Tcl
+runtime without Tk or BitKeeper GUI assets, set `-tk` for this package
+in `/etc/portage/package.use/bitkeeper-local`:
+
+```text
+dev-vcs/bitkeeper::bitkeeper-local -tk
+```
+
+Build and install in a clean Gentoo environment:
+
+```sh
+emerge --pretend --verbose dev-vcs/bitkeeper::bitkeeper-local
+FEATURES="test buildpkg" emerge --oneshot dev-vcs/bitkeeper::bitkeeper-local
+emerge --oneshot --usepkgonly --binpkg-respect-use=y dev-vcs/bitkeeper::bitkeeper-local
+```
+
+The same package name and version are used; Portage records the USE
+flags in the binary package metadata. Keep GUI and CLI binary package
+outputs separate. The isolated native CLI workflow checks the installed
+USE flags, absence of the Tk package and GUI/private runtime, Tcl,
+a local repository round trip, and removal. The default GUI recipe
+remains unchanged in behavior.
