@@ -81,3 +81,19 @@ for target in arch rpm; do
     commit_fixture
     echo "PASS $target unknown and missing required recipe placeholder rejected before publication"
 done
+# The explicit CLI variant must preserve the identical committed source archive
+# and select only the CLI profile, never overwrite the existing GUI directory.
+gui=$(sh scripts/package-arch.sh)
+cli=$(sh scripts/package-arch.sh cli)
+test "$gui" = "build/arch/$commit"
+test "$cli" = "build/arch-cli/$commit"
+cmp "$gui/bitkeeper-$rev-core.tar.gz" "$cli/bitkeeper-$rev-core.tar.gz"
+sed 's/^_profile=gui$/_profile=cli/' "$gui/PKGBUILD" > "$work/expected-cli"
+cmp "$work/expected-cli" "$cli/PKGBUILD"
+bash -eu -c 'source "$1"; test "$pkgname" = bitkeeper; test "$_profile" = gui; printf "%s\n" "${depends[@]}" | grep -Fxq "tk>=8.6"' bash "$gui/PKGBUILD"
+bash -eu -c 'source "$1"; test "$pkgname" = bitkeeper-cli; test "$_profile" = cli; test "${conflicts[0]}" = bitkeeper; printf "%s\n" "${depends[@]}" | grep -Fxq "tcl>=8.6"; ! printf "%s\n" "${depends[@]}" | grep -Eq "^(tk|wish)([<>=.]|$)"' bash "$cli/PKGBUILD"
+if sh scripts/package-arch.sh cli > "$work/rejected.out" 2>&1; then exit 1; fi
+if sh scripts/package-arch.sh other > "$work/rejected.out" 2>&1; then exit 1; fi
+if sh scripts/package-arch.sh cli gui > "$work/rejected.out" 2>&1; then exit 1; fi
+cmp "$work/expected-cli" "$cli/PKGBUILD"
+echo 'PASS Arch CLI distinct profile, same source archive, metadata and duplicate/invalid argument refusal'

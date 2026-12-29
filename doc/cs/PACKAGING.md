@@ -211,3 +211,17 @@ závislosti, instalaci z lokálního testovacího APK, absenci GUI a
 soukromého runtime, Tcl, lokální repozitář a odinstalování.
 Testovací APK není podepsaný distribuční balíček; standardní
 `abuild -r`, rozdělení podbalíčků a podpis se kvalifikují zvlášť.
+
+### Volitelný Arch Linux bez Tk
+
+Výchozí `bitkeeper` s GUI zůstává beze změny. Příkaz
+`sh scripts/package-arch.sh cli` vytvoří samostatný lokální recept
+`bitkeeper-cli` do `build/arch-cli/<commit>` ze stejného ověřeného
+zdrojového archivu. Recept vyžaduje systémový Tcl >= 8.6 a `openssl-3`,
+nikoli Tk; využívá `--disable-gui --with-tcl=system`. Instalační obraz
+připraví běžný uživatel a následná fáze fakeroot ho pouze zkopíruje.
+Kontroluje se, že v obrazu ani balíčku nejsou GUI prostředky či soukromý
+runtime. Balíčky se vzájemně vylučují kvůli společným cestám. Nativní CI
+ověří metadata obou variant, skutečné sestavení CLI, instalaci, lokální
+repozitář bez Tk a odinstalaci. Výsledný balíček je nepodepsaný testovací
+výstup, nikoli publikace do AUR. Viz [návod Arch](../../packaging/arch/README.md).
