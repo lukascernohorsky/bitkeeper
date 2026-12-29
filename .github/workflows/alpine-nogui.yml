@@ -1,0 +1,45 @@
+name: Native Alpine CLI package
+on:
+  push:
+    branches: ['tests/bitkeeper-alpine-nogui-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  alpine-cli:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Generate and verify local CLI recipe
+        shell: bash
+        run: |
+          set -eu
+          sh scripts/test-package-runtime-profile.sh
+          sh scripts/test-alpine-profile.sh
+          out=$(sh scripts/package-community.sh alpine-cli)
+          test "$out" = "build/alpine-cli/$(git rev-parse HEAD)"
+          mkdir -p "$RUNNER_TEMP/bk-native/scripts"
+          cp scripts/test-community-*.sh scripts/smoke-installed.sh scripts/check-package-runtime-profile.sh "$RUNNER_TEMP/bk-native/scripts/"
+          mv "$out" "$RUNNER_TEMP/bk-native/input"
+      - name: Native Alpine CLI build, installation and local repository
+        shell: bash
+        run: |
+          set -eu
+          root="$RUNNER_TEMP/bk-native"
+          name="bk-alpine-cli-$GITHUB_RUN_ID"
+          trap 'docker rm -fv "$name" >/dev/null 2>&1 || :' EXIT
+          docker run --name "$name" -e BK_COMMUNITY_PROFILE=cli-only \
+            -v "$root:/test:ro" --entrypoint /bin/sh public.ecr.aws/docker/library/alpine:3.23 \
+            /test/scripts/test-community-native.sh alpine
+          mkdir -p build/native
+          docker cp "$name:/out/." build/native/
+          test -s build/native/SHA256SUMS
+          (cd build/native && sha256sum -c SHA256SUMS)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: bitkeeper-alpine-cli-native-testing
+          path: build/native/
+          if-no-files-found: error

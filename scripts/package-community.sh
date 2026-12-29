@@ -3,7 +3,7 @@
 set -eu
 export LC_ALL=C TZ=UTC
 cd "$(dirname "$0")/.."
-case "${1:-}" in alpine|gentoo) target=$1;; *) echo "usage: $0 alpine|gentoo" >&2; exit 2;; esac
+case "${1:-}" in alpine|alpine-cli|gentoo) target=$1;; *) echo "usage: $0 alpine|alpine-cli|gentoo" >&2; exit 2;; esac
 . ./scripts/snapshot-version.sh
 out=build/$target/$commit
 mkdir -p "build/$target"
@@ -37,8 +37,19 @@ def checksum(path, alg):
     return h.hexdigest()
 fields = dict(ARCHIVE=src.name, COMMIT=env['commit'], REV=env['rev'],
               EPOCH=env['epoch'], STAMP=env['stamp'], BASE=env['base_version'])
-if target == 'alpine':
+if target in ('alpine', 'alpine-cli'):
     template = committed('packaging/alpine/APKBUILD.in')
+    if target == 'alpine-cli':
+        fields.update(PKGNAME='bitkeeper-cli',
+                      PKGDESC='Distributed version control (system Tcl CLI)',
+                      DEPENDS='!bitkeeper tcl>=8.6 diffutils patch gzip',
+                      GUI_FLAGS=' --disable-gui --with-tcl=system',
+                      RUNTIME_PROFILE='cli')
+    else:
+        fields.update(PKGNAME='bitkeeper',
+                      PKGDESC='Distributed version control with Tcl/Tk tools',
+                      DEPENDS='tcl>=8.6 tk>=8.6 diffutils patch gzip',
+                      GUI_FLAGS='', RUNTIME_PROFILE='gui')
     recipe = work/'APKBUILD'
     names = [src.name]
     shutil.copyfile(src, work/src.name)
@@ -62,7 +73,7 @@ if '@' in template:
 write(recipe, template)
 PY
 case "$target" in
-    alpine) sh scripts/verify-source-archive.sh "$work/input/bitkeeper-$rev-core.tar.gz" "$commit" "$rev" "$epoch"; sh -n "$work/input/APKBUILD";;
+    alpine|alpine-cli) sh scripts/verify-source-archive.sh "$work/input/bitkeeper-$rev-core.tar.gz" "$commit" "$rev" "$epoch"; sh -n "$work/input/APKBUILD";;
     gentoo) sh scripts/verify-source-archive.sh "$work/input/distfiles/bitkeeper-$rev-core.tar.gz" "$commit" "$rev" "$epoch"; bash -n "$work"/input/overlay/dev-vcs/bitkeeper/*.ebuild;;
 esac
 sh scripts/package-publish-dir.sh "$work/input" "$out"

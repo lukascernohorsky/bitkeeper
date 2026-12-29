@@ -8,7 +8,14 @@ cd "$HOME"
 bk=/usr/bin/bk
 case "${BK_COMMUNITY_PROFILE:-cli}" in
     cli) sh /test/scripts/smoke-installed.sh "$bk" cli ;;
-    cli-only) sh /test/scripts/smoke-installed.sh "$bk" cli-only /usr/libexec/bitkeeper /usr/share/bitkeeper ;;
+    cli-only)
+        case "${1:-gentoo}" in
+            alpine) private=/usr/lib/bitkeeper ;;
+            gentoo) private=/usr/libexec/bitkeeper ;;
+            *) exit 2 ;;
+        esac
+        sh /test/scripts/smoke-installed.sh "$bk" cli-only "$private" /usr/share/bitkeeper
+        ;;
     *) exit 2 ;;
 esac
 "$bk" setup -Fcheckout=get repository

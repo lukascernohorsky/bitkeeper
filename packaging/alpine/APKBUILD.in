@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
-pkgname=bitkeeper
+pkgname=@PKGNAME@
 pkgver=@BASE@_p@STAMP@
 pkgrel=0
-pkgdesc="Distributed version control with Tcl/Tk tools"
+pkgdesc="@PKGDESC@"
 url="https://github.com/lukascernohorsky/bitkeeper"
 arch="x86_64"
 license="Apache-2.0"
-depends="tcl>=8.6 tk>=8.6 diffutils patch gzip"
+depends="@DEPENDS@"
 makedepends="build-base bash perl git pkgconf gperf groff ghostscript bison flex file
     openssl-dev pcre2-dev lz4-dev zlib-dev tar xz coreutils"
 source="@ARCHIVE@"
@@ -21,7 +21,7 @@ prepare() {
 
 build() {
     export BK_NONET=YES SOURCE_DATE_EPOCH=@EPOCH@
-    ./configure --prefix=/usr --libexecdir=/usr/lib/bitkeeper --with-deps=system
+    ./configure --prefix=/usr --libexecdir=/usr/lib/bitkeeper --with-deps=system@GUI_FLAGS@
 }
 
 check() {
@@ -30,8 +30,10 @@ check() {
 
 package() {
     export BK_NONET=YES SOURCE_DATE_EPOCH=@EPOCH@
-    make install DESTDIR="$pkgdir"
-    test -x "$pkgdir/usr/bin/bk"
+    make install DESTDIR="$pkgdir" || return 1
+    test -x "$pkgdir/usr/bin/bk" || return 1
+    sh scripts/check-package-runtime-profile.sh @RUNTIME_PROFILE@ \
+        "$pkgdir/usr/lib/bitkeeper" "$pkgdir/usr/share/bitkeeper"
 }
 
 sha512sums="
