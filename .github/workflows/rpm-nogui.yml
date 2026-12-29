@@ -3,26 +3,66 @@ on:
   push:
     branches: ['tests/bitkeeper-rpm-nogui-*']
   workflow_dispatch:
+    inputs:
+      target:
+        description: Native CLI RPM target (exactly one job)
+        type: choice
+        options: [fedora-44, opensuse-leap-16.0]
+        default: fedora-44
 permissions:
   contents: read
 jobs:
-  fedora-cli:
+  rpm-cli:
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(((github.event_name == 'workflow_dispatch' && inputs.target == 'opensuse-leap-16.0') || (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/tests/bitkeeper-rpm-nogui-opensuse-leap-'))) && '[{"target":"opensuse-leap-16.0","image":"registry.opensuse.org/opensuse/leap:16.0"}]' || '[{"target":"fedora-44","image":"registry.fedoraproject.org/fedora:44"}]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 35
-    container: registry.fedoraproject.org/fedora:44
+    container: ${{ matrix.image }}
+    env:
+      BK_RPM_CLI_TARGET: ${{ matrix.target }}
     steps:
       - name: Install system CLI build dependencies only
         shell: bash
         run: |
           set -eu
-          dnf -y --setopt=install_weak_deps=False install rpm-build gcc make git gperf bison flex file perl tar gzip \
-            openssl-devel tcl diffutils patch 'pkgconfig(libpcre2-8)' 'pkgconfig(liblz4)' 'pkgconfig(zlib)' \
-            util-linux which findutils shadow-utils pkgconf-pkg-config groff ghostscript redhat-rpm-config perl-core
+          packages=(rpm-build gcc make git gperf bison flex file perl tar gzip
+                    openssl-devel tcl diffutils patch
+                    'pkgconfig(libpcre2-8)' 'pkgconfig(liblz4)' 'pkgconfig(zlib)'
+                    util-linux which findutils)
+          case "$BK_RPM_CLI_TARGET" in
+            fedora-44)
+              grep -Eq '^ID="?fedora"?$' /etc/os-release
+              grep -Eq '^VERSION_ID="?44"?$' /etc/os-release
+              dnf -y --setopt=install_weak_deps=False install "${packages[@]}" \
+                shadow-utils pkgconf-pkg-config groff ghostscript redhat-rpm-config perl-core
+              ;;
+            opensuse-leap-16.0)
+              grep -Eq '^ID="?opensuse-leap"?$' /etc/os-release
+              grep -Eq '^VERSION_ID="?16\.0"?$' /etc/os-release
+              zypper --non-interactive refresh
+              zypper --non-interactive install --no-recommends "${packages[@]}" \
+                shadow pkg-config groff-full ghostscript binutils
+              # Require the distro's actual RPM macro; without it the SUSE
+              # recipe would omit its staged ELF hardening checks.
+              suse=$(rpm --eval '%{?suse_version}')
+              case "$suse" in ''|*[!0-9]*) exit 1;; esac
+              test "$suse" -gt 0
+              printf 'Native openSUSE RPM macro suse_version=%s\n' "$suse"
+              ;;
+            *) exit 2;;
+          esac
           if rpm -q tk >/dev/null 2>&1 || command -v wish >/dev/null 2>&1; then
               echo 'Unexpected Tk package or interpreter in CLI build host' >&2
               exit 1
           fi
-          rpm -q tcl openssl-devel rpm-build
+          rpm -q tcl rpm-build
+          # On SUSE, openssl-devel is a capability provided by the
+          # installed libopenssl-devel / libopenssl-3-devel packages.
+          rpm -q --whatprovides openssl-devel
+          pkg-config --exists 'openssl >= 3.0' libcrypto
+          pkg-config --modversion openssl
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
@@ -32,7 +72,7 @@ jobs:
           set -eu
           useradd -m -s /bin/bash bkci
           chown -R bkci:bkci .
-          runuser -u bkci -- env HOME=/home/bkci BK_NONET=YES bash -eu <<'BUILD'
+          runuser -u bkci -- env HOME=/home/bkci BK_NONET=YES BK_RPM_CLI_TARGET="$BK_RPM_CLI_TARGET" bash -eu <<'BUILD'
           git rev-parse HEAD
           sh scripts/test-package-runtime-profile.sh
           top=$(sh scripts/package-rpm.sh)
@@ -40,6 +80,11 @@ jobs:
           spec="$top/SPECS/bitkeeper.spec"
           rpmspec -P "$spec" > "$top/gui-expanded.spec"
           rpmspec -P --define "_without_gui 1" "$spec" > "$top/cli-expanded.spec"
+          if [ "$BK_RPM_CLI_TARGET" = opensuse-leap-16.0 ]; then
+              grep -Fq "scripts/check-elf-hardening.sh readelf" "$top/cli-expanded.spec"
+              grep -Fq "OBSERVED: immediate binding" "$top/cli-expanded.spec"
+              grep -Fq "OBSERVED: stack protector runtime reference" "$top/cli-expanded.spec"
+          fi
           grep -Eq '^BuildRequires:[[:space:]]+tk([[:space:]]|$)' "$top/gui-expanded.spec"
           grep -Eq '^BuildRequires:[[:space:]]+tcl([[:space:]]|$)' "$top/cli-expanded.spec"
           if grep -Eq '^(BuildRequires|Requires):[[:space:]]+tk([[:space:]]|$)' "$top/cli-expanded.spec"; then exit 1; fi
@@ -98,9 +143,9 @@ jobs:
           for path in /usr/bin/bk "$private/bk" "$private/gui" "$data/gui"; do
             test ! -e "$path" && test ! -L "$path"
           done
-          echo 'PASS: native Fedora CLI RPM without Tk, local repository and uninstall'
+          echo "PASS: native $BK_RPM_CLI_TARGET CLI RPM without Tk, local repository and uninstall"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: bitkeeper-nogui-fedora44-testing
+          name: bitkeeper-nogui-${{ matrix.target }}-testing
           path: build/rpm/*/export/*.rpm
           if-no-files-found: error
