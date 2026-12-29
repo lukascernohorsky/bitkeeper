@@ -9,8 +9,10 @@ build-deps.yml	debian	runner=ubuntu-24.04,mode=bundled,gui=gui	candidate
 build-deps.yml	debian	runner=ubuntu-24.04-arm,mode=system,gui=gui	candidate
 build-deps.yml	freebsd	default	candidate
 build-deps.yml	debian-package	default	candidate
-build-deps.yml	freebsd-package	series=8.6,tcl=tcl86,tk=tk86	candidate
-build-deps.yml	freebsd-package	series=9.1,tcl=tcl,tk=tk	candidate
+build-deps.yml	freebsd-package	series=8.6,tcl=tcl86,tk=tk86,profile=gui	candidate
+build-deps.yml	freebsd-package	series=9.1,tcl=tcl,tk=tk,profile=gui	candidate
+build-deps.yml	freebsd-package	series=8.6,tcl=tcl86,tk=,profile=cli	candidate
+build-deps.yml	freebsd-package	series=9.1,tcl=tcl,tk=,profile=cli	candidate
 build-deps.yml	object-private	default	candidate
 community-recipes.yml	inputs	distro=alpine	candidate
 community-recipes.yml	inputs	distro=gentoo	candidate

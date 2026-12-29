@@ -36,6 +36,8 @@ try {
     set cliKeys {
         {alpine-nogui.yml alpine-cli default}
         {arch-nogui.yml arch-cli default}
+        {build-deps.yml freebsd-package series=8.6,tcl=tcl86,tk=,profile=cli}
+        {build-deps.yml freebsd-package series=9.1,tcl=tcl,tk=,profile=cli}
         {debian-nogui.yml cli-package id=debian13}
         {debian-nogui.yml cli-package id=ubuntu24}
         {gentoo-nogui.yml gentoo-cli default}

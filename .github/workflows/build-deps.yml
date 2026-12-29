@@ -270,9 +270,19 @@ jobs:
           - series: "8.6"
             tcl: tcl86
             tk: tk86
+            profile: gui
           - series: "9.1"
             tcl: tcl
             tk: tk
+            profile: gui
+          - series: "8.6"
+            tcl: tcl86
+            tk: ""
+            profile: cli
+          - series: "9.1"
+            tcl: tcl
+            tk: ""
+            profile: cli
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       # Refresh the runner's package lists before the VM action uses its
@@ -290,11 +300,27 @@ jobs:
           release: "15.2"
           copyback: true
           prepare: |
+            set -eu
             mkdir -p /usr/local/etc/pkg/repos
             printf '%s\n' 'FreeBSD-ports: { url: "pkg+https://pkg.FreeBSD.org/${ABI}/latest" }' > /usr/local/etc/pkg/repos/FreeBSD-ports.conf
             pkg update -f
             pkg install -y gmake pkgconf gperf groff ghostscript10 bison flex \
-              pcre2 liblz4 ${{ matrix.tcl }} ${{ matrix.tk }} git xorg-vfbserver xauth
+              pcre2 liblz4 ${{ matrix.tcl }} git
+            if [ '${{ matrix.profile }}' = gui ]; then
+              pkg install -y ${{ matrix.tk }} xorg-vfbserver xauth
+            else
+              packages=$(mktemp)
+              trap 'rm -f "$packages"' 0
+              pkg query -a '%n' > "$packages"
+              test -s "$packages"
+              if grep -Eq '^tk([0-9]+)?$' "$packages"; then
+                echo 'Unexpected Tk package in CLI-only build host' >&2
+                exit 1
+              fi
+              for wish in wish wish8.6 wish9.0 wish9.1; do
+                if command -v "$wish" >/dev/null 2>&1; then exit 1; fi
+              done
+            fi
           run: |
             set -eu
             sh scripts/check-freebsd-test-release.sh --native-host
@@ -304,15 +330,21 @@ jobs:
               set -eu
               export BK_NONET=YES
               export TCLSH=/usr/local/bin/tclsh${{ matrix.series }}
-              export WISH=/usr/local/bin/wish${{ matrix.series }}
-              export TCL_PACKAGE=${{ matrix.tcl }} TK_PACKAGE=${{ matrix.tk }}
+              export TCL_PACKAGE=${{ matrix.tcl }} PACKAGE_PROFILE=${{ matrix.profile }}
+              if [ "$PACKAGE_PROFILE" = gui ]; then
+                export WISH=/usr/local/bin/wish${{ matrix.series }} TK_PACKAGE=${{ matrix.tk }}
+              else
+                unset WISH TK_PACKAGE
+              fi
               gmake package-pkg
             '
             set -- build/packages/bitkeeper-*.pkg
-            test "$#" -eq 1
+            test "$#" -eq 1 && test -f "$1" && test -s "$1" && test ! -L "$1"
             pkg info -F "$1"
-            sh scripts/freebsd-repo.sh "$1" '${{ matrix.series }}' build/pkg-repo
+            sh scripts/freebsd-repo.sh "$1" '${{ matrix.series }}' build/pkg-repo '${{ matrix.profile }}'
             conf=$(mktemp -d)
+            xpid=
+            trap 'if [ -n "$xpid" ]; then kill "$xpid" 2>/dev/null || :; fi; rm -rf "$conf"' 0
             printf 'bk_local: { url: "file://%s/build/pkg-repo", enabled: yes }\n' "$PWD" > "$conf/bk_local.conf"
             pkg -R "$conf" update -f -r bk_local
             sh scripts/check-freebsd-repo-version.sh "$conf" "$1"
@@ -323,22 +355,51 @@ jobs:
             test "$installed_origin" = devel/bitkeeper
             test -s /usr/local/share/licenses/bitkeeper/LICENSE
             test -s /usr/local/share/licenses/bitkeeper/NOTICE
-            Xvfb :99 -screen 0 1024x768x24 &
-            xpid=$!
-            trap 'kill "$xpid" 2>/dev/null || :' 0
-            sleep 2
-            su -m bkci -c 'DISPLAY=:99 sh scripts/smoke-installed.sh /usr/local/bin/bk gui'
+            sh scripts/check-package-runtime-profile.sh '${{ matrix.profile }}' \
+              /usr/local/libexec/bitkeeper /usr/local/share/bitkeeper
+            if [ '${{ matrix.profile }}' = gui ]; then
+              Xvfb :99 -screen 0 1024x768x24 &
+              xpid=$!
+              sleep 2
+              su -m bkci -c 'DISPLAY=:99 BK_NONET=YES BK_SMOKE_EXPECT_TCL_SERIES=${{ matrix.series }} sh scripts/smoke-installed.sh /usr/local/bin/bk gui /usr/local/libexec/bitkeeper /usr/local/share/bitkeeper'
+            else
+              pkg query -a '%n' > "$conf/installed-packages"
+              test -s "$conf/installed-packages"
+              if grep -Eq '^tk([0-9]+)?$' "$conf/installed-packages"; then exit 1; fi
+              for wish in wish wish8.6 wish9.0 wish9.1; do
+                if command -v "$wish" >/dev/null 2>&1; then exit 1; fi
+              done
+              su -m bkci -c 'BK_NONET=YES BK_SMOKE_EXPECT_TCL_SERIES=${{ matrix.series }} sh scripts/smoke-installed.sh /usr/local/bin/bk cli-only /usr/local/libexec/bitkeeper /usr/local/share/bitkeeper'
+              # Ordinary local repository only; no remote URL or service.
+              su -m bkci -c '
+                set -eu
+                export HOME=/home/bkci BK_NONET=YES BK_HOST=bkci.example.test BK_TEST_HOME=/home/bkci
+                cd "$HOME"
+                bk=/usr/local/bin/bk
+                "$bk" setup -Fcheckout=get cli-package-repository
+                cd cli-package-repository
+                trap "\"$bk\" uniq_server --quit >/dev/null 2>&1 || :" 0
+                printf "%s\n" "local CLI package test" > tracked
+                "$bk" new -q tracked
+                "$bk" commit -qycli-package-test
+                "$bk" changes > history
+                grep -q cli-package-test history
+                test "$("$bk" get -p -r1.1 tracked)" = "local CLI package test"
+              '
+            fi
             pkg delete -y bitkeeper
-            test ! -e /usr/local/bin/bk
-            test ! -L /usr/local/bin/bk
+            for path in /usr/local/bin/bk /usr/local/libexec/bitkeeper/bk /usr/local/libexec/bitkeeper/gui /usr/local/share/bitkeeper/gui; do
+              test ! -e "$path" && test ! -L "$path"
+            done
+            echo 'PASS: native FreeBSD package profile ${{ matrix.profile }}, Tcl ${{ matrix.series }}, installation and removal'
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: bitkeeper-freebsd-tcl${{ matrix.series }}
+          name: bitkeeper-freebsd-tcl${{ matrix.series }}${{ matrix.profile == 'cli' && '-nogui' || '' }}
           path: build/packages/*.pkg
           if-no-files-found: error
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: bitkeeper-local-repo-freebsd-tcl${{ matrix.series }}
+          name: bitkeeper-local-repo-freebsd-tcl${{ matrix.series }}${{ matrix.profile == 'cli' && '-nogui' || '' }}
           path: build/pkg-repo/
           if-no-files-found: error
 

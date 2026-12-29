@@ -4,7 +4,7 @@ on:
     branches: ['tests/bitkeeper-qualification-inventory-*']
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-    paths: ['packaging/VERSION', 'packaging/qualification/**', 'scripts/check-workflow-inventory.sh', 'scripts/test-workflow-inventory.sh', 'scripts/check-workflow-evidence.tcl', 'scripts/test-workflow-evidence.tcl', 'scripts/*manifest.sh', 'scripts/verify-source-archive.sh', 'scripts/test-source-archive.sh', 'scripts/dist.sh', 'scripts/vendor.sh', 'scripts/test-dist-outputs.sh', 'scripts/test-package-publish-dir.sh', 'scripts/freebsd-repo.sh', 'scripts/check-freebsd-repo-version.sh', 'scripts/test-freebsd-repo-metadata.sh', 'scripts/snapshot-version.sh', 'scripts/package-*.sh', 'scripts/render-package-recipe.sh', 'scripts/test-package-recipe-outputs.sh', 'scripts/prepare-object-tests.sh', 'scripts/test-prepare-object-tests.sh', '.github/workflows/release-manifest.yml']
+    paths: ['packaging/VERSION', 'packaging/qualification/**', 'scripts/check-workflow-inventory.sh', 'scripts/test-workflow-inventory.sh', 'scripts/check-workflow-evidence.tcl', 'scripts/test-workflow-evidence.tcl', 'scripts/*manifest.sh', 'scripts/verify-source-archive.sh', 'scripts/test-source-archive.sh', 'scripts/dist.sh', 'scripts/vendor.sh', 'scripts/test-dist-outputs.sh', 'scripts/test-package-publish-dir.sh', 'scripts/freebsd-repo.sh', 'scripts/check-freebsd-repo-version.sh', 'scripts/test-freebsd-repo-metadata.sh', 'scripts/freebsd-package-profile.sh', 'scripts/test-freebsd-package-profile.sh', 'scripts/check-package-runtime-profile.sh', 'scripts/test-package-runtime-profile.sh', 'scripts/check-freebsd-test-release.sh', 'scripts/test-freebsd-release.sh', 'scripts/snapshot-version.sh', 'scripts/package-*.sh', 'scripts/render-package-recipe.sh', 'scripts/test-package-recipe-outputs.sh', 'scripts/prepare-object-tests.sh', 'scripts/test-prepare-object-tests.sh', '.github/workflows/release-manifest.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -25,7 +25,10 @@ jobs:
           sh scripts/test-dist-outputs.sh
           sh scripts/test-package-publish-dir.sh
           sh scripts/test-package-recipe-outputs.sh
+          sh scripts/test-freebsd-package-profile.sh
           sh scripts/test-freebsd-repo-metadata.sh
+          sh scripts/test-package-runtime-profile.sh
+          sh scripts/test-freebsd-release.sh
           sh scripts/test-prepare-object-tests.sh
           file=$(sh scripts/dist.sh core)
           sh scripts/release-manifest.sh "$file" > build/release.tsv
