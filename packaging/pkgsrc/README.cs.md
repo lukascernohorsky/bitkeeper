@@ -149,3 +149,56 @@ balíčku pkgsrc ani o nativní zkoušku MINIXu či FreeBSD. Nativní
 instalace MINIXu, PLIST a kvalifikace FreeBSD stále vyžadují skutečné
 vybrané nativní knihovny, metadata a kompletní sestavení balíčku.
 Pin zdrojového archivu #303 zůstává beze změny do nové kvalifikace.
+
+
+## Přesný zdrojový archiv #321 a hostitelské sestavení CLI
+
+Skutečné lokální sestavení na Linuxu x86_64 použilo přesný kandidát
+#321 `1bd40034808ee8563e3f3a92008b3b13de5f6f47`
+(strom `983e69692e56d1d36879db6dc3866635912559ac`).
+Produkční `make dist-core` vytvořilo dvakrát bajtově shodný archiv
+`bitkeeper-1bd40034808e-core.tar.gz` (9 353 082 bajtů, SHA-256
+`b463105b14137887a7943439590fbe9a2ae07c712aff6459ce09e59288d6f4ca`).
+Produkční kontrola archivu ověřila přesnou revizi a čas sestavení.
+Jde o nově ověřený zdrojový snímek, nikoli vydaný nativní balíček
+pkgsrc ani změnu původního pinu #303.
+
+Po rozbalení tohoto skutečného archivu proběhly s offline dostupnými
+systémovými nástroji a knihovnami:
+
+    export SOURCE_DATE_EPOCH=$(cat .bk-source-epoch)
+    export BK_NONET=YES
+    ./configure --with-deps=system --disable-gui --prefix=/usr/local
+    make -j2 prepare-install
+    make install-prepared DESTDIR="$stage"
+    sh scripts/smoke-installed.sh "$stage/usr/local/bin/bk" cli-only \
+        "$stage/usr/local/libexec/bitkeeper" "$stage/usr/local/share/bitkeeper"
+    sh scripts/test-installed-relocation.sh "$stage" usr/local cli-only system
+
+Sestavení vytvořilo 405 objektů a do cílového adresáře připravilo
+562 běžných souborů. Skutečný ELF64 byl slinkován se systémovými
+libcrypto, PCRE2, LZ4, zlib a libc, nikoli s Tk. Prošla zkouška
+interpretu Tcl 8.6.16 i nepřítomnosti GUI a soukromého Tk.
+Všechny čtyři instalované licenční texty (projekt LICENSE/NOTICE,
+diffutils COPYING a patch COPYING) bajtově odpovídaly zdrojům.
+Stávající test relokace přesunul instalaci dvakrát a ověřil veřejný
+i privátní spustitelný soubor, dvě běžné revize a nezměněný kořenový
+klíč repozitáře. Prošel i samostatný lokální setup, commit, delta,
+načtení revizí a kontrola konzistence.
+
+Host využil již dostupné nativní knihovny, dříve rozbalenou hlavičku
+Debian LZ4 a odpovídající běhovou knihovnu s výslovně relokovanými
+metadaty a již rozbalený GNU groff 1.23.0. Na host se nic neinstalovalo.
+Gperf, bison ani flex nebyly dostupné; produkční generátor příkazů
+má Tcl fallback a generátor klíčových slov je celý Tcl. Jde o konkrétní
+důkaz, že běžné CLI sestavení na tomto hostu tyto nástroje nevyžaduje.
+Sdílený pkgsrc recept je zatím uvádí provizorně; jejich odstranění
+musí potvrdit skutečné nativní sestavení MINIXu. Výsledek neprokazuje
+totéž pro ostatní recepty ani GUI.
+
+Připravený cílový adresář není sestavený či nainstalovaný balíček .deb.
+Na tomto hostu chybí obvyklá databáze dpkg a debhelper, takže zde
+nelze kvalifikovat balíček Debianu. Nativní bootstrap MINIX pkgsrc,
+vlastnictví závislostí, PLIST, kompletní nativní sestavení a instalace
+i kvalifikace FreeBSD 15.2-RELEASE nebo novější zůstávají otevřené.
+Výchozí GUI ani pin #303 pro nativní pkgsrc se nemění.
