@@ -4,6 +4,7 @@ set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 sh "$root/scripts/check-freebsd-test-release.sh" --if-freebsd
 sh "$root/scripts/test-freebsd-release.sh"
+sh "$root/scripts/test-rpm-gui-profile.sh"
 sh "$root/scripts/test-private-needed-check.sh"
 sh "$root/scripts/test-elf-hardening-check.sh"
 sh "$root/scripts/test-staged-permissions.sh"

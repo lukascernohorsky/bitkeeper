@@ -147,6 +147,15 @@ na Debianu 13 a Ubuntu 24.04 následně ověřilo CI
 [Native Debian-family CLI package #1](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52361755245)
 (2/2). Jiné distribuce zůstávají samostatnými kvalifikačními kroky.
 
+### Nativní ověření výchozího GUI balíčku RPM
+
+Větev `tests/bitkeeper-rpm-gui-*` spustí čtyři nativní cíle RPM,
+nejvýše dvě úlohy současně. Kontroluje se přesný checkout, distribuce,
+povinné závislosti Tcl a Tk ve skutečném RPM, profil GUI bez soukromého
+runtime, instalace, operace Diff a Check In v lokálním repozitáři a
+odinstalace. `sh scripts/test-rpm-gui-profile.sh` ověřuje pouze kontrolu
+metadata na neaktivních testovacích souborech, nikoli nativní sestavení.
+
 ### Volitelný CLI balíček RPM (bez Tk)
 
 Výchozí RPM stále obsahuje Tcl/Tk GUI. Pro variantu příkazové řádky
