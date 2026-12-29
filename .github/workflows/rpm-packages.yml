@@ -1,10 +1,16 @@
 name: RPM packages
 on:
+  push:
+    branches: ['tests/bitkeeper-rpm-gui-*']
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'packaging/rpm/**'
       - 'scripts/package-rpm.sh'
+      - 'scripts/check-rpm-gui-profile.sh'
+      - 'scripts/test-rpm-gui-profile.sh'
+      - 'scripts/check-package-runtime-profile.sh'
+      - 'scripts/smoke-installed.sh'
       - 'scripts/render-package-recipe.sh'
       - 'scripts/dist.sh'
       - 'scripts/verify-source-archive.sh'
@@ -21,6 +27,7 @@ jobs:
     timeout-minutes: 35
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
         include:
           - target: fedora-44
@@ -32,6 +39,8 @@ jobs:
           - target: almalinux-10
             image: quay.io/almalinuxorg/almalinux:10
     container: ${{ matrix.image }}
+    env:
+      BK_RPM_GUI_TARGET: ${{ matrix.target }}
     steps:
       - name: Install build and smoke test tools
         shell: bash
@@ -41,7 +50,23 @@ jobs:
                     openssl-devel tcl tk diffutils patch
                     'pkgconfig(libpcre2-8)' 'pkgconfig(liblz4)' 'pkgconfig(zlib)'
                     util-linux which findutils)
-          if [ -f /etc/almalinux-release ]; then
+          case "$BK_RPM_GUI_TARGET" in
+            fedora-44)
+              grep -Eq '^ID="?fedora"?$' /etc/os-release
+              grep -Eq '^VERSION_ID="?44"?$' /etc/os-release;;
+            almalinux-10)
+              grep -Eq '^ID="?almalinux"?$' /etc/os-release
+              grep -Eq '^VERSION_ID="?10([.][0-9]+)?"?$' /etc/os-release;;
+            opensuse-leap-16.0)
+              grep -Eq '^ID="?opensuse-leap"?$' /etc/os-release
+              grep -Eq '^VERSION_ID="?16\.0"?$' /etc/os-release;;
+            opensuse-tumbleweed)
+              grep -Eq '^ID="?opensuse-tumbleweed"?$' /etc/os-release
+              grep -Eq '^VERSION_ID="?[0-9]{8}"?$' /etc/os-release
+              grep -E '^VERSION_ID=' /etc/os-release;;
+            *) exit 2;;
+          esac
+          if [ "$BK_RPM_GUI_TARGET" = almalinux-10 ]; then
             dnf install -y epel-release almalinux-release-devel
             dnf --enablerepo=crb install -y "${packages[@]}" \
               shadow-utils pkgconf-pkg-config groff ghostscript redhat-rpm-config perl-core dejavu-sans-fonts
@@ -52,8 +77,19 @@ jobs:
               redhat-rpm-config perl-core dejavu-sans-fonts
           else
             zypper --non-interactive refresh
-            zypper --non-interactive install "${packages[@]}" xorg-x11-server-Xvfb shadow pkg-config groff-full ghostscript dejavu-fonts
+            zypper --non-interactive install "${packages[@]}" xorg-x11-server-Xvfb shadow pkg-config groff-full ghostscript dejavu-fonts binutils
           fi
+          rpm -q tcl tk rpm-build
+          rpm -q --whatprovides openssl-devel
+          pkg-config --exists 'openssl >= 3.0' libcrypto
+          pkg-config --modversion openssl
+          case "$BK_RPM_GUI_TARGET" in
+            almalinux-10) test "$(rpm --eval '%{?rhel}')" = 10;;
+            opensuse-*)
+              suse=$(rpm --eval '%{?suse_version}')
+              case "$suse" in ''|*[!0-9]*) exit 1;; esac
+              test "$suse" -gt 0;;
+          esac
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
@@ -63,10 +99,24 @@ jobs:
           set -eu
           useradd -m -s /bin/bash bkci
           chown -R bkci:bkci .
-          runuser -u bkci -- env HOME=/home/bkci BK_NONET=YES bash -eu <<'BUILD'
+          runuser -u bkci -- env HOME=/home/bkci BK_NONET=YES GITHUB_SHA="$GITHUB_SHA" BK_RPM_GUI_TARGET="$BK_RPM_GUI_TARGET" bash -eu <<'BUILD'
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git rev-parse HEAD
+          git rev-parse 'HEAD^{tree}'
+          sh scripts/test-rpm-gui-profile.sh
+          sh scripts/test-package-runtime-profile.sh
+          root=$PWD
           top=$(sh scripts/package-rpm.sh)
           test "$top" = "$PWD/build/rpm/$(git rev-parse HEAD)"
           spec="$top/SPECS/bitkeeper.spec"
+          rpmspec -P "$spec" > "$top/gui-expanded.spec"
+          grep -Eq '^BuildRequires:[[:space:]]+tk([[:space:]]|$)' "$top/gui-expanded.spec"
+          case "$BK_RPM_GUI_TARGET" in
+            opensuse-*)
+              grep -Fq 'scripts/check-elf-hardening.sh readelf' "$top/gui-expanded.spec"
+              grep -Fq 'OBSERVED: immediate binding' "$top/gui-expanded.spec"
+              grep -Fq 'OBSERVED: stack protector runtime reference' "$top/gui-expanded.spec";;
+          esac
           rpmbuild --define "_topdir $top" -bs "$spec"
           set -- "$top"/SRPMS/bitkeeper-*.src.rpm
           test "$#" -eq 1
@@ -82,6 +132,9 @@ jobs:
           test "$(rpm -qp --qf '%{ARCH}' "$1")" = "$arch"
           test "$#" -eq 1
           test "$(rpm -qp --qf '%{NAME}' "$1")" = bitkeeper
+          rpm -qpR "$1" > "$top/gui-runtime-deps"
+          cat "$top/gui-runtime-deps"
+          sh "$root/scripts/check-rpm-gui-profile.sh" "$(rpm -qp --qf '%{RELEASE}' "$1")" "$top/gui-runtime-deps"
           cp "$1" "$top/export/"
           BUILD
       - name: Install the package and test the CLI and GUI
@@ -93,10 +146,15 @@ jobs:
           set -- build/rpm/*/export/bitkeeper-*."$arch".rpm
           echo "rpm_arch=$arch" >> "$GITHUB_OUTPUT"
           test "$#" -eq 1
-          rpm -qpR "$1"
+          private=$(rpm --eval '%{_libexecdir}')/bitkeeper
+          data=$(rpm --eval '%{_datadir}')/bitkeeper
+          test -f "$1"
+          rpm -qpR "$1" > build/rpm/gui-installed-requires
+          sh scripts/check-rpm-gui-profile.sh "$(rpm -qp --qf '%{RELEASE}' "$1")" build/rpm/gui-installed-requires
           rpm -ivh "$1"
           rpm -V bitkeeper
-          runuser -u bkci -- env HOME=/home/bkci BK_NONET=YES bash -eu <<'SMOKE'
+          sh scripts/check-package-runtime-profile.sh gui "$private" "$data"
+          runuser -u bkci -- env HOME=/home/bkci BK_NONET=YES BK_HOST=bkci.example.test BK_SMOKE_PRIVATE="$private" BK_SMOKE_DATA="$data" bash -eu <<'SMOKE'
           display=$(mktemp)
           Xvfb -displayfd 3 -screen 0 1280x1024x24 -nolisten tcp 3>"$display" &
           server=$!
@@ -106,11 +164,13 @@ jobs:
             sleep 0.1
           done
           test -s "$display"
-          DISPLAY=":$(cat "$display")" sh scripts/smoke-installed.sh /usr/bin/bk gui
+          DISPLAY=":$(cat "$display")" sh scripts/smoke-installed.sh /usr/bin/bk gui "$BK_SMOKE_PRIVATE" "$BK_SMOKE_DATA"
           SMOKE
           rpm -e bitkeeper
-          test ! -e /usr/bin/bk
-          test ! -L /usr/bin/bk
+          for path in /usr/bin/bk "$private/bk" "$private/gui" "$data/gui"; do
+            test ! -e "$path" && test ! -L "$path"
+          done
+          echo "PASS: native $BK_RPM_GUI_TARGET default GUI RPM, repository and uninstall"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: bitkeeper-${{ matrix.target }}-${{ steps.smoke.outputs.rpm_arch }}-testing

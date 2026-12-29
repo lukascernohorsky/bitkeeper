@@ -93,6 +93,15 @@ test ! -e /usr/bin/bk
 test ! -L /usr/bin/bk
 ```
 
+The opt-in `tests/bitkeeper-rpm-gui-*` workflow runs the four native
+GUI RPM targets, with at most two concurrent jobs. Each target validates
+its OS and exact checkout, the mandatory Tcl and Tk dependencies in the
+built RPM, the default (not `1.nogui`) release, and the actual installed
+GUI/data layout without a private runtime. The smoke test confirms Tcl/Tk
+8.6 or newer, Diff and Check In in a local repository, and removal.
+`sh scripts/test-rpm-gui-profile.sh` exercises the metadata guard using
+inert files; it is not native package evidence.
+
 CI retains the source RPM and binary RPM after a successful test. No
 signing or external repository upload is configured. OBS integration is
 deferred until the distribution recipes have been tested.
