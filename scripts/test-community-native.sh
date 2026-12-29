@@ -7,7 +7,7 @@ test -d /test/input
 test ! -e /usr/bin/bk
 profile=${BK_COMMUNITY_PROFILE:-cli}
 case "$1:$profile" in
-    alpine:cli|alpine:cli-only|gentoo:cli|gentoo:cli-only|portage:cli|portage:cli-only) ;;
+    alpine:cli|alpine:cli-only|gentoo:cli|gentoo:cli-only|portage:cli|portage:cli-only|gentoo:gui-native|portage:gui-native) ;;
     *) echo "Unsupported community package profile" >&2; exit 2 ;;
 esac
 export BK_COMMUNITY_PROFILE="$profile"
@@ -107,6 +107,17 @@ REPO
         printf '%s -tk\n' "$atom" > /etc/portage/package.use/bitkeeper-local
     fi
     emerge --oneshot --getbinpkg --onlydeps "$atom"
+    if [ "$profile" = gui-native ]; then
+        # Do not force the package's USE flag: qualify the default +tk
+        # recipe. Xvfb and fonts are test-only, inside this container.
+        mkdir -p /etc/portage/package.use
+        printf '%s\n' 'x11-base/xorg-server xvfb' > /etc/portage/package.use/bitkeeper-gui-test
+        emerge --oneshot --getbinpkg x11-misc/xvfb-run media-fonts/dejavu
+        command -v xvfb-run >/dev/null
+        command -v Xvfb >/dev/null
+        portageq has_version / '>=dev-lang/tcl-8.6'
+        portageq has_version / '>=dev-lang/tk-8.6'
+    fi
     check_no_tk() {
         for pkg in /var/db/pkg/dev-lang/tk-*; do
             test ! -d "$pkg" || return 1
@@ -126,15 +137,24 @@ REPO
         test "$#" -eq 1 && test -f "$1"
         if grep -Eq '(^|[[:space:]])tk([[:space:]]|$)' "$1"; then exit 1; fi
         sh /test/scripts/check-package-runtime-profile.sh cli /usr/libexec/bitkeeper /usr/share/bitkeeper
+    elif [ "$profile" = gui-native ]; then
+        set -- /var/db/pkg/dev-vcs/bitkeeper-*
+        test "$#" -eq 1 && test -d "$1"
+        sh /test/scripts/check-gentoo-gui-profile.sh "$1"
+        sh /test/scripts/check-package-runtime-profile.sh gui /usr/libexec/bitkeeper /usr/share/bitkeeper
     fi
     useradd -m bkci
     su -s /bin/sh -c "BK_COMMUNITY_PROFILE=$profile sh /test/scripts/test-community-installed.sh" bkci
     emerge --unmerge dev-vcs/bitkeeper
-    if [ "$profile" = cli-only ]; then
+    if [ "$profile" = cli-only ] || [ "$profile" = gui-native ]; then
         for path in /usr/libexec/bitkeeper/bk /usr/libexec/bitkeeper/gui /usr/share/bitkeeper/gui; do
             test ! -e "$path" && test ! -L "$path"
         done
-        echo 'PASS: native Gentoo CLI gpkg without Tk, local repository and uninstall'
+        if [ "$profile" = gui-native ]; then
+            echo 'PASS: native Gentoo default GUI gpkg, repository and uninstall'
+        else
+            echo 'PASS: native Gentoo CLI gpkg without Tk, local repository and uninstall'
+        fi
     fi
     ;;
 *) exit 2 ;;
