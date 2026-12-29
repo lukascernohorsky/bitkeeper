@@ -14,7 +14,7 @@ The package manager owns installation, upgrades, uninstallation and system depen
 | Alpine 3.23 x86_64 | [Alpine](alpine/README.md), experimental local testing APK |
 | Gentoo amd64 | [Gentoo](gentoo/README.md), local overlay and testing binary |
 
-See the [27 December 2026 native package qualification evidence](release-qualification-2026-12-27.md) (candidate, not stable; exact commits and artifact ZIP digests), the [verified checkpoint and scope](../doc/cs/DOC-55-SUPPORT-MATRIX.md), [Linux package validation](../doc/bitkeeper-linux-ci-package-validation.md) and [snapshot identity](release-manifest.md). No external distribution publication is implied.
+See the [current native Linux package qualification evidence](qualification/README.md) (exact CLI/GUI job revisions and remaining gaps) and the [27 December 2026 native package qualification evidence](release-qualification-2026-12-27.md) (candidate, not stable; exact commits and artifact ZIP digests), the [verified checkpoint and scope](../doc/cs/DOC-55-SUPPORT-MATRIX.md), [Linux package validation](../doc/bitkeeper-linux-ci-package-validation.md) and [snapshot identity](release-manifest.md). No external distribution publication is implied.
 
 Debian (GNU make):
 

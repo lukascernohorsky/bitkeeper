@@ -7,14 +7,14 @@ nad **různými vývojovými snapshoty**, nikoli na úplnou kvalifikaci jednoho
 aktuálního kandidáta. U každé položky je zkrácený identifikátor skutečně
 testovaného commitu; úplné SHA jsou níže. Master a stable zůstávají na
 `31a94a6108ddc2aa95f56c71899ccbfd50a50d92`; posledním vývojovým návrhem
-je [#328](https://github.com/lukascernohorsky/bitkeeper/pull/328).
+je [#330](https://github.com/lukascernohorsky/bitkeeper/pull/330).
 Tento historický přehled neopravňuje k vydání.
 
 | Platforma | CLI bez Tk | Výchozí GUI |
 |---|---|---|
-| Debian 13 | [52513640532/162465285806](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52513640532/job/162465285806) `2cea8a35989f` | [52525671676/162506042062](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52525671676/job/162506042062) `7174d0d41e53` |
-| Ubuntu 24.04 | [52513640532/162465285452](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52513640532/job/162465285452) `2cea8a35989f` | [52525671676/162506041875](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52525671676/job/162506041875) `7174d0d41e53` |
-| Ubuntu 26.04 | Neověřeno | [52525671676/162506041466](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52525671676/job/162506041466) `7174d0d41e53` |
+| Debian 13 | [52589800936/162728047632](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52589800936/job/162728047632) `67d802dc50aa` | [52525671676/162506042062](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52525671676/job/162506042062) `7174d0d41e53` |
+| Ubuntu 24.04 | [52589800936/162728046943](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52589800936/job/162728046943) `67d802dc50aa` | [52525671676/162506041875](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52525671676/job/162506041875) `7174d0d41e53` |
+| Ubuntu 26.04 | [52589800936/162728047544](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52589800936/job/162728047544) `67d802dc50aa` | [52525671676/162506041466](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52525671676/job/162506041466) `7174d0d41e53` |
 | Fedora 44 | [52402091150/162092835451](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52402091150/job/162092835451) `a4e0a7a31850` | [52534120406/162534849416](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52534120406/job/162534849416) `ea100b44d904` |
 | AlmaLinux 10 | [52435421860/162205170989](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52435421860/job/162205170989) `bdc1484b00b4` | [52534120406/162534849633](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52534120406/job/162534849633) `ea100b44d904` |
 | openSUSE Leap 16.0 | [52427145051/162177357958](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52427145051/job/162177357958) `a777ce70b348` | [52534120406/162534849759](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52534120406/job/162534849759) `ea100b44d904` |
@@ -22,7 +22,7 @@ Tento historický přehled neopravňuje k vydání.
 | Arch Linux | [52451438744/162258256996](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52451438744/job/162258256996) `da30ef207c0a` | [52544353745/162570063006](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52544353745/job/162570063006) `61c99fbe29b0` |
 | Gentoo | [52410502292/162121086583](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52410502292/job/162121086583) `cc6bb1d26b02` | [52556858259/162613483285](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52556858259/job/162613483285) `2e4f479ae36d` |
 
-Osm nativních variant CLI a devět variant GUI prošlo. Testují tvorbu
+Devět nativních variant CLI a devět variant GUI prošlo. Testují tvorbu
 balíčku ze zdrojů, staged a instalovaný systémový runtime, místní
 repozitář a odinstalaci. GUI navíc ověřuje Diff a Check In se skutečným
 Tk v izolovaném testovacím displeji. Jde o testovací artefakty, nikoli
@@ -30,10 +30,11 @@ podpis a vydání distribučních balíčků. CLI Tumbleweed prošel se
 snapshotem VERSION_ID=20261227; neprokazuje libovolný budoucí snapshot.
 Totéž platí pro konkrétní použité prostředí Arch a Gentoo.
 
+Debian 13, Ubuntu 24.04 a Ubuntu 26.04 prošly společně v běhu 52589800936 (3/3), na checkoutu `67d802dc50aa171c4fd680af1d98ee8fade4e6d5` se shodným stromem `41006d1255b4ff4cc7694e9517241b365b892e39` jako #330 (`13186fc2043b3041cb3d5ca00975186eef57f67f`). Logy potvrzují nativní vydání a systémové Tcl postupně 8.6.16, 8.6.14 a 8.6.17; všechny tři testy skutečného CLI balíčku bez Tk, místního repozitáře a odinstalace uspěly. Nejde o nový běh GUI ani úplné CI.
+
 ## Zbývající mezery
 
 - Alpine 3.23 CLI: [běh 52418770570](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52418770570) zastavil limit registru obrazů před nativním sestavením. GUI recept i lokální kontroly jsou připravené v #328, ale nativní běh nebyl proveden. Žádná varianta Alpine zatím není kvalifikována.
-- Ubuntu 26.04 CLI je zařazen do nativní matice Debian/Ubuntu, ale zatím nemá úspěšný výsledek.
 - FreeBSD vyžaduje nejméně 15.2-RELEASE; lokální kontrola metadat není jeho nativní test.
 - Instalace přes pkgsrc na MINIX čeká na skutečné požadavky bootstrapu a toolchainu.
 - Windows, macOS, podpisy, publikace a úplné historické regresní testy nejsou součástí tohoto přehledu linuxových balíčků.
@@ -46,6 +47,7 @@ se nepovažuje za důkaz novějšího commitu ani za kompletní kvalifikaci.
 
 | Běh CI | Úplný checkout SHA |
 |---|---|
+| [52589800936](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52589800936) | `67d802dc50aa171c4fd680af1d98ee8fade4e6d5` |
 | [52513640532](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52513640532) | `2cea8a35989fbf836f1c0a52690d8a449a23d208` |
 | [52402091150](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52402091150) | `a4e0a7a318503949b4a129d57cd460b3d4a6e3e8` |
 | [52410502292](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52410502292) | `cc6bb1d26b024523a717e746386e4ae8ea3ba103` |
