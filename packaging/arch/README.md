@@ -108,6 +108,18 @@ Each derivative needs its own test result. Avoid mixing repositories,
 disabling package verification or using partial upgrades to force a build.
 The current CI only covers Arch Linux x86_64. Integration with OBS is deferred.
 
+The opt-in `tests/bitkeeper-arch-gui-*` workflow qualifies the regular
+GUI package using the actual committed source archive and an unprivileged
+makepkg build. It verifies the native OS and checkout, the mandatory
+Tcl/Tk >= 8.6 and OpenSSL 3 compatibility package in the actual
+`.PKGINFO`, the complete installed tree (`pacman -Qkk`), absence of a
+private runtime, and installed Diff and Check In in a local repository.
+A private copy of the pacman configuration removes only `NoExtract`
+omissions for this test; package verification and signature settings
+are unchanged. Removal of the GUI and executable paths is checked.
+`sh scripts/test-arch-gui-profile.sh` exercises the metadata check with
+inert fixtures; it is not evidence of a native package build.
+
 References
 - https://man.archlinux.org/man/makepkg.8.en
 - https://man.archlinux.org/man/PKGBUILD.5.en
