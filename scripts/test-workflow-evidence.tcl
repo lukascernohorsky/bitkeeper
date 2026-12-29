@@ -31,6 +31,32 @@ try {
     if {$n == 0} {error "Empty matrix"}
     audit $lines 0
     audit [lrange $lines 1 end] 1
+    # Each separately qualified CLI package job/variant is required.
+    # Never count an earlier snapshot or one RPM dispatch for all targets.
+    set cliKeys {
+        {alpine-nogui.yml alpine-cli default}
+        {arch-nogui.yml arch-cli default}
+        {debian-nogui.yml cli-package id=debian13}
+        {debian-nogui.yml cli-package id=ubuntu24}
+        {gentoo-nogui.yml gentoo-cli default}
+        {rpm-nogui.yml rpm-cli target=fedora-44}
+        {rpm-nogui.yml rpm-cli target=almalinux-10}
+        {rpm-nogui.yml rpm-cli target=opensuse-leap-16.0}
+        {rpm-nogui.yml rpm-cli target=opensuse-tumbleweed}
+    }
+    foreach key $cliKeys {
+        set matches {}
+        set pos 0
+        foreach row $lines {
+            if {[lrange [split $row \t] 0 2] eq $key} {lappend matches $pos}
+            incr pos
+        }
+        if {[llength $matches] != 1} {error "Missing or repeated CLI qualification lane: $key"}
+        set pos [lindex $matches 0]
+        set fields [split [lindex $lines $pos] \t]
+        audit [lreplace $lines $pos $pos] 1
+        audit [lreplace $lines $pos $pos [join [lreplace $fields 4 4 $historical] \t]] 1
+    }
     audit [linsert $lines end [lindex $lines 0]] 1
     set first [split [lindex $lines 0] \t]
     foreach status {FAIL SKIP CANCELLED NOT_RUN} {
@@ -41,5 +67,5 @@ try {
     audit [lreplace $lines 0 0 [join [lreplace $first 0 0 unknown.yml] \t]] 1
     set second [split [lindex $lines 1] \t]
     audit [lreplace $lines 1 1 [join [lreplace $second 6 6 [lindex $first 6]] \t]] 1
-    puts "PASS: $n synthetic entries; ten incomplete/invalid ledger cases"
+    puts "PASS: $n synthetic entries; ten incomplete/invalid ledger cases plus [expr {2 * [llength $cliKeys]}] missing/wrong-checkout CLI lane cases"
 } finally {file delete -force $work}

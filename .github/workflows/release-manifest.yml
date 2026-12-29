@@ -1,8 +1,10 @@
 name: Snapshot manifest
 on:
+  push:
+    branches: ['tests/bitkeeper-qualification-inventory-*']
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-    paths: ['packaging/VERSION', 'scripts/*manifest.sh', 'scripts/verify-source-archive.sh', 'scripts/test-source-archive.sh', 'scripts/dist.sh', 'scripts/vendor.sh', 'scripts/test-dist-outputs.sh', 'scripts/test-package-publish-dir.sh', 'scripts/freebsd-repo.sh', 'scripts/check-freebsd-repo-version.sh', 'scripts/test-freebsd-repo-metadata.sh', 'scripts/snapshot-version.sh', 'scripts/package-*.sh', 'scripts/render-package-recipe.sh', 'scripts/test-package-recipe-outputs.sh', 'scripts/prepare-object-tests.sh', 'scripts/test-prepare-object-tests.sh', '.github/workflows/release-manifest.yml']
+    paths: ['packaging/VERSION', 'packaging/qualification/**', 'scripts/check-workflow-inventory.sh', 'scripts/test-workflow-inventory.sh', 'scripts/check-workflow-evidence.tcl', 'scripts/test-workflow-evidence.tcl', 'scripts/*manifest.sh', 'scripts/verify-source-archive.sh', 'scripts/test-source-archive.sh', 'scripts/dist.sh', 'scripts/vendor.sh', 'scripts/test-dist-outputs.sh', 'scripts/test-package-publish-dir.sh', 'scripts/freebsd-repo.sh', 'scripts/check-freebsd-repo-version.sh', 'scripts/test-freebsd-repo-metadata.sh', 'scripts/snapshot-version.sh', 'scripts/package-*.sh', 'scripts/render-package-recipe.sh', 'scripts/test-package-recipe-outputs.sh', 'scripts/prepare-object-tests.sh', 'scripts/test-prepare-object-tests.sh', '.github/workflows/release-manifest.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -17,6 +19,7 @@ jobs:
       - run: |
           set -eu
           sh scripts/test-workflow-inventory.sh
+          tclsh scripts/test-workflow-evidence.tcl
           sh scripts/test-release-manifest.sh
           sh scripts/test-source-archive.sh
           sh scripts/test-dist-outputs.sh
