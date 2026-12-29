@@ -7,7 +7,7 @@ on:
       target:
         description: Native CLI RPM target (exactly one job)
         type: choice
-        options: [fedora-44, opensuse-leap-16.0]
+        options: [fedora-44, opensuse-leap-16.0, almalinux-10]
         default: fedora-44
 permissions:
   contents: read
@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(((github.event_name == 'workflow_dispatch' && inputs.target == 'opensuse-leap-16.0') || (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/tests/bitkeeper-rpm-nogui-opensuse-leap-'))) && '[{"target":"opensuse-leap-16.0","image":"registry.opensuse.org/opensuse/leap:16.0"}]' || '[{"target":"fedora-44","image":"registry.fedoraproject.org/fedora:44"}]') }}
+        include: ${{ fromJSON(((github.event_name == 'workflow_dispatch' && inputs.target == 'opensuse-leap-16.0') || (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/tests/bitkeeper-rpm-nogui-opensuse-leap-'))) && '[{"target":"opensuse-leap-16.0","image":"registry.opensuse.org/opensuse/leap:16.0"}]' || ((github.event_name == 'workflow_dispatch' && inputs.target == 'almalinux-10') || (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/tests/bitkeeper-rpm-nogui-almalinux-'))) && '[{"target":"almalinux-10","image":"quay.io/almalinuxorg/almalinux:10"}]' || '[{"target":"fedora-44","image":"registry.fedoraproject.org/fedora:44"}]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     container: ${{ matrix.image }}
@@ -37,6 +37,16 @@ jobs:
               grep -Eq '^VERSION_ID="?44"?$' /etc/os-release
               dnf -y --setopt=install_weak_deps=False install "${packages[@]}" \
                 shadow-utils pkgconf-pkg-config groff ghostscript redhat-rpm-config perl-core
+              ;;
+            almalinux-10)
+              grep -Eq '^ID="?almalinux"?$' /etc/os-release
+              grep -Eq '^VERSION_ID="?10([.][0-9]+)?"?$' /etc/os-release
+              dnf -y --setopt=install_weak_deps=False install epel-release almalinux-release-devel
+              dnf -y --setopt=install_weak_deps=False --enablerepo=crb install "${packages[@]}" \
+                shadow-utils pkgconf-pkg-config groff ghostscript redhat-rpm-config perl-core
+              rhel=$(rpm --eval '%{?rhel}')
+              test "$rhel" = 10
+              printf 'Native AlmaLinux RPM macro rhel=%s\n' "$rhel"
               ;;
             opensuse-leap-16.0)
               grep -Eq '^ID="?opensuse-leap"?$' /etc/os-release

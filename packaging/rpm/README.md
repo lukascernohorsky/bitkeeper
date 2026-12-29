@@ -123,14 +123,19 @@ rejects GUI files and even dangling GUI/runtime symlinks.
 `sh scripts/test-package-runtime-profile.sh` exercises the real stage
 checker on inert temporary files; it does not build or execute BitKeeper.
 The isolated `tests/bitkeeper-rpm-nogui-*` workflow qualifies one
-native target per run: Fedora 44 by default, or openSUSE Leap 16.0 with
-a `tests/bitkeeper-rpm-nogui-opensuse-leap-*` branch. Manual dispatch
+native target per run: Fedora 44 by default, openSUSE Leap 16.0 with
+a `tests/bitkeeper-rpm-nogui-opensuse-leap-*` branch, or AlmaLinux 10 with
+a `tests/bitkeeper-rpm-nogui-almalinux-*` branch. Manual dispatch
 selects the exact target. Fedora's CLI build/install/local repository
 roundtrip/removal passed [native CI #1](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52402091150).
 The Leap job explicitly verifies its OS version and SUSE RPM macros,
 requires the real expanded CLI spec to retain the staged ELF hardening
 checks, and performs the same actual source/binary rebuild and smoke
-checks without Tk. No Leap qualification is claimed until it passes.
+checks without Tk. Leap passed [native CI #3](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52427145051).
+AlmaLinux verifies release 10 and the actual RHEL RPM macro, enables the
+existing EPEL/CRB build dependencies without Tk or Xvfb, and uses the same
+source RPM rebuild, installed local repository and uninstall checks.
+AlmaLinux qualification is pending its native test.
 The local recipe tests by themselves do not establish native RPM
 qualification.
 
