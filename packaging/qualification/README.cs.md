@@ -33,7 +33,7 @@ Totéž platí pro konkrétní použité prostředí Arch a Gentoo.
 ## Zbývající mezery
 
 - Alpine 3.23 CLI: [běh 52418770570](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52418770570) zastavil limit registru obrazů před nativním sestavením. GUI recept i lokální kontroly jsou připravené v #328, ale nativní běh nebyl proveden. Žádná varianta Alpine zatím není kvalifikována.
-- Ubuntu 26.04 CLI zatím nemá nativní důkaz.
+- Ubuntu 26.04 CLI je zařazen do nativní matice Debian/Ubuntu, ale zatím nemá úspěšný výsledek.
 - FreeBSD vyžaduje nejméně 15.2-RELEASE; lokální kontrola metadat není jeho nativní test.
 - Instalace přes pkgsrc na MINIX čeká na skutečné požadavky bootstrapu a toolchainu.
 - Windows, macOS, podpisy, publikace a úplné historické regresní testy nejsou součástí tohoto přehledu linuxových balíčků.
