@@ -7,7 +7,7 @@ on:
       target:
         description: Native CLI RPM target (exactly one job)
         type: choice
-        options: [fedora-44, opensuse-leap-16.0, almalinux-10]
+        options: [fedora-44, opensuse-leap-16.0, almalinux-10, opensuse-tumbleweed]
         default: fedora-44
 permissions:
   contents: read
@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(((github.event_name == 'workflow_dispatch' && inputs.target == 'opensuse-leap-16.0') || (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/tests/bitkeeper-rpm-nogui-opensuse-leap-'))) && '[{"target":"opensuse-leap-16.0","image":"registry.opensuse.org/opensuse/leap:16.0"}]' || ((github.event_name == 'workflow_dispatch' && inputs.target == 'almalinux-10') || (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/tests/bitkeeper-rpm-nogui-almalinux-'))) && '[{"target":"almalinux-10","image":"quay.io/almalinuxorg/almalinux:10"}]' || '[{"target":"fedora-44","image":"registry.fedoraproject.org/fedora:44"}]') }}
+        include: ${{ fromJSON(((github.event_name == 'workflow_dispatch' && inputs.target == 'opensuse-leap-16.0') || (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/tests/bitkeeper-rpm-nogui-opensuse-leap-'))) && '[{"target":"opensuse-leap-16.0","image":"registry.opensuse.org/opensuse/leap:16.0"}]' || ((github.event_name == 'workflow_dispatch' && inputs.target == 'almalinux-10') || (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/tests/bitkeeper-rpm-nogui-almalinux-'))) && '[{"target":"almalinux-10","image":"quay.io/almalinuxorg/almalinux:10"}]' || ((github.event_name == 'workflow_dispatch' && inputs.target == 'opensuse-tumbleweed') || (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/tests/bitkeeper-rpm-nogui-opensuse-tumbleweed-'))) && '[{"target":"opensuse-tumbleweed","image":"registry.opensuse.org/opensuse/tumbleweed:latest"}]' || '[{"target":"fedora-44","image":"registry.fedoraproject.org/fedora:44"}]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     container: ${{ matrix.image }}
@@ -48,9 +48,16 @@ jobs:
               test "$rhel" = 10
               printf 'Native AlmaLinux RPM macro rhel=%s\n' "$rhel"
               ;;
-            opensuse-leap-16.0)
-              grep -Eq '^ID="?opensuse-leap"?$' /etc/os-release
-              grep -Eq '^VERSION_ID="?16\.0"?$' /etc/os-release
+            opensuse-leap-16.0|opensuse-tumbleweed)
+              case "$BK_RPM_CLI_TARGET" in
+                opensuse-leap-16.0)
+                  grep -Eq '^ID="?opensuse-leap"?$' /etc/os-release
+                  grep -Eq '^VERSION_ID="?16\.0"?$' /etc/os-release;;
+                opensuse-tumbleweed)
+                  grep -Eq '^ID="?opensuse-tumbleweed"?$' /etc/os-release
+                  grep -Eq '^VERSION_ID="?[0-9]{8}"?$' /etc/os-release
+                  grep -E '^VERSION_ID=' /etc/os-release;;
+              esac
               zypper --non-interactive refresh
               zypper --non-interactive install --no-recommends "${packages[@]}" \
                 shadow pkg-config groff-full ghostscript binutils
@@ -90,7 +97,7 @@ jobs:
           spec="$top/SPECS/bitkeeper.spec"
           rpmspec -P "$spec" > "$top/gui-expanded.spec"
           rpmspec -P --define "_without_gui 1" "$spec" > "$top/cli-expanded.spec"
-          if [ "$BK_RPM_CLI_TARGET" = opensuse-leap-16.0 ]; then
+          if [ "$BK_RPM_CLI_TARGET" = opensuse-leap-16.0 ] || [ "$BK_RPM_CLI_TARGET" = opensuse-tumbleweed ]; then
               grep -Fq "scripts/check-elf-hardening.sh readelf" "$top/cli-expanded.spec"
               grep -Fq "OBSERVED: immediate binding" "$top/cli-expanded.spec"
               grep -Fq "OBSERVED: stack protector runtime reference" "$top/cli-expanded.spec"

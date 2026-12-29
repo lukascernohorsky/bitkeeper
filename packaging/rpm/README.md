@@ -125,8 +125,9 @@ checker on inert temporary files; it does not build or execute BitKeeper.
 The isolated `tests/bitkeeper-rpm-nogui-*` workflow qualifies one
 native target per run: Fedora 44 by default, openSUSE Leap 16.0 with
 a `tests/bitkeeper-rpm-nogui-opensuse-leap-*` branch, or AlmaLinux 10 with
-a `tests/bitkeeper-rpm-nogui-almalinux-*` branch. Manual dispatch
-selects the exact target. Fedora's CLI build/install/local repository
+a `tests/bitkeeper-rpm-nogui-almalinux-*` branch, or openSUSE Tumbleweed
+with a `tests/bitkeeper-rpm-nogui-opensuse-tumbleweed-*` branch. Manual
+dispatch selects the exact target. Fedora's CLI build/install/local repository
 roundtrip/removal passed [native CI #1](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52402091150).
 The Leap job explicitly verifies its OS version and SUSE RPM macros,
 requires the real expanded CLI spec to retain the staged ELF hardening
@@ -135,7 +136,11 @@ checks without Tk. Leap passed [native CI #3](https://github.com/lukascernohorsk
 AlmaLinux verifies release 10 and the actual RHEL RPM macro, enables the
 existing EPEL/CRB build dependencies without Tk or Xvfb, and uses the same
 source RPM rebuild, installed local repository and uninstall checks.
-AlmaLinux qualification is pending its native test.
+AlmaLinux passed [native CI #4](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52435421860).
+Tumbleweed verifies its OS identity, actual rolling snapshot date in
+VERSION_ID and SUSE RPM macros, keeps the same real expanded-spec ELF
+hardening checks and CLI install test without Tk. Its native qualification
+is pending; a floating image tag does not establish a fixed release.
 The local recipe tests by themselves do not establish native RPM
 qualification.
 

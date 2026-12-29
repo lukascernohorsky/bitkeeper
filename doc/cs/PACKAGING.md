@@ -171,14 +171,19 @@ Lokální testy pracují s inertními soubory. Skutečné sestavení
 zdrojového a binárního CLI RPM, místní repozitář a odinstalaci na
 Fedora 44 ověřilo [nativní CI #1](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52402091150).
 Workflow ověřuje vždy jeden cíl: výchozí Fedora 44, openSUSE Leap
-16.0 pro větev `tests/bitkeeper-rpm-nogui-opensuse-leap-*` nebo AlmaLinux 10
-pro větev `tests/bitkeeper-rpm-nogui-almalinux-*`; ruční spuštění
-umožňuje vybrat cíl. Leap ověřuje skutečnou verzi OS, makro
+16.0 pro větev `tests/bitkeeper-rpm-nogui-opensuse-leap-*`, AlmaLinux 10
+pro větev `tests/bitkeeper-rpm-nogui-almalinux-*` nebo openSUSE Tumbleweed
+pro větev `tests/bitkeeper-rpm-nogui-opensuse-tumbleweed-*`; ruční
+spuštění umožňuje vybrat cíl. Leap ověřuje skutečnou verzi OS, makro
 SUSE RPM a zachování kontroly hardeningu v expandovaném CLI spec.
 Leap prošel [nativním CI #3](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52427145051).
 AlmaLinux ověřuje verzi 10 a RPM makro RHEL, používá závislosti EPEL/CRB
 bez Tk a Xvfb a stejný postup sestavení, instalace, kontroly místního
-repozitáře a odinstalace. Nativní kvalifikace AlmaLinux zatím čeká na test.
+repozitáře a odinstalace. AlmaLinux prošel [nativním CI #4](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52435421860).
+Tumbleweed ověřuje identitu distribuce, skutečné datum snapshotu
+v VERSION_ID, RPM makro SUSE a zachování kontrol hardeningu v CLI spec.
+Nativní kvalifikace Tumbleweed zatím čeká; pohyblivý tag neprokazuje
+pevnou verzi vydání.
 
 ### Gentoo bez Tk
 
