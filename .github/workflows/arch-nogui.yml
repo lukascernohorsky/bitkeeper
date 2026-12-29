@@ -73,8 +73,17 @@ jobs:
           grep -Fxq 'depend = tcl>=8.6' cli-pkginfo
           grep -Fxq 'conflict = bitkeeper' cli-pkginfo
           if grep -Ei '^depend = (tk|wish)([<>=.]|$)' cli-pkginfo; then exit 1; fi
-          pacman -U --noconfirm "$1"
-          pacman -Qkk bitkeeper-cli
+          # A slim container may omit manual/documentation paths via NoExtract.
+          # Verify the full package with a private copy of the same pacman
+          # configuration, removing only extraction omissions (no change to
+          # signature policy, repositories, package checks or the host file).
+          pacman-conf NoExtract
+          config="$PWD/cli-pacman.conf"
+          sed -E '/^[[:space:]]*NoExtract[[:space:]]*=/d' /etc/pacman.conf > "$config"
+          remaining=$(pacman-conf --config "$config" NoExtract)
+          test -z "$remaining"
+          pacman --config "$config" -U --noconfirm "$1"
+          pacman --config "$config" -Qkk bitkeeper-cli
           if pacman -Q tk >/dev/null 2>&1 || command -v wish >/dev/null 2>&1; then exit 1; fi
           sh scripts/check-package-runtime-profile.sh cli /usr/lib/bitkeeper /usr/share/bitkeeper
           runuser -u bkci -- env HOME=/home/bkci BK_NONET=YES BK_HOST=bkci.example.test \
@@ -93,7 +102,7 @@ jobs:
           grep -q cli-arch-test history
           test "$("$bk" get -p -r1.1 tracked)" = 'local CLI Arch test'
           SMOKE
-          pacman -R --noconfirm bitkeeper-cli
+          pacman --config "$config" -R --noconfirm bitkeeper-cli
           for path in /usr/bin/bk /usr/lib/bitkeeper/bk /usr/lib/bitkeeper/gui /usr/share/bitkeeper/gui; do
             test ! -e "$path" && test ! -L "$path"
           done

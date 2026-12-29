@@ -146,3 +146,11 @@ The `Native Arch CLI package` workflow checks both generated metadata
 profiles, verifies the source archive, builds and installs only the CLI
 package, confirms real Tcl and no Tk/Wish, exercises a local repository
 and uninstalls it. Native qualification requires a successful actual run.
+
+Native CI #1 built the CLI and its metadata and verified the prepared
+image, but the minimal container omitted `/usr/share/doc` and
+`/usr/share/man` during installation, so `pacman -Qkk` rejected it. The
+full-install test now uses a private pacman configuration with only
+`NoExtract` omissions removed (see the [pacman.conf manual](https://man.archlinux.org/man/core/pacman/pacman.conf.5.en));
+all package integrity, signature settings and repositories are retained.
+It still requires the complete `-Qkk` check, not a skipped warning.
