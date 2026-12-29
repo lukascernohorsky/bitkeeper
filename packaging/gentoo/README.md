@@ -37,7 +37,17 @@ the stage3 amd64 OpenRC environment. Dependencies may use binary packages.
 BitKeeper itself is built from the generated overlay with tests enabled,
 installed from the locally created binary package, exercised as a normal
 user and removed. The job checks CLI, Tcl and local repository history.
-It exports only the test gpkg and SHA256SUMS. GUI testing remains separate.
+It exports only the test gpkg and SHA256SUMS. The separate default GUI
+qualification is opt-in via `tests/bitkeeper-gentoo-gui-*` or workflow
+dispatch. It uses the same reviewed default `+tk` overlay and builds
+BitKeeper from source; the CI-only virtual X server and fonts are not
+package dependencies. It verifies installed Portage records (local
+repository, enabled tk, mandatory Tcl/Tk >= 8.6 and OpenSSL 3),
+the system GUI runtime layout, installed Tcl/Tk, actual native Diff and
+Check In in an isolated local repository, a CLI repository round trip,
+uninstall, and the exported binary package's SHA-256 ledger.
+The host-only `sh scripts/test-gentoo-gui-profile.sh` exercises inert
+metadata fixtures and is not proof of native installation.
 
 ## Optional CLI-only package
 

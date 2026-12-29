@@ -203,6 +203,19 @@ v VERSION_ID, RPM makro SUSE a zachování kontrol hardeningu v CLI spec.
 Nativní kvalifikace Tumbleweed zatím čeká; pohyblivý tag neprokazuje
 pevnou verzi vydání.
 
+### Nativní ověření výchozího GUI balíčku Gentoo
+
+Samostatný workflow `gentoo-gui.yml` se spouští pouze pomocí větve
+`tests/bitkeeper-gentoo-gui-*` nebo ručně. Používá výchozí recept
+`+tk` a skutečné sestavení Portage ze zdroje, bez vynucení USE
+balíčku. Virtuální X server a fonty jsou jen závislosti testu v
+dočasném kontejneru. Ověřuje metadata skutečně instalovaného gpkg
+(lokální repozitář, USE tk, Tcl/Tk alespoň 8.6 a OpenSSL 3), systémový
+GUI runtime, skutečné Diff a Check In v izolovaném lokálním repozitáři,
+běžnou práci z CLI, odinstalaci a SHA-256 artefaktu. Lokální
+`sh scripts/test-gentoo-gui-profile.sh` používá pouze testovací
+metadata; sám o sobě neověřuje nativní instalaci.
+
 ### Gentoo bez Tk
 
 Výchozí ebuild má příznak USE `+tk`. Pro CLI-only variantu zapište

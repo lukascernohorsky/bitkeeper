@@ -26,6 +26,7 @@ cross-linux.yml	linux-arm64	mode=bundled	candidate
 cross-linux.yml	linux-arm64	mode=private-runtime	candidate
 debian-nogui.yml	cli-package	id=debian13	candidate
 debian-nogui.yml	cli-package	id=ubuntu24	candidate
+gentoo-gui.yml	gentoo-gui	default	candidate
 gentoo-nogui.yml	gentoo-cli	default	candidate
 native-libcrypto-freebsd.yml	freebsd-native-digest	default	candidate
 regression-baseline.yml	debian	default	historical-reference

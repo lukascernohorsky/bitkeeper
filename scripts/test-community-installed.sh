@@ -16,6 +16,12 @@ case "${BK_COMMUNITY_PROFILE:-cli}" in
         esac
         sh /test/scripts/smoke-installed.sh "$bk" cli-only "$private" /usr/share/bitkeeper
         ;;
+    gui-native)
+        test "${1:-gentoo}" = gentoo
+        # Native X server and system Tcl/Tk; existing driver checks real
+        # Diff and Check In in a throwaway local repository.
+        xvfb-run -a sh /test/scripts/smoke-installed.sh "$bk" gui /usr/libexec/bitkeeper /usr/share/bitkeeper
+        ;;
     *) exit 2 ;;
 esac
 "$bk" setup -Fcheckout=get repository
