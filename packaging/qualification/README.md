@@ -1,0 +1,61 @@
+# Native Linux package qualification evidence
+
+[Česky](README.cs.md)
+
+Snapshot checked on 2026-12-29. The links below point to completed native
+package jobs on **different development snapshots**, not to a complete
+qualification of a single current release candidate. Each cell records the
+exact tested checkout (short SHA; full SHA below). As of this check, master
+and stable remain `31a94a6108ddc2aa95f56c71899ccbfd50a50d92`; the latest
+stacked draft is [#328](https://github.com/lukascernohorsky/bitkeeper/pull/328).
+No release promotion follows from this historical record.
+
+| Platform | CLI without Tk | Default GUI |
+|---|---|---|
+| Debian 13 | [52513640532/162465285806](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52513640532/job/162465285806) `2cea8a35989f` | [52525671676/162506042062](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52525671676/job/162506042062) `7174d0d41e53` |
+| Ubuntu 24.04 | [52513640532/162465285452](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52513640532/job/162465285452) `2cea8a35989f` | [52525671676/162506041875](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52525671676/job/162506041875) `7174d0d41e53` |
+| Ubuntu 26.04 | Not qualified | [52525671676/162506041466](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52525671676/job/162506041466) `7174d0d41e53` |
+| Fedora 44 | [52402091150/162092835451](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52402091150/job/162092835451) `a4e0a7a31850` | [52534120406/162534849416](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52534120406/job/162534849416) `ea100b44d904` |
+| AlmaLinux 10 | [52435421860/162205170989](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52435421860/job/162205170989) `bdc1484b00b4` | [52534120406/162534849633](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52534120406/job/162534849633) `ea100b44d904` |
+| openSUSE Leap 16.0 | [52427145051/162177357958](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52427145051/job/162177357958) `a777ce70b348` | [52534120406/162534849759](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52534120406/job/162534849759) `ea100b44d904` |
+| openSUSE Tumbleweed | [52443598791/162232394422](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52443598791/job/162232394422) `8b9ca61a19a7` | [52534120406/162534849793](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52534120406/job/162534849793) `ea100b44d904` |
+| Arch Linux | [52451438744/162258256996](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52451438744/job/162258256996) `da30ef207c0a` | [52544353745/162570063006](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52544353745/job/162570063006) `61c99fbe29b0` |
+| Gentoo | [52410502292/162121086583](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52410502292/job/162121086583) `cc6bb1d26b02` | [52556858259/162613483285](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52556858259/job/162613483285) `2e4f479ae36d` |
+
+There are eight successful CLI lanes and nine successful GUI lanes.
+The native jobs cover source/package creation, staged and installed
+runtime selection, a local repository round trip, and removal. The GUI
+jobs additionally exercise native Tk Diff and Check In in isolated test
+displays. They are testing artifacts, not signed distribution releases.
+The rolling Tumbleweed CLI result is for VERSION_ID=20261227, not every
+future rolling snapshot; Arch and Gentoo evidence likewise belongs to
+the environment actually used.
+
+## Gaps
+
+- Alpine 3.23 CLI: [run 52418770570](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52418770570) stopped before native build when the image registry rate-limited the pull. The GUI recipe and local checks are prepared by #328, but its native job has not run. Neither Alpine profile is qualified.
+- Ubuntu 26.04 CLI has not been qualified.
+- Native FreeBSD requires at least 15.2-RELEASE. Local metadata and host-mode tests are not a native FreeBSD result.
+- Native MINIX/pkgsrc package installation remains pending the actual toolchain/bootstrap prerequisites.
+- Windows, macOS, signing, production publication and the complete legacy regression matrix are outside this Linux-package table.
+
+For release gating use the exact current checkout and the reviewed
+[workflow matrix](workflow-matrix.tsv) and [workflow source hashes](workflow-source.tsv).
+Do not file the earlier passing jobs as evidence for a newer commit. A
+green package lane is not the complete release gate.
+
+## Exact tested revisions
+
+| CI run | Full checkout SHA |
+|---|---|
+| [52513640532](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52513640532) | `2cea8a35989fbf836f1c0a52690d8a449a23d208` |
+| [52402091150](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52402091150) | `a4e0a7a318503949b4a129d57cd460b3d4a6e3e8` |
+| [52410502292](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52410502292) | `cc6bb1d26b024523a717e746386e4ae8ea3ba103` |
+| [52427145051](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52427145051) | `a777ce70b348a288d1a5433d15b5478176967a1e` |
+| [52435421860](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52435421860) | `bdc1484b00b44084ba6e0e5da3f01ff9ee248f1c` |
+| [52443598791](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52443598791) | `8b9ca61a19a7ed3f30415d5891ca957c13dde305` |
+| [52451438744](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52451438744) | `da30ef207c0a33bf86d3cb5da94b28fffb1f099b` |
+| [52525671676](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52525671676) | `7174d0d41e531b65e579263894d5206a543e8c18` |
+| [52534120406](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52534120406) | `ea100b44d9041a5bedf4e46f59122a3e569781a8` |
+| [52544353745](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52544353745) | `61c99fbe29b0a9935a06b54e63d62ade28fc7473` |
+| [52556858259](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52556858259) | `2e4f479ae36d070481570aaa13c8c40c15f14432` |
