@@ -8,7 +8,8 @@ sh "$root/scripts/test-private-needed-check.sh"
 sh "$root/scripts/test-elf-hardening-check.sh"
 sh "$root/scripts/test-staged-permissions.sh"
 sh "$root/scripts/test-pkgsrc-notices.sh"
-for f in "$root/configure" "$root"/scripts/*.sh; do sh -n "$f"; done
+sh "$root/scripts/test-shell-syntax.sh"
+sh "$root/scripts/check-shell-syntax.sh" "$root/configure" "$root"/scripts/*.sh
 "$root/configure" --help >/dev/null
 if "$root/configure" --not-a-valid-option >/dev/null 2>&1; then exit 1; fi
 for option in --with-legacy-digest=invalid --with-legacy-digest=tomcrypt --with-tommath=system --with-tomcrypt=bundled; do

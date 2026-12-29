@@ -335,3 +335,5 @@ native dependency ownership, PLIST, complete package build/installation
 and FreeBSD 15.2-or-newer qualification remain outstanding. The GUI
 default is unchanged and the #303 native pkgsrc distfile pin remains
 in place until appropriately qualified.
+
+The general `make test-build` syntax check uses the interpreter declared by each script. Bash is not a BitKeeper runtime dependency. Dedicated Gentoo/Arch recipe tests use Bash; on a host without Bash their syntax is reported as not qualified, and `BK_REQUIRE_BASH_SYNTAX=yes` makes missing Bash a test failure when qualifying that scope.

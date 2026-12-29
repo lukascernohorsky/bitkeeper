@@ -202,3 +202,5 @@ nelze kvalifikovat balíček Debianu. Nativní bootstrap MINIX pkgsrc,
 vlastnictví závislostí, PLIST, kompletní nativní sestavení a instalace
 i kvalifikace FreeBSD 15.2-RELEASE nebo novější zůstávají otevřené.
 Výchozí GUI ani pin #303 pro nativní pkgsrc se nemění.
+
+Obecná kontrola syntaxe v `make test-build` používá interpret uvedený v každém skriptu. Bash není běhovou závislostí BitKeeperu. Specifické testy receptů Gentoo/Arch používají Bash; na hostu bez Bash se jejich syntaxe výslovně neoznačí za ověřenou a nastavení `BK_REQUIRE_BASH_SYNTAX=yes` při požadované kvalifikaci způsobí selhání testu, pokud Bash chybí.
