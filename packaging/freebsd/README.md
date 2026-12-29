@@ -52,6 +52,15 @@ the selected Tcl dependency, reject any Tk/Wish selection and contain
 no private runtime or GUI data. Use a separate clean checkout and local
 catalogue for each profile; filenames coincide for a given commit.
 The CLI native install smoke mode is `cli-only`; no display is needed.
+Both Tcl series now have separate GUI and CLI qualification entries in
+the FreeBSD 15.2-RELEASE package matrix. GUI retains the original artifact
+names; CLI package and local repository artifacts use the `-nogui` suffix.
+The CLI runner is prepared without Tk, Wish or Xvfb; it must verify the
+actual dependency metadata, installed runtime profile, selected Tcl
+series, ordinary local repository creation and revision retrieval, and
+package removal. All four entries use the same staged Unix runtime
+checker, including the relative GUI link and required image in GUI mode.
+The two new CLI job variants are prepared, not yet native-qualified.
 Run the offline metadata fixtures with
 `sh scripts/test-freebsd-package-profile.sh` and
 `sh scripts/test-freebsd-repo-metadata.sh`; the latter uses inert package
@@ -76,8 +85,9 @@ pkg check -d bitkeeper
 pkg delete -y bitkeeper
 ```
 
-CI also runs the CLI, Tk and repository checks as an unprivileged user
-under Xvfb. No permanent repository configuration is installed.
+CI runs the interpreter and repository checks as an unprivileged user.
+Only GUI qualification uses Xvfb. No permanent repository configuration
+is installed on the host.
 
 ## FreeBSD reference port
 

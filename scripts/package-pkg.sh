@@ -75,7 +75,7 @@ mkdir -p "$stage" "$meta"
     gmake test-build
     gmake install DESTDIR="$stage"
 )
-bk_freebsd_stage "$stage" || { echo "Staged runtime does not match package profile" >&2; exit 1; }
+bk_freebsd_stage "$stage" "$root/scripts/check-package-runtime-profile.sh" || { echo "Staged runtime does not match package profile" >&2; exit 1; }
 mkdir -p "$stage/usr/local/share/licenses/bitkeeper"
 cp "$tree/LICENSE" "$tree/NOTICE" "$stage/usr/local/share/licenses/bitkeeper/"
 # pkg create consumes an explicit manifest and plist; use the installed

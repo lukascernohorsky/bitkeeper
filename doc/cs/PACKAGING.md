@@ -226,11 +226,26 @@ ověří metadata obou variant, skutečné sestavení CLI, instalaci, lokální
 repozitář bez Tk a odinstalaci. Výsledný balíček je nepodepsaný testovací
 výstup, nikoli publikace do AUR. Viz [návod Arch](../../packaging/arch/README.md).
 
+### FreeBSD bez Tk
+
+Na FreeBSD 15.2-RELEASE či novějším RELEASE použijte
+`PACKAGE_PROFILE=cli TCL_PACKAGE=tcl86 TCLSH=/usr/local/bin/tclsh8.6`
+bez proměnných `TK_PACKAGE` a `WISH`, potom `gmake package-pkg`.
+Pro Tcl 9.1 zvolte `TCL_PACKAGE=tcl TCLSH=/usr/local/bin/tclsh9.1`.
+Oba CLI profily mají nově vlastní položku v CI vedle původních GUI
+variant. Sdílená kontrola instalačního obrazu odmítá chybné nebo neúplné
+GUI prostředky a u CLI nepovoluje GUI ani soukromý runtime.
+Artefakty CLI mají příponu `-nogui`, nikoli samostatnou identitu
+balíčku pkg; uchovávejte oddělené čisté sestavení a katalogy.
+Nativní kvalifikace nových CLI běhů zatím čeká.
+Viz [návod FreeBSD](../../packaging/freebsd/README.md).
+
 ### Úplná kvalifikace před povýšením do stable
 
 `packaging/qualification/workflow-matrix.tsv` zahrnuje 19 workflow,
-77 variant kandidáta a jednu historickou referenci. Devět nových CLI
-variant bez Tk tvoří samostatné povinné položky, včetně čtyř RPM cílů
+79 variant kandidáta a jednu historickou referenci. Jedenáct CLI
+variant bez Tk tvoří samostatné povinné položky, včetně dvou FreeBSD
+profilů Tcl 8.6 a 9.1 a čtyř RPM cílů
 spouštěných jednotlivě. Kontrola `scripts/check-workflow-inventory.sh`
 váže přesné SHA-256 definic a matice; `scripts/check-workflow-evidence.tcl`
 vyžaduje skutečný výsledek pro přesný commit každé varianty. Starší zelený

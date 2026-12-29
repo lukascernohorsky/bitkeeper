@@ -61,8 +61,8 @@ bk_freebsd_config()
 
 bk_freebsd_deps()
 {
-    # The snapshot manifest explicitly declares exactly these four runtime
-    # dependencies, including the selected Tcl series and Tk only for GUI.
+    # The snapshot manifest declares exactly the three CLI runtime
+    # dependencies, plus the selected Tk series only for GUI.
     awk -v tcl="$bk_tclpkg" -v tk="$bk_tkpkg" '
         BEGIN {expected["pcre2"]=1; expected["liblz4"]=1;
                expected[tcl]=1; if (tk!="") expected[tk]=1}
@@ -74,18 +74,11 @@ bk_freebsd_deps()
 # Exact staged runtime profile without executing package contents.
 bk_freebsd_stage()
 {
-    bk_private="$1/usr/local/libexec/bitkeeper"
-    bk_data="$1/usr/local/share/bitkeeper"
-    [ -x "$bk_private/bk" ] && [ -f "$bk_data/bkhelp.txt" ] || return 1
-    [ ! -e "$bk_private/runtime" ] && [ ! -L "$bk_private/runtime" ] || return 1
-    if [ "$bk_gui" = yes ]; then
-        [ -f "$bk_data/gui/lib/citool" ] &&
-            [ -d "$bk_private/gui" ] || return 1
-    else
-        for bk_gui_path in "$bk_private/gui" "$bk_data/gui"; do
-            [ ! -e "$bk_gui_path" ] && [ ! -L "$bk_gui_path" ] || return 1
-        done
-    fi
+    # Use the same exact, non-executing stage checks as the other Unix
+    # packages. The caller specifies the trusted source-tree checker.
+    [ "$#" -eq 2 ] || return 2
+    sh "$2" "$bk_profile" "$1/usr/local/libexec/bitkeeper" \
+        "$1/usr/local/share/bitkeeper"
 }
 
 bk_freebsd_fresh_output()

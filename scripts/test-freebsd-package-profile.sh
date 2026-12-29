@@ -82,6 +82,7 @@ for profile in 'tcl86 8.6 tk86' 'tcl 9.1 tk'; do
     reject bk_freebsd_profile "$1" "" gui
     reject bk_freebsd_profile "$1" "" ""
 done
+checker="$root/scripts/check-package-runtime-profile.sh"
 stage="$work/stage"
 private="$stage/usr/local/libexec/bitkeeper"
 data="$stage/usr/local/share/bitkeeper"
@@ -89,20 +90,37 @@ mkdir -p "$private" "$data"
 printf 'inert fixture\n' > "$private/bk"; chmod +x "$private/bk"
 printf 'help\n' > "$data/bkhelp.txt"
 pass bk_freebsd_profile tcl86 "" cli
-pass bk_freebsd_stage "$stage"
+pass bk_freebsd_stage "$stage" "$checker"
+chmod 644 "$private/bk"
+reject bk_freebsd_stage "$stage" "$checker"
+chmod 755 "$private/bk"
+: > "$data/bkhelp.txt"
+reject bk_freebsd_stage "$stage" "$checker"
+printf 'help\n' > "$data/bkhelp.txt"
 ln -s "$work/missing" "$private/gui"
-reject bk_freebsd_stage "$stage"
+reject bk_freebsd_stage "$stage" "$checker"
 rm "$private/gui"
-mkdir -p "$data/gui/lib"
+mkdir -p "$data/gui/lib" "$data/gui/images"
 printf 'inert citool\n' > "$data/gui/lib/citool"
-reject bk_freebsd_stage "$stage"
+printf 'inert logo\n' > "$data/gui/images/bklogo.gif"
+reject bk_freebsd_stage "$stage" "$checker"
 ln -s ../../share/bitkeeper/gui "$private/gui"
 pass bk_freebsd_profile tcl86 tk86 gui
-pass bk_freebsd_stage "$stage"
+pass bk_freebsd_stage "$stage" "$checker"
+# A GUI package must retain its actual logo, and the private GUI path
+# must be the relocatable link to the data tree, not a second copy.
+mv "$data/gui/images/bklogo.gif" "$work/logo"
+reject bk_freebsd_stage "$stage" "$checker"
+mv "$work/logo" "$data/gui/images/bklogo.gif"
+rm "$private/gui"
+mkdir "$private/gui"
+reject bk_freebsd_stage "$stage" "$checker"
+rmdir "$private/gui"
+ln -s ../../share/bitkeeper/gui "$private/gui"
 ln -s "$work/missing" "$private/runtime"
-reject bk_freebsd_stage "$stage"
+reject bk_freebsd_stage "$stage" "$checker"
 rm "$private/runtime" "$private/gui"
-reject bk_freebsd_stage "$stage"
+reject bk_freebsd_stage "$stage" "$checker"
 pass bk_freebsd_origin lang/tcl86 lang/tcl86
 pass bk_freebsd_origin x11-toolkits/tk x11-toolkits/tk
 reject bk_freebsd_origin lang/tcl86 lang/tcl
