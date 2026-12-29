@@ -183,3 +183,17 @@ Pro instalaci již sestaveného balíčku použijte
 GUI a CLI výstupy držte odděleně: jméno/verze jsou shodné, USE příznaky
 jsou součástí metadat. Samostatný nativní CI test ověřuje i skutečný
 lokální repozitář a odinstalování.
+
+### Alpine bez Tk
+
+`sh scripts/package-community.sh alpine-cli` vytvoří samostatný
+recept a výstupní adresář. Balíček nese jméno `bitkeeper-cli`,
+vyžaduje systémové Tcl (8.6+) bez Tk a deklaruje konflikt
+`!bitkeeper` s GUI variantou, protože obě vlastní stejné instalační
+cesty. Při změně varianty nejdřív odinstalujte původní balíček.
+
+Nativní izolovaný test Alpine 3.23 ověřuje sestavení, metadatové
+závislosti, instalaci z lokálního testovacího APK, absenci GUI a
+soukromého runtime, Tcl, lokální repozitář a odinstalování.
+Testovací APK není podepsaný distribuční balíček; standardní
+`abuild -r`, rozdělení podbalíčků a podpis se kvalifikují zvlášť.

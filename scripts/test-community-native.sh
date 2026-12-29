@@ -7,16 +7,21 @@ test -d /test/input
 test ! -e /usr/bin/bk
 profile=${BK_COMMUNITY_PROFILE:-cli}
 case "$1:$profile" in
-    alpine:cli|gentoo:cli|gentoo:cli-only|portage:cli|portage:cli-only) ;;
+    alpine:cli|alpine:cli-only|gentoo:cli|gentoo:cli-only|portage:cli|portage:cli-only) ;;
     *) echo "Unsupported community package profile" >&2; exit 2 ;;
 esac
 export BK_COMMUNITY_PROFILE="$profile"
 mkdir -p /out
 case "$1" in
 alpine)
+    set -- tcl
+    if [ "$profile" = cli ]; then set -- "$@" tk; fi
     apk add --no-cache build-base bash perl git pkgconf gperf groff ghostscript \
         bison flex file openssl-dev pcre2-dev lz4-dev zlib-dev tar xz coreutils \
-        tcl tk diffutils patch gzip findutils linux-headers
+        "$@" diffutils patch gzip findutils linux-headers
+    if [ "$profile" = cli-only ]; then
+        if apk info -e tk || command -v wish >/dev/null 2>&1; then exit 1; fi
+    fi
     adduser -D bkci
     cp -R /test/input /home/bkci/port
     chown -R bkci:bkci /home/bkci/port
@@ -51,9 +56,27 @@ BUILD
         --info "arch:$arch" --info "license:$license" --info "url:$url" \
         --info "description:$pkgdesc" --info "depends:$depends libcrypto3 lz4-libs pcre2 zlib"
     apk add --no-network --allow-untrusted "$file"
-    apk info -e bitkeeper
-    su -s /bin/sh -c 'sh /test/scripts/test-community-installed.sh' bkci
-    apk del --no-network bitkeeper
+    apk info -e "$pkgname"
+    if [ "$profile" = cli-only ]; then
+        test "$pkgname" = bitkeeper-cli
+        if apk info -e tk || command -v wish >/dev/null 2>&1; then exit 1; fi
+        apk info -R "$pkgname" > /tmp/bitkeeper-cli-dependencies
+        cat /tmp/bitkeeper-cli-dependencies
+        grep -Fxq '!bitkeeper' /tmp/bitkeeper-cli-dependencies
+        grep -Eq '^tcl(>=8\.6)?$' /tmp/bitkeeper-cli-dependencies
+        if grep -Ei '(^tk([[:space:]<=>]|$)|^so:libtk)' /tmp/bitkeeper-cli-dependencies; then exit 1; fi
+        sh /test/scripts/check-package-runtime-profile.sh cli /usr/lib/bitkeeper /usr/share/bitkeeper
+    else
+        test "$pkgname" = bitkeeper
+    fi
+    su -s /bin/sh -c "BK_COMMUNITY_PROFILE=$profile sh /test/scripts/test-community-installed.sh alpine" bkci
+    apk del --no-network "$pkgname"
+    if [ "$profile" = cli-only ]; then
+        for path in /usr/lib/bitkeeper/bk /usr/lib/bitkeeper/gui /usr/share/bitkeeper/gui; do
+            test ! -e "$path" && test ! -L "$path"
+        done
+        echo 'PASS: native Alpine CLI APK without Tk, local repository and uninstall'
+    fi
     ;;
 gentoo)
     # Load Portage settings in Bash, including the stage's compiler PATH.

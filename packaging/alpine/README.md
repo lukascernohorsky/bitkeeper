@@ -29,3 +29,27 @@ subpackage split or key management. Only the local APK is installed with
 The test checks the CLI, Tcl, repository history and removal. The artifact
 and SHA256SUMS are for testing only. Check the normal abuild output and GUI
 separately before release.
+
+## Optional system Tcl CLI variant
+
+Generate a distinct local recipe and output directory for the no-GUI
+variant:
+
+```sh
+out=$(sh scripts/package-community.sh alpine-cli)
+cd "$out"
+```
+
+The generated package is named `bitkeeper-cli`; it depends on Tcl 8.6
+or newer, not Tk. Its negative dependency `!bitkeeper` prevents
+co-installation with the GUI package because both own the same installed
+paths. Remove the other variant before switching. Both recipes use the
+same verified source archive and system libraries. The CLI recipe uses
+`--disable-gui --with-tcl=system` and checks the staged layout.
+
+The optional native Alpine CI job builds, installs and removes a local
+unsigned testing APK in a fresh Alpine 3.23 container without Tk.
+It validates installed dependency metadata, the absence of private
+runtime and GUI assets, Tcl and a local repository round trip.
+The normal `abuild -r` packaging/signing workflow and subpackage split
+are still separate release qualification steps.
