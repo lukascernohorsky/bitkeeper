@@ -18,6 +18,8 @@ jobs:
             image: public.ecr.aws/docker/library/debian:trixie
           - id: ubuntu24
             image: public.ecr.aws/docker/library/ubuntu:24.04
+          - id: ubuntu26
+            image: public.ecr.aws/docker/library/ubuntu:26.04
     container: ${{ matrix.image }}
     env:
       DEBIAN_FRONTEND: noninteractive
@@ -25,6 +27,12 @@ jobs:
       - name: Install system CLI build dependencies only
         run: |
           set -eu
+          . /etc/os-release
+          case "${{ matrix.id }}:${ID}:${VERSION_ID}" in
+            debian13:debian:13|ubuntu24:ubuntu:24.04|ubuntu26:ubuntu:26.04) ;;
+            *) echo "Unexpected native container release: ${ID} ${VERSION_ID}" >&2; exit 1 ;;
+          esac
+          printf 'Native CLI build release: %s %s\n' "$ID" "$VERSION_ID"
           apt-get update
           apt-get install -y --no-install-recommends build-essential dpkg-dev debhelper pkgconf gperf groff \
             ghostscript bison flex tcl libssl-dev libpcre2-dev liblz4-dev zlib1g-dev \
@@ -42,8 +50,10 @@ jobs:
           set -eu
           useradd -m -s /bin/sh bkci
           chown -R bkci:bkci .
-          runuser -u bkci -- env HOME=/home/bkci BK_NONET=YES DEB_BUILD_PROFILES=nogui sh -eu <<'BUILD'
+          runuser -u bkci -- env HOME=/home/bkci BK_NONET=YES GITHUB_SHA="$GITHUB_SHA" DEB_BUILD_PROFILES=nogui sh -eu <<'BUILD'
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           git rev-parse HEAD
+          git rev-parse 'HEAD^{tree}'
           dpkg-checkbuilddeps -Pnogui packaging/debian/control
           make package-deb
           set -- build/packages/bitkeeper_*.deb

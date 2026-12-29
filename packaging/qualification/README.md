@@ -34,7 +34,7 @@ the environment actually used.
 ## Gaps
 
 - Alpine 3.23 CLI: [run 52418770570](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52418770570) stopped before native build when the image registry rate-limited the pull. The GUI recipe and local checks are prepared by #328, but its native job has not run. Neither Alpine profile is qualified.
-- Ubuntu 26.04 CLI has not been qualified.
+- Ubuntu 26.04 CLI has a native job in the Debian-family CLI matrix, but no successful native result yet.
 - Native FreeBSD requires at least 15.2-RELEASE. Local metadata and host-mode tests are not a native FreeBSD result.
 - Native MINIX/pkgsrc package installation remains pending the actual toolchain/bootstrap prerequisites.
 - Windows, macOS, signing, production publication and the complete legacy regression matrix are outside this Linux-package table.

@@ -40,6 +40,7 @@ try {
         {build-deps.yml freebsd-package series=9.1,tcl=tcl,tk=,profile=cli}
         {debian-nogui.yml cli-package id=debian13}
         {debian-nogui.yml cli-package id=ubuntu24}
+        {debian-nogui.yml cli-package id=ubuntu26}
         {gentoo-nogui.yml gentoo-cli default}
         {rpm-nogui.yml rpm-cli target=fedora-44}
         {rpm-nogui.yml rpm-cli target=almalinux-10}
