@@ -1,0 +1,105 @@
+name: Native Arch CLI package
+on:
+  push:
+    branches: ['tests/bitkeeper-arch-nogui-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  arch-cli:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    container: archlinux:base
+    steps:
+      - name: Install native CLI build dependencies only
+        shell: bash
+        run: |
+          set -eu
+          grep -Eq '^ID="?arch"?$' /etc/os-release
+          pacman -Syu --needed --noconfirm base-devel git gperf groff ghostscript perl \
+            openssl-3 pcre2 lz4 zlib tcl diffutils patch gzip
+          if pacman -Q tk >/dev/null 2>&1 || command -v wish >/dev/null 2>&1; then
+            echo 'Unexpected Tk package or interpreter in CLI build host' >&2; exit 1
+          fi
+          pacman -Q tcl openssl-3
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify the two recipe profiles and build CLI as an ordinary user
+        shell: bash
+        run: |
+          set -eu
+          useradd -m -s /bin/bash bkci
+          chown -R bkci:bkci .
+          runuser -u bkci -- env HOME=/home/bkci BK_NONET=YES bash -eu <<'BUILD'
+          git rev-parse HEAD
+          sh scripts/test-package-runtime-profile.sh
+          sh scripts/test-package-recipe-outputs.sh
+          gui=$(sh scripts/package-arch.sh)
+          input=$(sh scripts/package-arch.sh cli)
+          test "$gui" = "build/arch/$(git rev-parse HEAD)"
+          test "$input" = "build/arch-cli/$(git rev-parse HEAD)"
+          (cd "$gui"; makepkg --printsrcinfo > .SRCINFO)
+          grep -Eq '^[[:space:]]*pkgname = bitkeeper$' "$gui/.SRCINFO"
+          grep -Eq '^[[:space:]]*depends = tk>=8\.6$' "$gui/.SRCINFO"
+          if sh scripts/package-arch.sh cli; then exit 1; fi
+          cd "$input"
+          makepkg --printsrcinfo > .SRCINFO
+          grep -Eq '^[[:space:]]*pkgname = bitkeeper-cli$' .SRCINFO
+          grep -Eq '^[[:space:]]*depends = tcl>=8\.6$' .SRCINFO
+          grep -Eq '^[[:space:]]*conflicts = bitkeeper$' .SRCINFO
+          if grep -Ei '^[[:space:]]*(make|check)?depends = (tk|wish)([<>=.]|$)' .SRCINFO; then exit 1; fi
+          makepkg --verifysource
+          mkdir mismatch
+          cp PKGBUILD bitkeeper-*-core.tar.gz mismatch/
+          (
+            cd mismatch
+            printf x >> bitkeeper-*-core.tar.gz
+            if makepkg --verifysource; then exit 1; fi
+          )
+          makepkg --cleanbuild --clean --noconfirm --nosign
+          BUILD
+      - name: Inspect, install, exercise local CLI repository and remove
+        shell: bash
+        run: |
+          set -eu
+          set -- build/arch-cli/*/bitkeeper-cli-[0-9]*-x86_64.pkg.tar.zst
+          test "$#" -eq 1 && test -f "$1"
+          pacman -Qip "$1"
+          test "$(pacman -Qp "$1" | cut -d' ' -f1)" = bitkeeper-cli
+          bsdtar -xOf "$1" .PKGINFO > cli-pkginfo
+          grep -Fxq 'pkgname = bitkeeper-cli' cli-pkginfo
+          grep -Fxq 'arch = x86_64' cli-pkginfo
+          grep -Fxq 'depend = tcl>=8.6' cli-pkginfo
+          grep -Fxq 'conflict = bitkeeper' cli-pkginfo
+          if grep -Ei '^depend = (tk|wish)([<>=.]|$)' cli-pkginfo; then exit 1; fi
+          pacman -U --noconfirm "$1"
+          pacman -Qkk bitkeeper-cli
+          if pacman -Q tk >/dev/null 2>&1 || command -v wish >/dev/null 2>&1; then exit 1; fi
+          sh scripts/check-package-runtime-profile.sh cli /usr/lib/bitkeeper /usr/share/bitkeeper
+          runuser -u bkci -- env HOME=/home/bkci BK_NONET=YES BK_HOST=bkci.example.test \
+            sh scripts/smoke-installed.sh /usr/bin/bk cli-only /usr/lib/bitkeeper /usr/share/bitkeeper
+          runuser -u bkci -- env HOME=/home/bkci BK_NONET=YES BK_HOST=bkci.example.test sh -eu <<'SMOKE'
+          cd "$HOME"
+          export BK_TEST_HOME="$HOME"
+          bk=/usr/bin/bk
+          "$bk" setup -Fcheckout=get repository
+          cd repository
+          trap '"$bk" uniq_server --quit >/dev/null 2>&1 || :' EXIT
+          printf 'local CLI Arch test\n' > tracked
+          "$bk" new -q tracked
+          "$bk" commit -qycli-arch-test
+          "$bk" changes > history
+          grep -q cli-arch-test history
+          test "$("$bk" get -p -r1.1 tracked)" = 'local CLI Arch test'
+          SMOKE
+          pacman -R --noconfirm bitkeeper-cli
+          for path in /usr/bin/bk /usr/lib/bitkeeper/bk /usr/lib/bitkeeper/gui /usr/share/bitkeeper/gui; do
+            test ! -e "$path" && test ! -L "$path"
+          done
+          echo 'PASS: native Arch CLI package without Tk, local repository and uninstall'
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: bitkeeper-arch-cli-x86_64-testing
+          path: build/arch-cli/*/bitkeeper-cli-[0-9]*-x86_64.pkg.tar.zst
+          if-no-files-found: error

@@ -133,3 +133,40 @@ printf 'BK_OBJECT_SOURCE := %s\n' "$fixture" >> "$obj/build/config.mk"
     diff -r --no-dereference "$work/copy-only" "$work/object-copy"
 )
 echo 'PASS: actual in-tree prepare/copy and normal install, actual object frontend copy-only, missing stage rejected'
+
+# Validate the actual recipe against the CLI image, including a regenerated
+# digest: metadata alone must never admit a GUI or private runtime tree.
+_profile=cli
+cd "$work"
+rm -rf "$image/gui"
+_image_digest > "$srcdir/bk-prepared-image.sha256"
+pass _check_prepared_image
+mkdir "$image/gui"
+_image_digest > "$srcdir/bk-prepared-image.sha256"
+reject _check_prepared_image
+rmdir "$image/gui"
+ln -s bk "$image/gui"
+_image_digest > "$srcdir/bk-prepared-image.sha256"
+reject _check_prepared_image
+rm "$image/gui"
+mkdir "$image/runtime"
+_image_digest > "$srcdir/bk-prepared-image.sha256"
+reject _check_prepared_image
+rmdir "$image/runtime"
+_image_digest > "$srcdir/bk-prepared-image.sha256"
+pass _check_prepared_image
+# Exercise actual copy-only CLI install, without running any staged code.
+cp -Rp "$image" "$fixture/cli-image"
+(
+    cd "$fixture"
+    sed -i 's/^GUI_ENABLED := yes$/GUI_ENABLED := no/' build/config.mk
+    cp -Rp cli-image src/tmp/bitkeeper-cli
+    rm -rf src/tmp/bitkeeper
+    mv src/tmp/bitkeeper-cli src/tmp/bitkeeper
+    "$makecmd" install-prepared DESTDIR="$work/cli-copy"
+    cmp cli-image/bk "$work/cli-copy/usr/lib/bitkeeper/bk"
+    test "$(wc -l < generator.log)" -eq 2
+    sh "$root/scripts/check-package-runtime-profile.sh" cli \
+        "$work/cli-copy/usr/lib/bitkeeper" "$work/cli-copy/usr/share/bitkeeper"
+)
+echo 'PASS: actual CLI prepared-image profile and copy-only install'

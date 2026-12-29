@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Generated from a committed snapshot by scripts/package-arch.sh.
+_profile=gui
 pkgname=bitkeeper
 pkgver=@BASE_VERSION@+git@STAMP@.@REV@
 pkgrel=1
@@ -8,7 +9,14 @@ arch=('x86_64')
 url='https://github.com/lukascernohorsky/bitkeeper'
 license=('Apache-2.0')
 depends=('glibc' 'openssl-3' 'pcre2' 'lz4' 'zlib'
-         'tcl>=8.6' 'tk>=8.6' 'diffutils' 'patch' 'gzip')
+         'tcl>=8.6' 'diffutils' 'patch' 'gzip')
+if [[ $_profile == cli ]]; then
+    pkgname=bitkeeper-cli
+    pkgdesc='Distributed source control system (system Tcl CLI)'
+    conflicts=('bitkeeper')
+else
+    depends+=('tk>=8.6')
+fi
 makedepends=('gperf' 'groff>=1.23' 'ghostscript' 'perl' 'pkgconf' 'bison' 'flex' 'file')
 options=('!lto')
 source=('bitkeeper-@REV@-core.tar.gz')
@@ -71,11 +79,16 @@ _check_prepared_image() {
     done
     [[ -f "$image/bkhelp.txt" && ! -L "$image/bkhelp.txt" && -s "$image/bkhelp.txt" ]] || return 1
     cmp src/bkhelp.txt "$image/bkhelp.txt" || return 1
-    for artifact in images lib; do
-        [[ -d "$image/gui/$artifact" && ! -L "$image/gui/$artifact" ]] || return 1
-        diff -r --no-dereference "src/gui/$artifact" "$image/gui/$artifact" || return 1
-    done
-    [[ -s "$image/gui/images/bklogo.gif" && -s "$image/gui/lib/citool" ]] || return 1
+    [[ ! -e "$image/runtime" && ! -L "$image/runtime" ]] || return 1
+    if [[ $_profile == cli ]]; then
+        [[ ! -e "$image/gui" && ! -L "$image/gui" ]] || return 1
+    else
+        for artifact in images lib; do
+            [[ -d "$image/gui/$artifact" && ! -L "$image/gui/$artifact" ]] || return 1
+            diff -r --no-dereference "src/gui/$artifact" "$image/gui/$artifact" || return 1
+        done
+        [[ -s "$image/gui/images/bklogo.gif" && -s "$image/gui/lib/citool" ]] || return 1
+    fi
     [[ -f "$srcdir/bk-prepared-image.sha256" && ! -L "$srcdir/bk-prepared-image.sha256" ]] || return 1
     expected=$(cat "$srcdir/bk-prepared-image.sha256") || return 1
     [[ "$expected" =~ ^[0-9a-f]{64}$ ]] || return 1
@@ -88,7 +101,11 @@ build() {
     _system_crypto || return 1
     cd "$srcdir/$_snapshot"
     export SOURCE_DATE_EPOCH=@EPOCH@ BK_NONET=YES
-    ./configure --prefix=/usr --libexecdir=/usr/lib/bitkeeper --with-deps=system
+    if [[ $_profile == cli ]]; then
+        ./configure --prefix=/usr --libexecdir=/usr/lib/bitkeeper --with-deps=system --disable-gui --with-tcl=system || return 1
+    else
+        ./configure --prefix=/usr --libexecdir=/usr/lib/bitkeeper --with-deps=system || return 1
+    fi
     # Build and prepare the entire install image as an ordinary user.
     # Do not rerun Tcl generators under makepkg's later fakeroot phase.
     rm -f "$srcdir/bk-prepared-image.sha256"
@@ -121,5 +138,7 @@ package() {
     make install-prepared DESTDIR="$pkgdir" || return 1
     install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
     install -Dm644 NOTICE "$pkgdir/usr/share/licenses/$pkgname/NOTICE"
-    test -x "$pkgdir/usr/bin/bk"
+    test -x "$pkgdir/usr/bin/bk" || return 1
+    sh scripts/check-package-runtime-profile.sh "$_profile" \
+        "$pkgdir/usr/lib/bitkeeper" "$pkgdir/usr/share/bitkeeper"
 }

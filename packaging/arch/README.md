@@ -112,3 +112,37 @@ References
 - https://man.archlinux.org/man/makepkg.8.en
 - https://man.archlinux.org/man/PKGBUILD.5.en
 - https://wiki.archlinux.org/title/DeveloperWiki:Building_in_a_clean_chroot
+
+## Optional command-line-only package
+
+The default recipe and GUI package remain `bitkeeper`. To prepare the
+independent `bitkeeper-cli` package from the same committed source archive:
+
+```sh
+input=$(sh scripts/package-arch.sh cli)
+cd "$input"  # build/arch-cli/<full commit>
+makepkg --printsrcinfo > .SRCINFO
+makepkg --verifysource
+makepkg --cleanbuild --clean --noconfirm --nosign
+```
+
+In a clean Arch VM/container install the system build tools above but omit
+`tk`, `xorg-server-xvfb`, `xorg-xauth` and `ttf-dejavu`. Tcl >= 8.6 and the
+system `openssl-3` compatibility package remain required. The CLI recipe
+uses `--disable-gui --with-tcl=system`, preserves the same verified
+unprivileged prepared-image/copy-only fakeroot installation path, and
+ensures that neither GUI assets nor a private runtime are staged.
+The CLI conflicts with `bitkeeper` because they own the same CLI paths;
+install only one variant. This is an unsigned local test package, not an
+AUR publication. In a disposable Arch installation, install the resulting
+`bitkeeper-cli-*.pkg.tar.zst` with pacman and check the local CLI:
+
+```sh
+sh scripts/check-package-runtime-profile.sh cli /usr/lib/bitkeeper /usr/share/bitkeeper
+BK_NONET=YES sh scripts/smoke-installed.sh /usr/bin/bk cli-only /usr/lib/bitkeeper /usr/share/bitkeeper
+```
+
+The `Native Arch CLI package` workflow checks both generated metadata
+profiles, verifies the source archive, builds and installs only the CLI
+package, confirms real Tcl and no Tk/Wish, exercises a local repository
+and uninstalls it. Native qualification requires a successful actual run.
