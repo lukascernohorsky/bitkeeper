@@ -170,11 +170,15 @@ runtime a bez grafických souborů či odkazů včetně neplatných odkazů.
 Lokální testy pracují s inertními soubory. Skutečné sestavení
 zdrojového a binárního CLI RPM, místní repozitář a odinstalaci na
 Fedora 44 ověřilo [nativní CI #1](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52402091150).
-Workflow ověřuje vždy jeden cíl: výchozí Fedora 44 nebo openSUSE Leap
-16.0 pro větev `tests/bitkeeper-rpm-nogui-opensuse-leap-*`; ruční
-spuštění umožňuje vybrat cíl. Leap ověřuje skutečnou verzi OS, makro
+Workflow ověřuje vždy jeden cíl: výchozí Fedora 44, openSUSE Leap
+16.0 pro větev `tests/bitkeeper-rpm-nogui-opensuse-leap-*` nebo AlmaLinux 10
+pro větev `tests/bitkeeper-rpm-nogui-almalinux-*`; ruční spuštění
+umožňuje vybrat cíl. Leap ověřuje skutečnou verzi OS, makro
 SUSE RPM a zachování kontroly hardeningu v expandovaném CLI spec.
-Nepovažujte Leap za kvalifikovaný, dokud jeho nativní test neprojde.
+Leap prošel [nativním CI #3](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52427145051).
+AlmaLinux ověřuje verzi 10 a RPM makro RHEL, používá závislosti EPEL/CRB
+bez Tk a Xvfb a stejný postup sestavení, instalace, kontroly místního
+repozitáře a odinstalace. Nativní kvalifikace AlmaLinux zatím čeká na test.
 
 ### Gentoo bez Tk
 
