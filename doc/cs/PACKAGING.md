@@ -167,9 +167,14 @@ Obě varianty nelze instalovat vedle sebe. CLI nevyžaduje Tk ani Xvfb,
 zachovává Tcl, ostatní systémové knihovny, běžné testy a původní kontrolu
 ELF na openSUSE. Kontroluje se skutečný připravený strom bez soukromého
 runtime a bez grafických souborů či odkazů včetně neplatných odkazů.
-Lokální testy pracují s inertními soubory; samostatný návrh Fedora 44
-CI ověřuje i nativní sestavení zdrojového a binárního RPM, místní
-repozitář a odinstalaci. Není to doklad kvalifikace všech RPM distribucí.
+Lokální testy pracují s inertními soubory. Skutečné sestavení
+zdrojového a binárního CLI RPM, místní repozitář a odinstalaci na
+Fedora 44 ověřilo [nativní CI #1](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52402091150).
+Workflow ověřuje vždy jeden cíl: výchozí Fedora 44 nebo openSUSE Leap
+16.0 pro větev `tests/bitkeeper-rpm-nogui-opensuse-leap-*`; ruční
+spuštění umožňuje vybrat cíl. Leap ověřuje skutečnou verzi OS, makro
+SUSE RPM a zachování kontroly hardeningu v expandovaném CLI spec.
+Nepovažujte Leap za kvalifikovaný, dokud jeho nativní test neprojde.
 
 ### Gentoo bez Tk
 
