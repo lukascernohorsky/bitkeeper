@@ -148,8 +148,7 @@ source RPM rebuild, installed local repository and uninstall checks.
 AlmaLinux passed [native CI #4](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52435421860).
 Tumbleweed verifies its OS identity, actual rolling snapshot date in
 VERSION_ID and SUSE RPM macros, keeps the same real expanded-spec ELF
-hardening checks and CLI install test without Tk. Its native qualification
-is pending; a floating image tag does not establish a fixed release.
+hardening checks and CLI install test without Tk. Tumbleweed passed [native CI #5](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52443598791) at VERSION_ID=20261227; a floating image tag does not establish a fixed release. See the [native Linux evidence table](../qualification/README.md) for all tested snapshots.
 The local recipe tests by themselves do not establish native RPM
 qualification.
 

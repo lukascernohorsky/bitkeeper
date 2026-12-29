@@ -200,8 +200,7 @@ bez Tk a Xvfb a stejný postup sestavení, instalace, kontroly místního
 repozitáře a odinstalace. AlmaLinux prošel [nativním CI #4](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52435421860).
 Tumbleweed ověřuje identitu distribuce, skutečné datum snapshotu
 v VERSION_ID, RPM makro SUSE a zachování kontrol hardeningu v CLI spec.
-Nativní kvalifikace Tumbleweed zatím čeká; pohyblivý tag neprokazuje
-pevnou verzi vydání.
+Tumbleweed prošel [nativním CI #5](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52443598791) se snapshotem VERSION_ID=20261227; pohyblivý tag neprokazuje pevnou verzi vydání. Viz [přehled nativních linuxových testů](../../packaging/qualification/README.cs.md).
 
 ### Nativní ověření výchozího GUI balíčku Gentoo
 
