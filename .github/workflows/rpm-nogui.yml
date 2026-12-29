@@ -57,7 +57,12 @@ jobs:
               echo 'Unexpected Tk package or interpreter in CLI build host' >&2
               exit 1
           fi
-          rpm -q tcl openssl-devel rpm-build
+          rpm -q tcl rpm-build
+          # On SUSE, openssl-devel is a capability provided by the
+          # installed libopenssl-devel / libopenssl-3-devel packages.
+          rpm -q --whatprovides openssl-devel
+          pkg-config --exists 'openssl >= 3.0' libcrypto
+          pkg-config --modversion openssl
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
