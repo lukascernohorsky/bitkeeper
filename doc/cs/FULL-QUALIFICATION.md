@@ -7,8 +7,8 @@ a historické výsledky zůstávají platné pouze pro uvedené commity.
 ## Matice existujícího CI
 
 Inventář [workflow a variant](../../packaging/qualification/workflow-matrix.tsv)
-obsahuje 19 definic workflow a 81 instancí jobů po rozbalení matic,
-z toho 80 kandidátních a jednu historickou referenci. Nejde o počet úspěšných
+obsahuje 21 definic workflow a 84 instancí jobů po rozbalení matic,
+z toho 83 kandidátních a jednu historickou referenci. Nejde o počet úspěšných
 testů ani o počet jobů spuštěných při obyčejném pushi/PR.
 
 | Oblast | Workflow | Počet variant |
@@ -22,9 +22,10 @@ testů ani o počet jobů spuštěných při obyčejném pushi/PR.
 | Reprodukovatelnost, oddělené objekty | reproducibility | 4 |
 | Arch Linux | arch-package | 1 |
 | Alpine, Gentoo vstupy a nativní zkouška | community-recipes | 4 |
+| Alpine a Gentoo výchozí GUI | alpine-gui, gentoo-gui | 2 |
 | Fedora, openSUSE, AlmaLinux | rpm-packages | 4 |
 | Debian 13, Ubuntu 24.04 a 26.04 výchozí GUI | ubuntu-packages | 3 |
-| Debian 13 a Ubuntu 24.04 pouze CLI | debian-nogui | 2 |
+| Debian 13 a Ubuntu 24.04 a 26.04 pouze CLI | debian-nogui | 3 |
 | Alpine, Arch a Gentoo pouze CLI | alpine-nogui, arch-nogui, gentoo-nogui | 3 |
 | Fedora, openSUSE a AlmaLinux pouze CLI | rpm-nogui | 4 |
 | Manifest vydání | release-manifest | 1 |
@@ -42,10 +43,10 @@ triggery byly zkontrolovány staticky, nebyly spuštěny. Při úplné kvalifika
 náhodný jiný checkout, opravdu prošel všemi relevantními variantami.
 Historická reference má vlastní SHA a nesmí se započítat jako kandidát.
 Změny matic vyžadují aktualizaci inventáře. Kontrola zdrojového inventáře `sh scripts/test-workflow-inventory.sh`
-porovnává přesný SHA-256 všech 19 YAML definic i tabulky variant
+porovnává přesný SHA-256 všech 21 YAML definic i tabulky variant
 s revidovaným `workflow-source.tsv`; změněný, přidaný či chybějící
-soubor vyžaduje novou kontrolu skutečných matic. Při vytvoření tohoto
-snapshotu bylo nezávisle rozbaleno všech 81 variant a porovnáno s TSV.
+soubor vyžaduje novou kontrolu skutečných matic. Aktuální tabulka obsahuje
+84 variant; kontrola inventáře ověřuje její otisk.
 Kontrola otisků nevyhodnocuje události a neprokazuje, že joby proběhly.
 Výchozí GUI balíčky vyžadují systémové Tcl a Tk (nikoli alternativní či
 CLI-only závislost); vlastní runtime se nepřibaluje. Nativní zkouška

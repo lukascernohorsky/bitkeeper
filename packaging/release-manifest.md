@@ -19,6 +19,10 @@ For Debian/Ubuntu include all emitted `.deb` and `.ddeb` binaries and the
 corresponding `.changes` and `.buildinfo` records; include the `.dsc` and
 source archives for a source package. The manifest covers every explicitly
 selected file; it does not infer a complete distribution-specific inventory.
+For pkgsrc include the actual BitKeeper binary package, conventionally
+`bitkeeper-<version>.tgz` (see the [pkgsrc guide](https://netbsd.org/docs/pkgsrc/pkgsrc.html)).
+The same offline manifest verifier accepts that filename; a checksum does
+not qualify native package metadata, PLIST, installation or ABI.
 Run the native package metadata checker first. A failed or malformed byte-count
 provider is rejected rather than being hidden by normalizing its output.
 Both scripts support the system `sha256sum` (GNU), `sha256 -q` (BSD),
@@ -95,9 +99,9 @@ tclsh scripts/check-workflow-evidence.tcl \
     packaging/qualification/workflow-matrix.tsv "$(git rev-parse HEAD)" EVIDENCE.tsv
 ```
 
-The current inventory covers 19 workflow definitions, 79 candidate job
-variants and one historical-reference variant. The eleven Tcl-only CLI
-package lanes (Alpine, Arch, Debian 13, Ubuntu 24.04, Gentoo, two FreeBSD
+The current inventory covers 21 workflow definitions, 83 candidate job
+variants and one historical-reference variant. The twelve Tcl-only CLI
+package lanes (Alpine, Arch, Debian 13, Ubuntu 24.04 and 26.04, Gentoo, two FreeBSD
 Tcl series, and four RPM targets) are distinct required candidate entries.
 The RPM workflow selects one target per dispatch or test-branch push:
 one green RPM job
