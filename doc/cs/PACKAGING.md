@@ -88,6 +88,7 @@ souběžně připravovaný výstup spolupracujícího generátoru se odmítne. P
 - Debian: `make package-deb-source` vytváří unsigned zdrojovou sadu pro testy v `build/debian-source/<SHA>`. Není to schválené vydání.
 - [Arch Linux](../../packaging/arch/README.md), [Ubuntu LTS](../../packaging/ubuntu/README.md), [RPM](../../packaging/rpm/README.md), [Alpine](../../packaging/alpine/README.md) a [Gentoo](../../packaging/gentoo/README.md) mají samostatné recepty a testovací postupy. Arch používá systémový kompatibilní balíček `openssl-3` s vlastní cestou pkg-config; výchozí OpenSSL 4.x ani přibalená náhrada se nepoužívají. Úplný instalační strom se připraví běžným uživatelem (`make prepare-install`), ověří se jeho obsah, oprávnění a odkazy, a ve fakeroot se pouze zkopíruje (`make install-prepared`).
 - [Manifest](../../packaging/release-manifest.md) spojuje artefakty, revizi a kontrolní součty; samotný hash nepotvrzuje původ vydavatele. Vytvoření i samostatné ověření podporují systémové `sha256sum`, BSD `sha256 -q` a `shasum -a 256` (včetně macOS); bez dostupného nástroje skončí chybou.
+- Pro pkgsrc lze do manifestu zahrnout skutečný binární balíček `bitkeeper-<verze>.tgz`. Kontrolní součet není důkaz kvalifikace instalace, PLIST či ABI na MINIXu.
 
 Samostatný test `tests/bitkeeper-arch-gui-*` ověřuje nativní
 výchozí balíček Arch Linux x86_64. Kontroluje revizi, skutečný
@@ -282,8 +283,8 @@ Viz [návod FreeBSD](../../packaging/freebsd/README.md).
 
 ### Úplná kvalifikace před povýšením do stable
 
-`packaging/qualification/workflow-matrix.tsv` zahrnuje 19 workflow,
-79 variant kandidáta a jednu historickou referenci. Jedenáct CLI
+`packaging/qualification/workflow-matrix.tsv` zahrnuje 21 workflow,
+83 variant kandidáta a jednu historickou referenci. Dvanáct CLI
 variant bez Tk tvoří samostatné povinné položky, včetně dvou FreeBSD
 profilů Tcl 8.6 a 9.1 a čtyř RPM cílů
 spouštěných jednotlivě. Kontrola `scripts/check-workflow-inventory.sh`

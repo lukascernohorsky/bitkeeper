@@ -26,7 +26,7 @@ for file do
     name=${file##*/}
     case "$name" in ''|.*|*[!A-Za-z0-9.+_~-]*) exit 2;; esac
     case "$name" in
-        bitkeeper*.tar.gz|bitkeeper*.tar.xz|bitkeeper*.tar.zst|bitkeeper*.pkg|bitkeeper*.rpm|bitkeeper*.deb|bitkeeper*.ddeb|bitkeeper*.changes|bitkeeper*.buildinfo|bitkeeper*.dsc|bitkeeper*.apk|bitkeeper*.gpkg.tar|BitKeeper-Setup-*.exe|BitKeeper-Portable-*.zip) ;;
+        bitkeeper*.tar.gz|bitkeeper-*.tgz|bitkeeper*.tar.xz|bitkeeper*.tar.zst|bitkeeper*.pkg|bitkeeper*.rpm|bitkeeper*.deb|bitkeeper*.ddeb|bitkeeper*.changes|bitkeeper*.buildinfo|bitkeeper*.dsc|bitkeeper*.apk|bitkeeper*.gpkg.tar|BitKeeper-Setup-*.exe|BitKeeper-Portable-*.zip) ;;
         *) echo 'Unsupported release artifact' >&2; exit 2;;
     esac
     test -f "$file" && test -s "$file" && test ! -L "$file" || exit 2

@@ -142,6 +142,30 @@ printf '%s\n' changes > "$ledger"
 verify "$tmp/debian.tsv" "$revision" "$deb" "$ddeb" "$info" "$ledger"
 echo 'PASS: complete Debian/Ubuntu inventory including .ddeb, .buildinfo and .changes; seven missing/duplicate/changed cases rejected'
 
+# pkgsrc binary package names use the .tgz suffix. Keep an actual local
+# compressed inert tar fixture distinct from source distfiles and .pkg.
+mkdir "$tmp/pkgsrc"
+printf '%s\n' '@name bitkeeper-7.3.3' '@cwd /usr/pkg' 'share/fixture.txt' > "$tmp/pkgsrc/+CONTENTS"
+printf '%s\n' 'Inert package fixture' > "$tmp/pkgsrc/+COMMENT"
+printf '%s\n' 'Manifest transport fixture, not an installed package' > "$tmp/pkgsrc/+DESC"
+mkdir "$tmp/pkgsrc/share"
+printf '%s\n' 'fixture content' > "$tmp/pkgsrc/share/fixture.txt"
+pkgsrc="$tmp/bitkeeper-7.3.3.tgz"
+tar -czf "$pkgsrc" -C "$tmp/pkgsrc" +CONTENTS +COMMENT +DESC share/fixture.txt
+tar -tzf "$pkgsrc" > "$tmp/pkgsrc.contents"
+grep -Fx '+CONTENTS' "$tmp/pkgsrc.contents"
+manifest "$pkgsrc" "$a" > "$tmp/pkgsrc-one.tsv"
+manifest "$a" "$pkgsrc" > "$tmp/pkgsrc-two.tsv"
+cmp "$tmp/pkgsrc-one.tsv" "$tmp/pkgsrc-two.tsv"
+(cd "$tmp" && verify pkgsrc-one.tsv "$revision" "$a" "$pkgsrc")
+reject_verify "$tmp/pkgsrc-one.tsv" "$revision" "$a"
+reject_verify "$tmp/pkgsrc-one.tsv" "$revision" "$a" "$pkgsrc" "$pkgsrc"
+cp "$pkgsrc" "$tmp/other-7.3.3.tgz"
+if manifest "$tmp/other-7.3.3.tgz" > "$tmp/out" 2>/dev/null; then exit 1; fi
+test ! -s "$tmp/out"
+reject_verify "$tmp/pkgsrc-one.tsv" "$revision" "$a" "$tmp/other-7.3.3.tgz"
+echo 'PASS: pkgsrc .tgz manifest and standalone verification; separate from native installation'
+
 # A failed or malformed byte-count provider must never publish a
 # malformed manifest or be hidden by a normalizer. Preserve BSD padding.
 rm "$tmp/tools/wc"
