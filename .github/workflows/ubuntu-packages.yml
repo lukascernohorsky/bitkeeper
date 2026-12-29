@@ -54,14 +54,17 @@ jobs:
       - name: Check committed identity and GUI-profile metadata fixtures
         run: |
           set -eu
+          useradd -m -s /bin/sh bkci
+          chown -R bkci:bkci .
+          runuser -u bkci -- env HOME=/home/bkci GITHUB_SHA="$GITHUB_SHA" BK_NONET=YES sh -eu <<'CHECKOUT'
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           git rev-parse HEAD
+          git rev-parse 'HEAD^{tree}'
           sh scripts/test-debian-gui-profile.sh
+          CHECKOUT
       - name: Build from the Debian source package outside Git
         run: |
           set -eu
-          useradd -m -s /bin/sh bkci
-          chown -R bkci:bkci .
           runuser -u bkci -- env HOME=/home/bkci BK_NONET=YES sh -eu <<'BUILD'
           unset DEB_BUILD_PROFILES
           make package-deb-source
