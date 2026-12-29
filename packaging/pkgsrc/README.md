@@ -227,3 +227,54 @@ libcrypto/PCRE2/LZ4/zlib linkage, pkgsrc dependency ownership, installed
 BitKeeper behavior or the native PLIST. Those remain independent
 prerequisites. No MINIX or FreeBSD native run was performed for this
 check, and it does not change the #303 distfile pin.
+
+
+## Exact system library compile/link preflight
+
+After the offline bootstrap, with the trusted native `cc`, `pkg-config`
+and selected pkg-config search paths, run:
+
+    sh scripts/check-pkgsrc-system-linkage.sh > system-linkage.tsv
+
+This preflight runs the **actual production `src/mkconf.sh`** in a fresh
+temporary working directory, without source-local configuration or
+private build state. It uses strict C17 compile/link checks against
+the real BitKeeper legacy digest source and OpenSSL 3.x, plus the
+production PCRE2, LZ4 and zlib API probes. The exact selected
+pkg-config compiler and linker flags for PCRE2, LZ4 and zlib are passed
+explicitly, so broken flags cannot silently fall back to another
+system library or bundled dependency. For non-FreeBSD hosts the
+libcrypto module must satisfy 3.0 <= version < 4 and its exact emitted
+configuration must match the selected metadata. On FreeBSD the
+existing production choice uses base `-lcrypto` with the OpenSSL 3.x
+header/API check, not an assumption of pkgsrc ownership. The actual
+FreeBSD 15.2-RELEASE-or-newer kernel/userland gate still applies.
+
+The native compiler is the `cc` selected from the trusted PATH; the
+preflight deliberately does not inherit caller CFLAGS or arbitrary
+dependency overrides. It does not execute any generated image, invoke
+BitKeeper, install packages, fetch resources or evaluate the generated
+make configuration. Every required configuration field must appear
+exactly once with the expected system origin and flags. Success ends
+with `BK_PKGSRC_SYSTEM_LINKAGE_OK` and records the actual host, compiler,
+pkg-config path and selected flags. Failure is explicit and produces
+no success marker. Archive the result alongside the separate package
+origin/version inventory.
+
+    sh scripts/test-pkgsrc-system-linkage.sh
+
+The ordinary regression exercises the actual production compile/link
+checks and rejects twelve metadata or compiler/linker failures on
+non-FreeBSD hosts (eleven on FreeBSD, where base libcrypto is selected).
+A normal local Linux environment lacked liblz4.pc, and the preflight
+correctly failed. For the positive host-only reference, an existing
+locally extracted Debian liblz4-dev 1.10.0-4 header and the matching
+native host liblz4.so.1 runtime were selected with explicitly relocated
+fixture metadata; the real libcrypto 3.5.10, PCRE2 10.46 and zlib 1.3.1
+were selected normally. The production probes and rejection cases passed
+under sh, dash and bash. This qualification is **not** evidence that the
+package is installed in pkgsrc or that the native MINIX guest or FreeBSD
+has those libraries. Complete native MINIX installation/PLIST and
+FreeBSD qualification require the actual selected native libraries,
+metadata and the full package build. Keep the #303 distfile pin until
+requalified.

@@ -103,3 +103,49 @@ knihovny libcrypto/PCRE2/LZ4/zlib, vlastnictví balíčků, nainstalovaný
 BitKeeper a nativní PLIST zůstávají samostatnými předpoklady.
 Nativní MINIX ani FreeBSD se v této kontrole nespouštěly. Pin #303
 zdrojového archivu se nemění.
+
+
+## Přesná kontrola sestavení a linkování systémových knihoven
+
+Po offline bootstrapu spusťte s důvěryhodnými nativními příkazy
+`cc`, `pkg-config` a vybranými cestami pkg-config:
+
+    sh scripts/check-pkgsrc-system-linkage.sh > system-linkage.tsv
+
+Kontrola spustí **skutečný produkční skript `src/mkconf.sh`**
+v novém dočasném adresáři, bez místa pro lokální konfiguraci nebo
+privátní stav sestavení. Striktně ověří sestavení a linkování C17
+reálného zdroje BitKeeperu (legacy digest) s OpenSSL 3.x a produkčních
+API sond PCRE2, LZ4 a zlib. Přesné vybrané volby z pkg-config pro
+PCRE2/LZ4/zlib předá výslovně, takže chybná metadata nemohou potichu vést
+k jiné systémové nebo přibalené knihovně. Mimo FreeBSD vyžaduje libcrypto
+3.0 <= verze < 4 a zkontroluje shodu vypsaných voleb se skutečně
+vybranými metadaty. Na FreeBSD zachovává produkční volbu základního
+`-lcrypto` s kontrolou hlavičky a API OpenSSL 3.x; neprokazuje tím
+vlastnictví pkgsrc balíčku. Nadále platí kontrola skutečného kernelu
+i userlandu FreeBSD nejméně 15.2-RELEASE.
+
+Použije `cc` z důvěryhodné PATH, bez přebírání CFLAGS a libovolných
+uživatelských přepisů závislostí. Nespouští vytvořený program ani
+BitKeeper, nic neinstaluje, nestahuje a nevyhodnocuje vygenerovanou
+konfiguraci. Každá povinná položka konfigurace musí být právě jednou
+s očekávaným systémovým původem a volbami. Úspěch značí
+`BK_PKGSRC_SYSTEM_LINKAGE_OK` a doprovází jej host, překladač, cesta
+pkg-config a skutečně vybrané volby; při chybě tato značka nevznikne.
+Výstup uložte k samostatné evidenci původu a verzí balíčků.
+
+    sh scripts/test-pkgsrc-system-linkage.sh
+
+Regrese ověřuje skutečné produkční sondy sestavení/linkování a dvanáct
+odmítnutí chyb metadat nebo překladače/linkeru mimo FreeBSD (jedenáct
+na FreeBSD, kde se používá základní libcrypto). Běžnému lokálnímu
+Linuxu chyběl liblz4.pc; kontrola správně selhala. Pro kladný referenční
+hostitelský test byla využita již lokálně rozbalená hlavička z Debian
+liblz4-dev 1.10.0-4 a odpovídající nativní liblz4.so.1 na hostu,
+s výslovně relokovanými testovacími metadaty. Skutečné libcrypto
+3.5.10, PCRE2 10.46 a zlib 1.3.1 byly vybrány obvyklým způsobem.
+Sondy i odmítnutí prošly v sh, dash a bash. Nejde o důkaz instalace
+balíčku pkgsrc ani o nativní zkoušku MINIXu či FreeBSD. Nativní
+instalace MINIXu, PLIST a kvalifikace FreeBSD stále vyžadují skutečné
+vybrané nativní knihovny, metadata a kompletní sestavení balíčku.
+Pin zdrojového archivu #303 zůstává beze změny do nové kvalifikace.
