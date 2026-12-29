@@ -19,9 +19,14 @@ The exact native i386 prerequisite run
 reported `Minix minix 3.4.0 ... i386`. It booted the installed SATA image
 offline but the base Clang 3.6 rejected C17 and pkg-config/Tcl/bmake were
 not found in PATH. This is not a BitKeeper build. Use an actual qualified
-native GNU make, C toolchain, Tcl >=8.6, pkg-config, groff, gperf, bison,
-flex and the system dependency development headers from the offline
-pkgsrc bundle.
+native GNU make, C toolchain, Tcl >=8.6, pkg-config, groff and the system
+dependency development headers from the offline pkgsrc bundle. The shared
+recipe still declares gperf, bison and flex provisionally. The current Tcl
+command generator has a fallback when a compatible GNU gperf is absent;
+the keyword lookup generator is entirely Tcl. The actual host-only
+source-package build below passed without gperf, bison or flex. Do not
+remove those provisional native dependencies until the native MINIX
+package build verifies that the same paths work there.
 
 The actual `doc/Makefile` runs groff and the Tcl reference-card generator;
 its PDF rule uses the tracked, nonempty preformatted PDF when `ps2pdf`
@@ -278,3 +283,55 @@ has those libraries. Complete native MINIX installation/PLIST and
 FreeBSD qualification require the actual selected native libraries,
 metadata and the full package build. Keep the #303 distfile pin until
 requalified.
+
+
+## Exact #321 source archive and host CLI staging evidence
+
+A real local Linux x86_64 build used the exact #321 candidate
+`1bd40034808ee8563e3f3a92008b3b13de5f6f47`
+(tree `983e69692e56d1d36879db6dc3866635912559ac`). The production
+`make dist-core` generated `bitkeeper-1bd40034808e-core.tar.gz`
+twice, byte-for-byte identical (9,353,082 bytes, SHA-256
+`b463105b14137887a7943439590fbe9a2ae07c712aff6459ce09e59288d6f4ca`).
+The production source archive verifier confirmed exact revision and
+epoch. This is a new measured source snapshot, not a released native
+pkgsrc package or a replacement for the #303 pin.
+
+After extracting that actual archive, the following commands succeeded
+with the selected offline system development tools and libraries:
+
+    export SOURCE_DATE_EPOCH=$(cat .bk-source-epoch)
+    export BK_NONET=YES
+    ./configure --with-deps=system --disable-gui --prefix=/usr/local
+    make -j2 prepare-install
+    make install-prepared DESTDIR="$stage"
+    sh scripts/smoke-installed.sh "$stage/usr/local/bin/bk" cli-only \
+        "$stage/usr/local/libexec/bitkeeper" "$stage/usr/local/share/bitkeeper"
+    sh scripts/test-installed-relocation.sh "$stage" usr/local cli-only system
+
+The actual build produced 405 object files and staged 562 regular files.
+The installed ELF64 executable linked to system libcrypto, PCRE2, LZ4,
+zlib and libc only, with no Tk. Tcl 8.6.16 interpreter smoke passed and
+the installation contained no GUI assets/private Tk runtime. All four
+installed source notices (project LICENSE/NOTICE, diffutils COPYING,
+patch COPYING) matched their source files byte-for-byte. The existing
+relocation test moved the installation twice, verified public and private
+executables, two ordinary repository revisions and unchanged root key.
+A separate local setup, commit, delta, revision retrieval and consistency
+check also passed on the same candidate.
+
+The host used already available native libraries, the previously
+extracted Debian LZ4 development header and matching host runtime with
+explicit relocated metadata, and the already extracted GNU groff 1.23.0
+build tool. No packages were installed on the host. No gperf, bison or
+flex executable was available, so this is concrete evidence that the
+normal CLI build can proceed without them on this host. It is not proof
+of that property on native MINIX or for other recipes or GUI builds.
+
+A staged destination directory is not an assembled or installed .deb.
+The local environment lacks the normal dpkg database/debhelper and
+cannot qualify a Debian package here. Native MINIX pkgsrc bootstrap,
+native dependency ownership, PLIST, complete package build/installation
+and FreeBSD 15.2-or-newer qualification remain outstanding. The GUI
+default is unchanged and the #303 native pkgsrc distfile pin remains
+in place until appropriately qualified.
