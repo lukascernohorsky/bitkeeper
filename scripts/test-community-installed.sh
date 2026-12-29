@@ -17,10 +17,14 @@ case "${BK_COMMUNITY_PROFILE:-cli}" in
         sh /test/scripts/smoke-installed.sh "$bk" cli-only "$private" /usr/share/bitkeeper
         ;;
     gui-native)
-        test "${1:-gentoo}" = gentoo
+        case "${1:-gentoo}" in
+            alpine) private=/usr/lib/bitkeeper ;;
+            gentoo) private=/usr/libexec/bitkeeper ;;
+            *) exit 2 ;;
+        esac
         # Native X server and system Tcl/Tk; existing driver checks real
         # Diff and Check In in a throwaway local repository.
-        xvfb-run -a sh /test/scripts/smoke-installed.sh "$bk" gui /usr/libexec/bitkeeper /usr/share/bitkeeper
+        xvfb-run -a sh /test/scripts/smoke-installed.sh "$bk" gui "$private" /usr/share/bitkeeper
         ;;
     *) exit 2 ;;
 esac

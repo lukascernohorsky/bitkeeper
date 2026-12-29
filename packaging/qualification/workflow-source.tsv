@@ -1,3 +1,4 @@
+.github/workflows/alpine-gui.yml	d5e719a720ea9a60cc6c177a9d978df851ab83644779e0fa5f12fa382cf19084
 .github/workflows/alpine-nogui.yml	8e2caafcba0d759d55caed6792fa895f4dcdfa58982a561ac55c78120501d582
 .github/workflows/arch-nogui.yml	5e006b37559b123ecb36554aff1d35c2eb3b0bea803317a647d0f337b084df73
 .github/workflows/arch-package.yml	49b047e644787069e90db90150e48994c618494f8241787af55643954b16d815

@@ -229,6 +229,16 @@ GUI a CLI výstupy držte odděleně: jméno/verze jsou shodné, USE příznaky
 jsou součástí metadat. Samostatný nativní CI test ověřuje i skutečný
 lokální repozitář a odinstalování.
 
+### Nativní ověření výchozího GUI balíčku Alpine
+
+Samostatný volitelný běh `Native Alpine default GUI package` ověřuje
+nezměněný výchozí recept Alpine 3.23: nainstalované závislosti Tcl/Tk
+nejméně 8.6 a OpenSSL 3, systémový GUI runtime, skutečné Diff a Check In
+v izolovaném Xvfb, místní repozitář, odinstalaci a kontrolní součet APK.
+Xvfb a písma patří jen do testovacího prostředí. Nejde o kvalifikaci podpisů
+ani běžného rozdělení podbalíčků abuild. Pokud registry odmítne stažení
+obrazu, nativní test nebyl proveden.
+
 ### Alpine bez Tk
 
 `sh scripts/package-community.sh alpine-cli` vytvoří samostatný

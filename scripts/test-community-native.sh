@@ -7,7 +7,7 @@ test -d /test/input
 test ! -e /usr/bin/bk
 profile=${BK_COMMUNITY_PROFILE:-cli}
 case "$1:$profile" in
-    alpine:cli|alpine:cli-only|gentoo:cli|gentoo:cli-only|portage:cli|portage:cli-only|gentoo:gui-native|portage:gui-native) ;;
+    alpine:cli|alpine:cli-only|alpine:gui-native|gentoo:cli|gentoo:cli-only|portage:cli|portage:cli-only|gentoo:gui-native|portage:gui-native) ;;
     *) echo "Unsupported community package profile" >&2; exit 2 ;;
 esac
 export BK_COMMUNITY_PROFILE="$profile"
@@ -15,12 +15,22 @@ mkdir -p /out
 case "$1" in
 alpine)
     set -- tcl
-    if [ "$profile" = cli ]; then set -- "$@" tk; fi
+    if [ "$profile" = cli ] || [ "$profile" = gui-native ]; then set -- "$@" tk; fi
+    if [ "$profile" = gui-native ]; then
+        # Alpine native X server and fonts are test-only.
+        set -- "$@" xvfb-run font-dejavu
+    fi
     apk add --no-cache build-base bash perl git pkgconf gperf groff ghostscript \
         bison flex file openssl-dev pcre2-dev lz4-dev zlib-dev tar xz coreutils \
         "$@" diffutils patch gzip findutils linux-headers
     if [ "$profile" = cli-only ]; then
         if apk info -e tk || command -v wish >/dev/null 2>&1; then exit 1; fi
+    fi
+    if [ "$profile" = gui-native ]; then
+        command -v xvfb-run >/dev/null
+        command -v Xvfb >/dev/null
+        apk info -e tcl
+        apk info -e tk
     fi
     adduser -D bkci
     cp -R /test/input /home/bkci/port
@@ -68,14 +78,25 @@ BUILD
         sh /test/scripts/check-package-runtime-profile.sh cli /usr/lib/bitkeeper /usr/share/bitkeeper
     else
         test "$pkgname" = bitkeeper
+        if [ "$profile" = gui-native ]; then
+            apk info -R "$pkgname" > /tmp/bitkeeper-gui-dependencies
+            cat /tmp/bitkeeper-gui-dependencies
+            sh /test/scripts/check-alpine-gui-profile.sh /tmp/bitkeeper-gui-dependencies
+            sh /test/scripts/check-package-runtime-profile.sh gui /usr/lib/bitkeeper /usr/share/bitkeeper
+        fi
     fi
     su -s /bin/sh -c "BK_COMMUNITY_PROFILE=$profile sh /test/scripts/test-community-installed.sh alpine" bkci
     apk del --no-network "$pkgname"
-    if [ "$profile" = cli-only ]; then
+    if [ "$profile" = cli-only ] || [ "$profile" = gui-native ]; then
+        if apk info -e "$pkgname"; then exit 1; fi
         for path in /usr/lib/bitkeeper/bk /usr/lib/bitkeeper/gui /usr/share/bitkeeper/gui; do
             test ! -e "$path" && test ! -L "$path"
         done
-        echo 'PASS: native Alpine CLI APK without Tk, local repository and uninstall'
+        if [ "$profile" = gui-native ]; then
+            echo 'PASS: native Alpine default GUI APK, repository and uninstall'
+        else
+            echo 'PASS: native Alpine CLI APK without Tk, local repository and uninstall'
+        fi
     fi
     ;;
 gentoo)
