@@ -66,3 +66,40 @@ metadaty a inertní testovací databází balíčků ověřila jeden kompletní
 inventář a čtrnáct negativních případů pro sh, dash i bash. Na skutečném
 linuxovém vývojovém hostu pkg_info chybí; nativní důkaz MINIXu zůstává
 otevřený. Pin zdrojového archivu #303 se nemění.
+
+
+## Schopnosti základních nástrojů offline bootstrapu
+
+Výchozí instalační obraz je z posledního úplně kvalifikovaného běhu
+i386 CI #123 (19/19, stable/master
+`3375d2bb66db34dcae26431893939b9b385214eb`). Dříve zjištěná absence
+C17 v Clang 3.6 a ostatních nástrojů pochází z předchozího nativního
+předběžného běhu, nikoli z nového testu tohoto obrazu. Kontrolu opakujte
+při změně kvalifikovaného obrazu hosta nebo offline nástrojů.
+
+Před sestavením balíčku spusťte v offline guestu s důvěryhodnou PATH
+systému a pkgsrc:
+
+    sh scripts/check-pkgsrc-bootstrap-toolchain.sh
+
+Kontrola vyhledá skutečné spustitelné soubory `cc`, `gmake`, `tclsh`
+a `pkg-config` a zaznamená jejich verze. Ověří skutečné striktní sestavení
+a linkování C17, bez spuštění výsledného programu, funkci GNU make
+na místním receptu, jazykové vlastnosti Tcl >=8.6 a výběr verze a voleb
+pkg-config z izolovaného vytvořeného souboru metadat. Nepřechází na C11
+ani BSD make, nic neinstaluje, nemění databázi balíčků a nepoužívá síť.
+Chybějící či nefunkční nástroj je chyba; úspěch značí
+`BK_PKGSRC_BOOTSTRAP_TOOLCHAIN_OK`. Pro FreeBSD platí ověření skutečného
+kernelu i userlandu nejméně 15.2-RELEASE. PATH musí odpovídat vybraným
+nativním nástrojům sestavení, nikoli jiným cross-toolům.
+
+    sh scripts/test-pkgsrc-bootstrap-toolchain.sh
+
+Lokálně v Linuxu prošly reálné GNU cc 14.2.0, GNU Make 4.4.1, Tcl
+8.6.16 a pkg-config 1.8.1 v sh, dash i bash, včetně dvanácti
+negativních kontrol. Jde pouze o předběžnou kontrolu schopností:
+ostatní generátory (groff, gperf, bison, flex), skutečné systémové
+knihovny libcrypto/PCRE2/LZ4/zlib, vlastnictví balíčků, nainstalovaný
+BitKeeper a nativní PLIST zůstávají samostatnými předpoklady.
+Nativní MINIX ani FreeBSD se v této kontrole nespouštěly. Pin #303
+zdrojového archivu se nemění.

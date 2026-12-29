@@ -185,3 +185,45 @@ under sh, dash and bash: one complete 16-row inventory and fourteen
 rejection cases in each shell. The actual Linux development environment
 does not supply pkg_info, so the real native dependency inventory remains
 unqualified. Do not update the #303 distfile pin from these tests.
+
+
+## Offline bootstrap toolchain capability
+
+The latest fully qualified i386 release CI #123 (19/19, stable/master
+commit `3375d2bb66db34dcae26431893939b9b385214eb`) is the current
+installation-image baseline. The previously recorded Clang 3.6 failure
+and missing tools are evidence from the earlier native prerequisite run,
+not a new test of that image. Repeat against the selected qualified
+release image whenever either the guest or the offline toolchain changes.
+
+Before building the package, run on the offline guest with a trusted
+system/pkgsrc PATH:
+
+    sh scripts/check-pkgsrc-bootstrap-toolchain.sh
+
+The checker requires actual executable paths named `cc`, `gmake`,
+`tclsh` and `pkg-config`, records their versions and checks:
+a real native strict C17 compile and link (without executing its generated
+program), GNU make evaluation and a normal local recipe, Tcl >=8.6
+including the language features used by the build scripts, and pkg-config
+version/flag selection from an isolated generated metadata fixture. It
+does not install tools, modify package databases or access any network.
+There is no C11 fallback and no substitution of BSD make for GNU make.
+A missing tool, wrong mode or failed fixture is an explicit failure;
+successful output ends in `BK_PKGSRC_BOOTSTRAP_TOOLCHAIN_OK`. On FreeBSD,
+the existing 15.2-RELEASE-or-newer actual kernel/userland gate applies.
+The command names must resolve to the tools actually selected for the
+build, not unrelated host cross-tools.
+
+    sh scripts/test-pkgsrc-bootstrap-toolchain.sh
+
+The regression checks real host tools plus twelve inert rejection cases,
+including a real C11 compile refusal, missing executables, unsuccessful
+or empty tool outputs, and false-success metadata. GNU cc 14.2.0, GNU
+Make 4.4.1, Tcl 8.6.16 and pkg-config 1.8.1 passed locally under sh, dash
+and bash. This is only capability evidence. It does not qualify the
+other build generators (groff, gperf, bison, flex), actual system
+libcrypto/PCRE2/LZ4/zlib linkage, pkgsrc dependency ownership, installed
+BitKeeper behavior or the native PLIST. Those remain independent
+prerequisites. No MINIX or FreeBSD native run was performed for this
+check, and it does not change the #303 distfile pin.
