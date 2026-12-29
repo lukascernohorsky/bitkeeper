@@ -7,13 +7,13 @@ a historické výsledky zůstávají platné pouze pro uvedené commity.
 ## Matice existujícího CI
 
 Inventář [workflow a variant](../../packaging/qualification/workflow-matrix.tsv)
-obsahuje 14 definic workflow a 69 instancí jobů po rozbalení matic,
-z toho 68 kandidátních a jednu historickou referenci. Nejde o počet úspěšných
+obsahuje 19 definic workflow a 81 instancí jobů po rozbalení matic,
+z toho 80 kandidátních a jednu historickou referenci. Nejde o počet úspěšných
 testů ani o počet jobů spuštěných při obyčejném pushi/PR.
 
 | Oblast | Workflow | Počet variant |
 | --- | --- | ---: |
-| Linux/FreeBSD nativní, balíčky, privátní závislosti | build-deps | 10 |
+| Linux/FreeBSD nativní, balíčky, privátní závislosti | build-deps | 12 |
 | FreeBSD cross-build a spuštění CLI/GUI | cross-freebsd | 3 |
 | Linux ARM64 cross-build a spuštění | cross-linux | 3 |
 | FreeBSD 15.2 nativní libcrypto | native-libcrypto-freebsd | 1 |
@@ -23,7 +23,10 @@ testů ani o počet jobů spuštěných při obyčejném pushi/PR.
 | Arch Linux | arch-package | 1 |
 | Alpine, Gentoo vstupy a nativní zkouška | community-recipes | 4 |
 | Fedora, openSUSE, AlmaLinux | rpm-packages | 4 |
-| Ubuntu 24.04 a 26.04 | ubuntu-packages | 2 |
+| Debian 13, Ubuntu 24.04 a 26.04 výchozí GUI | ubuntu-packages | 3 |
+| Debian 13 a Ubuntu 24.04 pouze CLI | debian-nogui | 2 |
+| Alpine, Arch a Gentoo pouze CLI | alpine-nogui, arch-nogui, gentoo-nogui | 3 |
+| Fedora, openSUSE a AlmaLinux pouze CLI | rpm-nogui | 4 |
 | Manifest vydání | release-manifest | 1 |
 | Inventář Windows | windows-inventory | 1 |
 | Windows CLI, GUI, balíčky, Tcl/Tk, architektury a podpisová zkouška | windows-toolchain | 32 |
@@ -39,11 +42,16 @@ triggery byly zkontrolovány staticky, nebyly spuštěny. Při úplné kvalifika
 náhodný jiný checkout, opravdu prošel všemi relevantními variantami.
 Historická reference má vlastní SHA a nesmí se započítat jako kandidát.
 Změny matic vyžadují aktualizaci inventáře. Kontrola zdrojového inventáře `sh scripts/test-workflow-inventory.sh`
-porovnává přesný SHA-256 všech 14 YAML definic i tabulky variant
+porovnává přesný SHA-256 všech 19 YAML definic i tabulky variant
 s revidovaným `workflow-source.tsv`; změněný, přidaný či chybějící
 soubor vyžaduje novou kontrolu skutečných matic. Při vytvoření tohoto
-snapshotu bylo nezávisle rozbaleno všech 69 variant a porovnáno s TSV.
+snapshotu bylo nezávisle rozbaleno všech 81 variant a porovnáno s TSV.
 Kontrola otisků nevyhodnocuje události a neprokazuje, že joby proběhly.
+Výchozí GUI balíčky vyžadují systémové Tcl a Tk (nikoli alternativní či
+CLI-only závislost); vlastní runtime se nepřibaluje. Nativní zkouška
+instaluje skutečný balíček, v Xvfb provede práci s lokálním repozitářem
+přes Diff/Check In Tool a ověří odinstalaci. Výsledky tří distribucí se
+vykazují samostatně.
 
 Zdrojové vstupy Arch, RPM, Debian, Alpine a Gentoo používají společnou
 kontrolu skutečné kopie archivu před přípravou balíčku. Ověřuje
@@ -68,7 +76,8 @@ balíčky bez BitKeeperu; jeho úspěch nenahrazuje reálný build.
 | --- | --- |
 | build-deps, cross-freebsd, cross-linux, regressions, reproducibility | existující PR, nebo build/deps pouze pokud odpovídá přesnému kandidátu |
 | community-recipes, release-manifest | existující PR / ruční výběr kandidátního ref, ověřit skutečný checkout |
-| arch-package, rpm-packages, ubuntu-packages | PR s odpovídajícím filtrem cest, nebo dostupné ruční spuštění přesného kandidátního ref |
+| arch-package, rpm-packages | PR s odpovídajícím filtrem cest, nebo dostupné ruční spuštění přesného kandidátního ref |
+| ubuntu-packages | samostatná opt-in větev `tests/bitkeeper-debian-gui-*`; Debian 13 a Ubuntu 24.04/26.04, GUI profil |
 | windows-inventory | samostatná výše uvedená opt-in větev |
 | windows-toolchain | samostatná výše uvedená opt-in větev; ověřit prerequisites a rozsah před spuštěním |
 | native-libcrypto-freebsd | již existující opt-in `tests/bitkeeper-libcrypto-freebsd-*`; nezačínat dříve blokovaný instalační/testovací krok |

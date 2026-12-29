@@ -1,5 +1,7 @@
-name: Ubuntu LTS packages
+name: Native Debian-family GUI packages
 on:
+  push:
+    branches: ['tests/bitkeeper-debian-gui-*']
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
@@ -9,6 +11,8 @@ on:
       - 'scripts/debian-package-output.sh'
       - 'scripts/check-debian-binary-metadata.pl'
       - 'scripts/test-debian-package-output.sh'
+      - 'scripts/check-debian-gui-profile.sh'
+      - 'scripts/test-debian-gui-profile.sh'
       - 'scripts/dist.sh'
       - 'scripts/verify-source-archive.sh'
       - 'scripts/package-publish-dir.sh'
@@ -24,9 +28,16 @@ jobs:
     timeout-minutes: 35
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
-        release: ['24.04', '26.04']
-    container: public.ecr.aws/docker/library/ubuntu:${{ matrix.release }}
+        include:
+          - release: 'debian13'
+            image: public.ecr.aws/docker/library/debian:trixie
+          - release: '24.04'
+            image: public.ecr.aws/docker/library/ubuntu:24.04
+          - release: '26.04'
+            image: public.ecr.aws/docker/library/ubuntu:26.04
+    container: ${{ matrix.image }}
     env:
       DEBIAN_FRONTEND: noninteractive
     steps:
@@ -40,12 +51,22 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Build from the Debian source package outside Git
+      - name: Check committed identity and GUI-profile metadata fixtures
         run: |
           set -eu
           useradd -m -s /bin/sh bkci
           chown -R bkci:bkci .
+          runuser -u bkci -- env HOME=/home/bkci GITHUB_SHA="$GITHUB_SHA" BK_NONET=YES sh -eu <<'CHECKOUT'
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git rev-parse HEAD
+          git rev-parse 'HEAD^{tree}'
+          sh scripts/test-debian-gui-profile.sh
+          CHECKOUT
+      - name: Build from the Debian source package outside Git
+        run: |
+          set -eu
           runuser -u bkci -- env HOME=/home/bkci BK_NONET=YES sh -eu <<'BUILD'
+          unset DEB_BUILD_PROFILES
           make package-deb-source
           commit=$(git rev-parse HEAD)
           root=$PWD
@@ -67,6 +88,7 @@ jobs:
           test "$(dpkg-deb -f "$1" Architecture)" = amd64
           version=$(dpkg-parsechangelog -S Version)
           test "$(dpkg-deb -f "$1" Version)" = "$version"
+          sh "$root/scripts/check-debian-gui-profile.sh" "$1" amd64
           . "$root/scripts/debian-package-output.sh"
           bk_debian_binary_output "$work" "$version" amd64 "$root/scripts/check-debian-binary-metadata.pl"
           for f in ../*.deb ../*.ddeb ../*.changes ../*.buildinfo; do
@@ -80,14 +102,21 @@ jobs:
           set -eu
           set -- build/ubuntu/bitkeeper_*.deb
           test "$#" -eq 1
+          sh scripts/check-debian-gui-profile.sh "$1" amd64
           dpkg -i "$1"
-          runuser -u bkci -- env HOME=/home/bkci BK_NONET=YES xvfb-run -a sh scripts/smoke-installed.sh /usr/bin/bk gui
+          test ! -e /usr/lib/bitkeeper/runtime
+          test ! -L /usr/lib/bitkeeper/runtime
+          test -f /usr/share/bitkeeper/gui/images/bklogo.gif
+          runuser -u bkci -- env HOME=/home/bkci BK_NONET=YES BK_HOST=bkci.example.test \
+            xvfb-run -a sh scripts/smoke-installed.sh /usr/bin/bk gui /usr/lib/bitkeeper /usr/share/bitkeeper
           dpkg -r bitkeeper
-          test ! -e /usr/bin/bk
-          test ! -L /usr/bin/bk
+          for path in /usr/bin/bk /usr/lib/bitkeeper/bk /usr/share/bitkeeper/gui/images/bklogo.gif; do
+            test ! -e "$path" && test ! -L "$path"
+          done
+          echo 'PASS: native GUI package with system Tcl/Tk, repository and uninstall'
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: bitkeeper-ubuntu-${{ matrix.release }}-amd64-testing
+          name: bitkeeper-debian-family-gui-${{ matrix.release }}-amd64-testing
           path: |
             build/ubuntu/bitkeeper*.deb
             build/ubuntu/bitkeeper*.ddeb

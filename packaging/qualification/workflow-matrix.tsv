@@ -44,6 +44,7 @@ rpm-packages.yml	rpm	target=fedora-44	candidate
 rpm-packages.yml	rpm	target=opensuse-tumbleweed	candidate
 rpm-packages.yml	rpm	target=opensuse-leap-16.0	candidate
 rpm-packages.yml	rpm	target=almalinux-10	candidate
+ubuntu-packages.yml	ubuntu	release=debian13	candidate
 ubuntu-packages.yml	ubuntu	release=24.04	candidate
 ubuntu-packages.yml	ubuntu	release=26.04	candidate
 windows-inventory.yml	inventory	default	candidate
