@@ -31,9 +31,9 @@ try {
     if {$n == 0} {error "Empty matrix"}
     audit $lines 0
     audit [lrange $lines 1 end] 1
-    # Each separately qualified CLI package job/variant is required.
+    # Each separately qualified package job/variant is required.
     # Never count an earlier snapshot or one RPM dispatch for all targets.
-    set cliKeys {
+    set requiredKeys {
         {alpine-nogui.yml alpine-cli default}
         {arch-nogui.yml arch-cli default}
         {build-deps.yml freebsd-package series=8.6,tcl=tcl86,tk=,profile=cli}
@@ -45,15 +45,18 @@ try {
         {rpm-nogui.yml rpm-cli target=almalinux-10}
         {rpm-nogui.yml rpm-cli target=opensuse-leap-16.0}
         {rpm-nogui.yml rpm-cli target=opensuse-tumbleweed}
+        {ubuntu-packages.yml ubuntu release=debian13}
+        {ubuntu-packages.yml ubuntu release=24.04}
+        {ubuntu-packages.yml ubuntu release=26.04}
     }
-    foreach key $cliKeys {
+    foreach key $requiredKeys {
         set matches {}
         set pos 0
         foreach row $lines {
             if {[lrange [split $row \t] 0 2] eq $key} {lappend matches $pos}
             incr pos
         }
-        if {[llength $matches] != 1} {error "Missing or repeated CLI qualification lane: $key"}
+        if {[llength $matches] != 1} {error "Missing or repeated package qualification lane: $key"}
         set pos [lindex $matches 0]
         set fields [split [lindex $lines $pos] \t]
         audit [lreplace $lines $pos $pos] 1
@@ -69,5 +72,5 @@ try {
     audit [lreplace $lines 0 0 [join [lreplace $first 0 0 unknown.yml] \t]] 1
     set second [split [lindex $lines 1] \t]
     audit [lreplace $lines 1 1 [join [lreplace $second 6 6 [lindex $first 6]] \t]] 1
-    puts "PASS: $n synthetic entries; ten incomplete/invalid ledger cases plus [expr {2 * [llength $cliKeys]}] missing/wrong-checkout CLI lane cases"
+    puts "PASS: $n synthetic entries; ten incomplete/invalid ledger cases plus [expr {2 * [llength $requiredKeys]}] missing/wrong-checkout package lane cases"
 } finally {file delete -force $work}
