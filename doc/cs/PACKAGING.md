@@ -225,3 +225,15 @@ runtime. Balíčky se vzájemně vylučují kvůli společným cestám. Nativní
 ověří metadata obou variant, skutečné sestavení CLI, instalaci, lokální
 repozitář bez Tk a odinstalaci. Výsledný balíček je nepodepsaný testovací
 výstup, nikoli publikace do AUR. Viz [návod Arch](../../packaging/arch/README.md).
+
+### Úplná kvalifikace před povýšením do stable
+
+`packaging/qualification/workflow-matrix.tsv` zahrnuje 19 workflow,
+77 variant kandidáta a jednu historickou referenci. Devět nových CLI
+variant bez Tk tvoří samostatné povinné položky, včetně čtyř RPM cílů
+spouštěných jednotlivě. Kontrola `scripts/check-workflow-inventory.sh`
+váže přesné SHA-256 definic a matice; `scripts/check-workflow-evidence.tcl`
+vyžaduje skutečný výsledek pro přesný commit každé varianty. Starší zelený
+běh ani přeskočená úloha se nepočítají jako úspěch nového kandidáta.
+Samostatné CI Snapshot manifest ověřuje inventář a zdrojové archivy,
+nikoli celou platformní matici nebo stabilitu. Viz [postup](../../packaging/release-manifest.md).

@@ -1,4 +1,6 @@
 workflow	job	variant	scope
+alpine-nogui.yml	alpine-cli	default	candidate
+arch-nogui.yml	arch-cli	default	candidate
 arch-package.yml	arch-x86_64	default	candidate
 build-deps.yml	debian	runner=ubuntu-24.04,mode=system,gui=gui	candidate
 build-deps.yml	debian	runner=ubuntu-24.04,mode=auto,gui=gui	candidate
@@ -20,6 +22,9 @@ cross-freebsd.yml	execute-freebsd	release=15.2,smoke=gui	candidate
 cross-linux.yml	linux-arm64	mode=system	candidate
 cross-linux.yml	linux-arm64	mode=bundled	candidate
 cross-linux.yml	linux-arm64	mode=private-runtime	candidate
+debian-nogui.yml	cli-package	id=debian13	candidate
+debian-nogui.yml	cli-package	id=ubuntu24	candidate
+gentoo-nogui.yml	gentoo-cli	default	candidate
 native-libcrypto-freebsd.yml	freebsd-native-digest	default	candidate
 regression-baseline.yml	debian	default	historical-reference
 regressions.yml	debian	layout=in-tree	candidate
@@ -29,6 +34,10 @@ reproducibility.yml	debian	default	candidate
 reproducibility.yml	debian-package	default	candidate
 reproducibility.yml	freebsd-package	default	candidate
 reproducibility.yml	external-objects	default	candidate
+rpm-nogui.yml	rpm-cli	target=fedora-44	candidate
+rpm-nogui.yml	rpm-cli	target=almalinux-10	candidate
+rpm-nogui.yml	rpm-cli	target=opensuse-leap-16.0	candidate
+rpm-nogui.yml	rpm-cli	target=opensuse-tumbleweed	candidate
 rpm-packages.yml	rpm	target=fedora-44	candidate
 rpm-packages.yml	rpm	target=opensuse-tumbleweed	candidate
 rpm-packages.yml	rpm	target=opensuse-leap-16.0	candidate

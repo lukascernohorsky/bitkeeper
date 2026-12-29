@@ -83,3 +83,32 @@ contains only the resulting archive path, with verification messages on
 standard error. `sh scripts/test-dist-outputs.sh` exercises both actual
 archive modes on an inert local Git fixture, without fetching or building
 BitKeeper.
+
+## Complete workflow qualification inventory
+
+Before declaring a candidate stable, verify the reviewed workflow source
+inventory and the independently collected job evidence:
+
+```sh
+sh scripts/check-workflow-inventory.sh "$PWD" packaging/qualification/workflow-source.tsv
+tclsh scripts/check-workflow-evidence.tcl \
+    packaging/qualification/workflow-matrix.tsv "$(git rev-parse HEAD)" EVIDENCE.tsv
+```
+
+The current inventory covers 19 workflow definitions, 77 candidate job
+variants and one historical-reference variant. The nine Tcl-only CLI
+package lanes (Alpine, Arch, Debian 13, Ubuntu 24.04, Gentoo, and four
+RPM targets) are distinct required candidate entries. The RPM workflow
+selects one target per dispatch or test-branch push: one green RPM job
+cannot qualify all four targets. Each candidate entry needs the exact
+candidate checkout and distinct run/job identity. Earlier draft results
+are useful diagnostics but cannot qualify a newer commit. A missing,
+failed, skipped, cancelled or wrong-checkout entry does not qualify.
+
+The focused snapshot-manifest workflow can be run on a
+`tests/bitkeeper-qualification-inventory-*` branch and automatically
+checks the reviewed inventory, its synthetic ledger controls and source
+artifact consistency. It neither runs the full package matrix nor
+promotes the candidate. A valid local matrix or manifest alone is not a
+successful complete CI run; verify the real remote job results and
+artifacts independently before selecting a stable commit.
