@@ -7,14 +7,14 @@ package jobs on **different development snapshots**, not to a complete
 qualification of a single current release candidate. Each cell records the
 exact tested checkout (short SHA; full SHA below). As of this check, master
 and stable remain `31a94a6108ddc2aa95f56c71899ccbfd50a50d92`; the latest
-stacked draft is [#328](https://github.com/lukascernohorsky/bitkeeper/pull/328).
+stacked draft is [#330](https://github.com/lukascernohorsky/bitkeeper/pull/330).
 No release promotion follows from this historical record.
 
 | Platform | CLI without Tk | Default GUI |
 |---|---|---|
-| Debian 13 | [52513640532/162465285806](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52513640532/job/162465285806) `2cea8a35989f` | [52525671676/162506042062](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52525671676/job/162506042062) `7174d0d41e53` |
-| Ubuntu 24.04 | [52513640532/162465285452](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52513640532/job/162465285452) `2cea8a35989f` | [52525671676/162506041875](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52525671676/job/162506041875) `7174d0d41e53` |
-| Ubuntu 26.04 | Not qualified | [52525671676/162506041466](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52525671676/job/162506041466) `7174d0d41e53` |
+| Debian 13 | [52589800936/162728047632](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52589800936/job/162728047632) `67d802dc50aa` | [52525671676/162506042062](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52525671676/job/162506042062) `7174d0d41e53` |
+| Ubuntu 24.04 | [52589800936/162728046943](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52589800936/job/162728046943) `67d802dc50aa` | [52525671676/162506041875](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52525671676/job/162506041875) `7174d0d41e53` |
+| Ubuntu 26.04 | [52589800936/162728047544](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52589800936/job/162728047544) `67d802dc50aa` | [52525671676/162506041466](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52525671676/job/162506041466) `7174d0d41e53` |
 | Fedora 44 | [52402091150/162092835451](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52402091150/job/162092835451) `a4e0a7a31850` | [52534120406/162534849416](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52534120406/job/162534849416) `ea100b44d904` |
 | AlmaLinux 10 | [52435421860/162205170989](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52435421860/job/162205170989) `bdc1484b00b4` | [52534120406/162534849633](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52534120406/job/162534849633) `ea100b44d904` |
 | openSUSE Leap 16.0 | [52427145051/162177357958](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52427145051/job/162177357958) `a777ce70b348` | [52534120406/162534849759](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52534120406/job/162534849759) `ea100b44d904` |
@@ -22,7 +22,7 @@ No release promotion follows from this historical record.
 | Arch Linux | [52451438744/162258256996](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52451438744/job/162258256996) `da30ef207c0a` | [52544353745/162570063006](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52544353745/job/162570063006) `61c99fbe29b0` |
 | Gentoo | [52410502292/162121086583](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52410502292/job/162121086583) `cc6bb1d26b02` | [52556858259/162613483285](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52556858259/job/162613483285) `2e4f479ae36d` |
 
-There are eight successful CLI lanes and nine successful GUI lanes.
+There are nine successful CLI lanes and nine successful GUI lanes.
 The native jobs cover source/package creation, staged and installed
 runtime selection, a local repository round trip, and removal. The GUI
 jobs additionally exercise native Tk Diff and Check In in isolated test
@@ -31,10 +31,11 @@ The rolling Tumbleweed CLI result is for VERSION_ID=20261227, not every
 future rolling snapshot; Arch and Gentoo evidence likewise belongs to
 the environment actually used.
 
+Debian 13, Ubuntu 24.04 and Ubuntu 26.04 passed together in run 52589800936 (3/3), on checkout `67d802dc50aa171c4fd680af1d98ee8fade4e6d5` with the same tree `41006d1255b4ff4cc7694e9517241b365b892e39` as #330 (`13186fc2043b3041cb3d5ca00975186eef57f67f`). Logs confirm the native release and system Tcl versions 8.6.16, 8.6.14 and 8.6.17 respectively; all three actual CLI package-without-Tk, local repository and uninstall tests passed. This is not a new GUI run or complete CI.
+
 ## Gaps
 
 - Alpine 3.23 CLI: [run 52418770570](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52418770570) stopped before native build when the image registry rate-limited the pull. The GUI recipe and local checks are prepared by #328, but its native job has not run. Neither Alpine profile is qualified.
-- Ubuntu 26.04 CLI has a native job in the Debian-family CLI matrix, but no successful native result yet.
 - Native FreeBSD requires at least 15.2-RELEASE. Local metadata and host-mode tests are not a native FreeBSD result.
 - Native MINIX/pkgsrc package installation remains pending the actual toolchain/bootstrap prerequisites.
 - Windows, macOS, signing, production publication and the complete legacy regression matrix are outside this Linux-package table.
@@ -48,6 +49,7 @@ green package lane is not the complete release gate.
 
 | CI run | Full checkout SHA |
 |---|---|
+| [52589800936](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52589800936) | `67d802dc50aa171c4fd680af1d98ee8fade4e6d5` |
 | [52513640532](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52513640532) | `2cea8a35989fbf836f1c0a52690d8a449a23d208` |
 | [52402091150](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52402091150) | `a4e0a7a318503949b4a129d57cd460b3d4a6e3e8` |
 | [52410502292](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52410502292) | `cc6bb1d26b024523a717e746386e4ae8ea3ba103` |
