@@ -1,10 +1,16 @@
 name: Arch Linux package
 on:
+  push:
+    branches: ['tests/bitkeeper-arch-gui-*']
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'packaging/arch/**'
       - 'scripts/package-arch.sh'
+      - 'scripts/check-arch-gui-profile.sh'
+      - 'scripts/test-arch-gui-profile.sh'
+      - 'scripts/check-package-runtime-profile.sh'
+      - 'scripts/smoke-installed.sh'
       - 'scripts/render-package-recipe.sh'
       - 'scripts/dist.sh'
       - 'scripts/verify-source-archive.sh'
@@ -23,9 +29,12 @@ jobs:
     steps:
       - name: Install native build and test dependencies
         run: |
+          set -eu
+          grep -Eq '^ID="?arch"?$' /etc/os-release
           pacman -Syu --needed --noconfirm base-devel git gperf groff ghostscript perl \
             openssl-3 pcre2 lz4 zlib tcl tk diffutils patch gzip \
             xorg-server-xvfb xorg-xauth ttf-dejavu
+          pacman -Q tcl tk openssl-3
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
@@ -34,13 +43,23 @@ jobs:
           set -eu
           useradd -m -s /bin/bash bkci
           chown -R bkci:bkci .
-          runuser -u bkci -- env HOME=/home/bkci BK_NONET=YES bash -eu <<'BUILD'
+          runuser -u bkci -- env HOME=/home/bkci BK_NONET=YES GITHUB_SHA="$GITHUB_SHA" bash -eu <<'BUILD'
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git rev-parse HEAD
+          git rev-parse 'HEAD^{tree}'
+          sh scripts/test-arch-gui-profile.sh
+          sh scripts/test-package-runtime-profile.sh
+          sh scripts/test-package-recipe-outputs.sh
           input=$(sh scripts/package-arch.sh)
           test "$input" = "build/arch/$(git rev-parse HEAD)"
           if sh scripts/package-arch.sh; then exit 1; fi
           cd "$input"
           makepkg --printsrcinfo > .SRCINFO
-          grep -q 'pkgbase = bitkeeper$' .SRCINFO
+          grep -Eq '^[[:space:]]*pkgbase = bitkeeper$' .SRCINFO
+          grep -Eq '^[[:space:]]*pkgname = bitkeeper$' .SRCINFO
+          grep -Eq '^[[:space:]]*depends = tcl>=8\.6$' .SRCINFO
+          grep -Eq '^[[:space:]]*depends = tk>=8\.6$' .SRCINFO
+          grep -Eq '^[[:space:]]*depends = openssl-3$' .SRCINFO
           makepkg --verifysource
           mkdir mismatch
           cp PKGBUILD bitkeeper-*-core.tar.gz mismatch/
@@ -58,12 +77,27 @@ jobs:
           test "$#" -eq 1
           test -f "$1"
           pacman -Qip "$1"
-          pacman -U --noconfirm "$1"
-          pacman -Qk bitkeeper
-          runuser -u bkci -- env HOME=/home/bkci BK_NONET=YES xvfb-run -a sh scripts/smoke-installed.sh /usr/bin/bk gui
-          pacman -R --noconfirm bitkeeper
-          test ! -e /usr/bin/bk
-          test ! -L /usr/bin/bk
+          test "$(pacman -Qp "$1" | cut -d' ' -f1)" = bitkeeper
+          bsdtar -xOf "$1" .PKGINFO > gui-pkginfo
+          sh scripts/check-arch-gui-profile.sh gui-pkginfo
+          # Slim containers may omit docs via NoExtract. A private config
+          # removes only omissions for the full installed-package check.
+          # Keep the original signature policy, repositories and host file.
+          pacman-conf NoExtract
+          config="$PWD/gui-pacman.conf"
+          sed -E '/^[[:space:]]*NoExtract[[:space:]]*=/d' /etc/pacman.conf > "$config"
+          remaining=$(pacman-conf --config "$config" NoExtract)
+          test -z "$remaining"
+          pacman --config "$config" -U --noconfirm "$1"
+          pacman --config "$config" -Qkk bitkeeper
+          sh scripts/check-package-runtime-profile.sh gui /usr/lib/bitkeeper /usr/share/bitkeeper
+          runuser -u bkci -- env HOME=/home/bkci BK_NONET=YES BK_HOST=bkci.example.test \
+            xvfb-run -a sh scripts/smoke-installed.sh /usr/bin/bk gui /usr/lib/bitkeeper /usr/share/bitkeeper
+          pacman --config "$config" -R --noconfirm bitkeeper
+          for path in /usr/bin/bk /usr/lib/bitkeeper/bk /usr/lib/bitkeeper/gui /usr/share/bitkeeper/gui; do
+            test ! -e "$path" && test ! -L "$path"
+          done
+          echo 'PASS: native Arch default GUI package, repository and uninstall'
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: bitkeeper-arch-x86_64-testing

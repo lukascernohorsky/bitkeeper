@@ -89,6 +89,15 @@ souběžně připravovaný výstup spolupracujícího generátoru se odmítne. P
 - [Arch Linux](../../packaging/arch/README.md), [Ubuntu LTS](../../packaging/ubuntu/README.md), [RPM](../../packaging/rpm/README.md), [Alpine](../../packaging/alpine/README.md) a [Gentoo](../../packaging/gentoo/README.md) mají samostatné recepty a testovací postupy. Arch používá systémový kompatibilní balíček `openssl-3` s vlastní cestou pkg-config; výchozí OpenSSL 4.x ani přibalená náhrada se nepoužívají. Úplný instalační strom se připraví běžným uživatelem (`make prepare-install`), ověří se jeho obsah, oprávnění a odkazy, a ve fakeroot se pouze zkopíruje (`make install-prepared`).
 - [Manifest](../../packaging/release-manifest.md) spojuje artefakty, revizi a kontrolní součty; samotný hash nepotvrzuje původ vydavatele. Vytvoření i samostatné ověření podporují systémové `sha256sum`, BSD `sha256 -q` a `shasum -a 256` (včetně macOS); bez dostupného nástroje skončí chybou.
 
+Samostatný test `tests/bitkeeper-arch-gui-*` ověřuje nativní
+výchozí balíček Arch Linux x86_64. Kontroluje revizi, skutečný
+`.PKGINFO` s povinnými Tcl/Tk >= 8.6 a OpenSSL 3, úplný instalační
+strom, operace Diff a Check In v místním repozitáři a odinstalaci.
+Soukromá kopie konfigurace pacman pro test odstraňuje pouze výjimky
+`NoExtract`; ověřování balíčků, podpisů i původní konfigurace zůstávají
+beze změny. `sh scripts/test-arch-gui-profile.sh` je lokální test
+kontroly metadat, nikoliv důkaz nativního sestavení.
+
 ## Open Build Service – budoucí integrace
 
 Používejte jediný aktuální [návod pro vzdálené build služby](../../packaging/build-services.md). Před nahráním zdrojů je třeba schválit identitu správce, licence, metadata, cílové repozitáře a instalační testy. Dosud provedené CI neprokazuje veřejnou publikaci ani podpis balíčků. OBS zůstává odděleným krokem.
