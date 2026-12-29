@@ -27,8 +27,15 @@ test APK including documentation. This does not exercise abuild's normal
 subpackage split or key management. Only the local APK is installed with
 --allow-untrusted and networking disabled in the disposable container.
 The test checks the CLI, Tcl, repository history and removal. The artifact
-and SHA256SUMS are for testing only. Check the normal abuild output and GUI
-separately before release.
+and SHA256SUMS are for testing only. Check the normal abuild output separately before release.
+
+The opt-in `Native Alpine default GUI package` workflow exercises the
+unchanged default recipe. It verifies installed Tcl/Tk >= 8.6 and OpenSSL 3
+dependency metadata, the system-runtime GUI layout, native Diff and Check In
+inside a disposable Xvfb session, a local repository round trip, removal
+and the testing APK checksum. Xvfb and fonts are test-only dependencies;
+this does not qualify production signing or the normal abuild subpackages.
+A registry failure before container startup is not native test evidence.
 
 ## Optional system Tcl CLI variant
 

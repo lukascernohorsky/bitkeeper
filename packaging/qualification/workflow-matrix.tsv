@@ -1,4 +1,5 @@
 workflow	job	variant	scope
+alpine-gui.yml	alpine-gui	default	candidate
 alpine-nogui.yml	alpine-cli	default	candidate
 arch-nogui.yml	arch-cli	default	candidate
 arch-package.yml	arch-x86_64	default	candidate
