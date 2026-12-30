@@ -228,3 +228,38 @@ systému. Použijte odlišné skutečné soubory a explicitní očekávané pův
 Úspěch pokrývá jen zadaný seznam, nikoli jeho úplnost, skutečné runtime
 linkování, instalaci či PLIST. Test používá neaktivní soubory a modelovanou
 místní databázi; nativní kvalifikace MINIX/pkgsrc a zdrojový pin se nemění.
+
+## Porovnání vybraných knihoven s identitami ELF
+
+Na nativním ELF systému použijte skutečně linkerem vybrané běžné
+soubory knihoven (nikoli symbolické odkazy) a skutečný CLI program.
+Tři sloupce TSV obsahují přímý DT_NEEDED název, absolutní cestu
+instalovaného souboru a očekávaný původ pkgsrc. Kontrola vyžaduje čtyři
+systémové poskytovatele: libcrypto (SONAME libcrypto.so.3), PCRE2-8,
+LZ4 a zlib. U posledních tří zadejte skutečné verzované SONAME.
+
+```sh
+sh scripts/check-pkgsrc-elf-map.sh "$(command -v readelf)" \
+    /usr/pkg/libexec/bitkeeper/bk selected-libraries.tsv > qualified-libraries.tsv
+sh scripts/check-pkgsrc-dependency-inventory.sh \
+    --selected-files qualified-libraries.tsv > dependency-inventory.tsv
+```
+
+První příkaz ověřuje ELF interpreter, právě jednu přímou závislost
+každého poskytovatele, její SONAME, třídu ELF, endianitu a architekturu.
+Odmítá přímou závislost na libssl, TomCrypt nebo TomMath, nejednoznačné
+verze, chybné mapy a selhání čtení metadat. Žádný kontrolovaný soubor
+nespouští ani nenačítá. Značka `BK_PKGSRC_ELF_IDENTITIES_COMPLETE`
+potvrzuje pouze shodu identit; výsledný TSV použijte pro samostatnou
+kontrolu vlastnictví v lokální databázi pkgsrc. Jiné přímé závislosti
+(například libc) tato kontrola nekvalifikuje. Ani shoda SONAME a vlastnictví
+neprokazuje skutečné rozlišení cesty dynamickým loaderem, tranzitivní
+závislosti, kompletní PLIST či nativní instalaci. Skutečnou volbu linkeru
+ověřte nezávisle před sestavením mapy.
+
+`sh scripts/test-pkgsrc-elf-map.sh` testuje neškodné skutečné ELF
+soubory i poruchy čtečky a rozdílnou architekturu na ELF hostu
+s nativním C překladačem a readelf. Předchozí připravený linuxový
+program #321 prošel kontrolou čtyř lokálních verzovaných knihoven.
+Jde pouze o statický důkaz na hostu; nativní MINIX/pkgsrc není
+kvalifikován a zdrojový pin #303 zůstává beze změny.
