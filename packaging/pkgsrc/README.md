@@ -364,3 +364,38 @@ only covers the supplied inventory; it is not proof of its completeness,
 runtime linkage, native package installation or PLIST. The fixture uses
 inert files and a modeled local package database; no native MINIX pkgsrc
 qualification or new source pin is implied.
+
+## Match the selected library files to ELF identities
+
+On a native ELF host, use the actual linker-selected, regular (not
+symlink) library files and the real CLI ELF executable. The three
+columns are the direct DT_NEEDED name, absolute installed file path
+and expected pkgsrc origin. The exact four system providers are
+libcrypto (SONAME libcrypto.so.3), PCRE2-8, LZ4 and zlib. Use the
+actual versioned SONAMEs for the latter three.
+
+```sh
+sh scripts/check-pkgsrc-elf-map.sh "$(command -v readelf)" \
+    /usr/pkg/libexec/bitkeeper/bk selected-libraries.tsv > qualified-libraries.tsv
+sh scripts/check-pkgsrc-dependency-inventory.sh \
+    --selected-files qualified-libraries.tsv > dependency-inventory.tsv
+```
+
+The first command requires an ELF interpreter and one direct dependency
+per provider; rejects direct SSL or retired TomCrypt/TomMath dependencies,
+ambiguous versions, incompatible ELF class/data encoding/machine,
+missing or wrong SONAMEs, malformed maps and failed metadata readers.
+It never executes or loads the inspected files. Its success marker is
+`BK_PKGSRC_ELF_IDENTITIES_COMPLETE`; the output is a validated map for
+the separate local package ownership inventory. Other direct dependencies
+(e.g. libc) are not qualified by this check. Neither matching SONAMEs
+nor pkg_info ownership proves runtime search-path resolution, transitive
+dependencies, the complete PLIST, or native installation. Verify the
+actual linker choices independently before supplying the map.
+
+`sh scripts/test-pkgsrc-elf-map.sh` exercises real harmless ELF fixtures
+and failing reader/architecture cases on an ELF host with a native C
+compiler and readelf. The prior #321 Linux staged executable also
+passed against the four local versioned library files. This is
+host-only static evidence, **not** native MINIX/pkgsrc qualification
+or a change to the #303 distfile pin.
