@@ -7,8 +7,8 @@ a historické výsledky zůstávají platné pouze pro uvedené commity.
 ## Matice existujícího CI
 
 Inventář [workflow a variant](../../packaging/qualification/workflow-matrix.tsv)
-obsahuje 21 definic workflow a 84 instancí jobů po rozbalení matic,
-z toho 83 kandidátních a jednu historickou referenci. Nejde o počet úspěšných
+obsahuje 22 definic workflow a 88 instancí jobů po rozbalení matic,
+z toho 87 kandidátních a jednu historickou referenci. Nejde o počet úspěšných
 testů ani o počet jobů spuštěných při obyčejném pushi/PR.
 
 | Oblast | Workflow | Počet variant |
@@ -18,6 +18,7 @@ testů ani o počet jobů spuštěných při obyčejném pushi/PR.
 | Linux ARM64 cross-build a spuštění | cross-linux | 3 |
 | FreeBSD 15.2 nativní libcrypto | native-libcrypto-freebsd | 1 |
 | Celá historická CLI sada, in-tree a oddělené objekty | regressions | 2 |
+| Integrovaná nativní kvalifikace CLI, GUI a ASan/UBSan | integrated-qualification | 4 |
 | Historická referenční verze, nikoli kandidát | regression-baseline | 1 |
 | Reprodukovatelnost, oddělené objekty | reproducibility | 4 |
 | Arch Linux | arch-package | 1 |
@@ -43,10 +44,10 @@ triggery byly zkontrolovány staticky, nebyly spuštěny. Při úplné kvalifika
 náhodný jiný checkout, opravdu prošel všemi relevantními variantami.
 Historická reference má vlastní SHA a nesmí se započítat jako kandidát.
 Změny matic vyžadují aktualizaci inventáře. Kontrola zdrojového inventáře `sh scripts/test-workflow-inventory.sh`
-porovnává přesný SHA-256 všech 21 YAML definic i tabulky variant
+porovnává přesný SHA-256 všech 22 YAML definic i tabulky variant
 s revidovaným `workflow-source.tsv`; změněný, přidaný či chybějící
 soubor vyžaduje novou kontrolu skutečných matic. Aktuální tabulka obsahuje
-84 variant; kontrola inventáře ověřuje její otisk.
+88 variant; kontrola inventáře ověřuje její otisk.
 Kontrola otisků nevyhodnocuje události a neprokazuje, že joby proběhly.
 Výchozí GUI balíčky vyžadují systémové Tcl a Tk (nikoli alternativní či
 CLI-only závislost); vlastní runtime se nepřibaluje. Nativní zkouška
@@ -76,6 +77,7 @@ balíčky bez BitKeeperu; jeho úspěch nenahrazuje reálný build.
 | Workflow | Událost či ref k ověření před spuštěním |
 | --- | --- |
 | build-deps, cross-freebsd, cross-linux, regressions, reproducibility | existující PR, nebo build/deps pouze pokud odpovídá přesnému kandidátu |
+| integrated-qualification | samostatná větev `tests/bitkeeper-integrated-qualification-*`, čtyři varianty nad přesným checkoutem |
 | community-recipes, release-manifest | existující PR / ruční výběr kandidátního ref, ověřit skutečný checkout |
 | arch-package, rpm-packages | PR s odpovídajícím filtrem cest, nebo dostupné ruční spuštění přesného kandidátního ref |
 | ubuntu-packages | samostatná opt-in větev `tests/bitkeeper-debian-gui-*`; Debian 13 a Ubuntu 24.04/26.04, GUI profil |
@@ -223,3 +225,28 @@ verze získaný z neúspěšného příkazu. Offline `test-freebsd-release.sh`
 obsahuje i model odmítnutí selhávajících příkazů a nepodporované verze
 v inertních stromech Make bez spuštění BitKeeperu. Tento model neověřuje
 nativní FreeBSD 15.2-RELEASE ani skutečný průchod balení/regrese.
+
+### Integrovaná kvalifikace přesného kandidáta (30. 12. 2026)
+
+Kandidát #338 `1a6bd47bc327a16e5d979f9df833bc44cab0a5ea` obsahoval
+v historii všech 101 právě otevřených PR. Pro každý byl ověřen přesný
+head; starší část historie ověřena vzdáleným porovnáním commitů.
+Nejde o důkaz úspěšných testů ani automatické uzavření PR.
+
+Nová nativní úloha Ubuntu 24.04 vybírá přesný checkout ve čtyřech
+variantách: CLI in-tree, CLI s oddělenými objekty, všechna skutečná
+`g.*` v samostatných Xvfb a úplná CLI sada s ASan/UBSan. Poslední
+vyžaduje skutečné importy obou sanitizerů, libcrypto, PIE, NX, plné RELRO
+a referenci ochrany zásobníku. Kontrola GUI eviduje každý skutečný
+skript, jeho návratový kód, kladné aserce, přeskočení a koncový marker.
+Stavy PARTIAL, SKIP či NO_ASSERTIONS se nesmí vydávat za splněnou variantu.
+
+Testovací procesy běží pod novým nevýsadním uživatelem v samostatném
+síťovém prostoru s pouze loopback rozhraním a bez výchozí trasy; lokální
+SSH používá jen dočasný testovací klíč. Pokud izolace nevznikne, úloha
+nesmí pokračovat na hostitelské síti. Staré verze 6.0 a 7.1 se při
+`BK_NONET=YES` bez již přítomného referenčního programu nestahují; tato
+omezení se evidují jako nepokryté případy. Žádné skutečné přihlašovací
+údaje, externí testovací servery či publikace balíčků. Kvalifikace ostatních
+OS a všech variant vydání zůstává samostatná; tento běh není automatický
+souhlas s přesunem masteru.

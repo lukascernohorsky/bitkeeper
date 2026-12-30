@@ -296,8 +296,8 @@ Viz [návod FreeBSD](../../packaging/freebsd/README.md).
 
 ### Úplná kvalifikace před povýšením do stable
 
-`packaging/qualification/workflow-matrix.tsv` zahrnuje 21 workflow,
-83 variant kandidáta a jednu historickou referenci. Dvanáct CLI
+`packaging/qualification/workflow-matrix.tsv` zahrnuje 22 workflow,
+87 variant kandidáta a jednu historickou referenci. Dvanáct CLI
 variant bez Tk tvoří samostatné povinné položky, včetně dvou FreeBSD
 profilů Tcl 8.6 a 9.1 a čtyř RPM cílů
 spouštěných jednotlivě. Kontrola `scripts/check-workflow-inventory.sh`

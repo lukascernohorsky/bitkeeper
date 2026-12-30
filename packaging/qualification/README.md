@@ -98,3 +98,22 @@ The archive digest is reported by GitHub, not independently rehashed here.
 Ubuntu 26.04 still lacks a native result for the new packaging changes;
 the historical #330 result is distinct. No complete release qualification
 or stable promotion is implied.
+
+## Integrated regression and defensive qualification (2026-12-30)
+
+All 101 open PR heads were verified as ancestors of the reviewed #338
+checkout `1a6bd47bc327a16e5d979f9df833bc44cab0a5ea`; no duplicate
+merges or PR closures are needed for qualification. The new opt-in
+`integrated-qualification.yml` workflow on
+`tests/bitkeeper-integrated-qualification-*` runs four separate native
+Ubuntu 24.04 lanes: complete in-tree CLI, complete object-tree CLI,
+the exact GUI script inventory using an isolated Xvfb per script, and
+the complete CLI suite with actual ASan/UBSan instrumentation and
+ELF hardening/dependency evidence. The test namespace has loopback only
+and no default route; the local SSH fixture uses an ephemeral account
+and keys. If isolation is not available, execution fails rather than
+falling back to the host network. Missing old reference installations
+in offline 6.0/7.1 exercises are reported as skipped, never fetched.
+Per-script positive assertions, failed, missing, partial and skipped
+cases remain distinct. This is not a full release/platform qualification,
+a penetration test, or a request to promote stable.

@@ -83,3 +83,7 @@ windows-toolchain.yml	external-tcl-compat	version=9.0.4,arch=aarch64,runner=wind
 windows-toolchain.yml	tcl-tommath-cross	arch=x86_64	candidate
 windows-toolchain.yml	tcl-tommath-cross	arch=i686	candidate
 windows-toolchain.yml	tcl-tommath-cross	arch=aarch64	candidate
+integrated-qualification.yml	qualify	lane=in-tree	candidate
+integrated-qualification.yml	qualify	lane=object	candidate
+integrated-qualification.yml	qualify	lane=gui	candidate
+integrated-qualification.yml	qualify	lane=defensive	candidate

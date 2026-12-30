@@ -14,6 +14,7 @@ sh "$root/scripts/test-staged-permissions.sh"
 sh "$root/scripts/test-pkgsrc-notices.sh"
 sh "$root/scripts/test-pkgsrc-stage-plist.sh"
 sh "$root/scripts/test-shell-syntax.sh"
+sh "$root/scripts/test-gui-regression-log.sh"
 sh "$root/scripts/check-shell-syntax.sh" "$root/configure" "$root"/scripts/*.sh
 "$root/configure" --help >/dev/null
 if "$root/configure" --not-a-valid-option >/dev/null 2>&1; then exit 1; fi

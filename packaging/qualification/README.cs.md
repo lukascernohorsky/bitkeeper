@@ -96,3 +96,21 @@ Kontrolní součet archivu uvádí GitHub, nebyl zde nezávisle přepočten.
 Pro Ubuntu 26.04 nadále chybí nativní výsledek nových balíčkovacích změn;
 historický výsledek #330 je odlišný. Nejde o kompletní kvalifikaci vydání
 ani povýšení stable.
+
+## Integrovaná regresní a obranná kvalifikace (30. 12. 2026)
+
+Všech 101 otevřených headů PR bylo ověřeno jako předci kontrolovaného
+checkoutu #338 `1a6bd47bc327a16e5d979f9df833bc44cab0a5ea`; není nutné
+opakované sloučení ani uzavírání PR. Nové opt-in workflow
+`integrated-qualification.yml` spouštěné větví
+`tests/bitkeeper-integrated-qualification-*` má čtyři samostatné nativní
+varianty Ubuntu 24.04: úplná CLI sada přímo i s oddělenými objekty,
+přesný inventář GUI skriptů v jednotlivých Xvfb a úplná CLI sada se
+skutečnou instrumentací ASan/UBSan, ELF hardeningem a kontrolou závislostí.
+Testovací síťový prostor obsahuje jen loopback a nemá výchozí trasu;
+SSH používá pouze dočasného uživatele a klíče. Selhání izolace zastaví
+úlohu, nepřepne ji na síť hostitele. Chybějící staré reference 6.0/7.1
+se v offline režimu evidují jako přeskočené, nestahují se. Kladné
+aserce, chyby, chybějící, částečné či přeskočené případy jsou oddělené.
+Nejde o úplnou kvalifikaci všech platforem, penetrační test ani pokyn
+k povýšení stable.
