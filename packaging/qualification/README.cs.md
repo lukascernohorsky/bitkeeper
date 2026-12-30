@@ -114,3 +114,11 @@ se v offline režimu evidují jako přeskočené, nestahují se. Kladné
 aserce, chyby, chybějící, částečné či přeskočené případy jsou oddělené.
 Nejde o úplnou kvalifikaci všech platforem, penetrační test ani pokyn
 k povýšení stable.
+
+První [integrovaný běh](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52711650711)
+vytvořil izolovaný loopback, ale před spuštěním regresí bylo odmítnuto
+ověření dočasného SSH klíče. Další kandidát výslovně nastavuje dočasný
+účet a přísné ověřování pouze veřejným klíčem, kontroluje skutečnou
+politiku sshd a ukládá diagnostiku. Čeká jen na připravený listener,
+poté provede jediné ověření. Heslové a root přihlášení zůstává zakázané;
+nejde o skutečné uživatelské přihlašovací údaje.

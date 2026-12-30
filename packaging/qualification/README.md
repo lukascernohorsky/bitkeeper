@@ -117,3 +117,11 @@ in offline 6.0/7.1 exercises are reported as skipped, never fetched.
 Per-script positive assertions, failed, missing, partial and skipped
 cases remain distinct. This is not a full release/platform qualification,
 a penetration test, or a request to promote stable.
+
+The initial [integrated run](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52711650711)
+established the isolated loopback namespace, but the local SSH public-key
+preflight was refused before regression execution. The next candidate
+configures an explicit disposable account and strict public-key-only
+listener, verifies the effective sshd policy, captures server diagnostics,
+and waits only for the listener before one authentication attempt. Password
+and root login remain disabled; no real user credential is involved.

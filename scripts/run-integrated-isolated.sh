@@ -19,7 +19,17 @@ test -z "$(ip -6 route show default)"
 printf 'PASS: isolated loopback network, no default route\n'
 # A dedicated ephemeral account and SSH key, never real user credentials.
 if id bkci >/dev/null 2>&1; then echo 'Unexpected existing test account' >&2; exit 1; fi
-useradd -m -s /bin/sh bkci
+# Create a valid disposable Unix account with an unpredictable password
+# hash. The SSH fixture only permits public-key authentication.
+fixture_secret=$(openssl rand -hex 32)
+test "${#fixture_secret}" -eq 64
+case "$fixture_secret" in *[!0-9a-f]*) exit 1;; esac
+fixture_hash=$(printf '%s\n' "$fixture_secret" | openssl passwd -6 -stdin)
+unset fixture_secret
+case "$fixture_hash" in '$6$'*) ;; *) exit 1;; esac
+useradd -m -s /bin/sh -p "$fixture_hash" bkci
+unset fixture_hash
+passwd -S bkci | grep -Eq '^bkci P '
 outer=$(mktemp -d /tmp/bk-integrated.XXXXXX)
 chmod 0755 "$outer"
 work=$outer/test
@@ -37,6 +47,11 @@ finish()
     runuser -u bkci -- sh -ec 'cd "$1"; find . -type f -exec cp -P --parents "{}" "$2" \;' sh "$work/results" "$root/qualification-output" || rc=1
     if find "$root/qualification-output" -type l -print | grep -q .; then
         find "$root/qualification-output" -type l -delete; rc=1
+    fi
+    # Export diagnostics only, never the transient test keys or hash.
+    if [ -f "$outer/sshd/server.log" ]; then
+        tail -40 "$outer/sshd/server.log"
+        cp "$outer/sshd/server.log" "$root/qualification-output/ssh-fixture.log" || rc=1
     fi
     chown -R "$owner:$group" "$root/qualification-output" || rc=1
     rm -rf "$outer"
@@ -59,15 +74,42 @@ ssh-keygen -q -t ed25519 -N '' -f "$outer/sshd/hostkey"
 awk -v hosts="localhost,127.0.0.1,$fqdn,$short" '{print hosts, $1, $2}' \
     "$outer/sshd/hostkey.pub" > /home/bkci/.ssh/known_hosts
 chown bkci:bkci /home/bkci/.ssh/known_hosts
-/usr/sbin/sshd -D -f /dev/null -o "HostKey=$outer/sshd/hostkey" \
-    -o "PidFile=$outer/sshd/pid" -o ListenAddress=127.0.0.1 \
-    -o AddressFamily=inet -o PasswordAuthentication=no -o KbdInteractiveAuthentication=no \
-    -o PermitRootLogin=no -o UsePAM=yes -o AllowUsers=bkci -o "Subsystem sftp internal-sftp" &
+cat > "$outer/sshd/config" <<CONFIG
+Port 22
+AddressFamily inet
+ListenAddress 127.0.0.1
+HostKey $outer/sshd/hostkey
+PidFile $outer/sshd/pid
+AuthorizedKeysFile /home/bkci/.ssh/authorized_keys
+PubkeyAuthentication yes
+AuthenticationMethods publickey
+StrictModes yes
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitEmptyPasswords no
+PermitRootLogin no
+HostbasedAuthentication no
+UsePAM yes
+AllowUsers bkci
+AllowAgentForwarding no
+AllowTcpForwarding no
+X11Forwarding no
+PermitTunnel no
+Subsystem sftp internal-sftp
+LogLevel VERBOSE
+CONFIG
+/usr/sbin/sshd -t -f "$outer/sshd/config"
+/usr/sbin/sshd -T -f "$outer/sshd/config" -C user=bkci,host=localhost,addr=127.0.0.1 > "$outer/sshd/effective"
+for policy in "listenaddress 127.0.0.1:22" "authenticationmethods publickey" "pubkeyauthentication yes" "strictmodes yes" "passwordauthentication no" "kbdinteractiveauthentication no" "permitrootlogin no" "hostbasedauthentication no" "permitemptypasswords no" "allowusers bkci" "authorizedkeysfile /home/bkci/.ssh/authorized_keys"; do
+    grep -Fxq "$policy" "$outer/sshd/effective" || { echo "Missing isolated SSH policy: $policy" >&2; exit 1; }
+done
+/usr/sbin/sshd -D -e -f "$outer/sshd/config" > "$outer/sshd/server.log" 2>&1 &
 pid=$!
 i=0
-until runuser -u bkci -- ssh -o BatchMode=yes -o IdentityAgent=none -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -i /home/bkci/.ssh/id_ed25519 -o ConnectTimeout=2 localhost true; do
+until ss -ltn | grep -Eq "LISTEN.*127[.]0[.]0[.]1:22[[:space:]]"; do
     i=$((i+1)); test "$i" -lt 15; kill -0 "$pid"; sleep 1
 done
+runuser -u bkci -- ssh -o BatchMode=yes -o IdentityAgent=none -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -i /home/bkci/.ssh/id_ed25519 -o ConnectTimeout=2 localhost true
 runuser -u bkci -- ssh -o BatchMode=yes -o IdentityAgent=none -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -i /home/bkci/.ssh/id_ed25519 "$fqdn" true
 chown bkci:bkci "$work" "$work/results"
 chown -R bkci:bkci "$root"
