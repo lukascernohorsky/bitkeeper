@@ -67,13 +67,23 @@ test "$(getent hosts "$short" | head -1 | awk '{print $2}')" = "$fqdn"
 install -d -m 0755 /run/sshd
 install -d -m 0700 -o bkci -g bkci /home/bkci/.ssh
 runuser -u bkci -- ssh-keygen -q -t ed25519 -N '' -f /home/bkci/.ssh/id_ed25519
+# ssh refuses a client private key accessible to other users. Enforce the
+# fixture permissions explicitly, independently of the runner's defaults.
+chmod 0600 /home/bkci/.ssh/id_ed25519
+test "$(stat -c '%a:%U:%G' /home/bkci/.ssh/id_ed25519)" = '600:bkci:bkci'
+test "$(stat -c '%a:%U:%G' /home/bkci/.ssh)" = '700:bkci:bkci'
 cp /home/bkci/.ssh/id_ed25519.pub /home/bkci/.ssh/authorized_keys
 chown bkci:bkci /home/bkci/.ssh/authorized_keys
 chmod 0600 /home/bkci/.ssh/authorized_keys
 ssh-keygen -q -t ed25519 -N '' -f "$outer/sshd/hostkey"
+chmod 0600 "$outer/sshd/hostkey"
+test "$(stat -c '%a:%U:%G' "$outer/sshd/hostkey")" = '600:root:root'
 awk -v hosts="localhost,127.0.0.1,$fqdn,$short" '{print hosts, $1, $2}' \
     "$outer/sshd/hostkey.pub" > /home/bkci/.ssh/known_hosts
 chown bkci:bkci /home/bkci/.ssh/known_hosts
+chmod 0600 /home/bkci/.ssh/known_hosts
+test "$(stat -c '%a:%U:%G' /home/bkci/.ssh/authorized_keys)" = '600:bkci:bkci'
+test "$(stat -c '%a:%U:%G' /home/bkci/.ssh/known_hosts)" = '600:bkci:bkci'
 cat > "$outer/sshd/config" <<CONFIG
 Port 22
 AddressFamily inet
