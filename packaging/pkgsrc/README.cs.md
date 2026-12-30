@@ -263,3 +263,30 @@ s nativním C překladačem a readelf. Předchozí připravený linuxový
 program #321 prošel kontrolou čtyř lokálních verzovaných knihoven.
 Jde pouze o statický důkaz na hostu; nativní MINIX/pkgsrc není
 kvalifikován a zdrojový pin #303 zůstává beze změny.
+
+## Porovnání nativního stagingu s rozvinutým souborem PLIST
+
+Po skutečném sestavení CLI balíčku použijte absolutní instalační prefix
+ve stagingu a nezávisle vzniklý rozvinutý soubor pkgsrc PLIST:
+
+    sh scripts/check-pkgsrc-stage-plist.sh "$DESTDIR$PREFIX" expanded-PLIST
+
+Kontrola pouze čte a porovnává všechny běžné soubory a symbolické odkazy
+s dodanými relativními cestami. Adresáře porovná s odvozenými nadřazenými
+cestami a explicitními položkami `@pkgdir`; chybějící nebo neuvedené prázdné
+adresáře jsou chybou. Vyžaduje veřejnou a privátní cestu bk a všechny čtyři
+běžné instalační licence/notices. Ignoruje prázdné řádky a `@comment`;
+podporuje pouze rozvinuté cesty a `@pkgdir`. Nerozvinuté proměnné, příkazy,
+jiné direktivy a nepodporované znaky názvů odmítá. Použijte skutečně rozvinutý
+PLIST, nikoli seznam generovaný z Linuxu. Teprve po úplné shodě vypíše počty
+a značku `BK_PKGSRC_STAGE_PLIST_MATCH`. Nesleduje symlinky, nespouští
+instalační příkazy, nerozbaluje ani neinstaluje balíček. Neověřuje obsah,
+oprávnění, cíle symlinků, metadata balíčku, závislosti ani nativní funkčnost;
+k tomu použijte ostatní nezávislé kontroly vydání.
+
+Běžná sada build testů nyní spouští inertní regresní testy pomocí
+`sh scripts/test-pkgsrc-stage-plist.sh`. Samostatný hostitelský soupis
+dřívějšího Linux CLI stagingu #321 se shodoval ve všech 577 položkách
+souborů a symlinků; vynechání veřejné cesty bk selhalo. Jde o kontrolu
+mechanismu soupisu, nikoli úplnosti nativního MINIX PLIST. Pin #303 zůstává
+beze změny do nativní kvalifikace.

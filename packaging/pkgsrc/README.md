@@ -399,3 +399,32 @@ compiler and readelf. The prior #321 Linux staged executable also
 passed against the four local versioned library files. This is
 host-only static evidence, **not** native MINIX/pkgsrc qualification
 or a change to the #303 distfile pin.
+
+## Compare the native staging tree with the expanded pkgsrc PLIST
+
+After the actual CLI package build, use the staged absolute PREFIX
+and an independently produced expanded pkgsrc PLIST:
+
+    sh scripts/check-pkgsrc-stage-plist.sh "$DESTDIR$PREFIX" expanded-PLIST
+
+This read-only audit compares every regular file and symlink leaf with
+the supplied relative path inventory. It also compares every directory
+with the parents inferred from the PLIST and explicit `@pkgdir` entries;
+missing or undeclared empty directories are errors. It requires the public
+and private bk paths and the four ordinary installed notices. It ignores
+empty lines and `@comment`, and accepts only already expanded paths and
+`@pkgdir`; unresolved conditional variables, shell commands, other
+directives and unsupported filename characters fail explicitly. Use the
+actual expanded packing list, not a Linux-derived generated list.
+The audit reports counts and `BK_PKGSRC_STAGE_PLIST_MATCH` only after
+all matches. It never follows symlinks, executes package hooks, extracts
+a package or installs it. It does not validate file contents, permission
+bits, symlink destinations, package metadata, runtime dependencies or
+native functionality; use the other independent release gates for those.
+
+The ordinary build suite now runs the inert fixture regressions via
+`sh scripts/test-pkgsrc-stage-plist.sh`. A separate host-only census
+of the prior #321 Linux CLI staging also matched all 577 regular
+file/symlink entries; omitting the public bk entry failed. This checks the
+inventory mechanism, not the completeness of a native MINIX PLIST.
+The #303 distfile pin stays unchanged until native qualification.
