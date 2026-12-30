@@ -69,16 +69,12 @@ fi
     if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then exit 1; fi
     dpkg-buildpackage -b -us -uc
 )
-primary=$(bk_debian_binary_output "$work" "$version" "$architecture" "$root/scripts/check-debian-binary-metadata.pl") || {
-    echo "Missing or inconsistent Debian binary output" >&2
+# Verify, copy privately, verify the copied ledger, and publish without
+# overwriting another invocation's output. No partially copied public file
+# is left behind on an ordinary copy, link, or verification failure.
+published=$(bk_debian_publish_binary_output "$work" "$root/build/packages" \
+    "$version" "$architecture" "$root/scripts/check-debian-binary-metadata.pl") || {
+    echo "Missing, inconsistent, or unpublished Debian binary output" >&2
     exit 1
 }
-# Refuse to overwrite earlier artifacts, including debug and metadata.
-bk_debian_fresh_output "$root/build/packages"
-for f in "$work"/*.deb "$work"/*.ddeb "$work"/*.changes "$work"/*.buildinfo; do
-    if [ "$f" = "$work/*.ddeb" ] && [ ! -e "$f" ] && [ ! -L "$f" ]; then continue; fi
-    cp "$f" "$root/build/packages/"
-done
-published=$(bk_debian_binary_output "$root/build/packages" "$version" "$architecture" "$root/scripts/check-debian-binary-metadata.pl")
-test "${published##*/}" = "${primary##*/}"
 printf '%s\n' "Debian package output: $published"

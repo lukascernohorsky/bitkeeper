@@ -65,12 +65,22 @@ A debug-symbol package may use `.deb` on Debian or `.ddeb` on Ubuntu;
 both forms are validated and preserved, but never both for one build.
 Their SHA256 entries must identify every expected artifact with its
 actual size and digest (including the buildinfo file in changes).
-The builder verifies the copied committed core archive before extraction
-and rechecks the binary output after publication. This does not verify
-signatures or qualify a native build.
+The builder verifies the copied committed core archive before extraction.
+The complete binary set is copied into a private directory on the output
+filesystem, revalidated there and published with non-overwriting hardlinks
+to the existing `build/packages` names. Cooperating builders are serialized
+by a temporary `.debian-publish.lock` directory. Ordinary copy, link or
+verification failures roll back only this invocation's matching links;
+unrelated artifacts remain untouched. The published set is verified again.
+A sudden machine failure or SIGKILL is not an atomic multi-file operation:
+if the lock or a hidden `.debian-stage.*` directory remains, inspect the
+output and move any incomplete set aside before removing stale staging or
+lock directories. Do not remove an active builder's lock.
+This does not verify signatures or qualify a native build.
 The offline fixture check `sh scripts/test-debian-package-output.sh`
 uses real tiny Debian packages and metadata from dpkg-genbuildinfo and
-dpkg-genchanges, not BitKeeper or a package installation.
+dpkg-genchanges, including actual publication and controlled copy/link and
+final-verification failures, not BitKeeper or a package installation.
 CI also rebuilds the .dsc in a temporary directory on Debian 13.
 
 ## Review before transfer
