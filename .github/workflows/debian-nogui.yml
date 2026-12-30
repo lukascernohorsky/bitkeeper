@@ -7,6 +7,8 @@ permissions:
   contents: read
 jobs:
   cli-package:
+    # A host-only proof must not retry either registry image.
+    if: ${{ !startsWith(github.ref, 'refs/heads/tests/bitkeeper-debian-nogui-ubuntu24-host-') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     strategy:
@@ -16,8 +18,6 @@ jobs:
         include:
           - id: debian13
             image: public.ecr.aws/docker/library/debian:trixie
-          - id: ubuntu24
-            image: public.ecr.aws/docker/library/ubuntu:24.04
           - id: ubuntu26
             image: public.ecr.aws/docker/library/ubuntu:26.04
     container: ${{ matrix.image }}
@@ -29,7 +29,7 @@ jobs:
           set -eu
           . /etc/os-release
           case "${{ matrix.id }}:${ID}:${VERSION_ID}" in
-            debian13:debian:13|ubuntu24:ubuntu:24.04|ubuntu26:ubuntu:26.04) ;;
+            debian13:debian:13|ubuntu26:ubuntu:26.04) ;;
             *) echo "Unexpected native container release: ${ID} ${VERSION_ID}" >&2; exit 1 ;;
           esac
           printf 'Native CLI build release: %s %s\n' "$ID" "$VERSION_ID"
@@ -38,7 +38,7 @@ jobs:
             ghostscript bison flex tcl libssl-dev libpcre2-dev liblz4-dev zlib1g-dev \
             git file perl diffutils patch gzip ca-certificates
           if command -v wish >/dev/null 2>&1; then
-            echo 'Unexpected Tk executable in CLI-only build host' >&2
+            echo 'Unexpected Tk executable in CLI-only container' >&2
             exit 1
           fi
           dpkg-query -W -f='${Package} ${Version}\n' tcl groff libssl-dev dpkg-dev
@@ -50,61 +50,96 @@ jobs:
           set -eu
           useradd -m -s /bin/sh bkci
           chown -R bkci:bkci .
-          runuser -u bkci -- env HOME=/home/bkci BK_NONET=YES GITHUB_SHA="$GITHUB_SHA" DEB_BUILD_PROFILES=nogui sh -eu <<'BUILD'
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          git rev-parse HEAD
-          git rev-parse 'HEAD^{tree}'
-          dpkg-checkbuilddeps -Pnogui packaging/debian/control
-          make package-deb
-          set -- build/packages/bitkeeper_*.deb
-          test "$#" -eq 1
-          test -f "$1"
-          test "$(dpkg-deb -f "$1" Package)" = bitkeeper
-          test "$(dpkg-deb -f "$1" Architecture)" = amd64
-          version=$(dpkg-deb -f "$1" Version)
-          case "$version" in *+nogui) ;; *) exit 1;; esac
-          deps=$(dpkg-deb -f "$1" Depends)
-          printf '%s\n' "$deps"
-          printf '%s\n' "$deps" | grep -Eq '(^|[ ,|])tcl([ (,:|]|$)'
-          if printf '%s\n' "$deps" | grep -Ei '(^|[ ,|])((lib)?tk[0-9.]*|wish)([ (,:|]|$)'; then
-              echo 'Unexpected Tk runtime dependency' >&2
-              exit 1
-          fi
-          BUILD
+          runuser -u bkci -- env HOME=/home/bkci BK_NONET=YES \
+            sh scripts/test-native-debian-cli-package.sh build "$GITHUB_SHA"
       - name: Install and verify actual CLI package and local repository
         run: |
           set -eu
+          sh scripts/test-native-debian-cli-package.sh absent
           set -- build/packages/bitkeeper_*.deb
           test "$#" -eq 1 && test -f "$1"
+          attempted=yes
+          cleanup() {
+            result=$?
+            trap - 0 HUP INT TERM
+            if [ "$attempted" = yes ]; then dpkg -r bitkeeper || result=1; fi
+            exit "$result"
+          }
+          trap cleanup 0
+          trap 'exit 1' HUP INT TERM
           dpkg -i "$1"
-          for path in /usr/lib/bitkeeper/runtime /usr/lib/bitkeeper/gui /usr/share/bitkeeper/gui; do
-            test ! -e "$path" && test ! -L "$path"
-          done
           if command -v wish >/dev/null 2>&1; then exit 1; fi
-          runuser -u bkci -- env HOME=/home/bkci BK_NONET=YES BK_HOST=bkci.example.test \
-            sh scripts/smoke-installed.sh /usr/bin/bk cli-only /usr/lib/bitkeeper /usr/share/bitkeeper
-          runuser -u bkci -- env HOME=/home/bkci BK_NONET=YES BK_HOST=bkci.example.test sh -eu <<'SMOKE'
-          cd "$HOME"
-          export BK_TEST_HOME="$HOME"
-          bk=/usr/bin/bk
-          "$bk" setup -Fcheckout=get repository
-          cd repository
-          trap '"$bk" uniq_server --quit >/dev/null 2>&1 || :' EXIT
-          printf 'local CLI package test\n' > tracked
-          "$bk" new -q tracked
-          "$bk" commit -qycli-package-test
-          "$bk" changes > history
-          grep -q cli-package-test history
-          test "$("$bk" get -p -r1.1 tracked)" = 'local CLI package test'
-          SMOKE
+          runuser -u bkci -- env HOME=/home/bkci BK_NONET=YES \
+            sh scripts/test-native-debian-cli-package.sh installed
           dpkg -r bitkeeper
-          for path in /usr/bin/bk /usr/lib/bitkeeper/bk /usr/lib/bitkeeper/gui /usr/share/bitkeeper/gui; do
-            test ! -e "$path" && test ! -L "$path"
-          done
-          echo 'PASS: native CLI package without Tk, local repository and uninstall'
+          attempted=no
+          sh scripts/test-native-debian-cli-package.sh absent
+          echo 'PASS: native CLI package without Tk, local repository and uninstall (Tk-free container)'
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: bitkeeper-nogui-${{ matrix.id }}-amd64
+          path: |
+            build/packages/bitkeeper*.deb
+            build/packages/bitkeeper*.ddeb
+            build/packages/bitkeeper*.changes
+            build/packages/bitkeeper*.buildinfo
+          if-no-files-found: error
+  ubuntu24-host:
+    # Preserve serial execution for full runs; a host-only branch skips
+    # cli-package, and this job still runs after that skipped dependency.
+    needs: cli-package
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: Confirm native Ubuntu 24.04 host and install CLI build tools
+        run: |
+          set -eu
+          . /etc/os-release
+          test "$ID:$VERSION_ID" = ubuntu:24.04
+          test "$(id -u)" -ne 0
+          printf 'Native CLI build release: %s %s (host runner)\n' "$ID" "$VERSION_ID"
+          sudo -n apt-get update
+          sudo -n env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            build-essential dpkg-dev debhelper pkgconf gperf groff ghostscript bison flex \
+            tcl libssl-dev libpcre2-dev liblz4-dev zlib1g-dev git file perl diffutils patch gzip ca-certificates
+          if command -v wish >/dev/null 2>&1; then
+            echo 'Host system Tk is present; do not remove preinstalled host packages'
+          else
+            echo 'Host system Wish is absent'
+          fi
+          dpkg-query -W -f='${Package} ${Version}\n' tcl groff libssl-dev dpkg-dev
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build exact committed CLI snapshot without Tk dependency or payload
+        run: sh scripts/test-native-debian-cli-package.sh build "$GITHUB_SHA"
+      - name: Install and verify actual CLI package and local repository on host
+        run: |
+          set -eu
+          sh scripts/test-native-debian-cli-package.sh absent
+          set -- build/packages/bitkeeper_*.deb
+          test "$#" -eq 1 && test -f "$1"
+          attempted=yes
+          cleanup() {
+            result=$?
+            trap - 0 HUP INT TERM
+            if [ "$attempted" = yes ]; then sudo -n dpkg -r bitkeeper || result=1; fi
+            exit "$result"
+          }
+          trap cleanup 0
+          trap 'exit 1' HUP INT TERM
+          sudo -n dpkg -i "$1"
+          sh scripts/test-native-debian-cli-package.sh installed
+          sudo -n dpkg -r bitkeeper
+          attempted=no
+          sh scripts/test-native-debian-cli-package.sh absent
+          echo 'PASS: native CLI package without Tk dependency or payload, local repository and uninstall (Ubuntu 24.04 host)'
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: bitkeeper-nogui-ubuntu24-host-amd64
           path: |
             build/packages/bitkeeper*.deb
             build/packages/bitkeeper*.ddeb

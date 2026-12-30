@@ -59,3 +59,20 @@ se nepovažuje za důkaz novějšího commitu ani za kompletní kvalifikaci.
 | [52534120406](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52534120406) | `ea100b44d9041a5bedf4e46f59122a3e569781a8` |
 | [52544353745](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52544353745) | `61c99fbe29b0a9935a06b54e63d62ade28fc7473` |
 | [52556858259](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52556858259) | `2e4f479ae36d070481570aaa13c8c40c15f14432` |
+
+
+## Aktuální doplnění Debian CLI (30. 12. 2026)
+
+[Běh 52696441759](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52696441759)
+testoval checkout `d575747d0d88e26eb1283c09544a6aaa28f6c3c2`,
+strom `ca552d62e923c6f1fba105d8eac27436e23b2032`, shodný s #337.
+Debian 13 [úloha 163085283102](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52696441759/job/163085283102)
+prošla skutečným sestavením CLI balíčku, instalací, operací místního
+repozitáře a odinstalací. Ubuntu 24.04 a 26.04 skončily již při inicializaci
+kontejneru kvůli datovému limitu registru; jejich nativní sestavení
+neproběhlo. Neznamená to okamžitý opakovaný tah obrazů. Nová ověřovaná
+matice eviduje samostatnou povinnou úlohu nativního hostitele Ubuntu
+24.04 (`ubuntu24-host`, default), nikoli nový úspěšný výsledek.
+Její kvalifikace CLI balíčku se liší od přísného prostředí kontejneru
+bez Tk; požadavky kontejnerových úloh Debian 13 a Ubuntu 26.04 zůstávají.
+Historické záznamy PASS nepřenášejte do evidence nového kandidáta.
