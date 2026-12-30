@@ -337,3 +337,30 @@ default is unchanged and the #303 native pkgsrc distfile pin remains
 in place until appropriately qualified.
 
 The general `make test-build` syntax check uses the interpreter declared by each script. Bash is not a BitKeeper runtime dependency. Dedicated Gentoo/Arch recipe tests use Bash; on a host without Bash their syntax is reported as not qualified, and `BK_REQUIRE_BASH_SYNTAX=yes` makes missing Bash a test failure when qualifying that scope.
+
+## Selected installed files and library/header ownership
+
+The ordinary dependency inventory records command and selected `.pc`
+metadata owners. It now also rejects libcrypto 4.x (the supported series
+is 3.x). After verifying the actual native compiler/linker choices, provide
+an additional three-column, tab-separated list with no header:
+`name`, absolute installed file path, expected pkgsrc origin. For example,
+use the actual selected versioned library and development header paths,
+not unverified linker aliases or the illustrative paths below:
+
+```sh
+printf 'crypto-library\t%s\tsecurity/openssl\n' /usr/pkg/lib/libcrypto.so.3 > selected-files.tsv
+printf 'pcre-header\t%s\tdevel/pcre2\n' /usr/pkg/include/pcre2.h >> selected-files.tsv
+sh scripts/check-pkgsrc-dependency-inventory.sh --selected-files selected-files.tsv > dependency-inventory.tsv
+```
+
+The script queries local installed ownership with `pkg_info -Fe`, checks
+that each reported package is installed and records its declared origin
+and license (`pkg_info -Q`). See the [pkg_info manual](https://man.netbsd.org/pkg_info.1).
+A missing or mismatched file, unowned file, or leaf symlink is a review
+failure, not proof of base-system or target ownership. Use distinct real
+files and explicit expected origins. The successful selected-file marker
+only covers the supplied inventory; it is not proof of its completeness,
+runtime linkage, native package installation or PLIST. The fixture uses
+inert files and a modeled local package database; no native MINIX pkgsrc
+qualification or new source pin is implied.
