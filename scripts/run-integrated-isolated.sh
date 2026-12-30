@@ -34,6 +34,9 @@ outer=$(mktemp -d /tmp/bk-integrated.XXXXXX)
 chmod 0755 "$outer"
 work=$outer/test
 mkdir "$work" "$work/results"
+source=$outer/source
+exportdir=$outer/export
+install -d -m 0700 -o bkci -g bkci "$exportdir"
 install -d -m 0700 "$outer/sshd"
 pid=
 finish()
@@ -43,8 +46,15 @@ finish()
     if [ -n "$pid" ]; then kill "$pid" 2>/dev/null || :; wait "$pid" 2>/dev/null || :; fi
     # Export only generated evidence, not the SSH keys, home or repository.
     mkdir -p "$root/qualification-output"
-    chown bkci:bkci "$root/qualification-output" || rc=1
-    runuser -u bkci -- sh -ec 'cd "$1"; find . -type f -exec cp -P --parents "{}" "$2" \;' sh "$work/results" "$root/qualification-output" || rc=1
+    # The runner's private ancestors remain private. Stage evidence as the
+    # test user, then copy only that evidence from the isolated directory.
+    runuser -u bkci -- sh -ec 'cd "$1"; find . -type f -exec cp -P --parents "{}" "$2" \;' sh "$work/results" "$exportdir" || rc=1
+    if find "$exportdir" ! -type d ! -type f -print | grep -q .; then
+        echo 'Unexpected nonregular qualification evidence' >&2
+        rc=1
+    else
+        cp -RP "$exportdir/." "$root/qualification-output/" || rc=1
+    fi
     if find "$root/qualification-output" -type l -print | grep -q .; then
         find "$root/qualification-output" -type l -delete; rc=1
     fi
@@ -122,10 +132,26 @@ done
 runuser -u bkci -- ssh -o BatchMode=yes -o IdentityAgent=none -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -i /home/bkci/.ssh/id_ed25519 -o ConnectTimeout=2 localhost true
 runuser -u bkci -- ssh -o BatchMode=yes -o IdentityAgent=none -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -i /home/bkci/.ssh/id_ed25519 "$fqdn" true
 chown bkci:bkci "$work" "$work/results"
-chown -R bkci:bkci "$root"
+# The Actions checkout may sit below a 0700 runner directory. Use a fresh
+# independent local clone (no hardlinks, credentials or copied Git config).
+# Never change permissions of the runner's home or original checkout.
+git -c safe.directory= -c "safe.directory=$root" clone --no-local --no-checkout \
+    --depth 1 --no-tags -- "$root" "$source"
+chown -R bkci:bkci "$source"
+runuser -u bkci -- git -C "$source" -c core.hooksPath=/dev/null checkout --detach "$checkout"
+runuser -u bkci -- git -C "$source" remote remove origin
+test -z "$(runuser -u bkci -- git -C "$source" remote)"
+test -z "$(runuser -u bkci -- git -C "$source" status --porcelain --untracked-files=all)"
+cd "$source"
+runuser -u bkci -- test -r "$source/scripts/run-integrated-tests.sh"
+test "$(runuser -u bkci -- sh scripts/ci-checkout-evidence.sh "$source")" = "$checkout $tree"
+printf 'PASS: independent exact checkout readable by test account\n'
 # Keep the entire object-lane source tree read-only for the test account.
-if [ "$lane" = object ]; then chmod -R a-w "$root"; fi
+if [ "$lane" = object ]; then
+    chmod -R a-w "$source"
+    runuser -u bkci -- test ! -w "$source/scripts/run-integrated-tests.sh"
+fi
 # env -i prevents ambient CI credentials and proxy configuration reaching tests.
 tini -s -- runuser -u bkci -- env -i PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin \
     HOME=/home/bkci USER=bkci LOGNAME=bkci LANG=C LC_ALL=C BK_NONET=YES \
-    sh "$root/scripts/run-integrated-tests.sh" "$lane" "$root" "$work" "$checkout" "$tree" "$run" "$attempt"
+    sh "$source/scripts/run-integrated-tests.sh" "$lane" "$source" "$work" "$checkout" "$tree" "$run" "$attempt"

@@ -47,12 +47,11 @@ jobs:
           sudo -n unshare --net --mount --propagation private --fork -- \
             /bin/sh scripts/run-integrated-isolated.sh "$LANE" "$PWD" "$1" "$2" \
             "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$(id -u)" "$(id -g)"
-      - name: Restore runner ownership of checkout and evidence
+      - name: Verify original checkout remains owned by runner
         if: always()
         shell: sh
         run: |
-          sudo chown -R "$(id -u):$(id -g)" "$GITHUB_WORKSPACE"
-          sudo chmod -R u+rwX "$GITHUB_WORKSPACE"
+          test "$(stat -c '%u:%g' "$GITHUB_WORKSPACE")" = "$(id -u):$(id -g)"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
