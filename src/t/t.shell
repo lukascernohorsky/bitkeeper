@@ -44,6 +44,13 @@ then
 	exit 0;
 fi
 
+echo $N Test popen/system with a long private shell path ............$NL
+long=long-shell-path-abcdefghijklmnopqrstuvwxyz0123456789
+mkdir -p "$long/$long/$long" || fail
+ln -s /bin/sh "$long/$long/$long/sh" || fail
+BK_SHELL="$PWD/$long/$long/$long/sh" bk _popensystem ./trigger 2>ERR || fail -f ERR
+echo OK
+
 echo $N Create initial repository ...................................$NL
 commercial project
 if [ ! -d BitKeeper/etc ]; then echo failed to make BitKeeper/etc; exit 1; fi

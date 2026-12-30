@@ -157,6 +157,7 @@ CC="${BUILD_CC:-cc}" sh "$root/scripts/test-dependency-key.sh"
 CC="${BUILD_CC:-cc}" sh "$root/scripts/test-interpreter-selection.sh"
 # Test the production arithmetic helper with the native compiler and Tcl oracle.
 CC="${BUILD_CC:-cc}" TCLSH="$tcl" sh "$root/scripts/test-rootid-native.sh"
+CC="${BUILD_CC:-cc}" TCLSH="$tcl" sh "$root/scripts/test-crc32c-native.sh"
 CC="${BUILD_CC:-cc}" TCLSH="$tcl" sh "$root/scripts/test-digestfmt.sh"
 printf 'a\r\nb\r\rc\r\032ignored' | "$tcl" "$root/scripts/native-tool.tcl" undos > "$tmp/actual"
 printf 'a\nb\nc\n' > "$tmp/expected"

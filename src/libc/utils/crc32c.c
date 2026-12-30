@@ -1141,9 +1141,11 @@ crc32c
 
 	/* Checksum in 8B chunks. */
 	for (nqwords = len / sizeof(u64); nqwords; nqwords--) {
-		crc ^= *(u32 *)p;
+		/* Fixed-width copies preserve native byte order without aliasing. */
+		memcpy(&next, p, sizeof(next));
+		crc ^= next;
 		p += sizeof(u32);
-		next = *(u32 *)p;
+		memcpy(&next, p, sizeof(next));
 		p += sizeof(u32);
 		crc =
 #if __BYTE_ORDER == __BIG_ENDIAN
@@ -1225,7 +1227,10 @@ hardware_crc32c(u32 crc, const void* data, size_t len)
 	// Process the bulk 8-bytes at a time
 	// alignment doesn't seem to help
 	for (i = 0; i < len / sizeof(u64); i++) {
-		crc64bit = _mm_crc32_u64(crc64bit, *(u64*) p_buf);
+		u64 word;
+
+		memcpy(&word, p_buf, sizeof(word));
+		crc64bit = _mm_crc32_u64(crc64bit, word);
 		p_buf += sizeof(u64);
 	}
 	// Process the remainer

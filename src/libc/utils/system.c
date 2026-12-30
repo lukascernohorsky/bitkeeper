@@ -382,13 +382,16 @@ popensystem_main(int ac, char **av)
 {
 	FILE	*f;
 	int	status;
-	char	cmd[200];
+	char	*cmd, *shpath;
 
-	sprintf(cmd, "'%s' -c 'exit 5' | '%s' -c 'exit 6'", shell(), shell());
+	shpath = shell();
+	cmd = aprintf("'%s' -c 'exit 5' | '%s' -c 'exit 6'", shpath, shpath);
 	f = safe_popen(cmd, "r");
+	free(cmd);
 	assert(f);
-	sprintf(cmd, "'%s' -c 'exit 2' | '%s' -c 'exit 3'", shell(), shell());
+	cmd = aprintf("'%s' -c 'exit 2' | '%s' -c 'exit 3'", shpath, shpath);
 	status = safe_system(cmd);
+	free(cmd);
 	unless (WIFEXITED(status) && (WEXITSTATUS(status) == 3)) {
 		fprintf(stderr, "Failed to get correct status from system()\n");
 		return (1);

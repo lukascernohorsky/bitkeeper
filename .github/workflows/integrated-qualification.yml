@@ -31,7 +31,7 @@ jobs:
           printf 'Native host: %s %s\n' "$ID" "$VERSION_ID"
           sudo apt-get update
           sudo apt-get install -y build-essential pkgconf gperf groff ghostscript bison flex \
-            tcl tk libssl-dev libpcre2-dev liblz4-dev zlib1g-dev git file perl \
+            tcl tk libssl-dev libpcre2-dev liblz4-dev zlib1g-dev git file perl ruby \
             rcs openssh-client openssh-server netcat-openbsd net-tools iproute2 tini gdb \
             diffutils patch gzip xvfb xauth fonts-dejavu-core binutils
       - name: Run exact candidate with isolated local test network

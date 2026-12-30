@@ -125,3 +125,11 @@ configures an explicit disposable account and strict public-key-only
 listener, verifies the effective sshd policy, captures server diagnostics,
 and waits only for the listener before one authentication attempt. Password
 and root login remain disabled; no real user credential is involved.
+
+Integrated qualification follow-up: the production CRC32C bulk reads use
+fixed-width copies (unchanged checksum polynomial and byte order). The native
+known-answer suite covers 12,384 ordinary offset/length/seed combinations and
+split updates, including UBSan. The popen/system regression additionally checks
+a valid long private shell path. The historical Ruby tag-archive fixture uses
+`File.exist?`, and the integrated runner installs Ruby and retains failed
+archive-test output. Hosted regression qualification is still required.

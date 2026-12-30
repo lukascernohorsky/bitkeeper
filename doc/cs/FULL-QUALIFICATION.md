@@ -250,3 +250,10 @@ omezení se evidují jako nepokryté případy. Žádné skutečné přihlašova
 údaje, externí testovací servery či publikace balíčků. Kvalifikace ostatních
 OS a všech variant vydání zůstává samostatná; tento běh není automatický
 souhlas s přesunem masteru.
+
+Navazující opravy: CRC32C načítá bloky přes kopii pevné šířky bez změny
+polynomu ani pořadí bajtů. Nativní zkouška ověřuje 12 384 běžných kombinací
+posunů, délek a počátečních hodnot včetně dělených aktualizací a UBSan.
+Regresní pomocník popen/system ověřuje i platnou dlouhou privátní cestu k shellu.
+Test archivace tagů využívá `File.exist?`, kvalifikační běh zahrnuje Ruby a
+uchovává výstup neúspěšného testu. Výsledek nové CI kvalifikace zatím není znám.

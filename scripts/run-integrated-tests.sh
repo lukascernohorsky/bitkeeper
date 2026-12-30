@@ -40,6 +40,7 @@ if [ "$lane" != gui ]; then
 fi
 case "$lane" in
     defensive)
+        capture crc32c-ubsan.log env CRC32C_UBSAN=1 sh scripts/test-crc32c-native.sh
         # Actual compiler instrumentation, no disabled sanitizer categories.
         export CFLAGS='-O1 -g -fPIE -fstack-protector-strong -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer'
         export LDFLAGS='-pie -Wl,-z,relro,-z,now -fsanitize=address,undefined'
@@ -100,4 +101,5 @@ tclsh "$root/scripts/check-regression-evidence.tcl" --check "$root/src/t" "$outp
     "$results/receipt" "$run" "$attempt" "$checkout" "$tree" "$layout" \
     > "$results/regression-evidence.tsv" 2> "$results/regression-summary.log" || check=$?
 cat "$results/regression-summary.log"
+awk -F '\t' '$2=="FAIL" || $2=="MISSING" {print "CLI " $1 ": " $2}' "$results/regression-evidence.tsv"
 test "$rc" -eq 0 && test "$check" -eq 0
