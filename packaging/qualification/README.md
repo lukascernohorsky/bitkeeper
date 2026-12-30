@@ -186,3 +186,15 @@ representable header exponents without large allocations. Additional leak
 reports, including fast-import, remain unqualified.
 
 Integrated run 10 passed the native build and prior UBSan checks, but LeakSanitizer still reported ordinary repository setup, commit and service cleanup leaks. The next candidate frees unused non-nested commit arguments, the temporary configuration database and owned service paths. A complete instrumented qualification remains required.
+
+Integrated run 11 completed the instrumented build and ELF hardening checks,
+but the regression job reached the runner's 120-minute deadline. Its test
+results were not exported. The next qualification uses four independent
+instrumented CLI lanes, each with a deterministic disjoint quarter of the
+same pre-build, checksum-bound test inventory. Normal CLI and GUI lanes are
+unchanged in scope. All four partitions are required; a missing, failed,
+timed-out or cancelled partition is not a successful qualification. Each
+CLI regression has a separate 90-minute execution bound so the checker and
+artifact export can retain completed and interrupted results. Progress counts
+are diagnostic only; the actual assertion evidence and exit status determine
+the result. Sanitizer and local-isolation requirements are unchanged.

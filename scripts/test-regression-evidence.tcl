@@ -184,6 +184,38 @@ try {
     file delete $receipt
     audit $src $out 1 --check
     audit $src $out 1 --begin
+    # An entire inventory is partitioned deterministically. Each shard
+    # accepts only its own fresh logs and cannot certify missing work.
+    set seen {}
+    for {set shard 0} {$shard < 4} {incr shard} {
+        set receipt [file join $work shard-$shard.receipt]
+        set shardOut [file join $work shard-$shard]
+        file mkdir $shardOut
+        set base [list [info nameofexecutable] [file join $root check-regression-evidence.tcl]]
+        set context [list $src $shardOut $receipt 123 1 $sha $tree in-tree $shard 4]
+        set selected [split [exec {*}$base --begin {*}$context] "\n"]
+        foreach name $selected {
+            if {$name in $seen} {error "Duplicate shard selection: $name"}
+            lappend seen $name
+            writeFixture [file join $shardOut OUT.$name] "ordinary check...OK\n$finish"
+        }
+        exec {*}$base --check {*}$context 2>@1
+        incr checks
+        if {![catch {exec {*}$base --check {*}[lreplace $context end-1 end-1 [expr {($shard+1)%4}]] 2>@1}]} {
+            error "Mismatched shard receipt accepted"
+        }
+        incr checks
+        set first [lindex $selected 0]
+        file delete [file join $shardOut OUT.$first]
+        if {![catch {exec {*}$base --check {*}$context 2>@1} report] || [string first "$first\tMISSING" $report] < 0} {
+            error "Missing shard test accepted"
+        }
+        incr checks
+    }
+    set expected [lsort [glob -tails -directory $src t.*]]
+    if {[lsort $seen] ne $expected} {error "Shard selection omitted tests"}
+    incr checks
+    puts "PASS: four disjoint receipt-bound selections cover the whole inventory"
     puts "PASS: six classifications and $checks actual verifier scenarios"
 } finally {
     file delete -force $work

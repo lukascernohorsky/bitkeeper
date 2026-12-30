@@ -6,7 +6,11 @@ test "$#" -eq 7
 lane=$1 root=$2 work=$3 checkout=$4 tree=$5 run=$6 attempt=$7
 test "$(id -u)" -ne 0
 test "${BK_NONET:-}" = YES
-case "$lane" in in-tree|object|gui|defensive) ;; *) exit 2;; esac
+case "$lane" in
+    in-tree|object|gui) shard=0; shards=1;;
+    defensive-[0-3]) shard=${lane#defensive-}; shards=4;;
+    *) exit 2;;
+esac
 cd "$root"
 test "$(sh scripts/ci-checkout-evidence.sh "$root")" = "$checkout $tree"
 results=$work/results
@@ -31,15 +35,16 @@ build=$root
 layout=in-tree
 case "$lane" in
     object) build=$work/objects; layout=object;;
-    defensive) build=$work/defensive; layout=object;;
+    defensive-*) build=$work/defensive; layout=object;;
 esac
 output=$build/src/t/output
 if [ "$lane" != gui ]; then
     tclsh scripts/check-regression-evidence.tcl --begin src/t "$output" \
-      "$results/receipt" "$run" "$attempt" "$checkout" "$tree" "$layout"
+      "$results/receipt" "$run" "$attempt" "$checkout" "$tree" "$layout" \
+      "$shard" "$shards" > "$results/selected-tests.txt"
 fi
 case "$lane" in
-    defensive)
+    defensive-*)
         capture crc32c-ubsan.log env CRC32C_UBSAN=1 sh scripts/test-crc32c-native.sh
         capture data-ubsan.log env DATA_UBSAN=1 sh scripts/test-data-native.sh
         capture fread-ubsan.log env FREAD_UBSAN=1 sh scripts/test-fread-native.sh
@@ -61,7 +66,7 @@ else
 fi
 capture build.log make -C "$build" -j2
 capture help-documentation.log tclsh "$root/scripts/check-documentation.tcl" --help-file "$build/src/bkhelp.txt"
-if [ "$lane" = defensive ]; then
+if [ "$shards" -gt 1 ]; then
     readelf -W -d "$build/src/bk" > "$results/needed.log"
     grep -Eq 'NEEDED.*libasan\.so' "$results/needed.log"
     grep -Eq 'NEEDED.*libubsan\.so' "$results/needed.log"
@@ -96,8 +101,29 @@ if [ "$lane" = gui ]; then
     test "$failed" -eq 0
     exit
 fi
+# Leave time for the checker, evidence export and artifact upload even if
+# a test stalls. Each independent lane retains its exact selection.
+selected=$(tr '\n' ' ' < "$results/selected-tests.txt")
+test -n "$selected"
+printf 'CLI shard %s/%s: %s tests selected\n' "$shard" "$shards" "$(wc -l < "$results/selected-tests.txt")"
 rc=0
-capture regression.log make -C "$build" test-regression REGRESSION_JOBS=2 || rc=$?
+# Report only counts, not arbitrary test output, while tests are running.
+(
+    while sleep 60; do
+        count=0
+        for f in "$output"/OUT.t.* "$output"/BAD.t.*; do
+            if [ -f "$f" ] && [ ! -L "$f" ]; then count=$((count+1)); fi
+        done
+        printf 'CLI shard %s/%s: %s output files observed (may be unfinished)\n' "$shard" "$shards" "$count"
+    done
+) &
+progress=$!
+timeout --signal=TERM --kill-after=30s 90m make -C "$build" test-regression \
+    REGRESSION_JOBS=2 "TESTS=$selected" > "$results/regression.log" 2>&1 || rc=$?
+kill "$progress" 2>/dev/null || :
+wait "$progress" 2>/dev/null || :
+printf 'regression_exit\t%s\n' "$rc" > "$results/regression-status.tsv"
+tail -30 "$results/regression.log"
 # Always retain the reviewed per-script logs and receipt, including failures.
 for f in "$output"/OUT.t.* "$output"/BAD.t.*; do
     if [ -f "$f" ] && [ ! -L "$f" ]; then cp "$f" "$results/"; fi
@@ -105,7 +131,9 @@ done
 check=0
 tclsh "$root/scripts/check-regression-evidence.tcl" --check "$root/src/t" "$output" \
     "$results/receipt" "$run" "$attempt" "$checkout" "$tree" "$layout" \
+    "$shard" "$shards" \
     > "$results/regression-evidence.tsv" 2> "$results/regression-summary.log" || check=$?
+printf 'checker_exit\t%s\n' "$check" >> "$results/regression-status.tsv"
 cat "$results/regression-summary.log"
 awk -F '\t' '$2=="FAIL" || $2=="MISSING" {print "CLI " $1 ": " $2}' "$results/regression-evidence.tsv"
 test "$rc" -eq 0 && test "$check" -eq 0

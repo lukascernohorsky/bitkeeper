@@ -306,3 +306,12 @@ operace haldy a pole, včetně všech reprezentovatelných exponentů bez
 velkých alokací. Další zaznamenané úniky včetně fast-import zbývá ověřit.
 
 Instrumentovaný běh 10 prošel kontrolami nativního sestavení a odstranil dříve pozorované chyby UBSan. LeakSanitizer stále hlásil neuvolněné prostředky z běžného založení repozitáře, commitu a ukončení služby. Následující kandidát uvolňuje uložené argumenty při nenested commitu, dočasnou konfigurační databázi a cesty služby; úplný instrumentovaný běh zůstává povinný.
+
+Integrovaný běh 11 dokončil instrumentované sestavení a kontroly ELF, ale
+regresní úloha dosáhla limitu 120 minut a výsledky nebyly vyexportovány.
+Další kvalifikace dělí úplný seznam CLI testů do čtyř nezávislých,
+nepřekrývajících se částí. Každá ověřuje stejný kontrolní součet vstupů a
+vlastní výběr; všechny čtyři jsou povinné. CLI regrese mají samostatný
+90minutový limit, aby zbyl čas na kontrolu a export i neúplných výsledků.
+Průběžné počty souborů nejsou důkazem úspěchu. Požadavky na sanitizéry,
+izolaci a pokrytí testů zůstávají beze změny.
