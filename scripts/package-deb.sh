@@ -69,6 +69,13 @@ fi
     if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then exit 1; fi
     dpkg-buildpackage -b -us -uc
 )
+# The stage passed the build-time layout checks. Verify the assembled
+# CLI package too, before any public artifact can be published. This is
+# independent of Tk availability on the build host.
+if [ "$profile" = cli ]; then
+    sh "$root/scripts/check-debian-cli-profile.sh" \
+        "$work/bitkeeper_${version#*:}_$architecture.deb" "$architecture"
+fi
 # Verify, copy privately, verify the copied ledger, and publish without
 # overwriting another invocation's output. No partially copied public file
 # is left behind on an ordinary copy, link, or verification failure.

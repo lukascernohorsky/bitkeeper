@@ -306,3 +306,26 @@ vyžaduje skutečný výsledek pro přesný commit každé varianty. Starší ze
 běh ani přeskočená úloha se nepočítají jako úspěch nového kandidáta.
 Samostatné CI Snapshot manifest ověřuje inventář a zdrojové archivy,
 nikoli celou platformní matici nebo stabilitu. Viz [postup](../../packaging/release-manifest.md).
+
+
+### Ověření CLI na nativním Ubuntu 24.04
+
+Po skutečném sestavení CLI balíčku kontroluje `make package-deb` před
+publikací i konečný .deb: povinný systémový Tcl, žádnou závislost ani
+doporučení Tk, očekávaný veřejný odkaz a obsah, oprávnění souborů, absenci
+privátních GUI dat/runtime a přímé ELF závislosti na Tk. Samostatnou
+kontrolu bez instalace a spuštění proveďte pomocí
+`sh scripts/check-debian-cli-profile.sh balicek.deb amd64`.
+
+Pro Ubuntu 24.04 je připraven běžný nativní GitHub runner s kontrolou
+skutečného vydání OS; nevyžaduje tahání obrazu kontejneru ani odstraňování
+předinstalovaných balíčků. Sestavení a test repozitáře probíhá pod běžným
+uživatelem, sudo se používá pouze k normální instalaci závislostí a
+instalaci/odinstalaci testovaného BitKeeperu. Případná přítomnost
+systémového Wish se výslovně zaznamená. Výsledek kvalifikuje CLI balíček
+bez vlastní Tk závislosti nebo obsahu, nikoli celý host bez Tk. Debian 13
+a Ubuntu 26.04 zachovávají přísnější kontejnerový test bez Wish.
+Větev s prefixem `tests/bitkeeper-debian-nogui-ubuntu24-host-` spouští
+pouze hostitelský test; ostatní běhy CLI provádějí oba kontejnerové
+testy sériově a poté hostitelský test. Úspěch jedné platformy nelze
+použít k potvrzení neprovedených testů ostatních platforem.

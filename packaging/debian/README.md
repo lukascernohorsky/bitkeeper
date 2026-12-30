@@ -142,6 +142,43 @@ The build dependencies omit Tk only for this profile, and the final control
 metadata retains Tcl while omitting its Tk dependency. All ELF hardening
 checks still apply. The staging check rejects GUI payloads and private
 runtimes, including dangling links; the default GUI build must have the
-actual GUI assets and relocation link. The real dpkg metadata and staged
+actual GUI assets and relocation link. Before publication,
+`make package-deb` additionally inspects the actual assembled CLI .deb:
+mandatory system Tcl, no Tk package dependency or recommendation,
+expected CLI files and public link, file permissions, no private GUI or
+runtime and no direct Tk ELF dependency. To inspect an already built
+package without installing or executing it:
+
+```sh
+sh scripts/check-debian-cli-profile.sh package.deb amd64
+```
+
+The check uses existing dpkg-dev, binutils and build tools. It is not a
+claim that every possible transitive dependency is absent. The real dpkg metadata and staged
 fixture checks exercise both profiles without executing package contents.
 A complete native package build/install/remove is a separate qualification.
+
+
+### Native Ubuntu 24.04 host qualification
+
+The native CLI workflow uses an ordinary Ubuntu 24.04 GitHub-hosted runner
+for that platform, checking the actual OS release. It does not pull an
+Ubuntu container or remove preinstalled system packages. The package
+build and installed repository smoke run as an ordinary user; sudo is
+used for normal apt dependency installation and installation/removal of
+the test BitKeeper package only. The Debian 13 and Ubuntu 26.04 container
+lanes retain their stricter requirement that Wish is absent on the
+entire build host. The Ubuntu 24.04 host lane reports any preinstalled
+Wish and qualifies the package's dependencies, actual payload, CLI
+operation and uninstall, not a Tk-free host. All lanes share the same
+native build / installed repository test entrypoint. A purpose-specific
+proof branch with prefix `tests/bitkeeper-debian-nogui-ubuntu24-host-`
+runs just the host lane; general native CLI runs retain both container
+lanes serially before the host lane. A host-only pass cannot qualify
+the unrun container platforms.
+
+The host lane was verified on the #338 code tree in
+[native CLI CI #6](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52704070181/job/163110158616).
+The actual package build, prepublication checks, installation, local
+repository round trip and removal succeeded. See the [exact qualification
+evidence](../qualification/README.md) for the checkout, tree and limitations.

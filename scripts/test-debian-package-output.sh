@@ -389,3 +389,5 @@ printf 'PASS: %s Debian binary output metadata checks using real inert packages\
 
 # The same dpkg-dev environment can independently qualify unsigned sources.
 sh "$root/scripts/test-debian-source-package.sh"
+
+sh "$root/scripts/test-debian-cli-profile.sh"

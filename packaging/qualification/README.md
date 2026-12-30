@@ -61,3 +61,40 @@ green package lane is not the complete release gate.
 | [52534120406](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52534120406) | `ea100b44d9041a5bedf4e46f59122a3e569781a8` |
 | [52544353745](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52544353745) | `61c99fbe29b0a9935a06b54e63d62ade28fc7473` |
 | [52556858259](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52556858259) | `2e4f479ae36d070481570aaa13c8c40c15f14432` |
+
+
+## Current Debian CLI follow-up (2026-12-30)
+
+[Run 52696441759](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52696441759)
+tested proof checkout `d575747d0d88e26eb1283c09544a6aaa28f6c3c2`,
+tree `ca552d62e923c6f1fba105d8eac27436e23b2032`, identical to #337.
+Debian 13 [job 163085283102](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52696441759/job/163085283102)
+passed actual CLI package build, install, local repository and uninstall.
+Ubuntu 24.04 and 26.04 stopped during container initialization because
+the registry reported a data limit; no native build ran on those lanes.
+No retry of those image pulls is implied. The new reviewed workflow
+matrix records a separately required Ubuntu 24.04 host-runner lane
+(`ubuntu24-host`, default). Its package
+qualification is distinct from the strict Tk-free container environment;
+Debian 13 and Ubuntu 26.04 container requirements remain. Do not copy
+historical PASS records into the new candidate evidence ledger.
+
+[Run 52704070181](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52704070181),
+[job 163110158616](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52704070181/job/163110158616),
+then passed the native Ubuntu 24.04 host lane (1/1 executed jobs; the
+container lane was skipped). Checkout
+`95fa489e4bb33b5163c357a08cc2ef4ca692db66` and tree
+`7cc16b62dad98edc99140c6057c0fe305b5a13f8` match the code of #338
+(`1993f33c82753562c0cf66bdd03580e578d85e37` before this documentation update).
+The actual .deb, debug-symbol .ddeb, .changes and .buildinfo were built;
+prepublication CLI package checks, dpkg installation, Tcl and local
+repository round trip, and uninstall passed. No mandatory or recommended Tk
+package dependency, private GUI payload or direct Tk ELF dependency was
+present. This is not a claim that the host itself had no Tk.
+[Retained artifact](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52704070181/artifacts/18221756831)
+(4,612,813 bytes; GitHub-reported archive SHA-256
+`bad58d29b3929ed1c4bd43b0c22265da27be8736d36067f3f804693d32104691`).
+The archive digest is reported by GitHub, not independently rehashed here.
+Ubuntu 26.04 still lacks a native result for the new packaging changes;
+the historical #330 result is distinct. No complete release qualification
+or stable promotion is implied.
