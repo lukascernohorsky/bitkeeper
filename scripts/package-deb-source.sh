@@ -36,7 +36,9 @@ tar -xzf "$orig"
 tree="bitkeeper-$rev"
 test "$(cat "$tree/.bk-source-revision")" = "$commit"
 test "$(cat "$tree/.bk-source-epoch")" = "$epoch"
-test ! -e "$tree/debian"
+test ! -e "$tree/debian" && test ! -L "$tree/debian"
+# A committed .pc directory is not this unpatched quilt upload recipe.
+test ! -e "$tree/.pc" && test ! -L "$tree/.pc"
 cp -R "$tree/packaging/debian" "$tree/debian"
 chmod 0755 "$tree/debian/rules"
 test "$(cat "$tree/debian/source/format")" = '3.0 (quilt)'
@@ -55,10 +57,38 @@ test -s "$tree/debian/copyright"
 dpkg-source -Zxz -b "$tree"
 mkdir output
 mv "$orig" "$debtar" "$dsc" output/
+# Verify the upload set independently of dpkg-source extraction; the
+# original upstream archive must still be the exact committed snapshot.
+perl "$root/scripts/check-debian-source-metadata.pl" output "$version" >&2
+cmp "$root/$archive" "output/$orig"
+sh "$root/scripts/verify-source-archive.sh" "output/$orig" "$commit" "$rev" "$epoch"
 dpkg-source -x "output/$dsc" extracted
 cmp "$tree/.bk-source-revision" extracted/.bk-source-revision
 cmp "$tree/.bk-source-epoch" extracted/.bk-source-epoch
-diff -r "$tree/debian" extracted/debian
+# dpkg-source may create its normal unpatched quilt housekeeping
+# directory. Verify precisely its four ordinary files, including the
+# empty applied-patches list, rather than ignoring an arbitrary tree.
+if [ -e extracted/.pc ] || [ -L extracted/.pc ]; then
+    test -d extracted/.pc && test ! -L extracted/.pc
+    mkdir expected-pc
+    : > expected-pc/applied-patches
+    printf '%s\n' series > expected-pc/.quilt_series
+    printf '%s\n' debian/patches > expected-pc/.quilt_patches
+    printf '%s\n' 2 > expected-pc/.version
+    diff -qr --no-dereference expected-pc extracted/.pc
+    test ! -e "$tree/.pc" && test ! -L "$tree/.pc"
+    mv expected-pc "$tree/.pc"
+fi
+# The current quilt recipe has no patches. Every reconstructed source
+# and Debian metadata path, content and symlink target must match.
+diff -qr --no-dereference "$tree" extracted
+# Git archives record executable files separately from ordinary files;
+# verify the executable-path inventory, not only configure and rules.
+(cd "$tree"; find . -type f -perm /111 -print) > expected-exec
+(cd extracted; find . -type f -perm /111 -print) > actual-exec
+sort expected-exec > expected-exec.sorted
+sort actual-exec > actual-exec.sorted
+cmp expected-exec.sorted actual-exec.sorted
 test -x extracted/debian/rules
 test -x extracted/configure
 sh "$root/scripts/package-publish-dir.sh" output "$out"
