@@ -288,3 +288,19 @@ Byly opraveny i úniky alokací testovacích funkcí shell-split a pipeline,
 seznamu PID, cesty a výsledku scat, argumentů grep a kopírované cesty
 rozšíření. Další úniky včetně životního cyklu fast-import zůstávají
 předmětem kvalifikace; instrumentace ani hlášení úniků nejsou vypnuty.
+
+Volba shellu nyní vrací vlastněnou kopii cesty jednotně pro konfiguraci,
+vyhledání v PATH i výchozí cestu. Běžné příkazy cestu uvolňují po existující
+operaci potomka nebo při odmítnutí počtu argumentů. Obranná hostitelská
+zkouška skutečné volby kontroluje nezávislé kopie, prioritu a výchozí cestu
+pomocí inertních testovacích dat, bez spouštění shellu.
+
+[CI #9](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52763120788)
+prošlo v obou běžných variantách CLI a GUI. Instrumentace odhalila čtení
+32bitových hodnot haldy na nezarovnaných bajtových pozicích, znaménkový
+posun exponentu v hlavičce pole a neuvolněný seznam řádků souboru s porty.
+Čtení na x86 používá kopii pevné délky, hlavička pole neznaménkovou
+aritmetiku a seznam se uvolní po dosavadním použití. Formát, síťová politika
+ani nastavení sanitizeru se nemění. Hostitelské zkoušky používají skutečné
+operace haldy a pole, včetně všech reprezentovatelných exponentů bez
+velkých alokací. Další zaznamenané úniky včetně fast-import zbývá ověřit.

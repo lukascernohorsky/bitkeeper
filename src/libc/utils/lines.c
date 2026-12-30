@@ -26,6 +26,13 @@
 /* size of array (saves LSIZ-1 items) */
 #define	LSIZ(s)				(1u << (*(u32 *)(s) >> LBITS))
 
+/* The top five bits store the allocation exponent, not a signed int. */
+static inline u32
+lineArrayHeader(unsigned exponent, u32 len)
+{
+	return ((u32)exponent << LBITS) | len;
+}
+
 /*
  * add 'add' more elements to an array, resizing as needed
  * internal version that doesn't clear memory
@@ -57,7 +64,7 @@ alloc:		while (len >= size) {
 		space = realloc(space, size * elemsize);
 		assert(space);
 	}
-	*(u32 *)space = (c << LBITS) | len;
+	*(u32 *)space = lineArrayHeader(c, len);
 	return (space);
 }
 
@@ -735,7 +742,7 @@ allocArray(int len, int esize, void *(*allocate)(size_t size))
 	}
 	size *= esize;
 	ret = allocate(size);
-	*(u32 *)ret = (c << LBITS) | len;
+	*(u32 *)ret = lineArrayHeader(c, len);
 	return (ret);
 }
 

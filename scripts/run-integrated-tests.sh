@@ -43,6 +43,10 @@ case "$lane" in
         capture crc32c-ubsan.log env CRC32C_UBSAN=1 sh scripts/test-crc32c-native.sh
         capture data-ubsan.log env DATA_UBSAN=1 sh scripts/test-data-native.sh
         capture fread-ubsan.log env FREAD_UBSAN=1 sh scripts/test-fread-native.sh
+        capture shell-ownership.log sh scripts/test-shell-ownership-native.sh
+        capture shell-ownership-ubsan.log env SHELL_OWNERSHIP_UBSAN=1 sh scripts/test-shell-ownership-native.sh
+        capture heap-lines.log sh scripts/test-heap-lines-native.sh
+        capture heap-lines-ubsan.log env HEAP_LINES_UBSAN=1 sh scripts/test-heap-lines-native.sh
         # Actual compiler instrumentation, no disabled sanitizer categories.
         export CFLAGS='-O1 -g -fPIE -fstack-protector-strong -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer'
         export LDFLAGS='-pie -Wl,-z,relro,-z,now -fsanitize=address,undefined'

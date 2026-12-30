@@ -889,7 +889,7 @@ nopage:
 
 /*
  * Load a 32-bit number that is stored on the heap in little-endian
- * format.  On x86 this is just '*(u32 *)ptr'.  The ptr is not aligned
+ * format.  The x86 inline helper copies a word; the ptr is not aligned
  * on a 32-bit boundry so on machines that fault with unaligned loads
  * we need to either do a byte-wise load or we need to use the native
  * unaligned load instructions.  Also on big-endian machines we have

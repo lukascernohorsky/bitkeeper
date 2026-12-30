@@ -166,3 +166,21 @@ test helpers, the pipeline PID list, scat result/path, grep argument list,
 and the copied extension path. Release those allocations on their
 existing normal paths. Further leaks, including the fast-import lifetime,
 are still under qualification and have not been suppressed.
+
+The shell selector now returns an owned path consistently, whether the
+existing choice is the configured shell, the PATH lookup, or the default.
+The ordinary shell commands release this path after the existing child
+operation or argument-count rejection. The defensive host check calls the
+actual selector with inert lookup fixtures and tests independent copies,
+selection precedence and fallback without launching any shell process.
+
+[Integrated CI #9](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52763120788)
+passed both CLI layouts and GUI. Instrumented execution identified native
+little-endian heap word loads at byte offsets, signed array-header exponent
+packing, and unreleased temporary port-file line lists. The x86 heap read
+uses an inline fixed-width copy; array header bit packing uses unsigned
+arithmetic; and the parsed port-file list is released after its existing use.
+No format, socket policy or sanitizer setting is changed. The host checks
+use real heap and array operations with ordinary values, including all
+representable header exponents without large allocations. Additional leak
+reports, including fast-import, remain unqualified.
