@@ -269,3 +269,10 @@ alokace gigabajtů, opakovaný resize a skutečné běžné připojení dat pře
 hranici růstu. Běží normálně i s UBSan, bez vypínání instrumentace.
 Instrumentovaná sada i částečné či nepokryté případy stále čekají na
 skutečné ověření.
+
+[CI #7](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52743119707)
+prošlo ve třech běžných variantách. Instrumentovaná varianta odhalila
+kopírování prázdných dat a zbytečnou dočasnou alokaci při nastavení BK_TMP.
+Prázdné připojení stále zajistí koncovou nulu; nastavení prostředí nyní
+používá přímo existující správu kopií safe_putenv. Ověření nové kvalifikace
+zatím čeká; sanitizer zůstává zapnutý.

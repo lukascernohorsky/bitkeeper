@@ -57,7 +57,7 @@ data_append(DATA *d, void *data, u32 len)
 	u32	newlen = d->len + len;
 
 	data_resize(d, newlen + 1);
-	memcpy(d->buf + d->len, data, len);
+	if (len) memcpy(d->buf + d->len, data, len);
 	d->len = newlen;
 	d->buf[newlen] = 0;	/* trailing null */
 }

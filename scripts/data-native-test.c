@@ -43,12 +43,17 @@ int main(void)
     observe = 0;
     /* Real ordinary append across the 64-byte growth boundary. */
     char first[63]; char second[] = "abc";
+    data_append(&data, NULL, 0);
+    if (data.len || data.size != 64 || !data.buf || data.buf[0]) return 6;
     memset(first, 'x', sizeof(first));
     data_append(&data, first, sizeof(first));
     if (data.len != 63 || data.size != 64 || data.buf[63]) return 4;
     data_append(&data, second, 3);
     if (data.len != 66 || data.size != 128 || data.buf[66] ||
         memcmp(data.buf, first, sizeof(first)) || memcmp(data.buf+63,second,3)) return 5;
+    data_append(&data, NULL, 0);
+    if (data.len != 66 || data.size != 128 || data.buf[66] ||
+        memcmp(data.buf, first, sizeof(first)) || memcmp(data.buf+63,second,3)) return 7;
     free(data.buf);
     return 0;
 }

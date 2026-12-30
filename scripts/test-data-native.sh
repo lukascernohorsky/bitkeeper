@@ -16,4 +16,4 @@ case "${DATA_UBSAN:-0}" in
 esac
 "${CC:-cc}" -std=gnu99 -O2 -Wall -Wextra -Werror "$@" -I"$work/gen" -Isrc/libc scripts/data-native-test.c -o "$work/data"
 "$work/data"
-printf 'PASS: production DATA growth 21 capacity cases, repeated resize and actual ordinary append\n'
+printf 'PASS: production DATA growth 21 capacity cases, repeated resize, empty and ordinary append\n'

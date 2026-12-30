@@ -61,11 +61,8 @@ setup_tmpdirs(void)
 void
 bktmpenv(void)
 {
-	char	*p;
-
 	unless (tmpdirs_len) setup_tmpdirs();
-	p = aprintf("BK_TMP=%s", tmpdirs[0]);
-	putenv(p);
+	safe_putenv("BK_TMP=%s", tmpdirs[0]);
 }
 
 /*

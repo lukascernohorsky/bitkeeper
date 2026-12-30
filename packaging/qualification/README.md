@@ -146,3 +146,10 @@ and performs an ordinary real-buffer append across a growth boundary.
 It runs in both normal and UBSan modes, without disabling instrumentation.
 The defensive lane and the explicitly uncovered regression cases remain
 unqualified until their actual checks complete.
+
+[CI #7](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52743119707)
+passed three non-instrumented lanes. The instrumented lane reported an
+empty data append and an unnecessary temporary allocation in BK_TMP setup.
+Empty append retains the trailing NUL invariant; environment setup uses the
+existing copy-owning safe_putenv directly. New hosted qualification remains
+pending, with no change to sanitizer settings.
