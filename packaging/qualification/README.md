@@ -133,3 +133,16 @@ split updates, including UBSan. The popen/system regression additionally checks
 a valid long private shell path. The historical Ruby tag-archive fixture uses
 `File.exist?`, and the integrated runner installs Ruby and retains failed
 archive-test output. Hosted regression qualification is still required.
+
+[Integrated CI #6](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52733161760)
+passed both CLI layouts (321 PASS, 40 PARTIAL, 16 SKIP, 5 NO_ASSERTIONS,
+no FAIL/MISSING each) and the GUI lane (28 PASS, one platform skip).
+The instrumented CLI lane progressed past CRC32C but reported undefined
+signed left shift in the production DATA growth calculation. Use unsigned
+32-bit literals for the existing 2 GiB and 3 GiB capacity steps, retaining
+the established growth policy. The native DATA fixture observes 21
+capacity choices without allocating gigabytes, checks repeated resize
+and performs an ordinary real-buffer append across a growth boundary.
+It runs in both normal and UBSan modes, without disabling instrumentation.
+The defensive lane and the explicitly uncovered regression cases remain
+unqualified until their actual checks complete.

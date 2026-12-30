@@ -38,11 +38,11 @@ data_resize(DATA *d, u32 newlen)
 	u32	size;
 
 	if (d->size < newlen) {
-		if (newlen <= (2 << 30)) {
+		if (newlen <= (2U << 30)) {
 			size = 64;
 			while (size < newlen) size *= 2;
-		} else if (newlen < (3 << 30)) {
-			size = (3 << 30);
+		} else if (newlen < (3U << 30)) {
+			size = (3U << 30);
 		} else {
 			assert(newlen < 0xfff00000);	// 3.99G max
 			size = 0xfff00000;

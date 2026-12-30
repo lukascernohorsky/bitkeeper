@@ -257,3 +257,15 @@ posunů, délek a počátečních hodnot včetně dělených aktualizací a UBSa
 Regresní pomocník popen/system ověřuje i platnou dlouhou privátní cestu k shellu.
 Test archivace tagů využívá `File.exist?`, kvalifikační běh zahrnuje Ruby a
 uchovává výstup neúspěšného testu. Výsledek nové CI kvalifikace zatím není znám.
+
+[CI #6](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52733161760)
+prošlo v obou CLI variantách (321 PASS, 40 PARTIAL, 16 SKIP, 5 NO_ASSERTIONS,
+bez FAIL/MISSING) i v GUI (28 PASS, jedno platformní přeskočení).
+Instrumentovaná CLI varianta prošla přes CRC32C, ale UBSan odhalil
+nedefinovaný posun znaménkového celého čísla při růstu struktury DATA.
+Kapacitní hranice 2 GiB a 3 GiB používají neznaménkové literály, původní
+pravidla růstu jsou zachována. Nativní zkouška ověřuje 21 kapacit bez
+alokace gigabajtů, opakovaný resize a skutečné běžné připojení dat přes
+hranici růstu. Běží normálně i s UBSan, bez vypínání instrumentace.
+Instrumentovaná sada i částečné či nepokryté případy stále čekají na
+skutečné ověření.
