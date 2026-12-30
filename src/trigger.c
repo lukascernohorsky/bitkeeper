@@ -520,12 +520,13 @@ trigger_putenv(char *prefix, char *v, char *value)
 	}
 
 	if (old) {
-		backup_env = addLine(backup_env, strdup(old - strlen(var) - 1));
+		backup_env = addLine(backup_env, aprintf("%s=%s", var, old));
 	} else {
 		backup_env = addLine(backup_env, aprintf("%s=", var));
 	}
 
 	safe_putenv("%s=%s", var, value);
+	free(var);
 }
 
 private void

@@ -500,6 +500,7 @@ fastWalk(char **dirs)
 			concat_path(buf, comps[i], GCHANGESET);
 			file(buf);
 		}
+		freeLines(comps, 0);
 	}
 	return (0);
 }

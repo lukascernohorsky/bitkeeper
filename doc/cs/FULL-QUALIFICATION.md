@@ -315,3 +315,15 @@ vlastní výběr; všechny čtyři jsou povinné. CLI regrese mají samostatný
 90minutový limit, aby zbyl čas na kontrolu a export i neúplných výsledků.
 Průběžné počty souborů nejsou důkazem úspěchu. Požadavky na sanitizéry,
 izolaci a pokrytí testů zůstávají beze změny.
+
+Dokončené instrumentované části CI #12 odhalily další neuvolněné běžné
+objekty při kontrole repozitáře bez změny idcache, průchodu seznamu
+změněných komponent, práci s dočasným názvem SCCS, uloženým pracovním
+adresářem a evidencí prostředí triggerů. Uvolnění probíhá po posledním
+použití; běžný zápis cache, stávající chybové větve ani chování triggerů
+se nemění. Test skutečných pomocných funkcí evidence používá lokální
+kopírující adaptér prostředí a běžné hodnoty bez spuštění triggerů.
+Běžné testy a UBSan prošly v sh, dash a bash; lokální LeakSanitizer
+nemohl běžet kvůli omezení hostitele. Hostované CI výslovně zachovává
+ASan, UBSan a detekci úniků. Zbývající paměťové chyby a neúplný běh
+s časovým limitem nejsou úspěšnou kvalifikací.

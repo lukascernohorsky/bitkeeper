@@ -198,3 +198,17 @@ CLI regression has a separate 90-minute execution bound so the checker and
 artifact export can retain completed and interrupted results. Progress counts
 are diagnostic only; the actual assertion evidence and exit status determine
 the result. Sanitizer and local-isolation requirements are unchanged.
+
+The completed CI #12 sanitizer shards exposed additional ordinary-owned
+storage retained by a repository check without idcache changes, the
+pending-component scan, temporary SCCS names, a saved working directory
+and trigger environment bookkeeping. Release these objects after their
+last use, preserving normal cache writes, existing error paths and
+trigger behaviour. The trigger environment fixture exercises the exact
+bookkeeping helpers with a copying environment adapter and ordinary
+saved/replaced values (no trigger execution). Normal and UBSan runs
+passed under sh, dash and bash; local LeakSanitizer could not run because
+of the host's tracing restriction. Hosted qualification explicitly
+keeps address, undefined behaviour and leak detection enabled. Completed
+shards report remaining memory errors, and a timed-out shard retained
+its incomplete results; neither is full qualification.

@@ -566,19 +566,26 @@ check_main(int ac, char **av)
 	if (all || update_idcache(idDB)) {
 		idcache_write(0, idDB);
 		mdbm_close(idDB);
+		idDB = 0;
 
 		/* remove the "other" idcache if we have that for some reason */
 		unlink(proj_hasOldSCCS(0) ?
 		    "BitKeeper/log/x.id_cache" :
 		    "BitKeeper/etc/SCCS/x.id_cache");
 	}
+	if (idDB) mdbm_close(idDB);
+	idDB = 0;
 	freeLines(subrepos, free);
+	subrepos = 0;
 	mdbm_close(pathDB);
+	pathDB = 0;
 	if (bp_missing) {
 		if (bp_check_findMissing(!verbose, bp_missing)) errors |= 0x40;
 		freeLines(bp_missing, free);
+		bp_missing = 0;
 	}
 	if (goneDB) mdbm_close(goneDB);
+	goneDB = 0;
 	/* The _BK_TRANSACTION check is necessary to avoid checking the
 	 * aliases in the middle of a multi-clone */
 	if (!proj_isResync(0) &&
@@ -691,7 +698,16 @@ check_main(int ac, char **av)
 		}
 		cset_savetip(cset);
 	}
-out:	if (locked_free(cset)) {
+	/* The normal path may already have released these objects. */
+out:
+	if (idDB) mdbm_close(idDB);
+	if (pathDB) mdbm_close(pathDB);
+	if (goneDB) mdbm_close(goneDB);
+	goneDB = 0;
+	freeLines(subrepos, free);
+	subrepos = 0;
+	freeLines(bp_missing, free);
+	if (locked_free(cset)) {
 		ferr++, errors |= 0x01;
 	}
 	cset = 0;
@@ -716,8 +732,9 @@ out:	if (locked_free(cset)) {
 		f = popen(buf, "w");
 		EACH(bp_getFiles) fprintf(f, "%s\n", bp_getFiles[i]);
 		if (pclose(f)) errors = 1;
-		freeLines(bp_getFiles, free);
 	}
+	freeLines(bp_getFiles, free);
+	bp_getFiles = 0;
 	if (tick) {
 		progress_done(tick, errors ? "FAILED":"OK");
 		progress_restoreStderr();
@@ -2320,6 +2337,7 @@ missingDelta(rkdata *rkd)
 
 	sfile = name2sccs(rkd->pathname);
 	s = locked_init(sfile, INIT_MUSTEXIST|INIT_NOCKSUM);
+	free(sfile);
 	assert(s);
 	EACH(rkd->missing) {
 		dcset = strtoul(rkd->missing[i], &dkey, 10);
