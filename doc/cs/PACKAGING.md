@@ -22,8 +22,21 @@ Doprovodné nepodepsané záznamy Deb822 musí uvádět stejný zdroj,
 úplnou verzi, architekturu a přesný inventář binárních balíčků. Ověřují se
 velikosti a SHA256 všech očekávaných artefaktů včetně buildinfo
 v souboru changes. Před extrakcí se ověří také zkopírovaný zdrojový
-archiv; publikovaný výstup se kontroluje znovu. Nejde o ověření podpisů
-ani kvalifikaci nativního sestavení.
+archiv. Úplná sada binárních artefaktů se zkopíruje do soukromého
+adresáře na stejném souborovém systému jako výstup, ověří se tam a
+publikuje pomocí pevných odkazů do stávajících cest `build/packages`
+bez přepsání existujících položek. Souběžné publikace koordinuje
+dočasný adresář `.debian-publish.lock`. Běžná chyba kopírování,
+vytvoření odkazu nebo ověření odstraní pouze vlastní odpovídající
+odkazy; nesouvisející artefakty se nemění. Znovu se ověří i
+publikovaná sada. Výpadek stroje nebo SIGKILL není atomická operace
+nad celou sadou: zůstane-li zámek nebo skrytý adresář
+`.debian-stage.*`, zkontrolujte výstup, odložte případnou neúplnou
+sadu a teprve poté odstraňte pozůstatky. Neodstraňujte zámek
+aktivního sestavení. Test `scripts/test-debian-package-output.sh`
+používá skutečné malé testovací balíčky a metadata a ověřuje i
+publikaci a řízené chyby kopírování, odkazů a závěrečné kontroly.
+Nejde o ověření podpisů ani kvalifikaci nativního sestavení.
 
 Výsledný .deb lze po kontrole nainstalovat příkazem `sudo apt install ./cesta-k-balicku.deb` (nahraďte skutečnou cestou). Metadata lze před instalací zkontrolovat `dpkg-deb --info` a `dpkg-deb --contents`.
 

@@ -241,6 +241,140 @@ dpkg-deb --build --root-owner-group "$work/tree" "$primary" >/dev/null
 reject verify
 mv "$work/stash/original.deb" "$primary"
 pass test "$(verify)" = "$primary"
+# Exercise the real publication path with complete actual dpkg products.
+public="$work/public"
+mkdir "$public" "$work/pub-mock"
+printf 'unrelated package fixture\n' > "$public/other.pkg"
+publish() {
+    bk_debian_publish_binary_output "$work/out" "$public" "$version" "$arch" \
+        "$root/scripts/check-debian-binary-metadata.pl"
+}
+published_ok() {
+    test "$(publish)" = "$public/${primary##*/}" || return 1
+    test "$(bk_debian_binary_output "$public" "$version" "$arch" "$root/scripts/check-debian-binary-metadata.pl")" = "$public/${primary##*/}" || return 1
+    for f in "$work/out"/*.deb "$work/out"/*.ddeb "$work/out"/*.changes "$work/out"/*.buildinfo; do
+        if test "$f" = "$work/out/*.ddeb" && test ! -e "$f"; then continue; fi
+        cmp "$f" "$public/${f##*/}" || return 1
+    done
+    test "$(cat "$public/other.pkg")" = 'unrelated package fixture' || return 1
+    test ! -e "$public/.debian-publish.lock"
+}
+clean_public() {
+    rm -f "$public"/*.deb "$public"/*.ddeb "$public"/*.changes "$public"/*.buildinfo
+}
+only_unrelated() {
+    # No public Debian artifact, own lock, or hidden stage remains.
+    test "$(find "$public" -mindepth 1 -maxdepth 1 -print)" = "$public/other.pkg" &&
+        test "$(cat "$public/other.pkg")" = 'unrelated package fixture'
+}
+pass published_ok
+reject publish
+pass test "$(cat "$public/other.pkg")" = 'unrelated package fixture'
+clean_public
+pass only_unrelated
+
+build "$ddeb" bitkeeper-dbgsym "$version" "$arch"
+metadata
+pass published_ok
+clean_public
+pass only_unrelated
+mkdir "$public/.debian-publish.lock"
+reject publish
+pass test -d "$public/.debian-publish.lock"
+rmdir "$public/.debian-publish.lock"
+pass only_unrelated
+ln -s "$work/missing" "$public/${primary##*/}"
+reject publish
+pass test -L "$public/${primary##*/}"
+rm "$public/${primary##*/}"
+pass only_unrelated
+
+# Deterministic local file-copy and publication failures. All package
+# bytes and metadata remain genuine; only the selected ordinary filesystem
+# operation is failed in this isolated fixture. The link failure is after
+# at least one successful link, so it actually exercises rollback.
+real_cp=$(command -v cp); real_ln=$(command -v ln)
+export real_cp real_ln
+cat > "$work/pub-mock/cp" <<'MOCK'
+#!/bin/sh
+if test "$#" -eq 3 && test "$1" = --; then
+    case "$pub_case:$2" in
+        copy:*.changes)
+            printf 'COPY_FAIL\n' >> "$pub_witness"
+            exit 7;;
+        altered:*.deb)
+            "$real_cp" "$@" || exit 1
+            printf 'changed copy\n' >> "$3${2##*/}"
+            printf 'ALTER_COPY\n' >> "$pub_witness"
+            exit 0;;
+    esac
+fi
+exec "$real_cp" "$@"
+MOCK
+cat > "$work/pub-mock/ln" <<'MOCK'
+#!/bin/sh
+if test "$#" -eq 4 && test "$1" = -T; then
+    case "$pub_case:$3" in
+        link:*.changes)
+            printf 'LINK_FAIL\n' >> "$pub_witness"
+            exit 7;;
+        competing:*.changes)
+            printf 'competing output fixture\n' > "$4"
+            printf 'COMPETING\n' >> "$pub_witness"
+            exit 7;;
+        final:*.deb)
+            "$real_ln" "$@" || exit 1
+            printf 'changed final bytes\n' >> "$4"
+            printf 'FINAL_CHANGE\n' >> "$pub_witness"
+            exit 0;;
+    esac
+    "$real_ln" "$@" || exit 1
+    printf 'LINK_OK\n' >> "$pub_witness"
+    exit 0
+fi
+exec "$real_ln" "$@"
+MOCK
+chmod +x "$work/pub-mock/cp" "$work/pub-mock/ln"
+failed_publish() (
+    pub_case=$1
+    pub_witness="$work/witness-$pub_case"
+    PATH="$work/pub-mock:$PATH"
+    export pub_case pub_witness PATH
+    publish
+)
+for pub_case in copy altered link final; do
+    reject failed_publish "$pub_case"
+    pass only_unrelated
+    pass test "$(verify)" = "$primary"
+done
+pass grep -Fxq COPY_FAIL "$work/witness-copy"
+pass grep -Fxq ALTER_COPY "$work/witness-altered"
+pass grep -Fxq LINK_OK "$work/witness-link"
+pass grep -Fxq LINK_FAIL "$work/witness-link"
+pass grep -Fxq FINAL_CHANGE "$work/witness-final"
+reject failed_publish competing
+pass grep -Fxq LINK_OK "$work/witness-competing"
+pass grep -Fxq COMPETING "$work/witness-competing"
+pass test "$(cat "$public/${changes##*/}")" = 'competing output fixture'
+rm "$public/${changes##*/}"
+pass only_unrelated
+pass test "$(verify)" = "$primary"
+# Verify a real package set can be retried after each controlled failure.
+pass published_ok
+clean_public
+pass only_unrelated
+# Reject a symlink destination without disturbing the real output directory.
+mv "$public" "$work/real-public"
+ln -s "$work/real-public" "$public"
+reject publish
+pass test -L "$public"
+rm "$public"
+mv "$work/real-public" "$public"
+pass only_unrelated
+
+rm "$ddeb"
+metadata
+pass test "$(verify)" = "$primary"
 mv "$primary" "$changes" "$info" "$work/stash/"
 pass bk_debian_fresh_output "$work/out"
 ln -s "$work/missing" "$work/out/stale.changes"
