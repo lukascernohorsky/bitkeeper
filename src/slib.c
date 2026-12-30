@@ -4513,7 +4513,10 @@ loadConfig(project *p, int forcelocal)
 	}
 
 	if (loadRepoConfig(db, proj_root(p))) {
-		if (forcelocal) return (0);
+		if (forcelocal) {
+			mdbm_close(db);
+			return (0);
+		}
 	}
 	if (proj_isComponent(p)) {
 		unless (prod = proj_isResync(p)) prod = p;

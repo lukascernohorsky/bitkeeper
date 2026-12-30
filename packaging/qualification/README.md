@@ -184,3 +184,5 @@ No format, socket policy or sanitizer setting is changed. The host checks
 use real heap and array operations with ordinary values, including all
 representable header exponents without large allocations. Additional leak
 reports, including fast-import, remain unqualified.
+
+Integrated run 10 passed the native build and prior UBSan checks, but LeakSanitizer still reported ordinary repository setup, commit and service cleanup leaks. The next candidate frees unused non-nested commit arguments, the temporary configuration database and owned service paths. A complete instrumented qualification remains required.

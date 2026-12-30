@@ -304,3 +304,5 @@ aritmetiku a seznam se uvolní po dosavadním použití. Formát, síťová poli
 ani nastavení sanitizeru se nemění. Hostitelské zkoušky používají skutečné
 operace haldy a pole, včetně všech reprezentovatelných exponentů bez
 velkých alokací. Další zaznamenané úniky včetně fast-import zbývá ověřit.
+
+Instrumentovaný běh 10 prošel kontrolami nativního sestavení a odstranil dříve pozorované chyby UBSan. LeakSanitizer stále hlásil neuvolněné prostředky z běžného založení repozitáře, commitu a ukončení služby. Následující kandidát uvolňuje uložené argumenty při nenested commitu, dočasnou konfigurační databázi a cesty služby; úplný instrumentovaný běh zůstává povinný.

@@ -189,7 +189,12 @@ setup_main(int ac, char **av)
 	}
 
 	if (config_path) {
-		if (fileCopy(config_path, config)) exit(1);
+		status = fileCopy(config_path, config);
+		free(config_path);
+		config_path = 0;
+		if (flist) mdbm_close(flist);
+		flist = 0;
+		if (status) exit(1);
 	} else {
 		FILE	*f;
 
@@ -205,6 +210,10 @@ setup_main(int ac, char **av)
 		fprintf(stderr, "No config file found\n");
 		exit(1);
 	}
+
+	/* loadConfig() is only used above to check for a config file. */
+	mdbm_close(m);
+	m = 0;
 
 	if (in_prod) {
 		chdir(package_path);

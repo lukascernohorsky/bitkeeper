@@ -213,6 +213,9 @@ commit_main(int ac, char **av)
 		return (rc);
 	}
 
+	/* The saved arguments are only used by nested_each(). */
+	freeLines(nav, free);
+	nav = 0;
 	unless (opts.resync) cmdlog_lock(CMD_WRLOCK|CMD_NESTED_WRLOCK);
 
 	if (pendingFiles[0] && do_stdin) {
