@@ -3,8 +3,15 @@
 # Read local pkg_install and pkg-config metadata, not build outputs.
 # A complete inventory is evidence for review, not a license or native-build verdict.
 set -eu
-[ "$#" -eq 0 ] || { echo "usage: $0 (trusted guest PATH and package database)" >&2; exit 2; }
+selected=
+case "$#" in
+    0) ;;
+    2) [ "$1" = --selected-files ] && [ -f "$2" ] && [ ! -L "$2" ] || exit 2; selected=$2;;
+    *) echo "usage: $0 [--selected-files name-path-origin.tsv]" >&2; exit 2;;
+esac
 export LC_ALL=C
+# Query the local installed database only; never search a remote package path.
+unset PKG_PATH
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 sh "$root/scripts/check-freebsd-test-release.sh" --if-freebsd >&2
 fail() { printf '%s\n' "pkgsrc dependency inventory: $*" >&2; exit 2; }
@@ -23,6 +30,22 @@ path_for() {
     absolute_file "$p" && [ -x "$p" ] || return 1
     printf '%s\n' "$p"
 }
+# Take a validated, ordered snapshot of explicitly selected real file paths.
+# These are additional evidence, not an inferred link or complete PLIST.
+if [ -n "$selected" ]; then
+    work=$(mktemp -d) || fail "cannot prepare selected-file inventory"
+    trap 'rm -rf "$work"' 0
+    trap 'exit 1' HUP INT TERM
+    if ! awk -F '\t' '
+        NF!=3 || $1 !~ /^[A-Za-z0-9][A-Za-z0-9_.-]*$/ ||
+        $2 !~ /^\/[A-Za-z0-9_+./~-]+$/ || $2 ~ /\/\.?\.?(\/|$)/ ||
+        $3 !~ /^[A-Za-z0-9_+-]+\/[A-Za-z0-9_.+-]+$/ ||
+        $3 ~ /\/\.?\.?$/ || seen[$1]++ || paths[$2]++ {bad=1; next}
+        {print; n++}
+        END {if(bad || !n) exit 1}' "$selected" > "$work/selected.tsv"; then
+        fail "invalid selected-file inventory"
+    fi
+fi
 pkg_info=$(path_for pkg_info) || fail "actual pkg_info executable is unavailable"
 pkg_config=$(path_for pkg-config) || fail "actual pkg-config executable is unavailable"
 pkgtools_version=$("$pkg_info" -V) || fail "pkg_info -V failed"
@@ -109,9 +132,17 @@ module_record() {
         emit library-metadata "$module" - "$version" - - - PCFILE_UNAVAILABLE
         bad=1; return 0
     fi
-    if [ "$module" = libcrypto ] && ! "$pkg_config" --atleast-version=3.0 "$module"; then
-        emit library-metadata "$module" "$directory/$module.pc" "$version" - - - MODULE_VERSION_TOO_OLD
-        bad=1; return 0
+    if [ "$module" = libcrypto ]; then
+        if ! "$pkg_config" --atleast-version=3.0 "$module"; then
+            emit library-metadata "$module" "$directory/$module.pc" "$version" - - - MODULE_VERSION_TOO_OLD
+            bad=1; return 0
+        fi
+        if "$pkg_config" --atleast-version=4.0 "$module"; then
+            emit library-metadata "$module" "$directory/$module.pc" "$version" - - - MODULE_VERSION_UNSUPPORTED
+            bad=1; return 0
+        else
+            [ "$?" -eq 1 ] || fail "cannot compare libcrypto version"
+        fi
     fi
     record library-metadata "$module" "$directory/$module.pc" "$version" "$wanted"
 }
@@ -119,8 +150,21 @@ module_record libcrypto security/openssl
 module_record libpcre2-8 devel/pcre2
 module_record liblz4 archivers/lz4
 module_record zlib devel/zlib
+if [ -n "$selected" ]; then
+    tab=$(printf '\t')
+    while IFS="$tab" read -r selected_name selected_path selected_origin; do
+        # A registered symlink alone does not establish ownership of its target.
+        if [ -L "$selected_path" ]; then
+            emit selected-file "$selected_name" "$selected_path" - - - - SELECTED_LINK_UNVERIFIED
+            bad=1
+        else
+            record selected-file "$selected_name" "$selected_path" - "$selected_origin"
+        fi
+    done < "$work/selected.tsv"
+fi
 if [ "$bad" -ne 0 ]; then
     echo 'BK_PKGSRC_DEPENDENCY_INVENTORY_REVIEW_REQUIRED'
     exit 1
 fi
+[ -z "$selected" ] || echo 'BK_PKGSRC_SELECTED_FILES_COMPLETE'
 echo 'BK_PKGSRC_DEPENDENCY_METADATA_COMPLETE'

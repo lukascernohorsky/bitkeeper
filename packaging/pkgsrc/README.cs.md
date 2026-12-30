@@ -204,3 +204,27 @@ i kvalifikace FreeBSD 15.2-RELEASE nebo novější zůstávají otevřené.
 Výchozí GUI ani pin #303 pro nativní pkgsrc se nemění.
 
 Obecná kontrola syntaxe v `make test-build` používá interpret uvedený v každém skriptu. Bash není běhovou závislostí BitKeeperu. Specifické testy receptů Gentoo/Arch používají Bash; na hostu bez Bash se jejich syntaxe výslovně neoznačí za ověřenou a nastavení `BK_REQUIRE_BASH_SYNTAX=yes` při požadované kvalifikaci způsobí selhání testu, pokud Bash chybí.
+
+## Vlastnictví vybraných nainstalovaných knihoven a hlaviček
+
+Běžný inventář eviduje vlastníky příkazů a vybraných metadat `.pc`.
+Nově odmítá i libcrypto 4.x (podporovaná řada je 3.x). Po ověření skutečné
+volby překladače/linkeru lze předat další třísloupcový TSV bez záhlaví:
+`název`, absolutní cesta k souboru, očekávaný původ pkgsrc. Například
+(nahraďte ukázkové cesty skutečně zvolenými soubory):
+
+```sh
+printf 'crypto-library\t%s\tsecurity/openssl\n' /usr/pkg/lib/libcrypto.so.3 > selected-files.tsv
+printf 'pcre-header\t%s\tdevel/pcre2\n' /usr/pkg/include/pcre2.h >> selected-files.tsv
+sh scripts/check-pkgsrc-dependency-inventory.sh --selected-files selected-files.tsv > dependency-inventory.tsv
+```
+
+Skript zjišťuje vlastníka v místní databázi přes `pkg_info -Fe`, ověří
+instalaci hlášeného balíčku a eviduje jeho deklarovaný původ a licenci
+(`pkg_info -Q`, viz [manuál](https://man.netbsd.org/pkg_info.1)). Chybějící
+soubor, odlišný původ, neověřený vlastník nebo symbolický odkaz na poslední
+díl cesty vyžaduje kontrolu; není důkazem vlastnictví cíle ani základního
+systému. Použijte odlišné skutečné soubory a explicitní očekávané původy.
+Úspěch pokrývá jen zadaný seznam, nikoli jeho úplnost, skutečné runtime
+linkování, instalaci či PLIST. Test používá neaktivní soubory a modelovanou
+místní databázi; nativní kvalifikace MINIX/pkgsrc a zdrojový pin se nemění.
