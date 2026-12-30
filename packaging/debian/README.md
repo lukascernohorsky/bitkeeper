@@ -29,8 +29,33 @@ The target uses the committed core archive and the existing quilt recipe.
 It creates a .dsc, an .orig.tar.gz and a .debian.tar.xz. The version
 contains the commit time in UTC and the abbreviated Git revision.
 The output directory must be new. Move the previous result aside before
-rebuilding the same commit. The script checks the embedded Git revision
-and epoch, unpacks the .dsc and compares the Debian metadata.
+rebuilding the same commit. Before publication the script independently
+checks the unsigned .dsc format, source, binary name, architecture and
+exact snapshot version, and compares the SHA-256 names, byte counts and
+digests with exactly the two source archives. Extra files (including
+hidden files), missing archives, symlinks and duplicate metadata fail.
+It also confirms the uploaded upstream archive is byte-identical to the
+committed core archive. The actual dpkg-source extraction must reproduce
+the entire source and Debian metadata tree, symlink destinations and
+executable-path inventory. Only the exact normal unpatched quilt .pc
+housekeeping files are permitted; arbitrary .pc data is not ignored.
+
+For a separate read-only integrity check of a transferred unsigned
+source output set, supply the independently expected complete version:
+
+```sh
+perl scripts/check-debian-source-metadata.pl "$sources" "<expected-version>"
+```
+
+The check uses dpkg-dev's Dpkg::Control and core Perl Digest::SHA with no
+new dependencies, prints `BK_DEBIAN_SOURCE_METADATA_OK` on success,
+and neither extracts nor installs anything. It establishes local file
+agreement, not a publisher signature or a native binary build. The
+existing native Debian test step also runs
+`sh scripts/test-debian-source-package.sh`: real dpkg-source and
+`make package-deb-source` on inert committed sources, reproducible
+output, and explicit refusal of incomplete/mismatched metadata or
+changed reconstructed contents, links, executable modes and quilt state.
 
 To rebuild from those three files outside the checkout, run as a regular
 user in the same shell with the build dependencies installed.

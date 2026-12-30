@@ -386,3 +386,6 @@ rm "$ddeb"
 : > "$ddeb"
 reject bk_debian_fresh_output "$work/out"
 printf 'PASS: %s Debian binary output metadata checks using real inert packages\n' "$count"
+
+# The same dpkg-dev environment can independently qualify unsigned sources.
+sh "$root/scripts/test-debian-source-package.sh"
