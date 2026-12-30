@@ -72,7 +72,27 @@ repozitáře a odinstalací. Ubuntu 24.04 a 26.04 skončily již při inicializa
 kontejneru kvůli datovému limitu registru; jejich nativní sestavení
 neproběhlo. Neznamená to okamžitý opakovaný tah obrazů. Nová ověřovaná
 matice eviduje samostatnou povinnou úlohu nativního hostitele Ubuntu
-24.04 (`ubuntu24-host`, default), nikoli nový úspěšný výsledek.
+24.04 (`ubuntu24-host`, default).
 Její kvalifikace CLI balíčku se liší od přísného prostředí kontejneru
 bez Tk; požadavky kontejnerových úloh Debian 13 a Ubuntu 26.04 zůstávají.
 Historické záznamy PASS nepřenášejte do evidence nového kandidáta.
+
+[Běh 52704070181](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52704070181),
+[úloha 163110158616](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52704070181/job/163110158616),
+pak úspěšně ověřil nativního hostitele Ubuntu 24.04 (1/1 spuštěných
+úloh; kontejnerová úloha byla přeskočena). Checkout
+`95fa489e4bb33b5163c357a08cc2ef4ca692db66` a strom
+`7cc16b62dad98edc99140c6057c0fe305b5a13f8` odpovídají kódu #338
+(`1993f33c82753562c0cf66bdd03580e578d85e37` před touto dokumentační změnou).
+Byly sestaveny skutečné .deb, ladicí .ddeb, .changes a .buildinfo;
+předpublikační kontrola CLI balíčku, instalace dpkg, Tcl a operace místního
+repozitáře i odinstalace uspěly. Balíček neměl povinnou ani doporučenou
+závislost na Tk, soukromé GUI soubory ani přímou ELF závislost na Tk.
+Neznamená to, že samotný hostitel neměl Tk.
+[Uložený artefakt](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52704070181/artifacts/18221756831)
+(4 612 813 bajtů; GitHubem hlášený SHA-256 archivu
+`bad58d29b3929ed1c4bd43b0c22265da27be8736d36067f3f804693d32104691`).
+Kontrolní součet archivu uvádí GitHub, nebyl zde nezávisle přepočten.
+Pro Ubuntu 26.04 nadále chybí nativní výsledek nových balíčkovacích změn;
+historický výsledek #330 je odlišný. Nejde o kompletní kvalifikaci vydání
+ani povýšení stable.

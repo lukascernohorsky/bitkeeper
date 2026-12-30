@@ -176,3 +176,9 @@ proof branch with prefix `tests/bitkeeper-debian-nogui-ubuntu24-host-`
 runs just the host lane; general native CLI runs retain both container
 lanes serially before the host lane. A host-only pass cannot qualify
 the unrun container platforms.
+
+The host lane was verified on the #338 code tree in
+[native CLI CI #6](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52704070181/job/163110158616).
+The actual package build, prepublication checks, installation, local
+repository round trip and removal succeeded. See the [exact qualification
+evidence](../qualification/README.md) for the checkout, tree and limitations.
