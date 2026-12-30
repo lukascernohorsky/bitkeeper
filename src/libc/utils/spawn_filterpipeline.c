@@ -98,6 +98,7 @@ done:
 		}
 		unless (rc) rc = status;
 	}
+	freeLines(pids, 0);
 	/* restore file handles */
 	dup2(fd0, 0);
 	close(fd0);

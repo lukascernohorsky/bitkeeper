@@ -72,6 +72,7 @@ filtertest2_main(int ac, char **av)
 	open(av[1], O_RDONLY, 0);
 
 	rc = spawn_filterPipeline(cmds);
+	freeLines(cmds, free);
 	fprintf(stderr, "spawn_filterPipeline returned %d\n", WEXITSTATUS(rc));
 	return (0);
 }

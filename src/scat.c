@@ -50,10 +50,13 @@ scat_main(int ac, char **av)
 	sfile = name2sccs(av[optind]);
 	unless (s = sccs_init(sfile, SILENT|INIT_NOCKSUM|INIT_MUSTEXIST)) {
 		fprintf(stderr, "%s: can't open sfile %s\n", prog, sfile);
+		free(sfile);
 		return (1);
 	}
+	free(sfile);
 	buf = sccs_scat(s, format, &len);
 	fwrite(buf, 1, len, stdout);
+	free(buf);
 	sccs_free(s);
 	return (0);
 }

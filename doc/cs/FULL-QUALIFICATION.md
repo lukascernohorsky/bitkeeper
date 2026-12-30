@@ -276,3 +276,15 @@ kopírování prázdných dat a zbytečnou dočasnou alokaci při nastavení BK_
 Prázdné připojení stále zajistí koncovou nulu; nastavení prostředí nyní
 používá přímo existující správu kopií safe_putenv. Ověření nové kvalifikace
 zatím čeká; sanitizer zůstává zapnutý.
+
+[CI #8](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52751970283)
+opět prošlo oběma běžnými variantami CLI a GUI. Instrumentovaný běh
+upozornil na kopii prázdné interní vyrovnávací paměti při prvním fread
+při běžném vytvoření repozitáře. Čtecí smyčka přeskakuje kopii nulové
+délky a zachovává sémantiku čtení i neúplných položek při EOF. Hostitelská
+zkouška skutečného fread s deterministickým doplňováním dat ověřuje
+první čtení, navazující čtení a částečný EOF normálně i s UBSan.
+Byly opraveny i úniky alokací testovacích funkcí shell-split a pipeline,
+seznamu PID, cesty a výsledku scat, argumentů grep a kopírované cesty
+rozšíření. Další úniky včetně životního cyklu fast-import zůstávají
+předmětem kvalifikace; instrumentace ani hlášení úniků nejsou vypnuty.

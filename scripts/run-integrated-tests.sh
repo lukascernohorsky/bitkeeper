@@ -42,6 +42,7 @@ case "$lane" in
     defensive)
         capture crc32c-ubsan.log env CRC32C_UBSAN=1 sh scripts/test-crc32c-native.sh
         capture data-ubsan.log env DATA_UBSAN=1 sh scripts/test-data-native.sh
+        capture fread-ubsan.log env FREAD_UBSAN=1 sh scripts/test-fread-native.sh
         # Actual compiler instrumentation, no disabled sanitizer categories.
         export CFLAGS='-O1 -g -fPIE -fstack-protector-strong -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer'
         export LDFLAGS='-pie -Wl,-z,relro,-z,now -fsanitize=address,undefined'

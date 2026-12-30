@@ -205,10 +205,16 @@ grep_main(int ac, char **av)
 	cmd[nLines(cmd)] = 0;
 	putenv("BK_PRINT_EACH_NAME=YES");
 	f = popenvp(&cmd[1], "r");
-	unless (f) exit(2);
+	unless (f) {
+		freeLines(cmd, 0);
+		pcre2_code_free(re);
+		exit(2);
+	}
 	rc = doit(f, re);
 	pcre2_code_free(re);
-	if (pclose(f) || rc) exit(2);
+	if (pclose(f)) rc = 2;
+	freeLines(cmd, 0);
+	if (rc) exit(2);
 	exit(opts.found ? 0 : 1);
 }
 

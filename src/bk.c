@@ -964,6 +964,7 @@ cmd_run(char *prog, int is_bk, int ac, char **av)
 			 * act like that is a builtin bk command.
 			 */
 			strcpy(cmd_path, t);
+			free(t);
 			ctype = CMD_EXTENSION;
 		}
 	}

@@ -153,3 +153,16 @@ empty data append and an unnecessary temporary allocation in BK_TMP setup.
 Empty append retains the trailing NUL invariant; environment setup uses the
 existing copy-owning safe_putenv directly. New hosted qualification remains
 pending, with no change to sanitizer settings.
+
+[Integrated CI #8](https://github.com/lukascernohorsky/bitkeeper/actions/runs/52751970283)
+again passed both normal CLI layouts and GUI. Instrumented execution
+reported an empty internal stdio buffer copied on the first fread in an
+ordinary repository setup. The read loop now skips a zero-byte copy and
+retains its buffered read and partial-item return semantics. A host unit
+uses the actual fread with deterministic refills; native normal and UBSan
+checks exercise fresh streams, ordinary successive reads and partial EOF.
+The same report identified leaked ownership in the shell-split and pipeline
+test helpers, the pipeline PID list, scat result/path, grep argument list,
+and the copied extension path. Release those allocations on their
+existing normal paths. Further leaks, including the fast-import lifetime,
+are still under qualification and have not been suppressed.
