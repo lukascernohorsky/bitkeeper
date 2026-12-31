@@ -1244,7 +1244,8 @@ bam_pull_main(int ac, char **av)
 		free(tmp);
 		unless (f = popen(buf, "r")) {
 			perror(buf);
-			return (255);
+			rc = 255;
+			goto out;
 		}
 		while (fnext(buf, f)) {
 			list = addLine(list, strdup(buf));
@@ -1252,11 +1253,15 @@ bam_pull_main(int ac, char **av)
 		pclose(f);
 	}
 
-	if (emptyLines(list)) return (0);
+	if (emptyLines(list)) {
+		rc = 0;
+		goto out;
+	}
 
 	unless (id = bp_serverURL2ID(url)) {
 		ERROR((stderr, "unable to pull from %s\n", url));
-		return (1);
+		rc = 1;
+		goto out;
 	}
 	free(id);
 
@@ -1274,11 +1279,13 @@ bam_pull_main(int ac, char **av)
 
 	unless (f = popen(buf, "w")) {
 		perror(buf);
-		return (255);
+		rc = 255;
+		goto out;
 	}
 	EACH(list) fprintf(f, "%s", list[i]);
 	rc = SYSRET(pclose(f));
-	freeLines(list, free);
+out:	freeLines(list, free);
+	free(url);
 	return (rc);
 }
 

@@ -280,3 +280,22 @@ It checks allocation ownership as well as output, without any real remote
 communication. Protocol, connection routing, locking and sanitizer
 configuration remain unchanged. Full instrumented qualification remains
 mandatory.
+
+CI #18's completed instrumented shards still report ordinary allocation
+ownership at the BAM pull URL, and temporary filenames in rclone, cset
+include/exclude commit, and component port/pull. BAM's configured server
+helper returns owned storage when called without an output buffer, as does
+the explicit duplicated URL. Release that URL and the owned key list on
+every existing return after acquisition. Keep read/write pipe handling,
+server-selection, lock operations, commands and status mapping unchanged.
+Release each locally allocated temporary filename after its existing
+unlink, including normal completion and the already handled failure
+paths; the global tempfile inventory keeps its own duplicate.
+
+The source-extracted BAM pull test uses inert adapters for all process,
+server and lock operations and ordinary local temporary streams. It
+checks eight existing outcomes in 16 repetitions, expected status and
+operation counts, and zero remaining owned temporary strings/lists.
+The old implementation fails the ownership assertion. Hosted ASan/UBSan
+and leak detection remain mandatory; ordinary CLI and GUI success
+alone does not qualify the integrated candidate.

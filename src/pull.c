@@ -395,7 +395,8 @@ err:		freeLines(envVar, free);
 			    opts.port ? "-S" : "", pstats_beforeTIP);
 		}
 	}
-done:	freeLines(envVar, free);
+done:	free(tmpfile);
+	freeLines(envVar, free);
 	free(pstats_beforeTIP);
 	return (rc);
 }

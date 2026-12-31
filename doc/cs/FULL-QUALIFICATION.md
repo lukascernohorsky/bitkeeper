@@ -349,3 +349,13 @@ ověřuje hranici 80/81 B, opakované hlavičky, zachování komentářů a nulo
 nevyřízené alokace při 64 opakováních. Jde o izolovaná běžná data bez síťové
 komunikace. Protokol, směrování spojení ani pravidla sanitizeru se nemění.
 Plná kvalifikace stále zůstává povinná.
+
+V dokončených částech CI #18 zůstala hlášení pro vlastnictví URL a
+seznamu klíčů BAM a názvů dočasných souborů při rclone, cset a port/pull.
+Oprava uvolní vlastněné URL a seznam při stávajících návratech po
+přidělení; dočasné názvy se uvolní po původním unlink. Nemění se
+přístupová pravidla, zámky, protokol, příkazy ani návratové kódy.
+Samostatný test skutečné funkce s neaktivními adaptéry ověří osm
+běžných výsledků po 16 opakováních (128 případů), bez spouštění
+síťových či repozitářových operací. Původní verze neprojde kontrolou
+vlastnictví; opravu musí znovu potvrdit plná instrumentovaná sada.

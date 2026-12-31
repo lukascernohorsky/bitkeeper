@@ -321,6 +321,7 @@ rclone(char **av, remote *r, char **envVar)
 			rc = rclone_part3(av, r, envVar, bp_keys);
 		}
 		unlink(bp_keys);
+		free(bp_keys);
 	}
 	if (rc) {
 		putenv("BK_STATUS=FAILED");

@@ -205,10 +205,12 @@ commit(int quiet, char **cmts)
 		fprintf(stderr, "cset: commit says 0x%x\n", (u32)i);
 		free(comment);
 		unlink(tmp);
+		free(tmp);
 		return (1);
 	}
 	free(comment);
 	unlink(tmp);
+	free(tmp);
 	return (0);
 }
 
