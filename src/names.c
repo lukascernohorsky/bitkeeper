@@ -73,6 +73,7 @@ names_main(int ac, char **av)
 	opts->flags |= INIT_NOCKSUM|INIT_MUSTEXIST|INIT_NOGCHK;
 	if (proj_cd2root()) {
 		fprintf(stderr, "%s: cannot find project root\n", prog);
+		free(opts);
 		return (1);
 	}
 	if (nfiles) tick = progress_start(PROGRESS_BAR, nfiles);
@@ -144,8 +145,10 @@ names_main(int ac, char **av)
 		opts->empty = 0;
 	}
 	freeLines(opts->rename_stack, free);
+	freeLines(opts->renames, free);
 	if (opts->idDB) mdbm_close(opts->idDB);
 	if (tick) progress_done(tick, error ? "FAILED" : "OK");
+	free(opts);
 	return (error);
 }
 
@@ -318,6 +321,7 @@ names_undo(options *opts)
 			    "%s: mv %s -> %s failed, "
 			    "unable to restore changes\n",
 			    prog, p, list[i]);
+			freeLines(list, free);
 			return(1);
 		}
 	}

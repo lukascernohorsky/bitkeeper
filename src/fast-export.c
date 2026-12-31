@@ -880,6 +880,8 @@ gitProgress(opts *op, char *format, ...)
         fmt = aprintf("progress %s\n", format);
         va_start(ap, format);
         vfprintf(stdout, fmt, ap);
+        va_end(ap);
+        free(fmt);
 }
 
 /*

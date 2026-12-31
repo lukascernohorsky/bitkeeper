@@ -493,6 +493,8 @@ fastCsetWeave(sccs *s, int fast)
 		weave_set(s, w->d, w->keys);
 		freeLines(w->keys, free);
 	}
+	free(weave);
+	freeLines(keys, free);
 	hash_free(h);
 
 	if (delta_table(s, 0)) {

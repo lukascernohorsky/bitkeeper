@@ -429,7 +429,10 @@ rclone_end(opts *opts)
 		 * need to clear this.
 		 */
 		putenv("BK_ROOTKEY=");
-		if (detach(quiet, 0)) return (-1);
+		if (detach(quiet, 0)) {
+			freeLines(checkfiles, free);
+			return (-1);
+		}
 	}
 	putenv("_BK_DEVELOPER="); /* don't whine about fixing formats */
 	/* remove any later stuff */

@@ -224,3 +224,14 @@ name selection or normalization. The ordinary cache fixture checks
 64 repeated lookup/reset cycles with a local deterministic account
 adapter and tracked allocations. All instrumented lanes remain
 required; the results do not establish full qualification.
+
+Completed instrumented lanes of CI #14 passed the new user-cache
+ownership fixture, but still reported ordinary leaks. The next candidate
+releases rename bookkeeping, saved rset argument vectors, temporary
+changeset weave arrays, clone-check lists on existing failure exits,
+and the Git export progress format string. Existing return values,
+repository restoration, lock handling, output and protocol behaviour
+are unchanged. The production progress helper is tested locally for
+exact output, quiet operation and zero outstanding format allocations
+over repeated ordinary calls; the prior helper fails this ownership
+check. Full qualification still requires every selected lane.

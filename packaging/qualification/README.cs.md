@@ -133,3 +133,12 @@ reset uvolní obě jména bez změny jejich výběru a normalizace.
 Test cache ověřuje 64 běžných opakování s deterministickou lokální
 náhradou účtu a počítáním alokací. Všechny instrumentované části jsou
 nadále povinné; úplná kvalifikace ještě neprošla.
+
+Dokončené instrumentované části CI #14 prošly novým testem vlastnictví
+cache jmen, ale nadále hlásily běžné úniky. Další kandidát uvolňuje
+evidenci přejmenování, argumenty rset, pomocná pole změnových sad,
+seznamy kontrol klonu ve stávajících chybových větvích a formátovací
+řetězec průběhu Git exportu. Návratové hodnoty, obnova repozitáře,
+zámky, výstup a protokol zůstávají beze změny. Regresní test skutečné
+pomocné funkce ověřuje přesný výstup, tichý režim a uvolnění alokací.
+Úplná kvalifikace stále vyžaduje všechny vybrané části.

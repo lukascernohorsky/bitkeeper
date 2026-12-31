@@ -1032,6 +1032,7 @@ clone2(remote *r)
 	sccs_rmUncommitted(!opts->verbose, &checkfiles);
 
 	if (opts->detach && detach(opts->quiet, opts->verbose)) {
+		freeLines(checkfiles, free);
 		return (RET_ERROR);
 	}
 
@@ -1054,6 +1055,7 @@ clone2(remote *r)
 		    systemf("bk -?BK_NO_REPO_LOCK=YES admin -Zsame ChangeSet"))
 		    {
 			fprintf(stderr, "Convert ChangeSet failed\n");
+			freeLines(checkfiles, free);
 			return (UNDO_ERR);
 		}
 		unless (undorc = after(opts->quiet, opts->verbose, opts->rev)) {
@@ -1064,6 +1066,7 @@ clone2(remote *r)
 		} else {
 			fprintf(stderr,
 			    "Undo failed, repository left locked.\n");
+			freeLines(checkfiles, free);
 			return (RET_ERROR);
 		}
 	}
@@ -1090,6 +1093,7 @@ clone2(remote *r)
 		unless (n = nested_init(0, 0, 0, NESTED_MARKPENDING)) {
 			fprintf(stderr, "%s: nested_init failed\n", prog);
 			free(parent);
+			freeLines(checkfiles, free);
 			return (RET_ERROR);
 		}
 
@@ -1194,6 +1198,7 @@ nested_err:		fprintf(stderr, "clone: component fetch failed, "
 			nested_writeHere(n);
 			nested_free(n);
 			free(parent);
+			freeLines(checkfiles, free);
 			return (RET_ERROR);
 		}
 		nested_free(n);
@@ -1213,6 +1218,7 @@ nested_err:		fprintf(stderr, "clone: component fetch failed, "
 		if (rc) {
 			fprintf(stderr, "Consistency check failed, "
 			    "repository left locked.\n");
+			freeLines(checkfiles, free);
 			return (RET_ERROR);
 		} else unless (partial) {
 			p = remote_unparse(r);

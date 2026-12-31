@@ -316,6 +316,7 @@ out:
 	if (data) freeRset(data);
 	if (opts->s) sccs_free(opts->s);
 	if (opts->aliases) freeLines(opts->aliases, free);
+	freeLines(opts->nav, free);
 	if (opts->n) nested_free(opts->n);
 	free(opts);
 	return (rc);
