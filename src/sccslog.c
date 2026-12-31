@@ -496,8 +496,10 @@ db2line(MDBM *db)
 		 */
 		if (!streq(lastg, gfiles)) {
 			lines = addLine(lines, gfiles);
+			lastg = gfiles;
+		} else {
+			free(gfiles);
 		}
-		lastg = gfiles;
 
 		/*
 		 * Now extract the comment block

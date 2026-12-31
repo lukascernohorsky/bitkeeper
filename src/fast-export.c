@@ -108,6 +108,7 @@ fastexport_main(int ac, char **av)
                         opts.quiet = 1;
                         break;
                     case 'A':
+                        hash_free(opts.authors);
                         unless (opts.authors = loadAuthors(optarg)) goto out;
                         break;
                     //case 's':  // -sALIAS export a subset of tree
@@ -115,12 +116,14 @@ fastexport_main(int ac, char **av)
                         standalone = 1;
                         break;
                     case 310:   /* --branch */
+                        free(opts.branch);
                         opts.branch = strdup(optarg);
                         break;
                     case 320:   /* --bk-regressions */
                         opts.md5KeysAsSubject = 1;
                         break;
                     case 325:   /* --incremental */
+                        free(opts.baserepo);
                         opts.baserepo = strdup(optarg);
                         break;
                     case 330:   /* --no-bk-keys */
@@ -139,6 +142,7 @@ fastexport_main(int ac, char **av)
         rc = gitExport(&opts);
 out:    free(opts.branch);
         free(opts.baserepo);
+        hash_free(opts.authors);
         return (rc);
 }
 

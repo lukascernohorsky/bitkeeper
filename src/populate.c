@@ -131,6 +131,7 @@ nested_populate(nested *n, popts *ops)
 			vp = addLine(vp,
 			    aprintf("-P%u/%u %s", done, ops->comps, cp->path));
 			vp = addLine(vp, remote_unparse(r));
+			remote_free(r);
 			vp = addLine(vp, strdup(cp->path));
 			vp = addLine(vp, 0);
 			status = spawnvp(_P_WAIT, "bk", vp + 1);

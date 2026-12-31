@@ -263,3 +263,20 @@ helper is tested for empty and populated results, retained original data,
 independently owned temporary storage, borrowed duplicates and repeated
 compression. Hosted ASan/UBSan and leak detection remain mandatory; these
 repairs do not constitute a clean full regression result.
+
+CI #17's completed shard 0 shows fewer repeated allocation reports through
+`_growArray_int` (49 in the prior report, 15 in the current one), and the
+new graph compression fixture passed under hosted ASan/UBSan. Additional
+ordinary ownership reports remain, including the authors mapping in Git
+export, repeated consolidated log section headers, and temporary parsed
+repository descriptions. The next candidate frees the authors mapping
+and replaced option values, retains the previously emitted header while
+freeing an unneeded duplicate, and releases owned temporary repository
+strings and parsed records after their established final use. The normal
+consolidated log fixture uses the actual function with isolated in-memory
+ordinary data, checks the exact 80/81-byte header-selection boundary,
+repeated identical headers, preserved comment text and 64 repetitions.
+It checks allocation ownership as well as output, without any real remote
+communication. Protocol, connection routing, locking and sanitizer
+configuration remain unchanged. Full instrumented qualification remains
+mandatory.

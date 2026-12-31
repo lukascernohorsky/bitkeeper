@@ -339,3 +339,13 @@ Chování příkazů, protokol, zamykání a nastavení sanitizérů se nemění
 Regresní zkouška skutečné funkce ověřuje i opakované komprese, shodný
 výstup a zachování seznamu volajícího. Úplná instrumentovaná kvalifikace
 stále zůstává povinná.
+
+V dokončené části 0 CI #17 se snížil počet opakovaných hlášení alokací přes
+`_growArray_int` z 49 na 15 a zkouška komprese grafu prošla i pod ASan/UBSan.
+Další kandidát uvolňuje mapu autorů a nahrazené hodnoty voleb exportu,
+nepotřebnou opakující se hlavičku konsolidovaného logu a dočasné řetězce
+či záznamy repozitáře po jejich posledním použití. Zkouška skutečné funkce
+ověřuje hranici 80/81 B, opakované hlavičky, zachování komentářů a nulové
+nevyřízené alokace při 64 opakováních. Jde o izolovaná běžná data bez síťové
+komunikace. Protokol, směrování spojení ani pravidla sanitizeru se nemění.
+Plná kvalifikace stále zůstává povinná.
