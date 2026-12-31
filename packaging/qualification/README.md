@@ -336,3 +336,15 @@ The local source-extracted message/rollback fixture checks 160 ordinary
 cases using inert adapters, without repository or network operations;
 normal and UBSan controls pass. Full instrumented qualification remains
 required.
+
+CI #22 identifies ordinary command-owned export options, grep revision
+and range strings, and the heap-statistics deduplication hash. The
+export option structure is invocation-local; patch and plain export
+share vector cleanup, preserving borrowed aliases. Grep releases
+replaced option strings and releases the retained strings on the
+existing successful or failed query paths. Heap statistics release the
+local hash after its last lookup. Command, filtering, output, locking
+and return semantics remain unchanged. The source-extracted grep
+fixture exercises 224 ordinary cases with inert command/regex adapters;
+the original ownership assertion fails and normal/UBSan controls pass.
+The full instrumented qualification remains required.

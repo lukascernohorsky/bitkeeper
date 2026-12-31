@@ -391,3 +391,14 @@ repozitářem, zámky ani návratové kódy. Test skutečné logiky zpráv a map
 s neaktivními adaptéry pokrývá 160 běžných případů bez síťových či
 repozitářových operací; běžný režim a UBSan prošly. Plná instrumentovaná
 kvalifikace zůstává povinná.
+
+CI #22 stále hlásí běžné neuvolněné volby exportu, řetězce revizí
+a rozsahů grep a hash deduplikace statistik heapu. Struktura voleb
+exportu náleží jedinému volání; patch i běžný export sdílejí úklid
+vektorů a nevlastněné aliasy zůstávají zachovány. Grep uvolní nahrazené
+řetězce i zbývající volby na stávajících výsledkových cestách.
+Statistiky uvolní lokální hash po posledním použití. Příkazy, filtrování,
+výstup, zamykání ani návratové kódy se nemění. Test skutečné funkce grep
+pokrývá 224 běžných případů s neaktivními adaptéry; původní kontrola
+vlastnictví selže, běžné a UBSan běhy po opravě projdou. Plná
+instrumentovaná kvalifikace zůstává povinná.

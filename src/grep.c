@@ -89,13 +89,16 @@ grep_main(int ac, char **av)
 				fprintf(stderr, "grep: use -R for ranges.\n");
 				exit(1);
 			}
+			free(rev);
 			rev = aprintf("-r%s", optarg);
 			break;
 		    case 'd':                       // old, compat
 		    case 'c':                       /* BK date opt */
+			free(range);
 			range = aprintf("-c%s", optarg);
 			break;
 		    case 'R':                       /* BK range opt */
+			free(range);
 			if (optarg && optarg[0]) {
 				range = aprintf("-R%s", optarg);
 			} else {
@@ -143,9 +146,16 @@ grep_main(int ac, char **av)
 	}
 	re = regex_compile(pat, pattern_flags, &perr_code, &poff);
 	free(wrapped);
-	unless (re) exit(2);
+	unless (re) {
+		free(rev);
+		free(range);
+		exit(2);
+	}
 	if (rev && range) {
 		fprintf(stderr, "grep: can't mix -r with -R\n");
+		free(rev);
+		free(range);
+		pcre2_code_free(re);
 		exit(2);
 	}
 	cmd = addLine(0, "bk");
@@ -207,6 +217,8 @@ grep_main(int ac, char **av)
 	f = popenvp(&cmd[1], "r");
 	unless (f) {
 		freeLines(cmd, 0);
+		free(rev);
+		free(range);
 		pcre2_code_free(re);
 		exit(2);
 	}
@@ -214,6 +226,8 @@ grep_main(int ac, char **av)
 	pcre2_code_free(re);
 	if (pclose(f)) rc = 2;
 	freeLines(cmd, 0);
+	free(rev);
+	free(range);
 	if (rc) exit(2);
 	exit(opts.found ? 0 : 1);
 }

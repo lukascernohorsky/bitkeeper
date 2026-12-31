@@ -45,14 +45,13 @@ export_main(int ac,  char **av)
 	FILE	*f;
 	char	*type = 0;
 	char	**rav;
-	Opts	*opts;
+	Opts	state = {0}, *opts = &state;
 	longopt	lopts[] = {
 		{ "subset;" , 's' },
 		{ "standalone", 'S'},
 		{ 0, 0 }
 	};
 
-	opts = new(Opts);
 	opts->diff_style = "u";
 	while ((c = getopt(ac, av, "ad|hkpt:Twvi:x:r:Ss;", lopts)) != -1) {
 		switch (c) {
@@ -100,7 +99,10 @@ export_main(int ac,  char **av)
 	}
 	unless (type) type = "plain";
 	if (opts->standalone && opts->aliases) usage();
-	if (streq(type, "patch")) return (export_patch(opts));
+	if (streq(type, "patch")) {
+		ret = export_patch(opts);
+		goto free_opts;
+	}
 
 	count =  ac - optind;
 	switch (count) {
@@ -198,10 +200,10 @@ export_main(int ac,  char **av)
 	}
 out:
 	pclose(f);
+free_opts:
 	if (opts->aliases) freeLines(opts->aliases, 0);
 	if (opts->includes) freeLines(opts->includes, free);
 	if (opts->excludes) freeLines(opts->excludes, free);
-	free(opts);
 	return (ret);
 }
 

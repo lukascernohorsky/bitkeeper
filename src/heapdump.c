@@ -312,6 +312,7 @@ dumpStats(sccs *s)
 			len += strlen(s->heap.buf + off) + 1;
 		}
 	}
+	hash_free(seen);
 	printf(wfmt,
 	    "symnames", psize(len),  (100.0 * len) / s->heap.len,
 	    cnt, (double)len/cnt);
