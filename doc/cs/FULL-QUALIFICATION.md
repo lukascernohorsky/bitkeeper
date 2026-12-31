@@ -359,3 +359,13 @@ Samostatný test skutečné funkce s neaktivními adaptéry ověří osm
 běžných výsledků po 16 opakováních (128 případů), bez spouštění
 síťových či repozitářových operací. Původní verze neprojde kontrolou
 vlastnictví; opravu musí znovu potvrdit plná instrumentovaná sada.
+
+Dokončené instrumentované části CI #19 stále hlásí neuvolněné řetězce
+revizí při běžné práci se syntetickým pfile, seznamy konfliktních souborů
+a seznamy komentářů. Vlastněné revize se uvolní před existující cestou
+s pomocným pfile, při selhání dočasného názvu a při opuštění smyčky delta.
+Seznamy se uvolní po posledním použití při zachování původního chování.
+Test skutečných funkcí čištění a uvolnění pfile používá neaktivní
+adaptéry a ověří 224 běžných případů včetně režimu pouze kontroly.
+Kontrola alokací původního zdroje selže; běžné běhy a UBSan projdou.
+Plná instrumentovaná kvalifikace zůstává povinná.

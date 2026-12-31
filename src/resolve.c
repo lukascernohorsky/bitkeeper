@@ -1855,6 +1855,8 @@ can be resolved.  Please rerun resolve and fix these first.\n", n);
 			goto err;
 		}
 	}
+	freeLines(conflicts, free);
+	conflicts = 0;
 	resolve_tags(opts);
 	unless (opts->quiet || !opts->resolved) {
 		fprintf(stdlog,
@@ -1863,7 +1865,8 @@ can be resolved.  Please rerun resolve and fix these first.\n", n);
 	}
 
 	if (opts->errors) {
-err:		unless (opts->autoOnly) {
+err:		freeLines(conflicts, free);
+		unless (opts->autoOnly) {
 			fprintf(stderr,
 			    "resolve: had errors, nothing is applied.\n");
 		}
@@ -1993,10 +1996,10 @@ err:		unless (opts->autoOnly) {
 	/*
 	 * Since we are about to commit, clean up the r.files
 	 */
-	freeLines(conflicts, free);
 	opts->remerge = 1;  /* Make sure we catch all r.files */
 	conflicts = find_files(opts, 0);
 	EACH(conflicts) xfile_delete(conflicts[i], 'r');
+	freeLines(conflicts, free);
 nocommit:
 
 
@@ -2060,6 +2063,7 @@ nocommit:
 					fprintf(stderr,
 					    "No files listed need deltas\n");
 				}
+				freeLines(pfiles, free);
 				return (0);
 			}
 			av = (char **)malloc((nLines(pfiles) + 5) *

@@ -520,6 +520,7 @@ next:		if (init) fclose(init);
 		unless (df & DELTA_DONTASK) comments_done();
 		name = sfileNext();
 	}
+	free_pfile(&pf);
 	if (didci) fclose(didci);
 	if (sfileDone()) errors |= 64;
 	if (locked_proj) {

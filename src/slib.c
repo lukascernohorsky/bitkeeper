@@ -9782,7 +9782,7 @@ free_pfile(pfile *pf)
 int
 sccs_clean(sccs *s, u32 flags)
 {
-	pfile	pf;
+	pfile	pf = {0};
 	char	tmpfile[MAXPATH];
 	ser_t	d;
 	int	ret;
@@ -9798,6 +9798,8 @@ sccs_clean(sccs *s, u32 flags)
 	if (HAS_PFILE(s) && sccs_read_pfile(s, &pf)) return (1);
 	if (!HAS_PFILE(s) || (pf.magic && HAS_KEYWORDS(s))) {
 		pfile	dummy = { "+", "?", 0, 0, 0 };
+
+		free_pfile(&pf);
 
 		if (HAS_GFILE(s) && S_ISREG(s->mode) && !WRITABLE(s)) {
 			verbose((stderr, "Clean %s\n", s->gfile));
@@ -9924,7 +9926,10 @@ sccs_clean(sccs *s, u32 flags)
 		return (2);
 	}
 
-	unless (bktmp(tmpfile)) return (1);
+	unless (bktmp(tmpfile)) {
+		free_pfile(&pf);
+		return (1);
+	}
 	/*
 	 * hasDiffs() is faster.
 	 */

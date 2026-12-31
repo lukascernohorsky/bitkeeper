@@ -80,6 +80,7 @@ comments_main(int ac, char **av)
 		}
 		unless (standalone) proj_cd2product();
 		read_editfile(stdin);
+		freeLines(lines, free);
 		return (0);
 	}
 	/* disable illegal combinations */
@@ -114,6 +115,8 @@ comments_main(int ac, char **av)
 	bktmp(tmp);
 	unless (tf = fopen(tmp, "w")) {
 		perror(tmp);
+		freeLines(files, free);
+		freeLines(lines, free);
 		return (1);
 	}
 	if (lines) {
@@ -141,12 +144,14 @@ comments_main(int ac, char **av)
 		write_editfile(tf, files, to_stdout);
 	}
 	fclose(tf);
+	freeLines(files, free);
 	if (to_stdout) {
 		char	buf[MAXLINE];
 		int	cnt;
 
 		unless (tf = fopen(tmp, "r")) {
 			perror(tmp);
+			freeLines(lines, free);
 			return (1);
 		}
 		while (cnt = fread(buf, 1, sizeof(buf), tf)) {
@@ -164,12 +169,14 @@ comments_main(int ac, char **av)
 		}
 		unless (tf = fopen(tmp, "r")) {
 			perror(tmp);
+			freeLines(lines, free);
 			return (1);
 		}
 		read_editfile(tf);
 	}
 	fclose(tf);
 	unlink(tmp);
+	freeLines(lines, free);
 	return (0);
 }
 
@@ -213,6 +220,7 @@ getfiles(char *csetrev, int standalone)
 
 	unless (f = popenvp(av, "r")) {
 		perror("popenvp");
+		free(rev);
 		return(0);
 	}
 	free(rev);

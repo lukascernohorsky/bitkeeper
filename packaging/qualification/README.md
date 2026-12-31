@@ -299,3 +299,15 @@ operation counts, and zero remaining owned temporary strings/lists.
 The old implementation fails the ownership assertion. Hosted ASan/UBSan
 and leak detection remain mandatory; ordinary CLI and GUI success
 alone does not qualify the integrated candidate.
+
+Completed instrumented shards of CI #19 still report owned revision
+strings after ordinary synthetic pfile cleanup, conflict filename
+vectors, and comment file lists. Release the revision strings before
+the existing dummy pfile path, also on the existing temporary-name
+failure and delta loop exit. Conflict and comment lists are released
+after their last use, including ordinary empty/error exits. The source
+fixture runs the actual clean and pfile cleanup functions with inert
+adapters across 224 normal check-only and ordinary cleanup cases,
+preserving result codes, operation counts and copied revision lifetime.
+Its original-source allocation check fails; normal and UBSan runs
+pass. Full instrumented qualification remains required.
