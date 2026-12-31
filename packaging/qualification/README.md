@@ -311,3 +311,18 @@ adapters across 224 normal check-only and ordinary cleanup cases,
 preserving result codes, operation counts and copied revision lifetime.
 Its original-source allocation check fails; normal and UBSan runs
 pass. Full instrumented qualification remains required.
+
+Completed instrumented shards of CI #20 still report ordinary merge
+and database extraction allocations. Merge options have call-local
+lifetime. Release all three hash merge input hashes, including preceding
+inputs on an ordinary subsequent open failure. The common dbexplode
+cleanup closes the loaded database and frees its synthesized output
+directory name, preserving borrowed input names. After the final
+diff-merge output, release the algorithm name vectors and heap-owned
+split regions, preserving the stack-owned first region and borrowed
+algorithm names. No commands, output, lock operations or status mapping
+change. The source-extracted ordinary fixture covers 224 cases with inert
+adapters, including open failure, implicit directory, repeated cleanup
+and split region ownership. The original dbexplode ownership check
+fails; the corrected normal and UBSan runs pass. The full instrumented
+qualification remains mandatory.

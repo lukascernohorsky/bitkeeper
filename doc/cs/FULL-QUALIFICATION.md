@@ -369,3 +369,16 @@ Test skutečných funkcí čištění a uvolnění pfile používá neaktivní
 adaptéry a ověří 224 běžných případů včetně režimu pouze kontroly.
 Kontrola alokací původního zdroje selže; běžné běhy a UBSan projdou.
 Plná instrumentovaná kvalifikace zůstává povinná.
+
+Dokončené části CI #20 stále hlásí běžné neuvolněné alokace při
+slučování a rozložení databáze. Volby merge mají životnost jediného
+volání; u hash merge se uvolní všechny tři vstupní hashe i při selhání
+otevření následujícího vstupu. V dbexplode se ve společném úklidu
+zavře načtená databáze a uvolní vytvořený název výstupního adresáře;
+předaný název zůstává nevlastněný. Po posledním vykreslení diff merge
+se uvolní seznamy názvů algoritmů a dynamicky rozdělené regiony, nikoli
+úvodní region na zásobníku ani nevlastněné názvy algoritmů.
+Test skutečné zdrojové logiky s neaktivními adaptéry pokrývá 224
+běžných případů a kontroluje původní výsledky a životnost struktur.
+Původní dbexplode neprojde kontrolou vlastnictví; normální a UBSan
+běhy po opravě projdou. Plná instrumentovaná sada zůstává povinná.

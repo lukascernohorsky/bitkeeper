@@ -40,10 +40,8 @@ merge_main(int ac, char **av)
 	ser_t	l, g, r;
 	char	*inc, *exc;
 	char	*sname;
-	Opts	*opts;
+	Opts	storage = {0}, *opts = &storage;
 	char	*files[3];
-
-	opts = new(Opts);
 	while ((c = getopt(ac, av, "hs", 0)) != -1) {
 		switch(c) {
 		    case 'h': opts->hashmerge = 1; break;
@@ -185,6 +183,7 @@ do_hashmerge(Opts *opts, char *files[3])
 		unless (f = fopen(files[i], "r")) {
 			fprintf(stderr, "%s: unable to open %s\n",
 			    prog, files[i]);
+			while (i > 0) hash_free(h[--i]);
 			return (2);
 		}
 		h[i] = hash_new(HASH_MEMHASH);
@@ -251,7 +250,7 @@ do_hashmerge(Opts *opts, char *files[3])
 			    h[2]->vptr, h[2]->vlen);
 		}
 	}
-	for (i = 0; i < 2; i++) hash_free(h[i]);
+	for (i = 0; i < 3; i++) hash_free(h[i]);
 
 	hash_toStream(hout, stdout);
 	hash_free(hout);

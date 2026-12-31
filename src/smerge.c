@@ -601,6 +601,20 @@ conflct_free(conflct *c)
 	free(c);
 }
 
+/* The first diff region is stack-owned; any splits are heap-owned. */
+private void
+diff_conflicts_free(conflct *first)
+{
+	conflct	*c;
+
+	if (first->algos) freeLines(first->algos, 0);
+	first->algos = 0;
+	while ((c = first->next)) {
+		first->next = c->next;
+		conflct_free(c);
+	}
+}
+
 /*
  * Return true if a line appears anywhere inside a conflict.
  */
@@ -939,6 +953,7 @@ do_diff_merge(void)
 			if (resolve_conflict(c)) ret = 1;
 			c = c->next;
 		}
+		diff_conflicts_free(&conf);
 		gcaline = end;
 	}
 

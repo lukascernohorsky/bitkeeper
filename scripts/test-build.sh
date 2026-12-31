@@ -164,6 +164,7 @@ CC="${BUILD_CC:-cc}" sh "$root/scripts/test-graph-compression-ownership-native.s
 CC="${BUILD_CC:-cc}" sh "$root/scripts/test-consolidated-log-ownership-native.sh"
 CC="${BUILD_CC:-cc}" sh "$root/scripts/test-bam-pull-ownership-native.sh"
 CC="${BUILD_CC:-cc}" sh "$root/scripts/test-clean-pfile-ownership-native.sh"
+CC="${BUILD_CC:-cc}" sh "$root/scripts/test-merge-db-ownership-native.sh"
 CC="${BUILD_CC:-cc}" TCLSH="$tcl" sh "$root/scripts/test-digestfmt.sh"
 printf 'a\r\nb\r\rc\r\032ignored' | "$tcl" "$root/scripts/native-tool.tcl" undos > "$tmp/actual"
 printf 'a\nb\nc\n' > "$tmp/expected"

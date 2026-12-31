@@ -312,8 +312,8 @@ do_explode(char *file, char *dir, int mode, MDBM *db, u32 flags)
 private int
 dbexplode(char *file, char *dir, char *rev, u32 flags)
 {
-	MDBM	*db;
-	char	*gfile, *todir;
+	MDBM	*db = 0;
+	char	*gfile, *todir = 0;
 	int	ret = 1;
 	struct  stat sbuf;
 	mode_t	mode = 0444;
@@ -328,8 +328,9 @@ dbexplode(char *file, char *dir, char *rev, u32 flags)
 	}
 	if (stat(gfile, &sbuf) == 0) mode = sbuf.st_mode & 0777;
 	ret = do_explode(gfile, todir, mode, db, flags);
-	mdbm_close(db);
-out:	if (gfile != file) free(gfile);
+out:	if (db) mdbm_close(db);
+	if (todir && !dir) free(todir);
+	if (gfile != file) free(gfile);
 	return (ret);
 }
 
