@@ -348,3 +348,12 @@ and return semantics remain unchanged. The source-extracted grep
 fixture exercises 224 ordinary cases with inert command/regex adapters;
 the original ownership assertion fails and normal/UBSan controls pass.
 The full instrumented qualification remains required.
+
+CI #23 reported an ordinary 128-byte temporary allocation in shellSplit
+on a pipeline used by undo. During buffer growth shellSplit now releases
+the replaced buffer after copying the existing bytes and restoring the
+write offset, retaining all token/output semantics. The source-extracted
+ordinary fixture verifies 480 cases (plain and quoted long ASCII tokens,
+no process launch) and the original ownership check fails. The corrected
+normal/UBSan runs pass and the production translation unit compiles.
+Full instrumented qualification remains required.

@@ -608,6 +608,7 @@ shellSplit(const char *line)
 		char	*newbuf = malloc(2 * bufsize); \
 		memcpy(newbuf, buf, pout - buf); \
 		pout = newbuf + (pout - buf); \
+		free(buf); \
 		buf = newbuf; \
 		bufsize *= 2; \
 	}
@@ -697,7 +698,7 @@ shellSplit(const char *line)
 		    case '\\':
 			++pin;
 			unless (*pin) break;
-			/* falltrough */
+			/* fall through */
 		    default:
 			if (isdigit(*pin) &&
 			    (pin[1] == '<' || pin[1] == '>')) {

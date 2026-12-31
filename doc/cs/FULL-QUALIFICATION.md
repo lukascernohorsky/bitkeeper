@@ -402,3 +402,12 @@ výstup, zamykání ani návratové kódy se nemění. Test skutečné funkce gr
 pokrývá 224 běžných případů s neaktivními adaptéry; původní kontrola
 vlastnictví selže, běžné a UBSan běhy po opravě projdou. Plná
 instrumentovaná kvalifikace zůstává povinná.
+
+CI #23 hlásí běžnou neuvolněnou 128bajtovou pomocnou alokaci shellSplit
+při sestavování pipeline pro undo. Při zvětšení bufferu se nyní uvolní
+nahrazený buffer až po zkopírování obsahu a obnovení pozice zápisu.
+Výsledné tokeny ani chování příkazů se nemění. Test skutečné funkce
+ověřuje 480 běžných případů dlouhých a uvozených ASCII tokenů bez
+spouštění procesů; původní kontrola vlastnictví selže, běžné a UBSan
+běhy po opravě projdou. Produkční překladová jednotka se sestaví.
+Plná instrumentovaná kvalifikace zůstává povinná.
