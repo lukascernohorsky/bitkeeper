@@ -411,3 +411,13 @@ ověřuje 480 běžných případů dlouhých a uvozených ASCII tokenů bez
 spouštění procesů; původní kontrola vlastnictví selže, běžné a UBSan
 běhy po opravě projdou. Produkční překladová jednotka se sestaví.
 Plná instrumentovaná kvalifikace zůstává povinná.
+
+CI #24 hlásí neuvolněnou sedmibajtovou alokaci při běžném `get -Gsubdir`
+(`t.get`, `get_main`). Původní argument `-G` vlastní argv a pro adresář
+výstupu se nyní pouze vypůjčí, nezávisle na opakovaně používaném bufferu
+jména souboru. Poslední volba, výběr adresáře, výstup a návratové kódy
+zůstávají zachovány. Kontrola skutečných úseků kódu pokrývá 256 běžných
+případů; původní kontrola vlastnictví selže, běžné a UBSan běhy po opravě
+projdou a produkční `get.c` se přeloží. Původní nativní případy `t.get`
+zůstávají, doplněna je oddělená a opakovaná volba `-G`. Plná kvalifikace
+zůstává povinná; úplný lokální build nemohl proběhnout bez hlaviček LZ4.

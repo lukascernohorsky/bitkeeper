@@ -56,7 +56,8 @@ get_main(int ac, char **av)
 	u64	bp_todo = 0;
 	ticker	*tick = 0;
 	int	Gname = 0;	/* -G on command line */
-	char	*gdir = 0;	/* if -Gdir, the directory name */
+	char	*gdir = 0;	/* if -Gdir, borrowed directory name */
+	char	*Garg = 0;	/* original -G argument, owned by argv */
 	char	Gout[MAXPATH];	/* current file being written by -G */
 	char	realname[MAXPATH];
 	longopt	lopt[] = {
@@ -102,7 +103,8 @@ get_main(int ac, char **av)
 		    case 'g': flags |= GET_SKIPGET; break;	/* doc 2.0 */
 		    case 'G':
 			Gname = 1;
-			strcpy(Gout, optarg);
+			Garg = optarg;
+			strcpy(Gout, Garg);
 			break;
 		    case 'h': dohash = 1; break;		/* doc 2.0 */
 		    case 'i': iLst = optarg; break;		/* doc 2.0 */
@@ -153,7 +155,8 @@ get_main(int ac, char **av)
 	}
 	name = sfileFirst("get", &av[optind], sf_flags);
 	if (Gname && isdir(Gout)) {
-		gdir = strdup(Gout);
+		/* Keep argv storage separate from the per-file output buffer. */
+		gdir = Garg;
 		Gout[0] = 0;
 	}
 	if (((Gname && !gdir) || iLst || xLst) && sfileNext()) {

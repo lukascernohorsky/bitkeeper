@@ -414,6 +414,14 @@ test `cat subdir/src/foo.c` = foo.c || {
 rm -fr subdir/src
 echo OK
 
+echo $N Test repeated and separate -G options ........................$NL
+mkdir otherdir
+bk get $Q -G otherdir -G subdir src/foo.c || fail
+cmpfiles subdir/src/foo.c bar.c
+test -f otherdir/src/foo.c && fail wrote into superseded directory
+rm -fr subdir/src otherdir
+echo OK
+
 echo $N Test edit with -Gsubdir foo.c ...............................$NL
 bk edit $Q -Gsubdir src/foo.c || fail
 test -f src/foo.c && fail got src/foo.c in . not in subdir/src/foo.c

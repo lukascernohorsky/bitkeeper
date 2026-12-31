@@ -357,3 +357,14 @@ ordinary fixture verifies 480 cases (plain and quoted long ASCII tokens,
 no process launch) and the original ownership check fails. The corrected
 normal/UBSan runs pass and the production translation unit compiles.
 Full instrumented qualification remains required.
+
+CI #24 reports a seven-byte allocation retained after ordinary `get -Gsubdir`
+(`t.get`, `get_main`). The original parsed `-G` argument remains owned by
+argv and is now borrowed for the output directory, independently of the
+per-file output buffer. This preserves the final option, directory selection
+and existing output/error semantics without another allocation. The actual
+option and directory-selection snippets are exercised over 256 ordinary
+cases; the previous ownership check fails, normal and UBSan runs pass, and
+the actual `get.c` object builds. The existing native `t.get` cases are
+retained and a separate/repeated `-G` case is added. Full qualification
+remains mandatory; local full build lacked the LZ4 development headers.
