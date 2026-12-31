@@ -241,6 +241,8 @@ next:		rc = 1;
 	}
 	if (sfileDone()) rc = 1;
 	free(opts->dspec);
+	freeLines(opts->begin, free);
+	free(opts->end);
 	free(opts);
 	if (log && (pid > 0)) {
 		fclose(stdout);

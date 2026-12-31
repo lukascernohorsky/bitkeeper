@@ -52,7 +52,7 @@ lock_main(int ac, char **av)
 
 	while ((c = getopt(ac, av, "f;klP;qRrSstwWLUv", lopts)) != -1) {
 		switch (c) {
-		    case 'P': pidfile = strdup(optarg);
+		    case 'P': pidfile = optarg; /* borrowed argv storage */
 		    case 'q': /* fall thru */			/* doc 2.0 */
 		    case 's': silent = 1; break;		/* undoc 2.0 */
 		    case 't': tcp = 1; break;

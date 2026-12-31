@@ -13786,6 +13786,7 @@ out:
 	if (errorp) *errorp = error;
 	if (linesp) *linesp += lines;
 	if (symsp) *symsp = syms;
+	else freeLines(syms, free);
 	return (d);
 }
 

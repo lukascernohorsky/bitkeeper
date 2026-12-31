@@ -327,3 +327,15 @@ Běžné testy a UBSan prošly v sh, dash a bash; lokální LeakSanitizer
 nemohl běžet kvůli omezení hostitele. Hostované CI výslovně zachovává
 ASan, UBSan a detekci úniků. Zbývající paměťové chyby a neúplný běh
 s časovým limitem nejsou úspěšnou kvalifikací.
+
+Dokončené instrumentované části CI #16 stále hlásily úniky alokací. Pomocná
+funkce komprese symetrického rozdílu neuvolňovala vlastní dočasný seznam
+seriálů po jeho zkopírování. Oprava ho uvolní, ale zachovává seznam duplicit
+vlastněný volajícím a výsledek grafu. Další uvolnění se týká dočasných
+vektorů revizí, nepřebraných symbolů, evidence gone, deskriptorů logu,
+názvu PID souboru, který je převzat z argumentů, cesty komponenty po
+formátování a dočasného příkazového řetězce BAM po vytvoření roury.
+Chování příkazů, protokol, zamykání a nastavení sanitizérů se nemění.
+Regresní zkouška skutečné funkce ověřuje i opakované komprese, shodný
+výstup a zachování seznamu volajícího. Úplná instrumentovaná kvalifikace
+stále zůstává povinná.

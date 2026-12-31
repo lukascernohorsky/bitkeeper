@@ -1094,10 +1094,11 @@ sendServerInfo(u32 cmdlog_flags)
 		/* Match :REPOTYPE: */
 		if (proj_isComponent(0)) {
 			prod = proj_product(0);
+			p = proj_relpath(prod, proj_root(0));
 			sprintf(buf, "REPOTYPE=component\nPRODUCT_ROOTKEY=%s\n"
 			    "COMPONENT_PATH=%s\n",
-			    proj_rootkey(prod),
-			    proj_relpath(prod, proj_root(0)));
+			    proj_rootkey(prod), p);
+			free(p);
 			out(buf);
 		} else if (proj_isProduct(0)) {
 			out("REPOTYPE=product\n");

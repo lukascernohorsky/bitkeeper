@@ -246,3 +246,20 @@ fixture executes the actual diff path with both ordinary and merge
 parents, a failed diff, a missing parent and borrowed revisions; it
 checks that the original result and zero outstanding allocations agree.
 The remaining instrumented lanes still determine qualification.
+
+CI #16's completed instrumented shards still reported allocation retention.
+The symmetric-difference compression helper allocated a temporary serial
+array and copied its contents without releasing it; it now releases the
+array after the copy, without taking ownership of the caller's duplicate
+array or changing the graph output. Converted pfile include/exclude vectors
+are also released after joining their borrowed revision strings. Further
+ordinary cleanup covers discarded init-file symbols, gone-file vector and
+empty-input database, log begin/end descriptors, the lock PID filename
+(borrowed from the existing argument vector), the component path after
+formatting server info, and the temporary BAM command string after the
+existing pipe creation. Callback and command behavior, protocol, locking
+and sanitizer policy are unchanged. The actual extracted compression
+helper is tested for empty and populated results, retained original data,
+independently owned temporary storage, borrowed duplicates and repeated
+compression. Hosted ASan/UBSan and leak detection remain mandatory; these
+repairs do not constitute a clean full regression result.

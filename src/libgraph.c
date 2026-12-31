@@ -292,6 +292,8 @@ comp(sccs *s, ser_t *leftlist, ser_t right, ser_t **dups, u8 *slist, int count)
 		}
 	}
 
+	free(cludes);	/* symdiff allocated this temporary array */
+
 	x = dups ? *dups : 0;
 	EACH(x) {
 		d = x[i];
@@ -527,6 +529,8 @@ graph_convert(sccs *s, int fixpfile)
 		free(pf.xLst);
 		pf.iLst = joinLines(",", inc);
 		pf.xLst = joinLines(",", exc);
+		freeLines(inc, 0);
+		freeLines(exc, 0);
 
 		if (sccs_rewrite_pfile(s, &pf)) {
 			fprintf(stderr,

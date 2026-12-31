@@ -264,12 +264,16 @@ sccs_gone(int quiet, FILE *f)
 		unless (isKey(key)) {
 			chomp(key);
 			fprintf(stderr, "gone: '%s' is not a key.\n", key);
+			mdbm_close(db);
 			return (1);
 	    	}
 		mdbm_store_str(db, key, "", MDBM_INSERT);
 		i++;
 	}
-	unless (i) return (0);
+	unless (i) {
+		mdbm_close(db);
+		return (0);
+	}
 
 	unless (root = proj_root(0)) {
 		fprintf(stderr, "Can't find package root\n");
@@ -299,6 +303,7 @@ sccs_gone(int quiet, FILE *f)
 		exit(1);
 	}
 	EACH(lines) fputs(lines[i], g);
+	freeLines(lines, 0);
 	fclose(g);
 	mdbm_close(db);
 	sccs_free(s);
