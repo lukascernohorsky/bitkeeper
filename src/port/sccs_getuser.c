@@ -69,7 +69,8 @@ cleanup(char *nm)
 void
 sccs_resetuser(void)
 {
-	s = r = 0;
+	FREE(s);
+	FREE(r);
 	uid = (uid_t)-1;
 }
 
@@ -101,7 +102,7 @@ sccs_getuser(void)
 		if (tmp && !streq(tmp, UNKNOWN_USER)) return (s = strdup(tmp));
 	}
 	unless (s && s[0]) {
-		s = sccs_realuser();
+		s = strdup(sccs_realuser());
 	} else {
 		s = cleanup(s);
 	}

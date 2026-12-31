@@ -327,6 +327,7 @@ prod:
 
 	rmEmptyDirs(opts->empty);
 	hash_free(opts->empty);
+	opts->empty = 0;
 	if (opts->verbose && save) {
 		printf("Backup patch left in \"%s\".\n", opts->patch);
 	}
@@ -371,7 +372,8 @@ prod:
 out2:	unless (opts->fromclone || opts->verbose || opts->quiet) {
 		progress_end(PROGRESS_BAR, rc ? "FAILED" : "OK", PROGRESS_MSG);
 	}
-out:	free(opts);
+out:	hash_free(opts->empty);
+	free(opts);
 	if (proj) proj_free(proj);
 	return (rc);
 }

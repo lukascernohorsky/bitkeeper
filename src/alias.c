@@ -326,7 +326,10 @@ write:
 	rc = 0;
 err:
 	if (fcmt) fclose(fcmt);
-	if (cmtfile) unlink(cmtfile);
+	if (cmtfile) {
+		unlink(cmtfile);
+		free(cmtfile);
+	}
 	if (rc && needunedit) {
 		/* revert any local edits to the aliases file */
 		system("bk -?BK_NO_REPO_LOCK=YES unedit -q " ALIASES);

@@ -150,6 +150,7 @@ getData(int *modsp)
 		}
 		fclose(f);
 	}
+	free(pathlog);
 	EACH(del) hash_deleteStr(reposdb, del[i]);
 	freeLines(del, free);
 	if (mods && modsp) *modsp = mods;

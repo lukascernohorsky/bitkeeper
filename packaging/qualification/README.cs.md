@@ -122,3 +122,14 @@ ověření dočasného SSH klíče. Další kandidát výslovně nastavuje doča
 politiku sshd a ukládá diagnostiku. Čeká jen na připravený listener,
 poté provede jediné ověření. Heslové a root přihlášení zůstává zakázané;
 nejde o skutečné uživatelské přihlašovací údaje.
+
+Integrovaný běh 13: běžné CLI v obou uspořádáních a GUI prošly.
+Instrumentované části: 74 úplných úspěchů, 3 částečné, 16 přeskočených,
+5 bez asercí, 282 selhání, 2 chybějící z 382 testů. Další kandidát
+uvolňuje vlastněné cesty logu repozitáře, názvy dočasných souborů aliasů,
+seznam značek commitu a evidenci undo v existujících úklidových větvích.
+Cache zobrazovaného jména a lokálního účtu má nezávislé vlastnictví;
+reset uvolní obě jména bez změny jejich výběru a normalizace.
+Test cache ověřuje 64 běžných opakování s deterministickou lokální
+náhradou účtu a počítáním alokací. Všechny instrumentované části jsou
+nadále povinné; úplná kvalifikace ještě neprošla.

@@ -54,6 +54,8 @@ case "$lane" in
         capture heap-lines-ubsan.log env HEAP_LINES_UBSAN=1 sh scripts/test-heap-lines-native.sh
         capture trigger-env-ownership.log sh scripts/test-trigger-env-ownership-native.sh
         capture trigger-env-ownership-sanitized.log env TRIGGER_ENV_SANITIZE=2 ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 sh scripts/test-trigger-env-ownership-native.sh
+        capture user-cache-ownership.log sh scripts/test-user-cache-ownership-native.sh
+        capture user-cache-ownership-sanitized.log env USER_CACHE_SANITIZE=2 ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 sh scripts/test-user-cache-ownership-native.sh
         # Actual compiler instrumentation, no disabled sanitizer categories.
         export CFLAGS='-O1 -g -fPIE -fstack-protector-strong -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer'
         export LDFLAGS='-pie -Wl,-z,relro,-z,now -fsanitize=address,undefined'

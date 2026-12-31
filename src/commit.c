@@ -648,6 +648,7 @@ done:	if (unlink(pendingFiles)) perror(pendingFiles);
 	sccs_free(cset);
 	freeLines(list, free);
 	commitRestore(rc);
+	freeLines(syms, free);
 	freeLines(modFiles, free);
 
 	T_PERF("done");

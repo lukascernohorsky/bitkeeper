@@ -212,3 +212,15 @@ of the host's tracing restriction. Hosted qualification explicitly
 keeps address, undefined behaviour and leak detection enabled. Completed
 shards report remaining memory errors, and a timed-out shard retained
 its incomplete results; neither is full qualification.
+
+Integrated run 13 passed ordinary CLI (both layouts) and GUI, and the
+instrumented lanes recorded 74 complete passes, 3 partial, 16 skips,
+5 without assertions, 282 failures and 2 missing tests (382 selected).
+The next candidate releases owned repository-log paths, alias comment
+file names, commit tag lists and undo bookkeeping at their existing
+cleanup paths. The cached display name and local account name have
+independent ownership, and cache reset releases both without changing
+name selection or normalization. The ordinary cache fixture checks
+64 repeated lookup/reset cycles with a local deterministic account
+adapter and tracked allocations. All instrumented lanes remain
+required; the results do not establish full qualification.
