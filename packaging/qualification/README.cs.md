@@ -142,3 +142,12 @@ seznamy kontrol klonu ve stávajících chybových větvích a formátovací
 zámky, výstup a protokol zůstávají beze změny. Regresní test skutečné
 pomocné funkce ověřuje přesný výstup, tichý režim a uvolnění alokací.
 Úplná kvalifikace stále vyžaduje všechny vybrané části.
+
+V části 0 CI #15 vzrostl počet úplných úspěchů z 18 na 26; běžné CLI
+ani GUI neselhaly. Zbývající hlášení zahrnují alokace rodičovských revizí
+a seznamů vnořených repozitářů. Dvě vlastněné rodičovské revize se po
+porovnání uvolní odděleně od vypůjčených ukazatelů, při nahrazení HERE
+se uvolní celý seznam a evidence počtu souborů se uklidí i při chybě.
+Izolovaný test skutečné funkce ověřuje běžné i slučovací rodiče,
+selhání porovnání, chybějící revizi a vypůjčené revize. Další
+instrumentované výsledky jsou nadále nutné pro úplnou kvalifikaci.

@@ -14659,15 +14659,18 @@ out:	fclose(diffs);
  */
 private int
 mapRev(sccs *s, char *r1, char *r2, int force_working,
-			char **rev1, char **rev1M, char **rev2, pfile *pf)
+			char **rev1, char **rev1M, char **rev2, pfile *pf,
+			char **parent, char **mergeparent)
 {
 	char *lrev, *lrevM = 0, *rrev;
 
 	if (r1 && r2) {
 		if (streq(r1, r2)) { /* r1 == r2 means diffs against parent(s) */
-			if (sccs_parent_revs(s, r2, &lrev, &lrevM)) {
+			if (sccs_parent_revs(s, r2, parent, mergeparent)) {
 				return (-1);
 			}
+			lrev = *parent;
+			lrevM = *mergeparent;
 		} else {
 			lrev = r1;
 		}
@@ -14833,6 +14836,7 @@ int
 sccs_diffs(sccs *s, char *r1, char *r2, df_opt *dopt, FILE *out)
 {
 	char	*lrev, *lrevM, *rrev;
+	char	*parent = 0, *mergeparent = 0;
 	pfile	pf = {0};
 	int	rc = 0;
 
@@ -14843,14 +14847,16 @@ sccs_diffs(sccs *s, char *r1, char *r2, df_opt *dopt, FILE *out)
 	 * Figure out which revision the user want.
 	 * Translate r1 => lrev, r2 => rrev.
 	 */
-	if (rc = mapRev(s, r1, r2, dopt->force_working,
-	    &lrev, &lrevM, &rrev, &pf)) {
+	if ((rc = mapRev(s, r1, r2, dopt->force_working,
+	    &lrev, &lrevM, &rrev, &pf, &parent, &mergeparent))) {
 		goto done;
 	}
 
 	rc = normal_diff(s, lrev, lrevM, rrev, dopt, out, &pf);
 
 done:	free_pfile(&pf);
+	free(parent);
+	free(mergeparent);
 	return (rc);
 }
 

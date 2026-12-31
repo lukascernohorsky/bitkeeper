@@ -58,6 +58,8 @@ case "$lane" in
         capture user-cache-ownership-sanitized.log env USER_CACHE_SANITIZE=2 ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 sh scripts/test-user-cache-ownership-native.sh
         capture git-progress-ownership.log sh scripts/test-git-progress-ownership-native.sh
         capture git-progress-ownership-sanitized.log env GIT_PROGRESS_SANITIZE=2 ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 sh scripts/test-git-progress-ownership-native.sh
+        capture diff-parent-ownership.log sh scripts/test-diff-parent-ownership-native.sh
+        capture diff-parent-ownership-sanitized.log env DIFF_PARENT_SANITIZE=2 ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 sh scripts/test-diff-parent-ownership-native.sh
         # Actual compiler instrumentation, no disabled sanitizer categories.
         export CFLAGS='-O1 -g -fPIE -fstack-protector-strong -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer'
         export LDFLAGS='-pie -Wl,-z,relro,-z,now -fsanitize=address,undefined'

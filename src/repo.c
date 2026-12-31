@@ -39,15 +39,14 @@ private int	nfiles(Opts *opts);
 int
 nfiles_main(int ac, char **av)
 {
-	Opts	*opts;
-	int	c, n;
+	Opts	storage = {0}, *opts = &storage;
+	int	c, n, rc = 0;
 	longopt	lopts[] = {
 		{ "cache-only", 310 },		/* only use the cache */
 		{ "use-scancomp", 320 },	/* don't count extras */
 		{ 0, 0 }
 	};
 
-	opts = new(Opts);
 	while ((c = getopt(ac, av, "rSs;", lopts)) != -1) {
 		switch (c) {
 		    case 'r':	// backward compat
@@ -72,13 +71,13 @@ nfiles_main(int ac, char **av)
 	opts->nested = bk_nested2root(opts->standalone);
 
 	if (opts->aliases || opts->nested) {
-		if ((n = nfiles(opts)) < 0) return (1);
-		printf("%u\n", n);
+		if ((n = nfiles(opts)) < 0) rc = 1;
 	} else {
-		unless (n = repo_nfiles(0, 0)) return (1);
-		printf("%u\n", n);
+		unless (n = repo_nfiles(0, 0)) rc = 1;
 	}
-	return (0);
+	unless (rc) printf("%u\n", n);
+	freeLines(opts->aliases, free);
+	return (rc);
 }
 
 /* key names for NFILES kv file */
@@ -209,12 +208,12 @@ nfiles(Opts *opts)
 	char	*numstr;
 	comp	*c;
 	nested	*n;
-	int	i;
+	int	i, rc = 0;
 	u32	total = 0;
 	hash	*h = 0, *mods = 0;
 	project	*p;
 	char	**dirs;
-	char	**aliases = opts->aliases;
+	char	**aliases;
 
 	unless (h = hash_fromFile(0,
 	    proj_fullpath(0, "BitKeeper/log/NFILES_PRODUCT"))) {
@@ -222,17 +221,21 @@ nfiles(Opts *opts)
 	}
 	unless (n = nested_init(0, 0, 0, NESTED_PENDING)) {
 		fprintf(stderr, "%s: nested_init failed\n", prog);
+		hash_free(h);
 		return (0);
 	}
-	if (aliases && nested_aliases(n, 0, &aliases, start_cwd, 1)) {
+	if (opts->aliases &&
+	    nested_aliases(n, 0, &opts->aliases, start_cwd, 1)) {
 		goto out;
 	}
+	aliases = opts->aliases;
 	if (opts->use_scancomp &&
 	    (dirs = proj_scanComps(0, DS_PENDING|DS_EDITED))) {
 		mods = hash_new(HASH_MEMHASH);
 		EACH(dirs) hash_insertStr(mods, dirs[i], 0);
 		freeLines(dirs, 0);
 	}
+	hash_free(h);
 	h = hash_fromFile(0, proj_fullpath(0, "BitKeeper/log/NFILES_PRODUCT"));
 	EACH_STRUCT(n->comps, c, i) {
 		if (aliases && !c->alias) continue;
@@ -249,7 +252,10 @@ nfiles(Opts *opts)
 			 *  old way (hopfully use the per component
 			 *  NFILES)
 			 */
-			if (opts->cache_only) return (-1);
+			if (opts->cache_only) {
+				rc = -1;
+				goto out;
+			}
 			if (p = proj_init(c->path)) {
 				total += repo_nfiles(p, 0);
 				proj_free(p);
@@ -260,5 +266,5 @@ out:
 	hash_free(h);
 	hash_free(mods);
 	nested_free(n);
-	return (total);
+	return (rc ? rc : (int)total);
 }

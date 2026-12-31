@@ -235,3 +235,14 @@ are unchanged. The production progress helper is tested locally for
 exact output, quiet operation and zero outstanding format allocations
 over repeated ordinary calls; the prior helper fails this ownership
 check. Full qualification still requires every selected lane.
+
+CI #15 shard 0 improved from 18 to 26 complete passes, with ordinary
+CLI/GUI green. Remaining allocation reports include parent revisions
+used by diffs and nested repository lists. Release the two owned parent
+revision strings independently of borrowed revision pointers after the
+diff finishes, release complete HERE lists when replacing them, and
+close file-count bookkeeping on each ordinary exit. The isolated host
+fixture executes the actual diff path with both ordinary and merge
+parents, a failed diff, a missing parent and borrowed revisions; it
+checks that the original result and zero outstanding allocations agree.
+The remaining instrumented lanes still determine qualification.

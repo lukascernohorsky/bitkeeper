@@ -1101,7 +1101,7 @@ clone2(remote *r)
 		 * find out which components are present remotely and
 		 * update URLLIST
 		 */
-		if (n->here) free(n->here);
+		if (n->here) freeLines(n->here, free);
 		n->here = file2Lines(0, "BitKeeper/log/RMT_HERE");
 		unlink("BitKeeper/log/RMT_HERE");
 		EACH(n->here) {
@@ -1192,7 +1192,7 @@ clone2(remote *r)
 nested_err:		fprintf(stderr, "clone: component fetch failed, "
 			    "only product is populated\n");
 			if (n->here) {
-				free(n->here);
+				freeLines(n->here, free);
 				n->here = 0;
 			}
 			nested_writeHere(n);
