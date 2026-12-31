@@ -907,5 +907,6 @@ update_collapsed_file(char *newcsets)
 	f = fopen(COLLAPSED, "w");
 	EACH(csets) fprintf(f, "%s\n", csets[i]);
 	fclose(f);
+	freeLines(csets, free);
 	return (sys("bk", "-?BK_NO_REPO_LOCK=YES", "delta", "-aqy", COLLAPSED, SYS));
 }

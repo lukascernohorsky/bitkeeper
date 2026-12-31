@@ -295,6 +295,7 @@ getmsg_main(int ac, char **av)
 	char	b = 0;
 	char	*tag;
 	char	**args = 0;
+	int	rc;
 
 	unless (av[1]) usage();
 	if (av[1][0] && av[1][1] && !av[1][2]) {
@@ -307,5 +308,7 @@ getmsg_main(int ac, char **av)
 		args = addLine(args, av[1]);
 		av++;
 	}
-	return (getMsgv(tag, args, 0, b, stdout) == 0);
+	rc = (getMsgv(tag, args, 0, b, stdout) == 0);
+	freeLines(args, 0);
+	return (rc);
 }

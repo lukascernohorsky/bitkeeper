@@ -363,8 +363,6 @@ bisect_main(int ac, char **av)
 		last = next;
 	}
 
-	FREE(opts.skip);
-
 	if (ret == BISECT_NO_ANSWER) {
 		rc = 1;
 		fprintf(stderr, "# No more changesets to try. "
@@ -386,7 +384,9 @@ clean:	info(&opts, "Cleaning up");
 		rc = 2;
 	}
 	info(&opts, "Bisect has finished.");
-out:	FREE(opts.dir);
+out:	FREE(leftrevs);
+	FREE(opts.skip);
+	FREE(opts.dir);
 	FREE(opts.score);
 	FREE(opts.script);
 	FREE(opts.aliases);

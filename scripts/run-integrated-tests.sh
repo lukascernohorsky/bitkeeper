@@ -70,6 +70,8 @@ case "$lane" in
         capture clean-pfile-ownership-sanitized.log env CLEAN_PFILE_SANITIZE=2 ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 sh scripts/test-clean-pfile-ownership-native.sh
         capture merge-db-ownership.log sh scripts/test-merge-db-ownership-native.sh
         capture merge-db-ownership-sanitized.log env MERGE_DB_SANITIZE=2 ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 sh scripts/test-merge-db-ownership-native.sh
+        capture cli-owned-vectors.log sh scripts/test-cli-owned-vectors-native.sh
+        capture cli-owned-vectors-sanitized.log env CLI_VECTORS_SANITIZE=2 ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 sh scripts/test-cli-owned-vectors-native.sh
         # Actual compiler instrumentation, no disabled sanitizer categories.
         export CFLAGS='-O1 -g -fPIE -fstack-protector-strong -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer'
         export LDFLAGS='-pie -Wl,-z,relro,-z,now -fsanitize=address,undefined'

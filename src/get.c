@@ -456,6 +456,7 @@ get_rollback(sccs *s, char *rev, char *mRev, char **iLst, char **xLst, char *me)
 	char	*inc = *iLst, *exc = *xLst;
 	u8	*map;
 	ser_t	d, m;
+	int	rc;
 
 	*iLst = *xLst = 0;
 	unless (d = sccs_findrev(s, rev)) {
@@ -470,7 +471,9 @@ get_rollback(sccs *s, char *rev, char *mRev, char **iLst, char **xLst, char *me)
 	}
 	unless (map = sccs_set(s, d, m, inc, exc)) return (1);
 	d = sccs_top(s);
-	if (sccs_graph(s, d, map, iLst, xLst)) {
+	rc = sccs_graph(s, d, map, iLst, xLst);
+	free(map);
+	if (rc) {
 		fprintf(stderr, "%s: cannot compute graph from set\n", me);
 		return (1);
 	}

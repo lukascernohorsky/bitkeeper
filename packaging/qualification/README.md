@@ -326,3 +326,13 @@ adapters, including open failure, implicit directory, repeated cleanup
 and split region ownership. The original dbexplode ownership check
 fails; the corrected normal and UBSan runs pass. The full instrumented
 qualification remains mandatory.
+
+CI #21 completed defensive shards still report ordinary command-owned
+argument vectors, revision maps, collapsed changeset lists and bisection
+arrays. Release these only after their existing last use, including the
+common bisection cleanup. Do not free borrowed message arguments. This
+changes no command, output, repository operation, locking or return status.
+The local source-extracted message/rollback fixture checks 160 ordinary
+cases using inert adapters, without repository or network operations;
+normal and UBSan controls pass. Full instrumented qualification remains
+required.

@@ -382,3 +382,12 @@ Test skutečné zdrojové logiky s neaktivními adaptéry pokrývá 224
 běžných případů a kontroluje původní výsledky a životnost struktur.
 Původní dbexplode neprojde kontrolou vlastnictví; normální a UBSan
 běhy po opravě projdou. Plná instrumentovaná sada zůstává povinná.
+
+Dokončené části CI #21 stále hlásí neuvolněné vektory argumentů zpráv,
+mapy revizí, seznamy sloučených changesetů a pole bisect. Uvolnění proběhne
+po stávajícím posledním použití, včetně společného úklidu bisect; nevlastněné
+argumenty zprávy se neuvolňují. Nemění se příkazy, výstup, operace nad
+repozitářem, zámky ani návratové kódy. Test skutečné logiky zpráv a map
+s neaktivními adaptéry pokrývá 160 běžných případů bez síťových či
+repozitářových operací; běžný režim a UBSan prošly. Plná instrumentovaná
+kvalifikace zůstává povinná.
