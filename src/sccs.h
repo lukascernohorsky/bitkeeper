@@ -1096,7 +1096,16 @@ typedef struct {
 } df_opt;
 
 #if	defined(__x86_64__) || defined(__i386__)
-#define	HEAP_U32LOAD(ptr)	(*(u32 *)(ptr))
+/* The little-endian heap stores words at arbitrary byte offsets. */
+static inline u32
+heap_u32load_x86(const void *ptr)
+{
+	u32 value;
+
+	memcpy(&value, ptr, sizeof(value));
+	return (value);
+}
+#define	HEAP_U32LOAD(ptr)	heap_u32load_x86(ptr)
 #else
 #define	HEAP_U32LOAD(ptr)	_heap_u32load(ptr)
 #endif

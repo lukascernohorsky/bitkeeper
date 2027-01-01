@@ -172,12 +172,15 @@ info_server_main(int ac, char **av)
 	 */
 	opts.dir = uniq_dbdir();
 	mkdirp(opts.dir);
-	opts.dir = fullLink(opts.dir, 0, 1);
+	s = fullLink(opts.dir, 0, 1);
+	free(opts.dir);
+	opts.dir = s;
 	unless (!chdir(opts.dir) && writable(opts.dir)) {
 		fprintf(stderr, "%s not writable for uniqdb\n", opts.dir);
 		T_DEBUG("dir %s not writable", opts.dir);
 		startsock_printf(&opts, "ERROR-no writable directory\n");
 		startsock_close(&opts);
+		free(opts.dir);
 		return (1);
 	}
 	lockfile = aprintf("%s/lock", opts.dir);
@@ -185,7 +188,10 @@ info_server_main(int ac, char **av)
 	chdir("/tmp");
 	T_DEBUG("using db dir %s but running in /tmp", opts.dir);
 
-	if (opts.quit) return (quit(opts.quiet));
+	if (opts.quit) {
+		rc = quit(opts.quiet);
+		goto out;
+	}
 
 	/*
 	 * Use a lock file to ensure at most one instance of this
@@ -209,7 +215,8 @@ info_server_main(int ac, char **av)
 	if (tcpsock < 0) {
 		startsock_printf(&opts, "OK-daemon already running\n");
 		startsock_close(&opts);
-		return (0);
+		rc = 0;
+		goto out;
 	}
 
 	/*
@@ -352,6 +359,9 @@ err:	unlink(portfile);
 	T_DEBUG("exiting...");
 out:	unless (tcpsock < 0) closesocket(tcpsock);
 	unless (udpsock < 0) closesocket(udpsock);
+	free(portfile);
+	free(lockfile);
+	free(opts.dir);
 	return (rc);
 }
 

@@ -298,7 +298,8 @@ again:	T_DEBUG("retry %d", reopens);
 		force = 0;
 		goto again;
 	}
-out:	free(t);
+out:	freeLines(ports, free);
+	free(t);
 	free(portfile);
 	return (fd);
 }
