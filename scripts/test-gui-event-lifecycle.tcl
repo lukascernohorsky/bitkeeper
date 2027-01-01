@@ -1,0 +1,192 @@
+# SPDX-License-Identifier: Apache-2.0
+# Production GUI callback regressions, without external commands or a repository.
+set root [file dirname [file dirname [file normalize [info script]]]]
+proc loadProc {path name} {
+    set f [open $path r]
+    set code {}
+    while {[gets $f line] >= 0} {
+        if {$code eq {} && ![string match "proc $name *" $line]} {continue}
+        append code $line \n
+        if {[info complete $code]} {close $f; uplevel #0 $code; return}
+    }
+    close $f
+    error "missing procedure $name"
+}
+proc check {value message} {
+    if {!$value} {error $message}
+}
+foreach name {displayTextSize hideTextDisplaySize forgetTextWidget initTextWidget traceTextWidget} {
+    loadProc [file join $root src gui common.tcl] $name
+}
+foreach name {computeHeight fontHeight} {
+    loadProc [file join $root src gui renametool.tcl] $name
+}
+namespace eval ::tkwizard::layout-default {}
+foreach name {cancelWrap scheduleWrap applyWrap} {
+    loadProc [file join $root src gui tkwizard.tcl] ::tkwizard::layout-default::$name
+}
+loadProc [file join $root src gui ciedit.tcl] eat
+namespace eval ::citool {
+    variable editor .citool.editor
+    variable preview .citool.preview
+    variable selected ""
+    variable selectionInitialized 1
+}
+foreach name {focusComments select} {
+    loadProc [file join $root src gui citool.tcl] citool::$name
+}
+set ::display_text_sizes on
+
+proc pauseEvents {} {
+    set ::tick 0
+    after 25 {set ::tick 1}
+    vwait ::tick
+}
+if {$argv eq {gui}} {
+    package require Tk 8.6-
+    proc bgerror {msg} {puts stderr "GUI callback failed: $msg"; exit 1}
+    frame .diffs
+    set gc(rename.diffHeight) 20
+    trace add execution text leave traceTextWidget
+    text .diffs.l -width 30 -height 10
+    set ::geoEvents 0
+    bind .diffs.l <Configure> {incr ::geoEvents; computeHeight}
+    pack .diffs.l -fill both -expand 1
+    pack .diffs -fill both -expand 1
+    wm geometry . 600x320
+    pauseEvents
+    check [expr {[string first computeHeight [bind .diffs.l <Configure>]]>=0 &&
+        [string first displayTextSize [bind .diffs.l <Configure>]]>=0}] "text-size overlay replaced tool Configure"
+    set count $geoEvents
+    wm geometry . 720x400
+    pauseEvents
+    check [expr {$geoEvents>$count && $gc(rename.diffHeight)>0}] "Rename Tool resize failed"
+    if {![info exists ::textSize(.diffs.l)]} {
+        set ::textSize(.diffs.l) [after 1000 [list hideTextDisplaySize .diffs.l]]
+    }
+    destroy .diffs.l
+    check [expr {![info exists ::textSize(.diffs.l)] &&
+        ![info exists ::textWidgets(.diffs.l,mapped)]}] "destroyed pane left size state"
+    label .wizard -text "ordinary wizard label" -wraplength 100
+    pack .wizard
+    foreach width {120 130 140 150} {
+        ::tkwizard::layout-default::scheduleWrap .wizard $width
+    }
+    pauseEvents
+    check [expr {[.wizard cget -wraplength]==140}] "wizard resize did not coalesce"
+    ::tkwizard::layout-default::scheduleWrap .wizard 170
+    destroy .wizard
+    pauseEvents
+    check [expr {![info exists ::tkwizard::layout-default::wrapTimer(.wizard)]}] "destroyed wizard timer was retained"
+    trace remove execution text leave traceTextWidget
+    destroy .
+    puts "PASS: real Tk preserves Configure, resize callbacks and destroyed widget cleanup"
+    exit 0
+}
+if {[llength $argv]} {error "expected no arguments or gui"}
+set gc(rename.diffHeight) 20
+set height 1
+set alive 1
+proc winfo {op w} {
+    if {$op eq "exists"} {return $::alive}
+    if {$op eq "height"} {return $::height}
+    error "unexpected winfo operation"
+}
+proc .diffs.l {args} {return TkFixedFont}
+proc font {op name metric} {return 8}
+rename update realUpdate
+proc update {args} {error "Configure may not reenter the event loop"}
+computeHeight
+check [expr {$gc(rename.diffHeight)==20}] "unmapped Rename Tool height changed"
+set height 3
+computeHeight
+check [expr {$gc(rename.diffHeight)==1}] "small visible pane must have one row"
+set height 160
+computeHeight
+check [expr {$gc(rename.diffHeight)==10}] "real Rename Tool height ignored"
+rename update {}
+rename realUpdate update
+array set bindings {.pane,<Map> toolMap .pane,<Configure> toolConfigure .pane,<Destroy> toolDestroy}
+proc bind {w event args} {
+    global bindings
+    if {[llength $args]==0} {return $bindings($w,$event)}
+    set body [lindex $args 0]
+    if {[string index $body 0] eq "+"} {
+        append bindings($w,$event) \n [string range $body 1 end]
+    } else {set bindings($w,$event) $body}
+}
+proc label {args} {return}
+traceTextWidget {} 0 .pane leave
+initTextWidget .pane
+set existing $bindings(.pane,<Configure>)
+initTextWidget .pane
+check [expr {[string first toolConfigure $existing]==0 &&
+    [string first displayTextSize $existing]>0 &&
+    $existing eq $bindings(.pane,<Configure>)}] "existing Configure lost or duplicate map callback"
+check [expr {[string first toolMap $bindings(.pane,<Map>)]==0 &&
+    [string first toolDestroy $bindings(.pane,<Destroy>)]==0}] "existing map/destroy callback lost"
+set ::textSize(.pane) [after 1000 {error "uncancelled destroyed-pane timer"}]
+set timer $::textSize(.pane)
+forgetTextWidget .pane
+check [expr {![info exists ::textSize(.pane)] &&
+    ![info exists ::textWidgets(.pane,w)] &&
+    [lsearch -exact [after info] $timer]<0}] "destroy timer/state leaked"
+set alive 0
+hideTextDisplaySize .pane
+set alive 1
+set wrap 100
+set writes 0
+proc .wizard {op args} {
+    global wrap writes
+    if {$op eq "cget"} {return $wrap}
+    incr writes
+    set wrap [lindex $args 1]
+}
+foreach width {120 130 140 150} {::tkwizard::layout-default::scheduleWrap .wizard $width}
+pauseEvents
+check [expr {$wrap==140 && $writes==1}] "wizard queued redundant writes"
+::tkwizard::layout-default::scheduleWrap .wizard 150
+pauseEvents
+check [expr {$writes==1}] "unchanged wizard size caused feedback"
+::tkwizard::layout-default::scheduleWrap .wizard 170
+set alive 0
+::tkwizard::layout-default::cancelWrap .wizard
+pauseEvents
+check [expr {![info exists ::tkwizard::layout-default::wrapTimer(.wizard)]}] "wizard close retained timer"
+# The top-level binding also receives descendant focus events. It may
+# neither steal button/tree focus nor focus a disabled editor.
+set alive 1
+set currentFocus .citool.button
+set focusCalls 0
+set editorState disabled
+proc focus {args} {
+    if {![llength $args]} {return $::currentFocus}
+    set ::currentFocus [lindex $args 0]
+    incr ::focusCalls
+}
+proc .citool.editor {op arg} {return $::editorState}
+set ::_bk(w_searchBar) .citool.search
+citool::focusComments .citool.button
+check [expr {$focusCalls==0 && $currentFocus eq ".citool.button"}] "Citool stole button focus"
+set currentFocus .citool
+citool::focusComments .citool
+check [expr {$focusCalls==0}] "Citool focused disabled editor"
+set editorState normal
+citool::focusComments .citool
+check [expr {$focusCalls==1 && $currentFocus eq ".citool.editor"}] "Citool lost ordinary editor focus"
+proc citool::collect {} {error "identical empty selection reentered editor"}
+citool::select ""
+# An ordinary partial line on a private anonymous pipe is not EOF.
+lassign [chan pipe] r w
+fconfigure $r -blocking 0
+fconfigure $w -buffering none
+set edit_busy 1
+puts -nonewline $w "partial"
+eat $r
+check [expr {$edit_busy==1 && ![eof $r]}] "partial editor output was treated as EOF"
+puts $w " line"
+eat $r
+close $w
+eat $r
+check [expr {$edit_busy==0 && [lsearch -exact [chan names] $r]<0}] "editor EOF did not release wait"
+puts "PASS: Rename Tool geometry, preserved text bindings, coalesced wizard resize, Citool focus/empty selection and editor EOF"

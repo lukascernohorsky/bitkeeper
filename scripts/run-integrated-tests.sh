@@ -135,6 +135,10 @@ case "$lane" in
     ;;
 esac
 if [ "$lane" = gui ] || [ "$lane" = defensive-gui ]; then
+    capture difftool-idle-model.log tclsh "$root/scripts/test-difftool-idle.tcl"
+    capture gui-event-lifecycle-model.log tclsh "$root/scripts/test-gui-event-lifecycle.tcl"
+    capture difftool-idle-tk.log timeout 30 xvfb-run -a tclsh "$root/scripts/test-difftool-idle.tcl" gui
+    capture gui-event-lifecycle-tk.log timeout 30 xvfb-run -a tclsh "$root/scripts/test-gui-event-lifecycle.tcl" gui
     git -C "$root" ls-files "src/t/g.*" | sed "s|^src/t/||" | LC_ALL=C sort > "$results/gui-expected.txt"
     # Each selected real GUI script has an independent Xvfb and transcript.
     # A timeout, missing log or any failed script is not counted as passed.

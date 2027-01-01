@@ -26,6 +26,7 @@ namespace eval citool {
     variable drafts {}
     variable excluded {}
     variable selected ""
+    variable selectionInitialized 0
     variable confirmation ""
     variable showPending 0
     variable template ""
@@ -210,8 +211,10 @@ proc citool::scan {} {
     variable confirmation
     variable template
 
+    variable selectionInitialized
     set former $selected
     set selected ""
+    set selectionInitialized 0
     set confirmation ""
     set rows {}
     set options [list -vgcpA --relpath=$root]
@@ -407,9 +410,11 @@ proc citool::notice {text} {
 
 proc citool::refresh {} {
     variable selected
+    variable selectionInitialized
     set name $selected
     collect
     set selected ""
+    set selectionInitialized 0
     select $name
 }
 
@@ -466,10 +471,13 @@ proc citool::select {name} {
     variable tree
     variable editor
     variable selected
+    variable selectionInitialized
     variable saving
     variable confirmation
     variable excluded
-    if {$selected eq $name && $name ne ""} { return }
+    # Treeview may report the same empty selection more than once.
+    # Do not repeatedly reset its editor and focus when nothing changed.
+    if {$selectionInitialized && $selected eq $name} { return }
     collect
     saveDrafts
     if {[dict exists $rows $name] && [dict get $rows $name type] eq "new"} {
@@ -488,6 +496,7 @@ proc citool::select {name} {
         }
     }
     set selected $name
+    set selectionInitialized 1
     set confirmation ""
     set saving 1
     set primary ""
@@ -649,8 +658,11 @@ proc citool::move {step} {
 
 proc citool::focusComments {window} {
     variable editor
-    variable preview
-    if {$window eq [focus] && $window ni [list $editor $preview $::_bk(w_searchBar).e]} {
+    # A toplevel binding also receives descendant FocusIn events.
+    # Never steal focus from the tree, buttons, search or a dialog.
+    # An empty/disabled comments widget is not a focus target.
+    if {$window eq ".citool" && $window eq [focus] &&
+        [winfo exists $editor] && [$editor cget -state] eq "normal"} {
         focus $editor
     }
 }
@@ -1118,7 +1130,10 @@ proc citool::main {args} {
             return
         }
     }
-    bk_dieError "No files found to checkin" 0
+    # A clean repository is not an error. Parent the optional notice
+    # to the actual tool; top-level Unix invocations finish normally
+    # rather than leaving a modal dialog over a hidden root window.
+    message "No files found to checkin" -title "Check In Tool" -icon info -parent .citool -exit 0
 }
 
 # These actions are also used by the existing GUI regression scripts.

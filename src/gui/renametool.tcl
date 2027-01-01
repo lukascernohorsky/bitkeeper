@@ -806,10 +806,15 @@ proc computeHeight {} \
 {
 	global	gc
 
-	update
-	set f [fontHeight [.diffs.l cget -font]]
+	# Configure already provides the widget's current geometry. Do not
+	# re-enter the event loop, and retain the configured height pre-map.
+	if {![winfo exists .diffs.l]} {return}
 	set p [winfo height .diffs.l]
-	set gc(rename.diffHeight) [expr {$p / $f}]
+	if {$p <= 1} {return}
+	set f [fontHeight [.diffs.l cget -font]]
+	if {$f > 0} {
+		set gc(rename.diffHeight) [expr {max(1,$p / $f)}]
+	}
 }
 
 proc adjustHeight {diff list} \
@@ -1049,10 +1054,10 @@ proc widgets {} \
 	# smaller than this doesn't look good.
 	wm minsize . 700 350
 
-	bind .diffs <Configure> { computeHeight }
+	bind .diffs.l <Configure> { computeHeight }
 	keyboard_bindings
 	foreach w {.diffs.l .diffs.r} {
-		bindtags $w {all Text .}
+		bindtags $w [list $w all Text .]
 	}
 	set foo [bindtags .diffs.l]
 	computeHeight

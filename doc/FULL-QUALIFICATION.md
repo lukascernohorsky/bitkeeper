@@ -219,3 +219,23 @@ the ownership assertion; corrected normal and UBSan runs pass
 alongside the previous grep, log/prs, changes and abort tests.
 The full native CLI and hosted instrumented suite still require
 qualification; this is not a release result.
+
+### CI 39 and coordinated GUI fixes
+
+Exact CI 39 (53186555035) passed the three ordinary CLI/GUI jobs.
+Four defensive jobs still failed. Independently verified SHA-256 of
+eight CI38/39 artifacts yielded 221 PASS (+1), 121 FAIL (-1),
+19 PARTIAL, 16 SKIP and 5 NO_ASSERTIONS out of 382 rows. t.abort
+changed from FAIL to PASS, with three new recorded assertions.
+PID reports fell 1686 to 1662; direct objects 3997 to 3970 and
+indirect 12847 to 12836. The targeted abort_main direct count
+decreased 25 to 2; 23 reported objects of that site no longer appear.
+These are reported allocations, not distinct defects.
+
+The previously staged ordinary key2path component filter correction
+remains independent. The master GUI hotfix source and tests were
+applied without replacing integrated-only Citool icon and isolated
+test-home corrections. The headless Diff Tool and GUI lifecycle
+models passed on the combined tree. The GUI lane now additionally
+requires actual Tk empty-panel/resize and lifecycle tests; no GUI
+test is replaced or disabled.

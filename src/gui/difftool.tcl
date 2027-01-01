@@ -56,7 +56,7 @@ proc widgets {} \
 
 	    set m .menu.whitespace.m
 	    ttk::menubutton .menu.whitespace -text "White Space" \
-		-menu $m -takefocus 0
+		-menu $m -takefocus 0 -state disabled
 		menu .menu.whitespace.m -tearoff 0
 		$m add check -label "Ignore all white space" \
 		    -variable ::gc(ignoreAllWhitespace) -command refreshFile
@@ -67,15 +67,15 @@ proc widgets {} \
 	    ttk::button .menu.help -text "Help" -takefocus 0 -command {
 		exec bk helptool difftool &
 	    }
-	    ttk::button .menu.dot -text "Current diff" -command dot
+	    ttk::button .menu.dot -text "Current diff" -command dot -state disabled
             ttk::button .menu.filePrev -image $prevImage -command { prevFile } \
 		-takefocus 0 -state disabled
             ttk::button .menu.fileNext -image $nextImage -command { nextFile } \
-		-takefocus 0
+		-takefocus 0 -state disabled
 	    ttk::button .menu.discard -text "Discard" -command { discard } \
 		-takefocus 0 -state disabled
 	    ttk::button .menu.revtool -text "Revtool" -command { revtool } \
-		-takefocus 0
+		-takefocus 0 -state disabled
 	        
 	    ttk::combobox .menu.files -text "Files" -width 15 -state readonly \
 		-postcommand postFilesCombo
@@ -191,13 +191,14 @@ proc refreshFile {} \
 {
 	global	selected
 
-	selectFile $selected
+	if {[info exists selected]} {selectFile $selected}
 }
 
 proc readInput {fp} \
 {
 	if {[gets $fp line] == -1} {
 		if {![eof $fp]} {return}
+		fileevent $fp readable ""
 		if {[catch {close $fp} err]} {
 			puts $err
 			exit 1
@@ -305,6 +306,8 @@ proc selectFile {{file ""}} {
 	if {![dict exists $fileInfo $file]} { return }
 	lassign [dict get $fileInfo $file] lfile rfile fname lr rr
 	set selected $fname
+	.menu.dot configure -state normal
+	.menu.whitespace configure -state normal
 	wm title . "Diff Tool ($fname)"
 	configureFilesCombo
 
@@ -716,8 +719,11 @@ proc test_getRightDiffs {} {
 proc init {} \
 {
 	global	rev1 rev2 Diffs DiffsEnd files fileInfo unique
-	global	longestFile
+	global	longestFile diffCount lastDiff
 
+	set diffCount 0
+	set lastDiff 0
+	set fileInfo {}
 	set rev1 ""
 	set rev2 ""
 	set Diffs(0) 1.0
@@ -741,6 +747,9 @@ proc main {argv} {
 	if {[llength $argv] > 4} {bk_usage}
 
 	wm title . "Diff Tool - Looking for Changes..."
+	# Quit and the window-manager close action must both terminate the
+	# process even while waiting for the asynchronous file listing.
+	wm protocol . WM_DELETE_WINDOW exit
 	bk_init
 	init
 	loadState diff
@@ -750,7 +759,7 @@ proc main {argv} {
 
 	.diffs.status.middle configure -text "Looking for Changes..."
 	wm deiconify .
-	update
+	update idletasks
 
 	while {[llength $argv]} {
 		set arg [lindex $argv 0]

@@ -683,3 +683,22 @@ repozitáři ani síti. Původní kód selhal na kontrole vlastnictví;
 normální i UBSan běh opravy prošel s dosavadními testy grep,
 log/prs, changes a abort. Úplná nativní CLI a CI kvalifikace
 je stále nutná; nejde o připravené vydání.
+
+### CI 39 a koordinované opravy GUI
+
+Přesné CI 39 (53186555035) splnilo všechny tři běžné CLI/GUI úlohy,
+čtyři přísné stále neprošly. Ověření SHA-256 osmi artefaktů
+CI38/39: 221 PASS (+1), 121 FAIL (-1), 19 PARTIAL, 16 SKIP a
+5 NO_ASSERTIONS, celkem 382 řádků. t.abort přešel FAIL → PASS se
+třemi novými kontrolami. PID hlášení 1686 → 1662, přímé objekty
+3997 → 3970 a nepřímé 12847 → 12836. U abort_main přímé objekty
+25 → 2; 23 původních hlášení se již nevyskytuje. Nejde o počet
+jednotlivých chyb.
+
+Dříve připravená běžná oprava vlastnictví cesty key2path zůstala
+samostatná. Opravy GUI z masteru byly přeneseny bez nahrazení
+integrované opravy ikon Citool a izolovaného testovacího domova.
+Oba headless modely Diff Tool a životního cyklu GUI na společném
+stromu prošly. GUI větev CI navíc vyžaduje skutečné Tk kontroly
+prázdných panelů, změny rozměru i životního cyklu. Žádné původní
+testy nejsou nahrazeny ani vypnuty.
