@@ -34,6 +34,10 @@ dist-full:
 	sh scripts/dist.sh full
 test-build:
 	sh scripts/test-build.sh
+
+.PHONY: test-manpages
+test-manpages:
+	sh scripts/test-manpage-rendering.sh
 update-dep:
 	sh scripts/update-deps.sh "$(NAME)" "$(VERSION)" "$(ARCHIVE)" "$(SHA256)" "$(URL)"
 

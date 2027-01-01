@@ -103,6 +103,7 @@ jobs:
           fi
           ./configure --prefix=/usr --libexecdir=/usr/lib/bitkeeper --with-deps=system
           make -j2 2>&1 | tee "$RUNNER_TEMP/memory-evidence/build.log"
+          if [ "$LANE" = ordinary ]; then sh scripts/test-manpage-rendering.sh; fi
           if [ "$LANE" = defensive ]; then
             readelf -Wd src/bk > "$RUNNER_TEMP/memory-evidence/needed.log"
             grep -Eq 'NEEDED.*libasan\.so' "$RUNNER_TEMP/memory-evidence/needed.log"
@@ -197,6 +198,7 @@ jobs:
           set -- $identity
           test "$#" -eq 2
           test "$1" = "$GITHUB_SHA"
+          if [ "$LANE" = in-tree ]; then sh scripts/test-manpage-rendering.sh; fi
           sudo -n unshare --net --mount --propagation private --fork -- \
             /bin/sh scripts/run-master-full-isolated.sh "$LANE" "$PWD" "$1" "$2" \
             "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$(id -u)" "$(id -g)"
@@ -270,6 +272,7 @@ jobs:
               ./configure --prefix=/usr/local --with-deps=system
               gmake -j2
               gmake install DESTDIR="$PWD/build/gui-stage"
+              TCLSH="$TCLSH" sh scripts/test-manpage-rendering.sh
               "$TCLSH" scripts/test-gui-event-lifecycle.tcl
               timeout 30 "$TCLSH" scripts/test-gui-event-lifecycle.tcl gui
               timeout 180 sh scripts/smoke-installed.sh "$PWD/build/gui-stage/usr/local/bin/bk" gui

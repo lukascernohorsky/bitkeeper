@@ -38,11 +38,11 @@ revision date and time, user who made that revision, what the relative
 path from root of repository is to that file, the comments that go
 with that revision, and documents if the file has been renamed.
 .SH OPTIONS
-.TP "\-\-begin\=<script>"
+.TP "\-\-begin=<script>"
 .OPTreq \- n
 A numeric argument that limits the number of deltas printed per file.
 .tp
-.OPTreq \-\-begin\= script
+.OPTreq \-\-begin= script
 The dspec v2 language (see that section below and the examples) is awk
 like and has optional begin/end sections.
 This option allows you to specify the body of a begin section (if the
@@ -64,7 +64,7 @@ Make the range be all revs that are the same cset as
 .OPTreq \-d spec
 Override the default output format (see below).
 .tp
-.OPTreq \-\-dspecf\= file
+.OPTreq \-\-dspecf= file
 Like
 .B \-d
 but read the dspec from a file.
