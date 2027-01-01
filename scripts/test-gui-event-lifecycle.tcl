@@ -226,13 +226,22 @@ set ch [file tempfile fixtureDir]
 close $ch
 file delete $fixtureDir
 file mkdir $fixtureDir
+# Tcl can return a path through a symlink (for example a platform's
+# temporary directory). Production parses the canonical directory, so
+# keep the original argument and model the same canonical repository.
+set fixtureArg $fixtureDir
+set fixtureDir [file normalize $fixtureDir]
 try {
     set rc [catch {citool::parse} detail]
     check [expr {$rc==1 && [string match {*Cannot find a BitKeeper repository*} $detail]}] "missing repository not diagnosed"
     check [expr {$::citool::calls eq [list [list [pwd] root]]}] "startup failure executed another repository command"
     set ::citool::calls {}
-    check [expr {![citool::parse $fixtureDir] && $::citool::root eq $fixtureDir}] "explicit directory did not select its own repository"
+    check [expr {![citool::parse $fixtureArg] && $::citool::root eq $fixtureDir}] "explicit directory did not select its own repository"
     check [expr {$::citool::calls eq [list [list $fixtureDir root -R]]}] "explicit directory inspected unrelated current directory"
+    set pathAlias [file join $fixtureDir .. [file tail $fixtureDir]]
+    set ::citool::calls {}
+    check [expr {![citool::parse $pathAlias] && $::citool::root eq $fixtureDir}] "explicit directory alias was not normalized"
+    check [expr {$::citool::calls eq [list [list $fixtureDir root -R]]}] "alias did not use only its canonical repository"
 } finally {file delete $fixtureDir}
 loadProc [file join $root src gui common.tcl] bk_message_console
 loadProc [file join $root src gui common.tcl] bk_startupFailure
