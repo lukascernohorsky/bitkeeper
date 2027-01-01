@@ -46,6 +46,14 @@ old_key=$("$bk" prs -hd:KEY: -r+ ChangeSet)
 old_rev=$("$bk" prs -hd:REV: -r+ "$file")
 test -n "$old_key"
 test -n "$old_rev"
+# An argument-free clean repository must complete, not spin on the
+# initially empty panes. Regression mode captures the ordinary message.
+if ! BK_REGRESSION=YES "$bk" difftool >"$work/difftool-empty.log" 2>&1; then
+    cat "$work/difftool-empty.log" >&2
+    exit 1
+fi
+grep -F 'No files found with differences' "$work/difftool-empty.log"
+echo "BK_GUI_REPO_DIFF_EMPTY_OK"
 "$bk" edit "$file"
 printf '%s\n' "$after" > "$file"
 
@@ -63,6 +71,7 @@ run_driver()
 }
 
 run_driver difftool BK_GUI_REPO_DIFF_OK
+run_driver difftool-close BK_GUI_REPO_DIFF_CLOSE_OK
 test "$("$bk" prs -hd:KEY: -r+ ChangeSet)" = "$old_key"
 run_driver citool BK_GUI_REPO_COMMIT_CONFIRMED
 

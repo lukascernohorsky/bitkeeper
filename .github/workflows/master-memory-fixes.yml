@@ -143,6 +143,8 @@ jobs:
           done
           echo "PASS: eight named actual local CLI regression tests"
           if [ "$LANE" = ordinary ]; then
+            tclsh scripts/test-difftool-idle.tcl
+            timeout 30 xvfb-run -a tclsh scripts/test-difftool-idle.tcl gui
             make install DESTDIR="$RUNNER_TEMP/memory-stage"
             timeout 180 xvfb-run -a sh scripts/smoke-installed.sh "$RUNNER_TEMP/memory-stage/usr/bin/bk" gui \
               2>&1 | tee "$RUNNER_TEMP/memory-evidence/gui.log"

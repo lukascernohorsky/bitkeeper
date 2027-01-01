@@ -92,7 +92,7 @@ proc createDiffWidgets {w} \
 	    configureDiffWidget $app .diffs.left  old
 	    configureDiffWidget $app .diffs.right new
 
-	    bind .diffs <Configure> { computeHeight "diffs" }
+	    bind .diffs.left <Configure> { computeHeight "diffs" }
 
 	    foreach w {.diffs.left .diffs.right} {
 		    bind $w <<Copy>> "diff_textCopy %W;break"
@@ -686,16 +686,22 @@ proc computeHeight {w} \
 {
 	global gc app
 
-	update
+	# Called from <Configure>: never recursively drain the Tk event
+	# loop here. A pre-map widget has a 1px placeholder height; keep
+	# its configured baseline until the real Configure arrives.
 	if {$w == "diffs"} {
-		set fh [fontHeight [.diffs.left cget -font]]
-		set p [winfo height .diffs.left]
-		set w [winfo width .]
-		set gc($app.diffHeight) [expr {$p / $fh}]
+		set widget .diffs.left
+		set key diffHeight
 	} else {
-		set fh [fontHeight [.merge.t cget -font]]
-		set p [winfo height .merge.t]
-		set gc($app.mergeHeight) [expr {$p / $fh}]
+		set widget .merge.t
+		set key mergeHeight
+	}
+	if {![winfo exists $widget]} {return}
+	set p [winfo height $widget]
+	if {$p <= 1} {return}
+	set fh [fontHeight [$widget cget -font]]
+	if {$fh > 0} {
+		set gc($app.$key) [expr {max(1,$p / $fh)}]
 	}
 	return
 }

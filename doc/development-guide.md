@@ -128,3 +128,21 @@ For reproducibility, compare builds using identical toolchains and dependencies,
 - Update installation or developer documentation when interfaces change.
 - Preserve third-party license notices and record unresolved portability limitations.
 - Report tests not run explicitly.
+
+### Empty Diff Tool responsiveness
+
+An argument-free Diff Tool can initially map two empty text panes while
+enumerating repository changes. Scrollbar callbacks must be axis-specific
+and must not move a peer already at the requested position; such redundant
+moves can feed Tk callbacks back into one another. Configure handlers must
+not call the nested `update` event loop: derive the row count from the
+actual text widget's Configure event and retain its baseline before map.
+The Diff Tool's window-manager close handler exits just like Quit, and
+the input channel unregisters its callback at EOF. File-dependent controls
+remain disabled until a file is selected.
+
+The original master source fails the headless no-op scroll regression;
+the corrected source passes the ordinary model. Native GUI qualification
+must also verify real empty panes, resizing, idle callbacks, clean
+repository startup and the actual close action. No claim is made about
+physical FreeBSD/Tk behavior until it is independently exercised.

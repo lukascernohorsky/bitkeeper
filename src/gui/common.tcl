@@ -932,14 +932,16 @@ proc setScrollbar {sb w first last} \
 	if {![dict exists $gc(scrollbar.widgets) $sb]} { return }
 
 	## Grab the current coordinates for the primary widget being scrolled.
-	set x [lindex [$w xview] 0]
-	set y [lindex [$w yview] 0]
-
-	## Move all widgets that aren't the primary widget to the same point.
+	# A scrollbar controls only its own axis. Moving a peer to its
+	# existing position can queue another Tk scroll callback, including
+	# when both panes are empty. Avoid the redundant feedback.
+	set view [expr {[$sb cget -orient] eq "vertical" ? "yview" : "xview"}]
+	set position [lindex [$w $view] 0]
 	foreach widg [dict get $gc(scrollbar.widgets) $sb] {
 		if {$widg eq $w} { continue }
-		$widg xview moveto $x
-		$widg yview moveto $y
+		if {[lindex [$widg $view] 0] != $position} {
+			$widg $view moveto $position
+		}
 	}
 }
 

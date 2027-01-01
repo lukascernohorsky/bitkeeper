@@ -8,13 +8,14 @@ proc bgerror {message} {
 }
 
 if {[llength $argv] != 4} {
-    puts stderr "usage: test-gui-repository.tcl difftool|citool FILE OLD NEW"
+    puts stderr "usage: test-gui-repository.tcl difftool|difftool-close|citool FILE OLD NEW"
     exit 2
 }
 lassign $argv tool file old new
-if {$tool ni {difftool citool}} { error "unknown GUI repo test: $tool" }
-set argv0 [file join $env(BK_DATA) gui lib $tool]
-set argv [expr {$tool eq "difftool" ? [list $file] : {}}]
+if {$tool ni {difftool difftool-close citool}} { error "unknown GUI repo test: $tool" }
+set launch [expr {$tool eq "difftool-close" ? "difftool" : $tool}]
+set argv0 [file join $env(BK_DATA) gui lib $launch]
+set argv [expr {$launch eq "difftool" ? [list $file] : {}}]
 set argc [llength $argv]
 
 if {[catch {
@@ -22,7 +23,7 @@ if {[catch {
     source $argv0
     update
     switch -- $tool {
-        difftool {
+        difftool - difftool-close {
             if {![winfo viewable .]} { error "Diff Tool window is not visible" }
             test_diffCount 1
             set left [test_getLeftDiffs]
@@ -30,6 +31,14 @@ if {[catch {
             if {[string first $old $left] < 0 || [string first $new $right] < 0 ||
                 [string first $new $left] >= 0 || [string first $old $right] >= 0} {
                 error "Diff Tool showed unexpected contents:\nLeft: $left\nRight: $right"
+            }
+            if {$tool eq "difftool-close"} {
+                set closeCommand [wm protocol . WM_DELETE_WINDOW]
+                if {$closeCommand eq ""} {error "Diff Tool has no window-manager close handler"}
+                puts "BK_GUI_REPO_DIFF_CLOSE_OK"
+                flush stdout
+                uplevel #0 $closeCommand
+                error "Diff Tool window-manager close did not exit"
             }
             puts "BK_GUI_REPO_DIFF_OK"
             flush stdout

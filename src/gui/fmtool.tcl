@@ -566,8 +566,8 @@ proc widgets {L R O} \
 	.status configure \
 	    -text "Welcome to filemerge!"
 
-	bind .merge <Configure> { computeHeight "merge" }
-	bind .diffs <Configure> { computeHeight "diffs" }
+	bind .merge.t <Configure> { computeHeight "merge" }
+	bind .diffs.left <Configure> { computeHeight "diffs" }
 	bindhelp .merge.menu.restart "Discard all merges and restart"
 	bindhelp .merge.menu.save "Save merges and exit"
 	bindhelp .merge.menu.help "Run helptool to get detailed help"
