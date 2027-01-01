@@ -92,6 +92,12 @@ case "$lane" in
         capture get-output-ownership-sanitized.log env GET_OUTPUT_SANITIZE=2 ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 sh scripts/test-get-output-ownership-native.sh
         capture xfile-path-sanitized.log env XFILE_PATH_SANITIZE=2 ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 sh scripts/test-xfile-path-native.sh
         capture resolve-ownership-sanitized.log env RESOLVE_OWNERSHIP_SANITIZE=2 ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 sh scripts/test-resolve-ownership-native.sh
+        capture resolve-exit-ownership.log sh scripts/test-resolve-exit-ownership-native.sh
+        capture remote-exit-ownership.log sh scripts/test-remote-exit-ownership-native.sh
+        capture master-exit-ownership.log sh scripts/test-master-exit-ownership-native.sh
+        capture resolve-exit-ownership-sanitized.log env RESOLVE_EXIT_SANITIZE=2 ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 sh scripts/test-resolve-exit-ownership-native.sh
+        capture remote-exit-ownership-sanitized.log env REMOTE_EXIT_SANITIZE=2 ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 sh scripts/test-remote-exit-ownership-native.sh
+        capture master-exit-ownership-sanitized.log env MASTER_EXIT_SANITIZE=2 ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 sh scripts/test-master-exit-ownership-native.sh
         capture number-path-sanitized.log env NUMBER_PATH_SANITIZE=2 ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 sh scripts/test-number-path-native.sh
         capture cli-owned-values-sanitized.log env CLI_OWNED_SANITIZE=2 ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 sh scripts/test-cli-owned-values-native.sh
         capture exit-maps-ownership-sanitized.log env EXIT_MAPS_SANITIZE=2 ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 sh scripts/test-exit-maps-ownership-native.sh
@@ -174,6 +180,10 @@ printf 'CLI shard %s/%s: %s tests selected\n' "$shard" "$shards" "$(wc -l < "$re
 rc=0
 limit=90m
 case "$lane" in
+    defensive-[0-3])
+        mkdir "$results/sanitizer"
+        BK_SANITIZER_LOG_DIR=$results/sanitizer; export BK_SANITIZER_LOG_DIR
+        ;;
     memcheck-*)
         valgrind --version > "$results/memcheck-version.txt"
         readelf -W -d "$build/src/bk" > "$results/needed.log"
@@ -225,4 +235,14 @@ case "$lane" in
         cat "$results/memcheck-evidence.tsv"
         ;;
 esac
-test "$rc" -eq 0 && test "$check" -eq 0 && test "$memcheck" -eq 0
+sanitizer=0
+case "$lane" in
+    defensive-[0-3])
+        if test -n "$(find "$results/sanitizer" -maxdepth 1 -type f -size +0c -print -quit)"; then
+            echo 'Retained process sanitizer findings (including late reports)' >&2
+            sanitizer=1
+        fi
+        printf 'sanitizer_exit\t%s\n' "$sanitizer" >> "$results/regression-status.tsv"
+        ;;
+esac
+test "$rc" -eq 0 && test "$check" -eq 0 && test "$memcheck" -eq 0 && test "$sanitizer" -eq 0

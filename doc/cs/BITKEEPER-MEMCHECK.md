@@ -35,3 +35,23 @@ a výslovně instrumentovaném režimu a parser s řízenými XML případy.
 Nejde o skutečné spuštění Valgrindu: ten musí být následně ověřen
 na odpovídajícím CI runneru v plném rozsahu. Před vydáním musí být
 ověřen přesný commit, bez nahrazení běžných nebo sanitizovaných testů.
+
+## Zpřesnění průběžného sanitizer reportu
+
+Integrovaná CI #32 (a99ca98b) vykázala 256/382 úplných průchodů
+oproti 251/382 v #31, 80 chyb oproti 85. Běžné tři části (CLI
+in-tree/object a GUI) prošly. Cílená samostatná CI #10 (d29d3fdd)
+potvrdila čisté ASan/UBSan/LSan pro sedm historických regresí a
+odhalila dříve skryté úniky v procesech s přesměrovaným stderr.
+Pět přesných produkčních souborů z této opravy je nyní součástí
+širšího kandidáta; žádná jiná integrovaná produkční část se nevrací.
+
+Defensive historické testy mají dále jednotlivé reporty podle názvu
+testu a PID. Pokud potomek uloží neprázdný sanitizer report, výsledek
+daného testu je FAIL i tehdy, když samotný historický skript vrátil
+úspěch. Dodatečný souhrnný gate zachytí i později uložené reporty.
+To znamená přísnější a přesnější evidenci: počet funkčně úspěšných
+testů nemusí být přímo srovnatelný s předešlými běhy, které viděly
+pouze stderr. Žádné vypínání sanitizérů, whitelist nálezů ani zkrácení
+inventáře. Ověřen je také přesný Makefile test s řízeným skrytým
+reportem, který vrací neúspěch.

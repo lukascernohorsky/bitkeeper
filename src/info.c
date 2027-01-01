@@ -311,6 +311,9 @@ info_server_main(int ac, char **av)
 			debug_sleep("_BK_UNIQ_REQ_SLEEP");
 			n = sendto(udpsock, resp, rlen, 0,
 				(struct sockaddr*)&cliaddr, len);
+			/* fmem_close transfers the allocated response to us.
+			 * sendto is finished with it even when sending fails. */
+			free(resp);
 			T_DEBUG("n=%d %s udp is done", n, peer);
 		}
 		/* periodically sync or close/open the uniqdb */

@@ -232,12 +232,15 @@ resolve_main(int ac, char **av)
 	c = passes(&opts);
 	/* A normal failure return can bypass the final pass cleanup. */
 	freeStuff(&opts);
-	resolve_post(&opts, c);
+	if (!opts.quit) resolve_post(&opts, c);
 
 err:	if (localDB) mdbm_close(localDB);
 	if (resyncDB) mdbm_close(resyncDB);
 	freeLines(opts.complist, free);
 	freeLines(opts.nav, free);
+	freeLines(opts.includes, free);
+	freeLines(opts.excludes, free);
+	freeLines(opts.notmerged, free);
 	return (c);
 }
 
@@ -1867,6 +1870,16 @@ can be resolved.  Please rerun resolve and fix these first.\n", n);
 		if (opts->debug) fprintf(stderr, "pass3: %s", conflicts[i]);
 
 		conflict(opts, conflicts[i]);
+		if (opts->quit) {
+			/* Preserve quit semantics: leave RESYNC intact and do not
+			 * run the normal post trigger or apply any pending changes. */
+			freeLines(conflicts, free);
+			assert(exists(RESYNC2ROOT "/" ROOT2RESYNC));
+			chdir(RESYNC2ROOT);
+			proj_restoreAllCO(0, 0, 0, 0);
+			sccs_unlockfile(RESOLVE_LOCK);
+			return (1);
+		}
 		if (opts->errors) {
 			goto err;
 		}
@@ -2215,7 +2228,7 @@ conflict(opts *opts, char *sfile)
 			return;
 		}
 		s = rs->s;
-		if (opts->errors) return;
+		if (opts->errors) goto err;
 		/* Need to re-init these, the resolve stomped on the s-> */
 		d.local = sccs_findrev(s, rs->revs->local);
 		d.gca = sccs_findrev(s, rs->revs->gca);
@@ -2229,7 +2242,7 @@ conflict(opts *opts, char *sfile)
 			return;
 		}
 		s = rs->s;
-		if (opts->errors) return;
+		if (opts->errors) goto err;
 		/* Need to re-init these, the resolve stomped on the s-> */
 		d.local = sccs_findrev(s, rs->revs->local);
 		d.gca = sccs_findrev(s, rs->revs->gca);
@@ -2243,7 +2256,7 @@ conflict(opts *opts, char *sfile)
 		rs->opaque = (void*)&d;
 		resolve_flags(rs);
 		s = rs->s;
-		if (opts->errors) return;
+		if (opts->errors) goto err;
 		/* Need to re-init these, the resolve stomped on the s-> */
 		d.local = sccs_findrev(s, rs->revs->local);
 		d.gca = sccs_findrev(s, rs->revs->gca);

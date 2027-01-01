@@ -71,9 +71,24 @@ output/OUT.t.%: t.% ../bk$(EXE) doit
 	        --track-origins=yes --error-exitcode=97 --xml=yes \
 	        "--xml-file=$$BK_MEMCHECK_DIR/$<.%p.xml"; \
 	else set --; fi; \
-	if "$$@" ../bk time -f'Test $< (%e secs)\n' "$(SHELL)" \
-		-c 'exec ./doit -t "$$1" "$$2" > "$$3" 2>&1' sh "$$DIR" "$<" "$@"; \
-	then	rm -rf "$$DIR"; \
+	if test -n "$$BK_SANITIZER_LOG_DIR"; then \
+	    test -d "$$BK_SANITIZER_LOG_DIR" || exit 1; \
+	    ASAN_OPTIONS="$$ASAN_OPTIONS:log_path=$$BK_SANITIZER_LOG_DIR/$<.asan"; \
+	    UBSAN_OPTIONS="$$UBSAN_OPTIONS:log_path=$$BK_SANITIZER_LOG_DIR/$<.ubsan"; \
+	    export ASAN_OPTIONS UBSAN_OPTIONS; \
+	fi; \
+	rc=0; \
+	"$$@" ../bk time -f'Test $< (%e secs)\n' "$(SHELL)" \
+		-c 'exec ./doit -t "$$1" "$$2" > "$$3" 2>&1' sh "$$DIR" "$<" "$@" || rc=$$?; \
+	if test -n "$$BK_SANITIZER_LOG_DIR"; then \
+	    for report in "$$BK_SANITIZER_LOG_DIR/$<.asan."* "$$BK_SANITIZER_LOG_DIR/$<.ubsan."*; do \
+	        if test -s "$$report"; then \
+	            printf 'Sanitizer finding captured: %s\n' "$$(basename "$$report")" >> "$@"; \
+	            rc=1; \
+	        fi; \
+	    done; \
+	fi; \
+	if test "$$rc" -eq 0; then	rm -rf "$$DIR"; \
 	else	printf 'failure of %s in %s\n' "$$PWD/$<" "$$DIR" >> "$@"; \
 		cat "$@"; \
 		cp "$@" "$$DIR"; \

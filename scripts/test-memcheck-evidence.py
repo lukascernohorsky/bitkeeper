@@ -71,7 +71,17 @@ def check_wrapper(root):
     (test / "doit.sh").touch()
     (test / "doit").write_text("#!/bin/sh\necho fixture-tested\n", encoding="utf-8")
     (test / "doit").chmod(0o755)
-    (src / "bk").write_text('#!/bin/sh\nset -eu\n[ "$1" = time ]\nshift 2\nexec "$@"\n', encoding="utf-8")
+    (src / "bk").write_text("""#!/bin/sh
+set -eu
+[ "$1" = time ]
+if [ "${BK_TEST_FAKE_REPORT:-0}" = 1 ]; then
+    [ "$ASAN_OPTIONS" = "detect_leaks=1:log_path=$BK_SANITIZER_LOG_DIR/t.fixture.asan" ]
+    [ "$UBSAN_OPTIONS" = "halt_on_error=1:log_path=$BK_SANITIZER_LOG_DIR/t.fixture.ubsan" ]
+    printf '%s\\n' 'fixture report' > "$BK_SANITIZER_LOG_DIR/t.fixture.asan.123"
+fi
+shift 2
+exec "$@"
+""", encoding="utf-8")
     (src / "bk").chmod(0o755)
     bin_dir = root / "bin"
     bin_dir.mkdir()
@@ -106,6 +116,16 @@ exec "$@"
     assert out.read_text() == "fixture-tested\n"
     assert (reports / "wrapper-called").read_text() == "invoked\n"
     print("PASS: exact ordinary and explicit Memcheck Makefile execution paths")
+    out.unlink()
+    env.pop("BK_MEMCHECK_DIR")
+    env.update(BK_SANITIZER_LOG_DIR=str(reports), BK_TEST_FAKE_REPORT="1",
+               ASAN_OPTIONS="detect_leaks=1", UBSAN_OPTIONS="halt_on_error=1")
+    failed = subprocess.run(args, env=env, capture_output=True)
+    assert failed.returncode != 0 and not out.exists(), failed
+    bad = test / "output/BAD.t.fixture"
+    assert "Sanitizer finding captured: t.fixture.asan.123" in bad.read_text()
+    print("PASS: exact Makefile rejects retained per-process sanitizer report despite successful command")
+
 
 
 with tempfile.TemporaryDirectory() as work:
