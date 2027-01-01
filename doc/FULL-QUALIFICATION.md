@@ -143,3 +143,31 @@ with normal compilation and UBSan, retaining the previous 320 resolve_main,
 256 pass4, 256 pass2 and earlier controls. The original source failed the
 ownership assertion. The next CI isolates this correction; larger unrelated
 ownership changes are held until comparable results are available.
+
+### CI 37: ordinary resolver quit ownership and next query cleanup
+
+The exact isolated resolver correction was qualified in CI 37 (run
+53165047379). All three ordinary CLI/GUI lanes passed. The four
+defensive lanes still failed; all eight compared CI 36/37 defensive
+artifact ZIP SHA-256 values were independently verified. Among 382
+tests, 218 PASS, 125 FAIL, 18 PARTIAL, 16 SKIP and 5 NO_ASSERTIONS were
+recorded, with 2052 assertions, 20 skipped and 16 known failures.
+Compared with CI 36, t.names, t.nested-break-me, t.nested-send and
+t.resolve2 moved from FAIL to PASS; other rows were unchanged.
+
+The actual sanitizer reports contained 1773 PID files (previously
+1799), 4080 direct objects / 1262892 bytes and 12983 indirect objects /
+8939883 bytes (previously 4401 / 1294909 and 14948 / 9891576).
+The 57 paired pass2 resolver/MDBM/navigation ownership report group
+was absent in CI 37; pass2 direct objects 182 to 41 and indirect
+1897 to 432. These are reported allocations, not unique vulnerabilities.
+All sanitizer gates remain enabled.
+
+The next isolated ordinary log/prs and changes ownership work releases
+only options and temporary query state owned by the existing caller.
+The exact previously staged nonoverlapping paths were carried onto
+the corrected resolver candidate; local actual source-host normal
+and UBSan regressions passed 416 log/prs and 448 changes ordinary/usage
+invocations, plus the existing grep ownership fixtures. This does not
+claim a clean full defensive suite or release; CI must qualify the
+combined candidate separately.

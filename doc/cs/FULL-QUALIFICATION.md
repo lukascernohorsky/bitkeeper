@@ -615,3 +615,27 @@ signálů se nemění. Izolovaná regrese skutečných produkčních úseků pro
 předchozích 320 resolve_main, 256 pass4, 256 pass2 a starších kontrol.
 Původní kód selhal na kontrole vlastnictví. Další CI izoluje právě tuto
 opravu; ostatní připravené změny čekají na srovnatelné výsledky.
+
+### CI 37: řádné ukončení resolveru a následná oprava dotazů
+
+Izolovaná oprava ukončení resolveru prošla v CI 37 (běh 53165047379).
+Všechny tři běžné CLI/GUI úlohy uspěly, čtyři přísné stále neprošly.
+Nezávisle byly ověřeny SHA-256 všech osmi porovnávaných ZIP artefaktů
+CI 36 a 37. Z 382 testů prošlo 218 PASS, 125 FAIL, 18 PARTIAL,
+16 SKIP a 5 NO_ASSERTIONS. Počet kontrol 2052, přeskočeno 20 a
+známých selhání 16. Testy t.names, t.nested-break-me, t.nested-send
+a t.resolve2 přešly z FAIL na PASS; zbývající řádky se nezměnily.
+
+Výsledky sanitizéru obsahují 1773 PID souborů oproti 1799. Přímých
+objektů je 4080 / 1262892 B, nepřímých 12983 / 8939883 B, oproti
+4401 / 1294909 B a 14948 / 9891576 B. Skupina 57 případů vlastnictví
+v resolveru/MDBM/navigaci se již neobjevuje; pass2 přímé objekty
+182 na 41, nepřímé 1897 na 432. Jde o hlášené alokace, nikoli
+počet jednotlivých chyb či zranitelností. Sanitizéry zůstávají zapnuté.
+
+Navazující izolovaná oprava běžných dotazů log/prs a changes uvolňuje
+jen parametry a dočasná data ve vlastnictví původního volajícího.
+Přesné nekolidující změny byly přeneseny na opravenou větev resolveru.
+Lokálně prošly skutečné hostitelské běžné i UBSan regresní kontroly
+416 volání log/prs, 448 volání changes a dosavadní testy grep.
+Nejde o potvrzení celé přísné sady či vydání; celek ověří další CI.

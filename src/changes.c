@@ -115,6 +115,24 @@ private	void	checkPresent(sccs *s, char **inc, char **exc);
 private	hash	*seen; /* list of keys seen already */
 private	sccs	*s_cset;
 
+/* Arguments and filter contents belong to this invocation. The range
+ * endpoints and dspecfile/pagekey may point into argv, not owned storage. */
+private void
+changes_args_free(char **nav)
+{
+	free(opts.dspec);
+	freeLines(opts.begin, free);
+	free(opts.end);
+	freeLines(opts.users, free);
+	freeLines(opts.notusers, free);
+	freeLines(opts.incS, free);
+	freeLines(opts.excS, free);
+	freeLines(opts.incF, free);
+	freeLines(opts.excF, free);
+	search_free(opts.search);
+	freeLines(nav, free);
+}
+
 int
 changes_main(int ac, char **av)
 {
@@ -179,11 +197,17 @@ changes_main(int ac, char **av)
 		    case 'a': opts.all = 1; opts.noempty = 0; break;
 		    case 'B': opts.BAM = 1; break;
 		    case 'c':
-			if (range_addArg(&opts.rargs, optarg, 1)) usage();
+			if (range_addArg(&opts.rargs, optarg, 1)) {
+				changes_args_free(nav);
+				usage();
+			}
 			break;
 		    case 'D': opts.urls = opts.showdups = 0; break;
 		    case 'd':
-			if (opts.dspec) usage();
+			if (opts.dspec) {
+				changes_args_free(nav);
+				usage();
+			}
 			opts.dspec = strdup(optarg);
 			break;
 		    case 'e': opts.noempty = !opts.noempty; break;
@@ -221,7 +245,10 @@ changes_main(int ac, char **av)
 			opts.verbose = 1;
 			break;
 		    case 'r':
-			if (range_addArg(&opts.rargs, optarg, 0)) usage();
+			if (range_addArg(&opts.rargs, optarg, 0)) {
+				changes_args_free(nav);
+				usage();
+			}
 			break;
 		    case 'x':
 			opts.excS = addLine(opts.excS, strdup(optarg));
@@ -240,7 +267,10 @@ changes_main(int ac, char **av)
 			opts.sameComp = 1;
 			break;
 		    case 303: /* --dspecf */
-		    	if (opts.dspecfile) usage();
+			if (opts.dspecfile) {
+				changes_args_free(nav);
+				usage();
+			}
 			opts.dspecfile = optarg;
 			break;
 		    case 310:	/* --filter */
@@ -256,27 +286,42 @@ changes_main(int ac, char **av)
 			opts.sparseOk = 1;
 			break;
 		    case 325:	/* --start-after */
-			if (opts.pagekey) usage();
+			if (opts.pagekey) {
+				changes_args_free(nav);
+				usage();
+			}
 			opts.startAfter = 1;
 			opts.pagekey = optarg;
 			break;
 		    case 326:	/* --end_before */
-			if (opts.pagekey) usage();
+			if (opts.pagekey) {
+				changes_args_free(nav);
+				usage();
+			}
 			opts.endBefore = 1;
 			opts.pagekey = optarg;
 			break;
 		    case 327:	/* --around-key */
-			if (opts.pagekey) usage();
+			if (opts.pagekey) {
+				changes_args_free(nav);
+				usage();
+			}
 			opts.around = 1;
 			opts.pagekey = optarg;
 			break;
 		    case 330: /* --lattice */
-			if (opts.rflags) bk_badArg(c, av);
+			if (opts.rflags) {
+				changes_args_free(nav);
+				bk_badArg(c, av);
+			}
 			opts.rflags = RANGE_LATTICE;
 			opts.noempty = 0;
 			break;
 		    case 340: /* --longest */
-			if (opts.rflags) bk_badArg(c, av);
+			if (opts.rflags) {
+				changes_args_free(nav);
+				bk_badArg(c, av);
+			}
 			opts.rflags = RANGE_LONGEST;
 			opts.noempty = 0;
 			break;
@@ -296,11 +341,16 @@ changes_main(int ac, char **av)
 			opts.begin = addLine(opts.begin, strdup("${9=1}"));
 			break;
 		    case 390: /* --oneline */
-			if (opts.dspec) usage();
+			if (opts.dspec) {
+				changes_args_free(nav);
+				usage();
+			}
 			opts.dspec = strdup("$if(:CHANGESET: && !:COMPONENT_V:)"
 			    "{:MD5KEY: $first(:C:)}$else{  :DPN:}\n");
 			break;
-		    default: bk_badArg(c, av);
+		    default:
+			changes_args_free(nav);
+			bk_badArg(c, av);
 		}
 	}
 	unless (opts.rflags) opts.rflags = RANGE_SET;
@@ -308,12 +358,14 @@ changes_main(int ac, char **av)
 		if (opts.dspec) {
 			fprintf(stderr,
 			    "changes: cannot combine dspec and dspecfile\n");
+			changes_args_free(nav);
 			return (1);
 		}
 		unless (opts.dspec = loadfile(opts.dspecfile, 0)) {
 			fprintf(stderr,
 			    "changes: cannot load file \"%s\"\n",
 			    opts.dspecfile);
+			changes_args_free(nav);
 			return (1);
 		}
 	}
@@ -329,7 +381,10 @@ changes_main(int ac, char **av)
 
 	/* ERROR check options */
 	/* XXX: could have rev range limit output -- whose name space? */
-	if ((opts.local || opts.remote) && opts.rargs.rstart) usage();
+	if ((opts.local || opts.remote) && opts.rargs.rstart) {
+		changes_args_free(nav);
+		usage();
+	}
 	if (proj_isEnsemble(0)) {
 		if (opts.verbose && !opts.prodOnly) opts.doComp = 1;
 		if ((opts.filt || opts.sel) && !opts.doComp && !opts.BAM) {
@@ -343,26 +398,40 @@ changes_main(int ac, char **av)
 	if (opts.json) ++i;
 	if (opts.diffs) ++i;
 	if (opts.dspec) ++i;
-	if (i > 1) usage();
+	if (i > 1) {
+		changes_args_free(nav);
+		usage();
+	}
 	/* and -k can't be used with -v */
-	if (opts.keys && opts.verbose) usage();
+	if (opts.keys && opts.verbose) {
+		changes_args_free(nav);
+		usage();
+	}
 
 	/* can't do around without picking a number of csets */
-	if (opts.around && !opts.num) usage();
+	if (opts.around && !opts.num) {
+		changes_args_free(nav);
+		usage();
+	}
 
 	if (opts.local || opts.remote || !av[optind] ||
 	    (streq(av[optind], "-") && !av[optind + 1])) {
 		unless (proj_root(0)) {
 			fprintf(stderr, "bk: Cannot find package root.\n");
+			changes_args_free(nav);
 			return (1);
 		}
 	} else if (streq(av[optind], "-") && av[optind + 1]) {
 		fprintf(stderr,
 		    "changes: either '-' or URL list, but not both\n");
-		return (1);
+		changes_args_free(nav);
+			return (1);
 	}
 
-	if (searchStr && prepSearch(searchStr)) usage();
+	if (searchStr && prepSearch(searchStr)) {
+		changes_args_free(nav);
+		usage();
+	}
 
 	/* terminate list of args with -L and -R removed */
 	nav = addLine(nav, 0);
@@ -545,11 +614,8 @@ out:	if (s_cset) sccs_free(s_cset);
 		fclose(stdout);
 		waitpid(pid, 0, 0);
 	}
-	if (opts.dspec) free(opts.dspec);
-	freeLines(opts.begin, free);
-	if (opts.end) free(opts.end);
 	if (seen) hash_free(seen);
-	freeLines(nav, free);
+	changes_args_free(nav);
 	freeLines(urls, free);
 	if (rurls != lurls) freeLines(rurls, free);
 	freeLines(lurls, free);
