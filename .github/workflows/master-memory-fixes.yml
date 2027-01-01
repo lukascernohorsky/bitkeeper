@@ -1,0 +1,101 @@
+name: BitKeeper master memory fixes
+# One short-lived integration branch. No broad development or packaging
+# changes are needed for this isolated ownership fix candidate.
+on:
+  push:
+    branches: [tests/bitkeeper-master-memory-fixes-20270101]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ownership:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify the exact candidate and all ownership regressions
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          sh scripts/test-master-memory-fixes.sh 0
+          ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:detect_leaks=1 \
+            UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 \
+            sh scripts/test-master-memory-fixes.sh 2
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [ordinary, defensive]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install system build and GUI dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            build-essential pkgconf gperf groff ghostscript bison flex \
+            tcl tk tcl-dev tk-dev libtommath-dev libtomcrypt-dev libpcre2-dev \
+            liblz4-dev zlib1g-dev file perl rcs git diffutils patch gzip xvfb xauth
+      - name: Build and verify the actual changed CLI paths
+        shell: bash
+        env:
+          LANE: ${{ matrix.lane }}
+          BK_NONET: 'YES'
+          DO_REMOTE: 'NO'
+          BK_HOST: bkci.example.test
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          mkdir -p "$RUNNER_TEMP/memory-evidence"
+          printf '%s\n' "$GITHUB_SHA" > "$RUNNER_TEMP/memory-evidence/head"
+          git rev-parse 'HEAD^{tree}' > "$RUNNER_TEMP/memory-evidence/tree"
+          if [ "$LANE" = defensive ]; then
+            export CFLAGS='-O1 -g -fPIE -fstack-protector-strong -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer'
+            export LDFLAGS='-pie -Wl,-z,relro,-z,now -fsanitize=address,undefined'
+            export ASAN_OPTIONS='halt_on_error=1:abort_on_error=1:detect_leaks=1'
+            export UBSAN_OPTIONS='halt_on_error=1:print_stacktrace=1'
+          fi
+          ./configure --prefix=/usr --libexecdir=/usr/lib/bitkeeper --with-deps=system
+          make -j2 2>&1 | tee "$RUNNER_TEMP/memory-evidence/build.log"
+          if [ "$LANE" = defensive ]; then
+            readelf -Wd src/bk > "$RUNNER_TEMP/memory-evidence/needed.log"
+            grep -Eq 'NEEDED.*libasan\.so' "$RUNNER_TEMP/memory-evidence/needed.log"
+            grep -Eq 'NEEDED.*libubsan\.so' "$RUNNER_TEMP/memory-evidence/needed.log"
+          fi
+          # Each named historical test uses only temporary local repositories.
+          # No remote fixture, server, proxy or external target is used.
+          tests='t.graph t.sccslog t.shellsplit t.dbfile t.merge t.smerge t.get'
+          work=$(mktemp -d /tmp/bk-memory-qualification.XXXXXXXX)
+          trap 'rm -rf "$work"' EXIT
+          (cd src/t && MAKE=make ./doit -i -j2 -t "$work" $tests) \
+            2>&1 | tee "$RUNNER_TEMP/memory-evidence/regressions.log"
+          for test in $tests; do
+            log="src/t/output/OUT.$test"
+            test -s "$log"
+            test ! -e "src/t/output/BAD.$test"
+            grep -Eq '(^|[[:space:]])OK([[:space:]]|$)' "$log"
+            cp "$log" "$RUNNER_TEMP/memory-evidence/"
+          done
+          echo "PASS: seven named actual local CLI regression tests"
+          if [ "$LANE" = ordinary ]; then
+            make install DESTDIR="$RUNNER_TEMP/memory-stage"
+            timeout 180 xvfb-run -a sh scripts/smoke-installed.sh "$RUNNER_TEMP/memory-stage/usr/bin/bk" gui \
+              2>&1 | tee "$RUNNER_TEMP/memory-evidence/gui.log"
+            grep -Fx 'BK_POSIX_GUI_REPO_OK' "$RUNNER_TEMP/memory-evidence/gui.log"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: master-memory-${{ matrix.lane }}
+          path: |
+            ${{ runner.temp }}/memory-evidence
+            src/t/output/
+          if-no-files-found: warn
