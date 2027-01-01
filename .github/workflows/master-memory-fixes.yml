@@ -21,6 +21,8 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           sh scripts/test-master-memory-fixes.sh 0
+          sh scripts/test-crc32c-native.sh
+          CRC32C_UBSAN=1 sh scripts/test-crc32c-native.sh
           ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:detect_leaks=1 \
             UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 \
             sh scripts/test-master-memory-fixes.sh 2
@@ -81,7 +83,8 @@ jobs:
             log="src/t/output/OUT.$test"
             test -s "$log"
             test ! -e "src/t/output/BAD.$test"
-            grep -Eq '(^|[[:space:]])OK([[:space:]]|$)' "$log"
+            grep -Eq 'OK[[:space:]]*$' "$log"
+            grep -Fx 'All requested tests passed, must be my lucky day' "$log"
             cp "$log" "$RUNNER_TEMP/memory-evidence/"
           done
           echo "PASS: seven named actual local CLI regression tests"
