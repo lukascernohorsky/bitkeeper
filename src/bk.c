@@ -1717,6 +1717,28 @@ launch_wish(char *script, char **av)
 	char	cmd_path[MAXPATH];
 	char	*argv[MAXARGS];
 
+#ifndef WIN32
+	/*
+	 * A bare top-level citool has no useful GUI outside a repository.
+	 * Reject it before Wish can withdraw its root window or signals are
+	 * ignored.  Nested GUI launches and explicit arguments still go
+	 * through citool's normal parser and dialog handling.
+	 */
+	if (streq(script, "citool") && !av[0]) {
+		char *level = getenv("BK_GUI_LEVEL");
+
+		if ((!level || !*level || streq(level, "0")) &&
+		    !proj_root(0)) {
+			char cwd[MAXPATH];
+
+			fprintf(stderr,
+			    "Cannot find a BitKeeper repository for %s.\n"
+			    "root: cannot find package root.\n",
+			    getcwd(cwd, sizeof(cwd)) ? cwd : ".");
+			return (1);
+		}
+	}
+#endif
 	path = systemWish = bk_findInterpreter(1);
 	unless (path) {
 		fprintf(stderr, "Cannot find configured Wish interpreter. Please install Tk.\n");
@@ -1812,12 +1834,12 @@ launch_wish(char *script, char **av)
 	FreeConsole();
 #endif
 	wret = waitpid(pid, &ret, 0);
-	upgrade_maybeNag(0);
 	if (wret < 0) {
 		return (126);
 	} else if (!WIFEXITED(ret)) {
 		return (127);
 	} else {
+		if (!WEXITSTATUS(ret)) upgrade_maybeNag(0);
 		return (WEXITSTATUS(ret));
 	}
 }
