@@ -69,3 +69,16 @@ Identitu checkoutu, kopii vstupů a každý test ověřuje samostatný
 checker. Chybějící či selhané testy nelze kvalifikovat; částečné,
 přeskočené nebo bez pozitivních asercí jsou vykázány odděleně.
 Nejde o vydání stable ani plnou kvalifikaci všech testů pod sanitizéry.
+
+## Výsledky širšího CI #11 a navazující opravy
+
+GUI kvalifikace prošla, oba běhy CLI nalezly čtyři různé problémy.
+Přenášíme již existující opravu sestavení příkazu shellu a jeho vlastnictví
+(6a27210e, ad5d8350), kompatibilitu testu tagů s Ruby a výhradně lokální
+HTTP fixture pro upgrade (d94db300). Nepoužíváme veřejný index ani proxy.
+Historický test `t.nfiles` odmítal správný počet; nyní prokazuje přesnou
+hodnotu, případně výslovně zaznamená známou zastaralou cache a ověří
+správný počet po obnovení. Jakákoli jiná hodnota je skutečné selhání.
+Zastaralá cache zůstává samostatnou známou chybou, nikoli nově opravenou funkcí.
+Nový produkční kód vyžaduje opakovanou cílenou CI včetně `t.shell`
+a následnou širší kvalifikaci; master zatím zůstává bez změny.

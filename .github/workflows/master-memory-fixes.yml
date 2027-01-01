@@ -28,6 +28,8 @@ jobs:
           DATA_UBSAN=1 sh scripts/test-data-native.sh
           sh scripts/test-fread-native.sh
           FREAD_UBSAN=1 sh scripts/test-fread-native.sh
+          sh scripts/test-shell-ownership-native.sh
+          SHELL_OWNERSHIP_UBSAN=1 sh scripts/test-shell-ownership-native.sh
           sh scripts/test-heap-lines-native.sh
           HEAP_LINES_UBSAN=1 sh scripts/test-heap-lines-native.sh
           sh scripts/test-number-path-native.sh
@@ -106,7 +108,7 @@ jobs:
           fi
           # Each named historical test uses only temporary local repositories.
           # No remote fixture, server, proxy or external target is used.
-          tests='t.graph t.sccslog t.shellsplit t.dbfile t.merge t.smerge t.get'
+          tests='t.graph t.sccslog t.shellsplit t.dbfile t.merge t.smerge t.get t.shell'
           work=$(mktemp -d /tmp/bk-memory-qualification.XXXXXXXX)
           trap 'rm -rf "$work"' EXIT
           rc=0
@@ -137,7 +139,7 @@ jobs:
             grep -Fx 'All requested tests passed, must be my lucky day' "$log"
             cp "$log" "$RUNNER_TEMP/memory-evidence/"
           done
-          echo "PASS: seven named actual local CLI regression tests"
+          echo "PASS: eight named actual local CLI regression tests"
           if [ "$LANE" = ordinary ]; then
             make install DESTDIR="$RUNNER_TEMP/memory-stage"
             timeout 180 xvfb-run -a sh scripts/smoke-installed.sh "$RUNNER_TEMP/memory-stage/usr/bin/bk" gui \

@@ -579,7 +579,7 @@ tags.each_key {|tag|
 	puts "Making release archive for #{tag}"
 	base = File.expand_path("#{RELEASEDIR}/prog-#{tag}")
 	file = base + ".tar.gz"
-	File.unlink(file) if File.exists? file
+	File.unlink(file) if File.exist? file
 
 	system("bk export -r#{tag} -tplain . \"#{base}\"") or raise
 	system("tar -C\"#{base}\" -czf \"#{file}\" .") or raise
@@ -595,14 +595,19 @@ bk new $Q language
 bk commit $Q -yruby || fail
 bk tag $Q ruby
 mkdir ../release
-bk push $Q ../tagexport 2> OUT || fail
+bk push $Q ../tagexport > OUT 2>&1 || fail -f OUT
+if test -x /usr/bin/ruby; then
+	test -f ../release/prog-ruby.tar.gz || fail -f OUT
+fi
 bk tag $Q newstuff
-bk push $Q ../tagexport 2> OUT || fail
-test -x /usr/bin/ruby && {
-	test -f ../release/prog-ruby.tar.gz || fail
-	test -f ../release/prog-newstuff.tar.gz || fail
-}
-echo OK
+bk push $Q ../tagexport > OUT 2>&1 || fail -f OUT
+if test -x /usr/bin/ruby; then
+	test -f ../release/prog-ruby.tar.gz || fail -f OUT
+	test -f ../release/prog-newstuff.tar.gz || fail -f OUT
+	echo OK
+else
+	echo skipped
+fi
 
 echo $N Make sure we check for illegal char in tag ..................$NL
 cd "$HERE"

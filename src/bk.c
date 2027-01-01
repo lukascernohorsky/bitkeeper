@@ -937,10 +937,10 @@ out_parallel:
 private int
 cmd_run(char *prog, int is_bk, int ac, char **av)
 {
-	int	i, j;
+	int	i, j, rc;
 	CMD	*cmd;
 	u8	ctype;
-	char	*t;
+	char	*t, *shpath = 0;
 	char	cmd_path[MAXPATH];
 	char	*argv[MAXARGS];
 
@@ -988,7 +988,8 @@ cmd_run(char *prog, int is_bk, int ac, char **av)
 		return (launch_L(cmd->name, av+1));
 
 	    case CMD_SHELL:		/* Handle shell scripts */
-		argv[i=0] = shell();
+		unless (shpath = shell()) return (1);
+		argv[i=0] = shpath;
 		sprintf(cmd_path, "%s/%s", bin, prog);
 		argv[++i] = cmd_path;
 		goto args;
@@ -1006,19 +1007,23 @@ cmd_run(char *prog, int is_bk, int ac, char **av)
 		 * b) external program/script
 		 * XXX This is slow because we are going thru the shell
 		 */
-		argv[i=0] = shell();
+		unless (shpath = shell()) return (1);
+		argv[i=0] = shpath;
 		sprintf(cmd_path, "%s/bk.script", bin);
 		argv[++i] = cmd_path;
 		argv[++i] = prog;
 args:		for (j = 1; av[j]; j++) {
 			if (i >= (MAXARGS-10)) {
 				fprintf(stderr, "bk: too many args\n");
+				free(shpath);
 				return (1);
 			}
 			argv[++i] = av[j];
 		}
 		argv[++i] = 0;
-		return (spawn_cmd(_P_WAIT, argv));
+		rc = spawn_cmd(_P_WAIT, argv);
+		free(shpath);
+		return (rc);
 	    default:
 		fprintf(stderr, "bk: '%s' is not a BitKeeper command.\n",
 		    prog);
