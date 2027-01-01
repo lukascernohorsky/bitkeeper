@@ -323,15 +323,20 @@ err:		freeLines(envVar, free);
 		if (rc) break;
 		if (opts.port && proj_isComponent(0) &&
 		    streq(getenv("BK_STATUS"), "OK")) {
-			char	**csets_in;
+			char	**csets_in, *merges;
 			int	merged = 0;
 			/*
 			 * See how many csets we ported
 			 */
-			merged = strtol(
-				backtick("bk changes -Sr+ "
-				    "-nd'$if(:MERGE:){1}$else{0}'", 0),
-				0, 10);
+			merges = backtick("bk changes -Sr+ "
+			    "-nd'$if(:MERGE:){1}$else{0}'", 0);
+			unless (merges) {
+				fprintf(stderr, "Could not count ported merges.\n");
+				rc = 1;
+				break;
+			}
+			merged = strtol(merges, 0, 10);
+			free(merges);
 			csets_in = file2Lines(0, CSETS_IN);
 			fprintf(tmpf, "  Ported%s %d cset%s from %s\n",
 			    merged ? " and merged" : "",

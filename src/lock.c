@@ -179,6 +179,7 @@ lock_main(int ac, char **av)
 			} else if (nested && nested_unlock(0, nlid)) {
 				fprintf(stderr, "nested unlock failed:\n%s\n",
 				    nested_errmsg());
+				free(nlid);
 				return (1);
 			} else {
 				repository_rdunlock(0, 0);
@@ -187,6 +188,7 @@ lock_main(int ac, char **av)
 			write(nsock, &c, 1);
 			closesocket(nsock);
 			closesocket(tcp);
+			free(nlid);
 			return (0);
 		}
 		/* make ourselves go away after the lock is gone */
@@ -202,6 +204,7 @@ lock_main(int ac, char **av)
 				? nested_unlock(0, nlid)
 				: repository_rdunlock(0, 0);
 		}
+		free(nlid);
 		return (rc);
 	    case 'R':	/* nested_rdlock() the repository */
 		unless (nlid = nested_rdlock(0)) {
@@ -215,12 +218,14 @@ lock_main(int ac, char **av)
 			if ((getenv("_BK_LEAVE_LOCKED") == 0) && nested_unlock(0, nlid)) {
 				fprintf(stderr, "nested unlock failed:\n%s\n",
 				    nested_errmsg());
+				free(nlid);
 				exit (1);
 			}
 			chdir("/");
 			write(nsock, &c, 1);
 			closesocket(nsock);
 			closesocket(tcp);
+			free(nlid);
 			exit(0);
 		}
 		do {
@@ -230,9 +235,11 @@ lock_main(int ac, char **av)
 			if ((getenv("_BK_LEAVE_LOCKED") == 0) && nested_unlock(0, nlid)) {
 				fprintf(stderr, "nested unlock failed:\n%s\n",
 				    nested_errmsg());
+				free(nlid);
 				exit (1);
 			}
 		}
+		free(nlid);
 		exit (0);
 	    case 'w':	/* write lock the repository */
 		putenv("_BK_LOCK_INTERACTIVE=1");
@@ -256,6 +263,7 @@ lock_main(int ac, char **av)
 			} else if (nested && nested_unlock(0, nlid)) {
 				fprintf(stderr, "nested unlock failed:\n%s\n",
 				    nested_errmsg());
+				free(nlid);
 				return (1);
 			} else {
 				repository_wrunlock(0, 0);
@@ -264,6 +272,7 @@ lock_main(int ac, char **av)
 			write(nsock, &c, 1);
 			closesocket(nsock);
 			closesocket(tcp);
+			free(nlid);
 			exit(0);
 		}
 		/* make ourselves go away after the lock is gone */
@@ -276,6 +285,7 @@ lock_main(int ac, char **av)
 		rc = nested
 			? nested_unlock(0, nlid)
 			: repository_wrunlock(0, 0);
+		free(nlid);
 		return (rc);
 
 	    case 'W':	/* nested_wrlock() the repository */
@@ -291,12 +301,14 @@ lock_main(int ac, char **av)
 			if ((getenv("_BK_LEAVE_LOCKED") == 0) && nested_unlock(0, nlid)) {
 				fprintf(stderr, "nested unlock failed:\n%s\n",
 				    nested_errmsg());
+				free(nlid);
 				exit (1);
 			}
 			chdir("/");
 			write(nsock, &c, 1);
 			closesocket(nsock);
 			closesocket(tcp);
+			free(nlid);
 			exit(0);
 		}
 		do {
@@ -306,9 +318,11 @@ lock_main(int ac, char **av)
 			if ((getenv("_BK_LEAVE_LOCKED") == 0) && nested_unlock(0, nlid)) {
 				fprintf(stderr, "nested unlock failed:\n%s\n",
 				    nested_errmsg());
+				free(nlid);
 				exit (1);
 			}
 		}
+		free(nlid);
 		exit (0);
 	    case 'l':	/* list lockers / exit status */
 		unless (silent) {

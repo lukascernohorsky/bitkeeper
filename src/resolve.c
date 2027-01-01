@@ -654,6 +654,15 @@ missing:		fprintf(stderr, "%s: component %s is missing!\n", prog,
 			unless (exists(buf)) {
 				proj_cd2product();
 				fprintf(stderr, "Aborting\n");
+				FREE(compCset);
+				FREE(compCset2);
+				FREE(resync);
+				freeLines(unresolved, 0);
+				free(cwd);
+				freeLines(revs, free);
+				sccs_free(s);
+				nested_free(n);
+				freeStuff(opts);
 				/* exit resolve_main() */
 				longjmp(cleanup_jmp, 1000+1);
 				/* NOT REACHED */
@@ -1968,6 +1977,7 @@ err:		freeLines(conflicts, free);
 		for (i = 0; nav[i]; i++) free(nav[i]);
 		proj_restoreAllCO(0, opts->idDB, 0, 0);
 		rc = WIFEXITED(rc) ? WEXITSTATUS(rc) : 1;
+		freeStuff(opts);
 		longjmp(cleanup_jmp, 1000+rc); /* exit resolve_main() */
 	}
 

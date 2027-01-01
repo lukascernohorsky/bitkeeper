@@ -479,3 +479,16 @@ hned po výstupu.
 Lokální krok `bk names` v hostitelské regresi zastupuje neprovádějící
 stub s přesnou kontrolou příkazu; kontrola návratových hodnot v
 hostitelském kompilátoru s Fortify zůstává zapnutá.
+
+### Navazující instrumentované CI 29 (2027-01-01)
+
+Ověřené výsledky všech čtyř sad pro 96ffa3c: 219 z 382 testů prošlo
+zcela (+18 proti CI 27), 20 částečně, 16 přeskočeno, pět bez kontrolních
+tvrzení, 122 selhalo a žádný nechybí. Běžné CLI/GUI prošlo. Zbývající
+alokace zahrnují identifikátory zámků v příkazu lock, databáze resolve
+při dvou přímých nelokálních návratech a výstup počtu merge změn při
+portu. Nyní je vlastnící kód uvolňuje až po posledním použití, i při
+běžné chybě; čekání, identita a chování zámků se nemění. Testy skutečných
+fragmentů ověřují normální i chybové cesty s inertními operacemi;
+hostované ASan/UBSan a kontrola úniků zůstávají povinné. Kandidát zatím
+nesplnil úplnou kvalifikaci.
