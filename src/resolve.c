@@ -74,6 +74,16 @@ private int	nfiles;		/* # files in RESYNC */
 private ticker	*tick;		/* progress-bar ticker state */
 private u64	nticks = 0;	/* current progress-bar tick count */
 
+/* Pass 2 can jump out through resolve_cleanup while a conflict is active. */
+private void
+pass2_release(opts *o)
+{
+	if (o->pass2_current) resolve_free(o->pass2_current);
+	o->pass2_current = 0;
+	freeLines(o->pass2_names, free);
+	o->pass2_names = 0;
+}
+
 /* Keep the mutable options in the caller's frame, not the setjmp frame.
  * Early argument/root errors may exit before any resolver jump is active. */
 private int
@@ -251,7 +261,8 @@ resolve_main(int ac, char **av)
 
 	c = resolve_run(o);
 
-err:	freeStuff(o);
+err:	pass2_release(o);
+	freeStuff(o);
 	if (localDB) mdbm_close(localDB);
 	if (resyncDB) mdbm_close(resyncDB);
 	localDB = resyncDB = 0;
@@ -913,7 +924,8 @@ pass2_renames(opts *opts)
 	 * because some filesystems do not do FIFO ordering on directory
 	 * files (think hashed directories.
 	 */
-	names = getdir("BitKeeper/RENAMES/SCCS");
+	assert(!opts->pass2_names && !opts->pass2_current);
+	names = opts->pass2_names = getdir("BitKeeper/RENAMES/SCCS");
 	progress_adjustMax(tick, nfiles - nLines(names));
 	EACH(names) {
 		if (opts->progress) progress(tick, ++nticks);
@@ -937,7 +949,7 @@ pass2_renames(opts *opts)
 		}
 
 		n++;
-		rs = resolve_init(opts, s);
+		rs = opts->pass2_current = resolve_init(opts, s);
 
 		/*
 		 * This code is ripped off from the create path.
@@ -974,8 +986,9 @@ pass2_renames(opts *opts)
 			create(rs);
 		}
 out:		resolve_free(rs);
+		opts->pass2_current = 0;
 	}
-	freeLines(names, free);
+	pass2_release(opts);
 	return (n);
 }
 

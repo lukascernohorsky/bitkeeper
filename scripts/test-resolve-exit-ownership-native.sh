@@ -101,6 +101,7 @@ esac
 # Exercise the actual command entry, including early exits and updated state
 # crossing the existing cleanup jump. Only the surrounding repo operations
 # are inert; no repository files, subprocesses or network are needed.
+awk '/^pass2_release\(opts \*o\)$/ {p=1;n++;print "static void"} p {print} p && /^}/ {p=0} END {if(n!=1)exit 1}' src/resolve.c > "$work/pass2-release.h"
 awk '/^resolve_run\(opts \*o\)$/ {p=1;n++;print "static int"} p {print} p && /^}/ {p=0} END {if(n!=1)exit 1}' src/resolve.c > "$work/run.h"
 awk '/^resolve_main\(int ac, char \*\*av\)$/ {p=1;n++;print "static int"} p {print} p && /^}/ {p=0} END {if(n!=1)exit 1}' src/resolve.c > "$work/main.h"
 cat > "$work/main.c" <<'C'
@@ -122,7 +123,8 @@ typedef struct {
     unsigned pass1,pass2,pass3,pass4,automerge,advance,noconflicts,debug,force,quiet,remerge,standalone,textOnly,partial,verbose,autoOnly,batch,progress,from_pullpush,nested,quit;
     FILE *log;
     void *rootDB,*idDB,*goneDB;
-    char **nav,**includes,**excludes,**aliases,**notmerged,**complist;
+    char **nav,**includes,**excludes,**aliases,**notmerged,**complist,**pass2_names;
+    struct resolve *pass2_current;
     char *mergeprog,*comment;
 } opts;
 static void *localDB,*resyncDB;
@@ -158,6 +160,8 @@ static int proj_isCaseFoldingFS(int n){assert(!n);return 1;}
 static char **nested_complist(int a,int b){assert(!a&&!b);return addLine(0,strdup("component"));}
 static int passes(opts *o){assert(o->nav&&o->includes&&o->excludes&&o->complist);o->rootDB=mdbm_mem();o->idDB=mdbm_mem();o->goneDB=mdbm_mem();o->nav=addLine(o->nav,strdup("nested argument"));o->aliases=addLine(0,strdup("HERE"));o->notmerged=addLine(0,strdup("ordinary file"));if(scenario==5){freeStuff(o);longjmp(cleanup_jmp,1004);}if(scenario==6){longjmp(cleanup_jmp,1005);}if(scenario==7)o->quit=1;return scenario==3?0:3;}
 static void resolve_post(opts *o,int c){assert(!o->rootDB&&!o->idDB&&!o->goneDB);assert(c==(scenario==3?0:3));posts++;}
+static void resolve_free(struct resolve *rs){(void)rs;abort();}
+#include "pass2-release.h"
 #include "run.h"
 #define free fixture_free
 #include "main.h"
@@ -318,3 +322,81 @@ int main(void){
 C
 "${CC:-cc}" -std=gnu99 -O2 -g -D_FORTIFY_SOURCE=2 -Wall -Wextra -Werror -Wno-parentheses "$@" "$work/pass4.c" -o "$work/pass4"
 "$work/pass4"
+# Actual pass2 enumeration and actual res_abort/resolve_free, with ordinary
+# in-memory directory/SCCS records. The cleanup jump models the existing
+# completed abort (no actual repository operations or subprocesses).
+awk '/^pass2_renames\(opts \*opts\)$/ {p=1;n++;print "static int"} p{print} p && /^}/ {p=0} END {if(n!=1)exit 1}' src/resolve.c > "$work/pass2.h"
+awk '/^res_abort\(resolve \*rs\)$/ {p=1;n++;print "static int"} p{print} p && /^}/ {p=0} END {if(n!=1)exit 1}' src/resolve_create.c > "$work/pass2-abort.h"
+awk '/^resolve_free\(resolve \*rs\)$/ {p=1;n++;print "static void"} p{print} p && /^}/ {p=0} END {if(n!=1)exit 1}' src/resolve_generic.c > "$work/pass2-free.h"
+cat > "$work/pass2.c" <<'C'
+#define _GNU_SOURCE
+#include <assert.h>
+#include <errno.h>
+#include <setjmp.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+#define unless(x) if(!(x))
+#define EACH(v) for(i=1;v&&(v)[i];i++)
+#define MAXPATH 1024
+#define INIT_NOCKSUM 1
+#define DIR_CONFLICT 1
+#define COMP_CONFLICT 2
+#define CLEAN_ABORT 2
+#define HASGRAPH(s) ((s)->graph)
+#define PATHNAME(s,d) ((void)(d),(s)->path)
+typedef struct {int graph;char *path;} sccs;
+typedef struct {char *local,*gca,*remote;} names;
+typedef struct resolve resolve;
+typedef struct {int debug,resolveNames,renames2,progress,noconflicts;char **pass2_names;resolve *pass2_current;} opts;
+struct resolve {opts *opts;sccs *s;int d;char *dname,*key;names *gnames,*snames,*revs;};
+static int scenario,lists,records,scs,created,renamed,confirms,rollbacks,closed;
+static int tick,nfiles=3,nticks;
+static resolve *active;
+static jmp_buf done;
+static int exists(const char *p){if(!strcmp(p,"BitKeeper/RENAMES/SCCS"))return scenario!=0;return !strstr(p,"stale");}
+static char **getdir(const char *p){assert(!strcmp(p,"BitKeeper/RENAMES/SCCS"));char **v=calloc(6,sizeof(*v));assert(v);lists++;v[1]=strdup("s.alpha");v[2]=strdup("s.stale");v[3]=strdup("x.other");v[4]=strdup("s.beta");return v;}
+static int nLines(char **v){int n=0;if(v)while(v[n+1])n++;return n;}
+static void freeLines(char **v,void (*f)(void *)){if(v){assert(lists);for(int i=1;v[i];i++)f(v[i]);free(v);lists--;}}
+static void progress_adjustMax(int a,int b){(void)a;(void)b;}
+static void progress(int a,int b){(void)a;(void)b;}
+static sccs *sccs_init(const char *p,int f){assert(f==INIT_NOCKSUM);sccs *s=calloc(1,sizeof(*s));assert(s);scs++;s->graph=1;s->path=strdup(p);return s;}
+static void sccs_free(sccs *s){if(s){assert(scs);free(s->path);free(s);scs--;closed++;}}
+static void freenames(names *n,int whole){if(n){free(n->local);free(n->gca);free(n->remote);if(whole)free(n);}}
+static resolve *resolve_init(opts *o,sccs *s){assert(!active);resolve *r=calloc(1,sizeof(*r));assert(r);active=r;records++;r->opts=o;r->s=s;r->d=1;r->key=strdup("ordinary key");r->dname=strdup("ordinary name");if(scenario==7){r->gnames=calloc(1,sizeof(names));assert(r->gnames);r->gnames->local=strdup("ordinary rename");}return r;}
+static void tracked_free(void *p){if(p&&p==active){assert(records==1);active=0;records--;}free(p);}
+#define free tracked_free
+#include "pass2-free.h"
+#include "pass2-release.h"
+#undef free
+static int slotTaken(resolve *r,char *p,int n){assert(r&&p&&!n);return scenario>=2&&scenario<=6?DIR_CONFLICT:0;}
+static int confirm(const char *s){assert(!strcmp(s,"Abort patch?"));confirms++;return scenario!=6;}
+static void resolve_cleanup(opts *o,int what){assert(o&&what==CLEAN_ABORT&&active&&!active->s&&!scs);rollbacks++;longjmp(done,1);}
+#include "pass2-abort.h"
+static int resolve_create(resolve *r,int conf){assert(conf==DIR_CONFLICT);if(scenario==5||scenario==6)return res_abort(r);return scenario==4?EAGAIN:1;}
+static int rename_file(resolve *r){renamed++;if(scenario==7)return res_abort(r);return 0;}
+static int create(resolve *r){assert(r&&r->s);created++;return 0;}
+#include "pass2.h"
+static int run(opts *o){if(setjmp(done))return -1;return pass2_renames(o);}
+int main(void){
+    for(int rep=0;rep<32;rep++)for(scenario=0;scenario<8;scenario++){
+        opts o={0};o.resolveNames=scenario!=2;o.noconflicts=scenario==3;
+        lists=records=scs=created=renamed=confirms=rollbacks=closed=0;
+        int rc=run(&o);
+        assert(rc==(scenario==0?0:(scenario==5||scenario==7?-1:2)));
+        if(scenario==5||scenario==7){assert(rollbacks==1&&confirms==1&&scs==0&&closed==1);assert(lists==1&&records==1&&active&&!active->s);}
+        else assert(!lists&&!records&&!scs&&!active&&!rollbacks);
+        /* Same caller-owned release used after the existing cleanup jump. */
+        pass2_release(&o);pass2_release(&o);
+        assert(!lists&&!records&&!scs&&!active&&!o.pass2_names&&!o.pass2_current);
+        if(scenario==1||scenario==4)assert(created==2);
+        if(scenario==6)assert(confirms==2&&!created&&closed==2);
+        if(scenario==7)assert(renamed==1);
+    }
+    puts("PASS: actual pass2 enumeration/confirmed-abort ownership across 256 fixture invocations");
+    return 0;
+}
+C
+"${CC:-cc}" -std=gnu99 -O2 -g -D_FORTIFY_SOURCE=2 -Wall -Wextra -Werror -Wno-parentheses "$@" "$work/pass2.c" -o "$work/pass2"
+if ! "$work/pass2" 2>"$work/pass2-diagnostics"; then cat "$work/pass2-diagnostics" >&2; exit 1; fi

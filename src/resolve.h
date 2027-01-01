@@ -92,6 +92,8 @@ typedef struct {
 	char	**nav;		/* argv for component resolves */
 	char	**aliases;	/* aliases for nested resolve*/
 	char	**complist;	/* sorted list of union of components */
+	char	**pass2_names;	/* current directory enumeration */
+	struct resolve *pass2_current; /* owned record until pass2 returns */
 } opts;
 
 /*
