@@ -38,3 +38,15 @@ Lokální cílené regresní testy s běžným kompilátorem a UBSan prošly;
 a remote se sestavily na ELF64. Překlad info vyžaduje libtomcrypt,
 jež lokálně chybí; proběhne v hostované cílené CI. Další kvalifikace
 musí zachovat vlastní důkaz bez nálezů ve všech per-process reportech.
+
+## CI #9 (4b11ab35)
+
+Všech sedm CLI testů opět prošlo; zbývající per-process reporty klesly
+ze 16 na 6. Všech šest ukazuje stejnou přímou ztrátu: alokovaný
+výsledek `fmem_close` v `info_server_main` se po `sendto` neuvolní.
+Oprava uvolní odpověď i při neúspěšném odeslání, bez změny obsahu
+odpovědi, transportu či návratového stavu. Regresní test přímo ověřuje
+produkční úsek, 64 úspěšných i 64 chybových odeslání bez skutečné
+síťové komunikace. Původní kód selhal na vlastnictví odpovědi;
+běžný test a UBSan s opravou prošly. Hostovaná CI zůstává podmínkou
+prokázání čisté kvalifikace.

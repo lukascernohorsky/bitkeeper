@@ -9,7 +9,8 @@ awk '/^out:[[:space:]]*freeLines\(ports, free\);/ {p=1;$0="freeLines(ports, free
 awk '/^out:[[:space:]]*unless \(tcpsock < 0\)/ {p=1;$0="unless (tcpsock < 0) closesocket(tcpsock);"} p {print} p && /return \(rc\);/ {exit}' src/info.c > "$work/info.h"
 awk '/The saved arguments are only used by nested_each/ {p=1;next} p && /cmdlog_lock/ {exit} p {print}' src/commit.c > "$work/commit.h"
 awk '/loadConfig\(\) is only used above/ {p=1;next} p && /if \(in_prod\)/ {exit} p {print}' src/setup.c > "$work/setup.h"
-for h in uniq info commit setup; do test -s "$work/$h.h"; done
+awk '/resp = fmem_close\(opts.fout, &rlen\);/ {p=1;n++} p {print} p && /udp is done/ {exit} END {if(n!=1)exit 1}' src/info.c > "$work/info-response.h"
+for h in uniq info commit setup info-response; do test -s "$work/$h.h"; done
 cat > "$work/test.c" <<'C'
 #define _GNU_SOURCE
 #include <assert.h>
@@ -26,6 +27,25 @@ static void closesocket(int fd){assert(fd==3||fd==4);closed++;}
 static void mdbm_close(void *p){assert(p);release(p);}
 static void hash_free(void *p){assert(p);release(p);}
 #define free release
+struct sockaddr {int marker;};
+static char *fmem_close(void *f,size_t *len){
+    assert(f);*len=35;return f;
+}
+static void debug_sleep(const char *s){assert(!strcmp(s,"_BK_UNIQ_REQ_SLEEP"));}
+static int send_result;
+static int sendto(int fd,const void *buf,size_t n,int flags,struct sockaddr *addr,size_t len){
+    assert(fd==4 && buf && n==35 && !flags && addr && len==sizeof(*addr));
+    return send_result;
+}
+#define T_DEBUG(...) ((void)0)
+static int response_test(int result){
+    struct {void *fout;} opts={own(36)};
+    int udpsock=4,n;char *resp;size_t rlen;
+    struct sockaddr cliaddr={0};size_t len=sizeof(cliaddr);
+    send_result=result;
+#include "info-response.h"
+    return n;
+}
 static int uniq_test(int fd,int present){
     char **ports=present?lines():NULL;char *t=own(8),*portfile=own(8);
 #include "uniq.h"
@@ -53,9 +73,11 @@ int main(void){
         unsigned prev=closed;
         assert(info_test(0,1)==0&&!live&&closed==prev+2);
         assert(info_test(1,0)==1&&!live&&closed==prev+2);
+        assert(response_test(35)==35&&!live);
+        assert(response_test(-1)==-1&&!live);
         commit_test(1);commit_test(0);setup_test();
     }
-    puts("PASS: actual uniqdb list, info exit, commit arguments and setup config ownership");
+    puts("PASS: actual uniqdb list, info exit and UDP response, commit arguments and setup config ownership");
 }
 C
 case "${MASTER_EXIT_SANITIZE:-0}" in
