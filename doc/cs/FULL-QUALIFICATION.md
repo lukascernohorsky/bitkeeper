@@ -569,3 +569,26 @@ i pod UBSan; testy původního kódu prokázaly selhání. Dřívější regresn
 testy zůstaly úspěšné. Velkou zbývající skupinu check_main nelze bez
 dalšího důkazu připsat stejným předčasným návratům. Úplná instrumentace
 ASan/UBSan včetně kontroly úniků zůstává povinná.
+
+## Srovnatelné výsledky CI #35
+
+Archivy všech čtyř částí CI #34 a #35 byly ověřeny proti SHA-256 z GitHubu.
+Ze 382 testů prošlo 214 (PASS), 129 FAIL, 18 PARTIAL, 16 SKIP a
+5 NO_ASSERTIONS; žádný nechybí. Tři testy přešly z FAIL na PASS (cleanup,
+partial_check, commit) a dva z FAIL na PARTIAL (heapfile, resolve-pass4).
+Žádná klasifikace se nezhoršila. Všechny tři běžné CLI/GUI úlohy prošly.
+Počet reportů procesů klesl z 1 829 na 1 806, přímo uniklé objekty
+z 4 182 na 4 163; počet přímo uniklých bajtů se prakticky nezměnil
+(1 272 233 na 1 272 398). Nejde o počty odlišných chyb. Přímo uniklé
+objekty v pass4_apply zmizely (15 na nulu); resolve_main klesl ze 170
+na 155. Velká skupina check_main zůstává, přesná výjimečná cesta ukončení
+není prokázána.
+
+Navazující běžné opravy resolveru drží vlastnictví options mimo rámec
+stávajícího skoku na úklid, čímž odstraní další alokaci při předčasném
+ukončení, a jednou uvolní vlastněný výpis adresáře pass2 a aktivní záznam
+resolveru při návratu stávající úklidovou cestou. Návratové stavy, triggery,
+rollback a zámky se nemění. Izolované kontroly skutečných produkčních úseků
+prošly běžně i pod UBSan (320 scénářů resolve_main, 256 scénářů pass2 a
+předchozí kontroly). Úplná instrumentovaná kvalifikace těchto dvou změn
+čeká. Kontroly sanitizérů nejsou oslabeny.

@@ -96,3 +96,26 @@ controls failed. Earlier resolver and check cleanup fixtures continue to
 pass. The remaining high-volume check_main cluster is not attributed to
 these early-return fixes without further evidence. Full ASan/UBSan and
 leak checks remain required.
+
+## CI #35 comparable strict receipts
+
+The four shard archives of CI #34 and #35 were verified against their GitHub
+SHA-256 digests. Of 382 tests, 214 PASS, 129 FAIL, 18 PARTIAL, 16 SKIP and
+5 NO_ASSERTIONS were recorded, with none missing. Three tests moved from
+FAIL to PASS (cleanup, partial_check, commit); two moved from FAIL to PARTIAL
+(heapfile, resolve-pass4). No classification regressed. All three ordinary
+CLI/GUI jobs passed. Per-process sanitizer report files decreased from
+1,829 to 1,806; directly leaked objects from 4,182 to 4,163; direct leaked
+bytes were essentially unchanged (1,272,233 to 1,272,398). These counts
+are not distinct defects. Direct objects in pass4_apply disappeared (15 to
+zero); resolve_main decreased from 170 to 155. The large check_main group
+remains and its exceptional termination path is not yet demonstrated.
+
+The next ordinary resolver changes keep option ownership outside the existing
+cleanup jump frame, removing the extra heap allocation on pre-jump exits,
+and release the pass2 directory enumeration and active resolver record once
+when control returns through the existing cleanup path. Status, trigger,
+rollback and lock semantics are retained. The isolated production-fragment
+controls passed normally and with UBSan (320 resolve_main and 256 pass2
+scenarios along with the earlier controls); full instrumented qualification
+of these two changes remains pending. No sanitizer checks are weakened.
