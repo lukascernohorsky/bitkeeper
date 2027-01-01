@@ -643,6 +643,7 @@ again:	/* doDiffs can make it two pass */
 	 * Now do the real data.
 	 */
 	if (cs->progress) {
+		progress_free(tick);
 		tick = progress_startScaled(PROGRESS_BAR,
 					    nLines(cweave),
 					    cs->progress);
@@ -715,6 +716,7 @@ again:	/* doDiffs can make it two pass */
 	return;
 
 fail:
+	progress_free(tick);
 	free(cweave);
 	if (cs->makepatch) {
 		printf(PATCH_ABORT);

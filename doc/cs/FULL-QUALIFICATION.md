@@ -515,3 +515,17 @@ Regresní test skutečných úseků kódu prochází 13 běžných cest ve 32
 opakováních, včetně delegování na neaktivní náhradu komponenty.
 Původní kód testem neprojde; nový prošel běžně i pod UBSan.
 Integrované kontroly sanitizéry a kontrola úniků zůstávají povinné.
+
+### Další běžná uvolnění po CI 31
+
+První dva dokončené instrumentované bloky uvádějí 66/96 a 69/96 plně
+úspěšných testů a 16 a 20 neúspěšných, další jsou částečné či přeskočené.
+Zbývající dva bloky zde dosud nejsou započtené. V obou dokončených
+blocích prošel předchozí test vlastnictví map a ukončení pod ASan/UBSan
+včetně kontroly úniků. Navazující opravy uvolní dočasná pole cest při
+chybě kontroly repozitáře, seznam vypůjčených argumentů partition,
+řetězce polymap, zděděné a nahrazené indikátory postupu a seznamy undo
+při stávajícím ukončení. Přerušený delta příkaz uvolní objekt SCCS.
+Návratové hodnoty, rollback a výstupní chování se nemění. Test skutečných
+úseků kódu prochází 64 opakováními normálně i pod UBSan; původní
+partition a delta testy prokážou neuklizené alokace. Úplná kvalifikace čeká.

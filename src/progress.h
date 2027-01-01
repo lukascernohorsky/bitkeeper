@@ -85,6 +85,7 @@ void	progress_active(void);
 void	progress_adjustMax(ticker *t, i64 adj);
 void	progress_delayStderr(void);
 void	progress_done(ticker *t, char *msg);
+void	progress_free(ticker *t);	/* no rendering */
 void	progress_end(u32 style, char *msg, u32 action);
 void	progress_inherit(ticker *t);
 void	progress_inheritEnd(ticker *t, u64 n);

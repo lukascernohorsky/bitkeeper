@@ -1933,9 +1933,11 @@ found:				if (rkd->dmasks[rkd->curr]) {
 	}
 	if (sccs_rdweaveDone(cset)) {
 		fprintf(stderr, "check: failed to read cset weave\n");
-		return (1);
+		e = 1;
+		goto finish;
 	}
 	if (csets_in) hash_free(csets_in);
+	csets_in = 0;
 	if (found) {
 		if (fix > 1) {
 			found = repair(warned);
@@ -1943,6 +1945,7 @@ found:				if (rkd->dmasks[rkd->curr]) {
 			listFound(warned);
 		}
 		hash_free(warned);
+		warned = 0;
 		if (found) e += found;
 	}
 
@@ -1984,11 +1987,16 @@ found:				if (rkd->dmasks[rkd->curr]) {
 		overlap = paths_overlap(p[0], p[1]);
 		for (j = 0; j < 2; j++) *e[j] = c[j];
 		if (overlap && pathConflictError(goneDB, idDB, td)) {
-			return (1);
+			goto path_failed;
 		}
 	}
+	goto finish;
+path_failed:
+	e = 1;
 finish:
 	free(pathnames);
+	if (csets_in) hash_free(csets_in);
+	if (warned) hash_free(warned);
 	if (newpoly) hash_free(newpoly);
 	T_PERF("buildKeys end");
 	return (e);

@@ -37,3 +37,19 @@ A fixture exercises actual option parsing and cleanup for 13 ordinary paths
 over 32 repetitions, including accepted nested delegation with inert
 dependencies; it fails on the previous source and passes normally and with
 UBSan. Integrated sanitizer and leak checks remain required.
+
+### Additional ordinary cleanup from CI 31
+
+The first two completed defensive shards report 66/96 and 69/96 fully
+passing with 16 and 20 failures respectively, plus partial and skipped
+cases. The remaining two shards are not yet accounted for here. Both
+completed shards passed the previous local map and exit ownership fixture
+under ASan/UBSan with leak detection. The next local repair releases
+temporary path arrays on repository-check failure, borrowed argument
+containers from partition clone, owned polymap strings, inherited and
+replaced progress tickers, and owned undo lists on existing exits.
+Interrupted delta commands release their SCCS object. Existing rollback,
+exit status and output policies are unchanged. Actual extracted cleanup
+routines pass 64 repetitions normally and with UBSan; original partition
+and interrupted-delta fixtures fail on owned allocations. The full
+instrumented CLI suite remains required.

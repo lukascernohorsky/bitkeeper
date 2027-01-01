@@ -285,6 +285,7 @@ clone(Opts *opts, char *from, char *to, int fullcheck)
 		fprintf(stderr, "%s: Cloning %s failed %x\n", prog, from, rc);
 		rc = 1;
 	}
+	freeLines(cmd, 0);	/* argument strings are borrowed */
 	if (fullcheck) {
 		safe_putenv("BK_CONFIG=%s", oconf ? oconf : "");
 		FREE(oconf);

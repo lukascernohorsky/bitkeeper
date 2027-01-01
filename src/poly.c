@@ -97,6 +97,20 @@ poly_check(sccs *cset, ser_t d)
 	return (ret);
 }
 
+/* poly_check returns an owned array with individually owned key strings. */
+private void
+poly_free_cmarks(cmark *list)
+{
+	cmark *cm;
+
+	EACHP(list, cm) {
+		free(cm->pkey);
+		free(cm->ekey);
+		free(cm->emkey);
+	}
+	free(list);
+}
+
 /*
  * range_walkrevs() helper function used to see if ser_t token is in
  * the range being walked.  Returning >0 terminates walkrevs.
@@ -126,7 +140,7 @@ poly_r2c(sccs *cset, ser_t orig, char ***pcsets)
 
 	/* for the first one found, we are guaranteed to be in range */
 	EACHP(list, cm) *pcsets = addLine(*pcsets, strdup(cm->pkey));
-	free(list);
+	poly_free_cmarks(list);
 
 	for (d++; d <= TABLE(cset); d++) {
 		unless (FLAGS(cset, d) & D_CSET) continue;
@@ -154,7 +168,7 @@ poly_r2c(sccs *cset, ser_t orig, char ***pcsets)
 			}
 			FREE(lower);
 		}
-		free(list);
+		poly_free_cmarks(list);
 	}
 	return (0);
 }
@@ -203,6 +217,7 @@ poly_range(sccs *s, ser_t d, char *pkey)
 			 */
 			s->rstart = s->rstop = 0;
 		}
+		poly_free_cmarks(clist);
 	} else {
 		range_cset(s, d);	/* not poly, do normal */
 	}
@@ -899,7 +914,7 @@ poly_main(int ac, char **av)
 	ser_t	d;
 	char	**keys = 0;
 	sccs	*comp = 0, *prod = 0;
-	cmark	*data, *cm;
+	cmark	*data = 0, *cm;
 	hash	*cpoly;
 	char	buf[MAXPATH];
 
@@ -946,9 +961,12 @@ poly_main(int ac, char **av)
 			}
 			putchar('\n');
 		}
+		poly_free_cmarks(data);
+		data = 0;
 	}
 	rc = 0;
 err:
+	poly_free_cmarks(data);
 	if (rc) fprintf(stderr, "%s: parse error\n", prog);
 	freeLines(keys, 0);
 	sccs_free(comp);

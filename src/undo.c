@@ -105,11 +105,15 @@ undo_main(int ac,  char **av)
 		    case 310: opts->force_unpopulate = 1; break;
 		    default:
 			freeLines(nav, free);
+			free(opts);
 			bk_badArg(c, av);
 		}
 	}
-	unless (rev) usage();
-	if (proj_isProduct(0) && standalone) usage();
+	if (!rev || (proj_isProduct(0) && standalone)) {
+		freeLines(nav, free);
+		free(opts);
+		usage();
+	}
 	bk_nested2root(standalone);
 
 	if (proj_isEnsemble(0) && !getenv("_BK_TRANSACTION")) {
@@ -135,8 +139,6 @@ undo_main(int ac,  char **av)
 	 */
 	unless (filesNrevs = getrev(rev, aflg)) {
 		/* No revs we are done. */
-		freeLines(nav, free);
-		if (must_have) free(must_have);
 		rc = opts->fromclone ? UNDO_SKIP : 0;
 		goto out2;
 	}
@@ -195,7 +197,6 @@ err:		if (undo_list[0]) unlink(undo_list);
 		unlink(UNDO_CSETS);
 		if (comp_list) {
 			undo_ensemble_rollback(n, opts, comp_list);
-			freeLines(comp_list, 0);
 		}
 		if (n) nested_free(n);
 		rc = UNDO_ERR;
@@ -204,10 +205,6 @@ err:		if (undo_list[0]) unlink(undo_list);
 		}
 		unlink(BACKUP_SFIO);
 		if (rmresync && exists("RESYNC")) rmtree("RESYNC");
-		freeLines(nav, free);
-		freeLines(filesNrevs, free);
-		freeLines(sfiles, free);
-		freeLines(csetrevs, 0);
 		goto out;
 	}
 	EACH (csetrevs) fprintf(f, "ChangeSet|%s\n", csetrevs[i]);
@@ -320,7 +317,6 @@ prod:
 	chdir(ROOT2RESYNC);
 	if (doit(opts, filesNrevs, sfiles, &checkfiles)) {
 		chdir(RESYNC2ROOT);
-		freeLines(checkfiles, free);
 		goto err;
 	}
 	chdir(RESYNC2ROOT);
@@ -350,14 +346,7 @@ prod:
 	}
 	rc = run_check(opts->quiet, opts->verbose, checkfiles,
 	    opts->fromclone ? "-fuT" : "-fu", 0);
-	freeLines(checkfiles, free);
-
 	unlink(undo_list);
-	freeLines(comp_list, 0);
-	freeLines(nav, free);
-	freeLines(filesNrevs, free);
-	freeLines(sfiles, free);
-	freeLines(csetrevs, 0);
 	unless (opts->fromclone) unlink(UNDO_CSETS);
 	unless (rc) {
 		/* do not remove backup if check failed */
@@ -372,7 +361,15 @@ prod:
 out2:	unless (opts->fromclone || opts->verbose || opts->quiet) {
 		progress_end(PROGRESS_BAR, rc ? "FAILED" : "OK", PROGRESS_MSG);
 	}
-out:	hash_free(opts->empty);
+out:	freeLines(checkfiles, free);
+	freeLines(comp_list, 0);
+	freeLines(nav, free);
+	freeLines(csetrevs, 0);	/* entries point into filesNrevs */
+	freeLines(filesNrevs, free);
+	freeLines(sfiles, free);
+	free(must_have);
+	progress_free(opts->tick);
+	hash_free(opts->empty);
 	free(opts);
 	if (proj) proj_free(proj);
 	return (rc);

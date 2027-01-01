@@ -335,6 +335,16 @@ progress_inheritEnd(ticker *t, u64 n)
 	safe_putenv("_BK_PROGRESS_INHERIT=");
 }
 
+/* Release an owned ticker without rendering a completion message. */
+void
+progress_free(ticker *t)
+{
+	if (t) {
+		free(t->name);
+		free(t);
+	}
+}
+
 void
 progress_done(ticker *t, char *msg)
 {
@@ -342,7 +352,7 @@ progress_done(ticker *t, char *msg)
 
 	unless (t) return;
 	if (t->inherited) {
-		free(t);
+		progress_free(t);
 		return;
 	}
 	progress_active();
@@ -366,8 +376,7 @@ progress_done(ticker *t, char *msg)
 	progress_resumeDelayed();
 	progress_nlneeded();
 	unless (t->multi) progress_end(t->style, msg, PROGRESS_MSG);
-	free(t->name);
-	free(t);
+	progress_free(t);
 }
 
 void
