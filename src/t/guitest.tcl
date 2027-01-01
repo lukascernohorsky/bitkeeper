@@ -19,6 +19,10 @@ if {[catch {winfo screen .} result]} {
 	exit 100
 }
 
+# Assert every actual modal invocation throughout the existing GUI suite.
+source [file join [file dirname [info script]] gui-dialog-guard.tcl]
+::bkDialogGuard::install
+
 wm geometry . +1+1
 set test_script ""
 while {[string match {-*} [lindex $argv 0]]} {

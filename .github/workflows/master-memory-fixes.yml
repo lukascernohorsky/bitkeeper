@@ -212,3 +212,66 @@ jobs:
           path: qualification-output/
           if-no-files-found: warn
           retention-days: 7
+
+  freebsd-gui:
+    # Native FreeBSD/Tcl-Tk matrix for changes to window/event ownership.
+    # Run once for a coherent GUI candidate, not on the same-tree broad marker.
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[gui-platform]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - series: "8.6"
+            tcl: tcl86
+            tk: tk86
+          - series: "9.1"
+            tcl: tcl
+            tk: tk
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Refresh host APT indexes and install VM dependencies
+        shell: sh
+        run: |
+          set -eu
+          test -s /etc/apt/sources.list.d/ubuntu.sources
+          sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=3 -o APT::Update::Error-Mode=any update
+          sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=3 install -y --no-install-recommends qemu-utils qemu-system-x86 ovmf
+      - uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b
+        with:
+          release: "15.2"
+          copyback: false
+          prepare: |
+            mkdir -p /usr/local/etc/pkg/repos
+            printf '%s\n' 'FreeBSD-ports: { url: "pkg+https://pkg.FreeBSD.org/${ABI}/latest" }' > /usr/local/etc/pkg/repos/FreeBSD-ports.conf
+            pkg update -f
+            pkg install -y gmake pkgconf gperf groff ghostscript10 bison flex \
+              libtommath libtomcrypt pcre2 liblz4 ${{ matrix.tcl }} ${{ matrix.tk }} git xorg-vfbserver xauth
+          run: |
+            set -eu
+            uname -a
+            case "$(uname -r)" in 15.2*) ;; *) exit 1 ;; esac
+            test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+            git rev-parse 'HEAD^{tree}'
+            pw useradd bkci -m -s /bin/sh
+            chown -R bkci:bkci .
+            Xvfb :99 -screen 0 1920x1080x24 -nolisten tcp &
+            xpid=$!
+            trap 'kill "$xpid" 2>/dev/null || :' 0
+            sleep 2
+            su -m bkci -c '
+              set -eu
+              export BK_NONET=YES DO_REMOTE=NO DISPLAY=:99
+              export TCLSH=/usr/local/bin/tclsh${{ matrix.series }}
+              export WISH=/usr/local/bin/wish${{ matrix.series }}
+              ./configure --prefix=/usr/local --with-deps=system
+              gmake -j2
+              gmake install DESTDIR="$PWD/build/gui-stage"
+              "$TCLSH" scripts/test-gui-event-lifecycle.tcl
+              timeout 30 "$TCLSH" scripts/test-gui-event-lifecycle.tcl gui
+              timeout 180 sh scripts/smoke-installed.sh "$PWD/build/gui-stage/usr/local/bin/bk" gui
+              echo "BK_FREEBSD_GUI_DIALOG_PARENTS_OK Tcl/Tk ${{ matrix.series }}"
+            '

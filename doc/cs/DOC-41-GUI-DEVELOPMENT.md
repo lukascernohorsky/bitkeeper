@@ -112,3 +112,26 @@ chybějící vstup merge a normální porovnání souborů. Setup/Install/Help,
 Message/Output a Bug/Support byly v inventáři zkontrolovány; stejná chyba
 hledání repozitáře při startu v nich nebyla nalezena. Fyzické platformy
 je třeba ověřit samostatně.
+
+
+### Regresní kontrola skrytého rodiče dialogu
+
+Historický i instalovaný GUI driver nyní sleduje skutečná volání Tk
+modálního dialogu, message boxu a nativních dialogů souboru, adresáře a
+barvy. Rodič musí existovat a jeho skutečné hlavní okno musí být viditelné;
+zobrazené přidružené okno také nesmí mít skrytého rodiče. Negativní
+kontrola zastaví volání ještě před otevřením modálního dialogu, pozitivní
+kontrola používá reálné viditelné okno. Selhání testu se nepotlačuje.
+Opraven byl také společný popup: při skrytém kořeni nesmí zjišťovat
+geometrii neexistujícího `.citool`, u viditelného Citool se použije jeho
+skutečné okno, nikoli skrytý kořen.
+
+Instalovaná sada ověřuje start všech 14 balených GUI nástrojů v běžných
+izolovaných scénářích. Repozitářové nástroje mají prokazatelně externí
+adresář i běžný repozitář, merge chybějící vstup, Diff Tool dva lokální
+soubory a Rename Tool uzavření při stále otevřeném stdin. Help, Setup,
+Install, Message, Output, Bug a Support mají pouze kontrolu viditelnosti
+okna při startu; neprovádí se instalace, setup, odeslání hlášení ani jiná
+externí komunikace. GUI chybová okna se zavírají skutečným handlerem.
+Nejde o důkaz všech možných interakcí ani fyzického FreeBSD/Tk: živá
+kontrola musí projít nativní CI.

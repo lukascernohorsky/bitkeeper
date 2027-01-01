@@ -12,14 +12,51 @@ if {[llength $argv] != 4} {
     exit 2
 }
 lassign $argv tool file old new
-if {$tool ni {difftool difftool-close difftool-local citool citool-error-button citool-error-close renametool-wait}} { error "unknown GUI repo test: $tool" }
-set launch [expr {[string match difftool-* $tool] ? "difftool" : [string match citool-error-* $tool] ? "citool" : $tool eq "renametool-wait" ? "renametool" : $tool}]
+set earlyTools {revtool csettool fmtool fm3tool}
+set smokeTools {helptool setuptool installtool msgtool outputtool bugform supportform}
+if {[string match startup-* $tool]} {
+    set launch [string range $tool 8 end]
+    if {$launch ni $earlyTools} {error "unknown startup test: $tool"}
+    switch -- $launch {
+        revtool - csettool {set argv {-S}}
+        fmtool {set argv {absent-left absent-right absent-output}}
+        fm3tool {set argv {absent-merge}}
+    }
+} elseif {[string match smoke-* $tool]} {
+    set launch [string range $tool 6 end]
+    if {$launch ni $smokeTools} {error "unknown startup smoke: $tool"}
+    switch -- $launch {
+        installtool {set argv [list [file join [pwd] unused-install-destination]]}
+        msgtool {set argv {"ordinary startup message"}}
+        outputtool {set argv {printf "ordinary startup output"}}
+        default {set argv {}}
+    }
+} else {
+    if {$tool ni {difftool difftool-close difftool-local citool citool-error-button citool-error-close renametool-wait}} { error "unknown GUI repo test: $tool" }
+    set launch [expr {[string match difftool-* $tool] ? "difftool" : [string match citool-error-* $tool] ? "citool" : $tool eq "renametool-wait" ? "renametool" : $tool}]
+    set argv [expr {$tool eq "difftool-local" ? [list $file local-right.txt] : $launch eq "difftool" ? [list $file] : {}}]
+}
 set argv0 [file join $env(BK_DATA) gui lib $launch]
-set argv [expr {$tool eq "difftool-local" ? [list $file local-right.txt] : $launch eq "difftool" ? [list $file] : {}}]
 set argc [llength $argv]
 
 if {[catch {
     package require Tk 8.6-
+    source [file join [file dirname [file normalize [info script]]] .. src t gui-dialog-guard.tcl]
+    ::bkDialogGuard::install
+    if {[string match smoke-* $tool]} {
+        # Startup only, no submit/setup/install actions. For an installer
+        # that enters its own event loop, this observer runs from there.
+        proc observeStartup {deadline} {
+            if {[winfo viewable .]} {
+                puts "BK_GUI_STARTUP_VISIBLE_$::launch"
+                flush stdout
+                exit 0
+            }
+            if {[clock milliseconds] >= $deadline} {error "Startup did not show a window: $::launch"}
+            after 50 [list observeStartup $deadline]
+        }
+        after 50 [list observeStartup [expr {[clock milliseconds]+5000}]]
+    }
     if {$tool eq "renametool-wait"} {
         after 250 {
             if {![winfo viewable .] || $::renameInputDone ||
@@ -37,6 +74,21 @@ if {[catch {
     }
     source $argv0
     update
+    if {[string match smoke-* $tool]} {
+        # The scheduled observer needs the normal event loop when source
+        # returned before it fired. It exits after visibility or timeout.
+        vwait ::startupDone
+    }
+    if {[string match startup-* $tool]} {
+        if {![winfo exists .bkStartupError] || ![winfo viewable .bkStartupError] ||
+            [wm state .] ne "withdrawn"} {error "Hidden-root startup error for $launch"}
+        set closeCommand [wm protocol .bkStartupError WM_DELETE_WINDOW]
+        if {$closeCommand eq ""} {error "Startup window cannot be closed: $launch"}
+        puts "BK_GUI_STARTUP_ERROR_VISIBLE_$launch"
+        flush stdout
+        uplevel #0 $closeCommand
+        error "Startup error did not exit: $launch"
+    }
     switch -- $tool {
         difftool - difftool-close - difftool-local {
             if {![winfo viewable .]} { error "Diff Tool window is not visible" }

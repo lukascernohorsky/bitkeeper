@@ -76,6 +76,27 @@ cat "$work/fm3tool-missing.log"
 test "$rc" = 1
 grep -F 'absent-merge' "$work/fm3tool-missing.log"
 echo 'BK_GUI_OTHER_STARTUP_ERRORS_OK'
+# Run the error paths as genuine nested GUI launches as well. The modal
+# parent observer in the Tcl driver rejects every hidden/nonexistent parent.
+for tool in revtool csettool fmtool fm3tool; do
+    rc=0
+    BK_GUI_LEVEL=1 "$bk" wish "$driver" "startup-$tool" unused unused unused \
+        >"$work/gui-startup-$tool.log" 2>&1 || rc=$?
+    cat "$work/gui-startup-$tool.log"
+    test "$rc" = 1
+    grep -Fx "BK_GUI_STARTUP_ERROR_VISIBLE_$tool" "$work/gui-startup-$tool.log"
+done
+# All remaining tools' startup windows, without submitting forms or
+# choosing installation/setup actions. The install destination is inert.
+for tool in helptool setuptool installtool msgtool outputtool bugform supportform; do
+    "$bk" wish "$driver" "smoke-$tool" unused unused unused \
+        >"$work/gui-smoke-$tool.log" 2>&1
+    cat "$work/gui-smoke-$tool.log"
+    grep -Fx "BK_GUI_STARTUP_VISIBLE_$tool" "$work/gui-smoke-$tool.log"
+done
+test ! -e unused-install-destination
+test ! -e BitKeeper
+echo 'BK_GUI_STARTUP_DIALOG_PARENTS_OK'
 # Rename Tool must show and close while its ordinary input producer is
 # still open, without performing repository operations on partial input.
 mkfifo "$work/rename-input"

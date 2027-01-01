@@ -725,9 +725,10 @@ proc popupMessage {args} \
 
 	# export BK_MSG_GEOM so the popup will show in the right
 	# place...
-	if {[winfo viewable .] || [winfo viewable .citool]} {
-		set x [expr {[winfo rootx .] + 40}]
-		set y [expr {[winfo rooty .] + 40}]
+	set parent [bk_toplevel]
+	if {[winfo exists $parent] && [winfo viewable $parent]} {
+		set x [expr {[winfo rootx $parent] + 40}]
+		set y [expr {[winfo rooty $parent] + 40}]
 		set ::env(BK_MSG_GEOM) "+${x}+${y}"
 	}
 

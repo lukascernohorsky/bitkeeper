@@ -44,7 +44,21 @@ proc pauseEvents {} {
 }
 if {$argv eq {gui}} {
     package require Tk 8.6-
+    source [file join $root src t gui-dialog-guard.tcl]
+    ::bkDialogGuard::install
     proc bgerror {msg} {puts stderr "GUI callback failed: $msg"; exit 1}
+    # Verify the observer against actual Tk visibility. The hidden-parent
+    # invocation is stopped at the trace, before any native modal opens.
+    toplevel .hiddenForGuard
+    wm withdraw .hiddenForGuard
+    set ::bkDialogGuard::strict 0
+    check [expr {[catch {tk_messageBox -parent .hiddenForGuard -message "ordinary guard fixture"} detail] &&
+        [string match {BK_GUI_HIDDEN_DIALOG_PARENT:*} $detail]}] "hidden modal parent was not detected"
+    set ::bkDialogGuard::strict 1
+    destroy .hiddenForGuard
+    pauseEvents
+    ::bkDialogGuard::checkParent . "visible root control"
+    puts "PASS: actual Tk modal parent guard detects withdrawn and accepts visible toplevels"
     frame .diffs
     set gc(rename.diffHeight) 20
     trace add execution text leave traceTextWidget
@@ -266,5 +280,33 @@ pauseEvents
 check [expr {$renameInputDone && [fileevent $r readable] eq ""}] "Rename Tool reader survived EOF"
 close $r
 puts "PASS: Rename Tool nonblocking partial input and EOF, shared startup error routing"
+# The shared popup was also asking about a nonexistent .citool widget
+# when the ordinary root was withdrawn. The external Msgtool is separate;
+# only compute geometry from the real visible parent that exists.
+loadProc [file join $root src gui common.tcl] bk_toplevel
+loadProc [file join $root src gui common.tcl] bk_toolname
+loadProc [file join $root src gui common.tcl] popupMessage
+proc winfo {op w} {
+    if {$w ne "."} {error "popup inspected unrelated toplevel $w"}
+    if {$op eq "exists"} {return 1}
+    if {$op eq "viewable"} {return 0}
+    error "popup derived geometry from withdrawn parent"
+}
+proc tmpfile {name} {
+    set ch [file tempfile ::popupFile]
+    close $ch
+    return $::popupFile
+}
+set ::tool_name helptool
+set ::env(BK_REGRESSION) YES
+try {
+    popupMessage "ordinary popup receipt"
+    set ch [open $::popupFile]
+    set detail [read $ch]
+    close $ch
+    check [expr {[string trim $detail] eq "ordinary popup receipt"}] "popup did not retain diagnostic"
+} finally {file delete $::popupFile; unset ::env(BK_REGRESSION)}
+puts "PASS: popup never queries nonexistent Citool or hidden-root geometry"
+
 
 puts "PASS: Rename Tool geometry, preserved text bindings, coalesced wizard resize, Citool focus/empty selection and editor EOF"

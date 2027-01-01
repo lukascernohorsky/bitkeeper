@@ -231,3 +231,28 @@ modes, missing merge inputs, and a successful plain-file comparison.
 Setup/Install/Help/Message/Output and Bug/Support form entry points were
 reviewed; no identical repository discovery startup path was identified
 in those tools. Actual cross-platform completion remains a separate gate.
+
+
+### Regression guard for invisible dialog owners
+
+The GUI qualification now traces every Tk message box, dialog and native
+file/directory/color chooser in the historical GUI driver and installed
+GUI driver. At invocation, the requested parent must exist and its real
+toplevel must be viewable. A mapped transient must also have a viewable
+owner. A deliberately withdrawn toplevel verifies that the check rejects
+the call before showing a modal; a mapped toplevel serves as the positive
+control. Tests fail rather than suppressing the actual native dialog. A
+shared popup geometry defect was also corrected: a withdrawn ordinary
+root must not cause a query of a nonexistent `.citool`, nor should a
+visible Citool derive geometry from the withdrawn root.
+
+The installed suite starts all 14 packaged GUI entry points in relevant
+ordinary local cases. Repository tools get a proven outside-repository
+fixture and normal repository checks, merge tools receive missing input,
+local Diff Tool still compares two real files, and Rename Tool closes
+while stdin remains open. Help/Setup/Install/Message/Output/Bug/Support
+receive startup visibility checks only; no setup, installation, report
+submission or external command other than a local printf is executed by
+the test. GUI child error windows are closed through their actual handlers.
+This coverage is not a proof of every possible runtime dialog or of
+physical FreeBSD/Tk behavior; the new live guard must pass native CI.
