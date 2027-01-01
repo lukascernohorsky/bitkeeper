@@ -379,6 +379,7 @@ bp_sendkeys(FILE *fout, char *range, u64 *bytep, int gzip)
 		    "{|:BAMSIZE:|:BAMHASH: :KEY: :MD5KEY|1.0:}' %s |"
 		    "bk havekeys -B%s -", range, ret == 2 ? "" : "l");
 		f = popen(cmd, "r");
+		free(cmd);
 		assert(f);
 		space = sizeof(buf);
 		where = 0;

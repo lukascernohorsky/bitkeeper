@@ -30,6 +30,8 @@ jobs:
           FREAD_UBSAN=1 sh scripts/test-fread-native.sh
           sh scripts/test-shell-ownership-native.sh
           SHELL_OWNERSHIP_UBSAN=1 sh scripts/test-shell-ownership-native.sh
+          sh scripts/test-shell-repo-ownership-native.sh
+          SHELL_REPO_UBSAN=1 sh scripts/test-shell-repo-ownership-native.sh
           sh scripts/test-heap-lines-native.sh
           HEAP_LINES_UBSAN=1 sh scripts/test-heap-lines-native.sh
           sh scripts/test-number-path-native.sh

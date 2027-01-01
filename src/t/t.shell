@@ -82,13 +82,15 @@ bk commit $Q -ywhatever
 echo OK
 echo $N Clone it, modify it in both, and resync it ..................$NL
 cd "$HERE"
-bk clone $Q project copy
+bk clone $Q project copy || fail
 for i in copy project
 do	cd "$HERE"/$i
-	bk get -e -g $Q file
-	bk get -kp $Q file | sed -e s/2/2-$i/ -e s/3/3-$i/ > file
-	bk delta $Q -y$i
-	bk commit -y$i $Q
+	bk get -e -g $Q file || fail
+	bk get -kp $Q file > pre-edit || fail
+	sed -e s/2/2-$i/ -e s/3/3-$i/ pre-edit > file || fail
+	rm pre-edit || fail
+	bk delta $Q -y$i || fail
+	bk commit -y$i $Q || fail
 done
 cd "$HERE/copy"
 bk pull -R $Q

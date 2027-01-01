@@ -82,3 +82,11 @@ správný počet po obnovení. Jakákoli jiná hodnota je skutečné selhání.
 Zastaralá cache zůstává samostatnou známou chybou, nikoli nově opravenou funkcí.
 Nový produkční kód vyžaduje opakovanou cílenou CI včetně `t.shell`
 a následnou širší kvalifikaci; master zatím zůstává bez změny.
+
+CI #12: běžný běh a vlastnické kontroly prošly; rozšířený instrumentovaný
+`t.shell` odhalil tři procesové reporty. Přenesli jsme přesné existující
+opravné kroky pro dočasný příkaz BAM (102 B) a cestu komponenty (77 B).
+Třetí report z delta (10 791 B v 18 alokacích) zůstává otevřený, zejména
+proto, že předchozí clone mohl selhat kvůli úniku. Test nyní ukončí běh
+přímo při selhání clone/get/delta/commit; další CI musí potvrdit, zda
+report zůstává. Skutečné chyby nejsou přeskočeny ani potlačeny.

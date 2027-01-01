@@ -1235,6 +1235,7 @@ cset(hash *state, sccs *sc, char *compKey, char *pkey, FILE *f, char *dspec)
 		}
 		rstate->goneDB = loadDB(GONE, 0, DB_GONE);
 		chdir(buf);
+		free(buf);
 		rstate->graphDB = mdbm_mem();
 		if (compKey) {
 			/*
