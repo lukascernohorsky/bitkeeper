@@ -29,7 +29,8 @@ TMPDIR=$work/tmp
 _BK_UNIQ_DIR=$work/uniq
 BK_NONET=YES
 BK_NEVER_NAG=1
-export HOME BK_TEST_HOME TMPDIR _BK_UNIQ_DIR BK_NONET BK_NEVER_NAG
+BK_HOST=bkci.example.test
+export HOME BK_TEST_HOME TMPDIR _BK_UNIQ_DIR BK_NONET BK_NEVER_NAG BK_HOST
 unset BK_REGRESSION BK_GUI_LEVEL BK_GUI
 cd "$work/outside"
 if "$bk" root >/dev/null 2>&1; then
