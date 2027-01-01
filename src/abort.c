@@ -40,19 +40,19 @@ abort_main(int ac, char **av)
 	int	c, force = 0;
 	int	standalone = 0;
 	int	rc = 1;
-	options	*opts;
+	/* Command-local flags need no heap lifetime across root/lock refusal. */
+	options	opts = {0};
 	char	buf[MAXPATH];
 	longopt	lopts[] = {
 		{ "standalone", 'S' },
 		{ 0, 0 }
 	};
 
-	opts = new(options);
 	while ((c = getopt(ac, av, "fpqS", lopts)) != -1) {
 		switch (c) {
 		    case 'f': force = 1; break; 	/* doc 2.0 */
-		    case 'p': opts->leavepatch = 1; break;
-		    case 'q': opts->quiet = 1; break;
+		    case 'p': opts.leavepatch = 1; break;
+		    case 'q': opts.quiet = 1; break;
 		    case 'S': standalone = 1; break;
 		    default: bk_badArg(c, av);
 		}
@@ -70,9 +70,9 @@ abort_main(int ac, char **av)
 		remote_free(r);
 		goto out;
 	}
-	opts->nested = bk_nested2root(standalone);
+	opts.nested = bk_nested2root(standalone);
 	c = CMD_WRLOCK|CMD_IGNORE_RESYNC;
-	if (opts->nested) c |= CMD_NESTED_WRLOCK;
+	if (opts.nested) c |= CMD_NESTED_WRLOCK;
 	cmdlog_lock(c);
 
 	/*
@@ -81,7 +81,7 @@ abort_main(int ac, char **av)
 	 * XXX: Is there a test to distinguish?  isRealResync(path) ?
 	 */
 	unless (exists(ROOT2RESYNC "/BitKeeper")) {
-		unless (opts->quiet) {
+		unless (opts.quiet) {
 			fprintf(stderr, "abort: no RESYNC directory.\n");
 		}
 		rc = 0;
@@ -99,8 +99,8 @@ abort_main(int ac, char **av)
 		}
 	}
 
-	rc = abort_patch(opts);
-out:	free(opts);
+	rc = abort_patch(&opts);
+out:
 	return (rc);
 }
 

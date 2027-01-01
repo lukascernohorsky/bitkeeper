@@ -639,3 +639,28 @@ Přesné nekolidující změny byly přeneseny na opravenou větev resolveru.
 Lokálně prošly skutečné hostitelské běžné i UBSan regresní kontroly
 416 volání log/prs, 448 volání changes a dosavadní testy grep.
 Nejde o potvrzení celé přísné sady či vydání; celek ověří další CI.
+
+### CI 38: čištění běžných dotazů a lokální volby abort
+
+Přesné integrované CI 38 (53178299102) splnilo všechny tři běžné
+CLI/GUI úlohy, čtyři přísné stále neprošly. Ověřeno SHA-256 všech
+osmi ZIP artefaktů CI 37/38. Z 382 testů prošlo 220 PASS (+2),
+122 FAIL (-3), 19 PARTIAL (+1), 16 SKIP a 5 NO_ASSERTIONS.
+Zaznamenané kontroly 2052 → 2421, 20 přeskočení a 18 známých selhání.
+t.att a t.prs přešly FAIL → PASS, t.changes2 FAIL → PARTIAL;
+ostatní řádky se nezměnily. Počet PID hlášení sanitizéru 1773 → 1686,
+přímé objekty 4080 → 3997 a nepřímé 12983 → 12847. U log_main
+přímé/nepřímé objekty 63/26 → 6/4, u changes_main 39/120 → 5/3.
+Jde o hlášené alokace, nikoli počet jednotlivých chyb.
+
+Zbývající alokace běžného příkazu abort byla 23krát hlášena
+u alokace jeho tří příznaků. Skutečná kontrola kořene balíčku
+bk_nested2root může skončit před běžným uvolněním příkazu.
+Příznaky jsou nově automatické a nulově inicializované, synchronní
+operace dostává jejich vypůjčenou adresu. Zámky, stav příkazu
+ani skutečné lokální či vzdálené operace se nemění. Izolovaný
+test skutečného vstupu a kontroly kořene nepoužívá mazání souborů
+ani síť: 128 běžných volání pokrývá chybějící kořen, tichý
+chybějící RESYNC, odmítnutí a inertní předání parametrů. Původní
+kód selhal na kontrole vlastnictví, oprava uspěla normálně i pod
+UBSan. Stále je nutné úplné CI, nejde o připravené vydání.

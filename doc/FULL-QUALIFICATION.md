@@ -171,3 +171,30 @@ and UBSan regressions passed 416 log/prs and 448 changes ordinary/usage
 invocations, plus the existing grep ownership fixtures. This does not
 claim a clean full defensive suite or release; CI must qualify the
 combined candidate separately.
+
+### CI 38: ordinary query cleanup and abort-local flags
+
+The exact integrated CI 38 (run 53178299102) passed all three ordinary
+CLI/GUI jobs, while the four defensive shards still failed. Checksums
+of all eight CI 37/38 defensive ZIPs were verified. Of 382 test rows,
+220 PASS (+2), 122 FAIL (-3), 19 PARTIAL (+1), 16 SKIP and 5 NO_ASSERTIONS.
+The recorded assertions increased from 2052 to 2421; 20 skips and 18
+known failures remain. t.att and t.prs changed FAIL to PASS,
+t.changes2 FAIL to PARTIAL; other rows are unchanged. Sanitizer PID
+reports decreased from 1773 to 1686, direct reported objects from
+4080 to 3997 and indirect from 12983 to 12847. log_main direct/indirect
+objects fell from 63/26 to 6/4, changes_main from 39/120 to 5/3.
+These are reported allocations, not distinct defects.
+
+A remaining ordinary abort command allocation was reported 23 times at
+the entry's heap allocation of its three option bits. The real
+bk_nested2root package root check may exit before the command's normal
+cleanup. The flags now stay in automatic zero-initialized storage;
+the synchronous patch operation borrows their address. Locking,
+command status and actual repository/remote dispatch remain unchanged.
+An isolated fixture extracts the actual entry and root check, without
+filesystem deletion or network activity, and covers 128 calls:
+no package root, quiet no RESYNC, decline, and inert option dispatch.
+The previous code failed the ownership assertion; normal and UBSan
+runs of the corrected entry pass. Full defensive qualification remains
+required; no release promotion is claimed.

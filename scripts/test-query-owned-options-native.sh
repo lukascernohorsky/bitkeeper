@@ -314,3 +314,83 @@ int main(void){for(int rep=0;rep<32;rep++)for(scenario=0;scenario<14;scenario++)
 C
 "${CC:-cc}" -std=gnu99 -O2 -Wall -Wextra -Werror -Wno-parentheses "$@" "$work/changes.c" -o "$work/changes"
 if ! "$work/changes" 2>"$work/changes-diagnostics"; then cat "$work/changes-diagnostics" >&2; exit 1; fi
+# The actual abort entry and package-root lookup: ordinary local
+# no-repository and no-RESYNC cases. No filesystem deletion or remote
+# communication is performed by this isolated fixture.
+awk '/^typedef struct \{/ {p=1} /^abort_main\(int ac, char \*\*av\)/ {print "static int";p=2} p {print} /^} options;/ {p=0;n++} p==2 && /^}/ {n++;p=0} END {if(n!=2)exit 1}' src/abort.c > "$work/abort-main.h"
+awk '/^bk_nested2root\(int standalone\)/ {print "static int";p=1;n++} p {print} p&&/^}/ {p=0} END {if(n!=1)exit 1}' src/utils.c > "$work/abort-root.h"
+cat > "$work/abort.c" <<'C'
+#include <assert.h>
+#include <setjmp.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#define unless(x) if(!(x))
+#define MAXPATH 256
+#define ROOT2RESYNC "RESYNC"
+#define CMD_WRLOCK 1
+#define CMD_IGNORE_RESYNC 2
+#define CMD_NESTED_WRLOCK 4
+typedef uint32_t u32;
+typedef struct {const char *name;int n;} longopt;
+typedef struct {int unused;} remote;
+#define REMOTE_BKDURL 1
+static int optind,scenario,position,status,locks,roots,patches,prompts;
+static unsigned live;
+static char *prog="abort";
+static jmp_buf done;
+static __attribute__((unused)) void *own(size_t n) {void *p=calloc(1,n);assert(p);++live;return p;}
+static __attribute__((unused)) void release(void *p){if(p){assert(live);--live;free(p);}}
+static __attribute__((noreturn)) void finished(int rc){status=rc;longjmp(done,1);}
+#define new(type) (type*)own(sizeof(type))
+#define free release
+#define exit finished
+static int proj_isComponent(void *p){assert(!p);return 0;}
+static int proj_cd2product(void){abort();}
+static int proj_cd2root(void){++roots;return scenario==1;}
+static int proj_isProduct(void *p){assert(!p);return scenario==4;}
+#include "abort-root.h"
+static int fixture_getopt(int n,char **v,const char *s,longopt *l){
+    (void)n;(void)v;(void)s;(void)l;optind=1;
+    if(position++==0){if(scenario==2)return 'q';if(scenario==3)return 'S';if(scenario==4)return 'p';}
+    return -1;
+}
+#define getopt fixture_getopt
+static void bk_badArg(int c,char **v){(void)c;(void)v;abort();}
+static void usage(void){abort();}
+static remote *remote_parse(char *p,int f){(void)p;(void)f;abort();}
+static int remoteAbort(remote *r){(void)r;abort();}
+static void remote_free(remote *r){(void)r;abort();}
+static void cmdlog_lock(int flags){assert(flags==(CMD_WRLOCK|CMD_IGNORE_RESYNC|(scenario==4?CMD_NESTED_WRLOCK:0)));++locks;}
+static int exists(const char *p){assert(!strcmp(p,"RESYNC/BitKeeper"));return scenario==3||scenario==4;}
+static void prompt(const char *p,char *b){assert(!strcmp(p,"Abort update? (y/n)"));++prompts;strcpy(b,scenario==3?"n":"y");}
+/* Declaration and definition are generated after the actual options type. */
+#define abort_patch fixture_abort_patch
+C
+# Insert the stub after the real type and before the extracted entry.
+awk '/^} options;/ {print;print "static int fixture_abort_patch(options *opts){assert(scenario==4 && opts->nested && opts->leavepatch && !opts->quiet);++patches;return 0;}";next} {print}' \
+    "$work/abort-main.h" > "$work/abort-body.h"
+cat >> "$work/abort.c" <<'C'
+#include "abort-body.h"
+#undef exit
+#undef free
+static void check(int s,int want,int wantlocks,int wantprompts,int wantpatches){
+    char *av[]={"abort",NULL};
+    scenario=s;position=0;optind=1;status=-1;locks=roots=patches=prompts=0;
+    if(!setjmp(done))status=abort_main(1,av);
+    assert(status==want && roots==1 && locks==wantlocks && prompts==wantprompts && patches==wantpatches && live==0);
+}
+int main(void){
+    for(unsigned i=0;i<32;++i){
+        check(1,1,0,0,0); /* ordinary command outside a package root */
+        check(2,0,1,0,0); /* quiet, no RESYNC */
+        check(3,1,1,1,0); /* decline standalone operation */
+        check(4,0,1,1,1); /* ordinary options reach inert dispatch */
+    }
+    return 0;
+}
+C
+"${CC:-cc}" -std=gnu99 -O2 -Wall -Wextra -Werror "$@" "$work/abort.c" -o "$work/abort"
+"$work/abort" > "$work/abort.log" 2>&1
+echo 'PASS: actual abort entry and package-root refusal retain no heap options (128 isolated ordinary calls)'
