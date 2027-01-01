@@ -256,8 +256,6 @@ jobs:
             set -eu
             uname -a
             case "$(uname -r)" in 15.2*) ;; *) exit 1 ;; esac
-            test "$(git rev-parse HEAD)" = "${{ github.sha }}"
-            git rev-parse 'HEAD^{tree}'
             pw useradd bkci -m -s /bin/sh
             chown -R bkci:bkci .
             Xvfb :99 -screen 0 1920x1080x24 -nolisten tcp &
@@ -266,6 +264,9 @@ jobs:
             sleep 2
             su -m bkci -c '
               set -eu
+              # Check the copied checkout as its actual, unprivileged owner.
+              test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+              git rev-parse "HEAD^{tree}"
               export BK_NONET=YES DO_REMOTE=NO DISPLAY=:99
               export TCLSH=/usr/local/bin/tclsh${{ matrix.series }}
               export WISH=/usr/local/bin/wish${{ matrix.series }}
