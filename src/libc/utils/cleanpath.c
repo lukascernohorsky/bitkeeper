@@ -22,10 +22,9 @@ basenm(char *s)
 	char	*t;
 
 	for (t = s; *t; t++);
-	do {
-		t--;
-	} while (*t != '/' && t > s);
-	if (*t == '/') t++;
+	/* An empty path and a trailing slash both have an empty basename.
+	 * Never form or inspect a pointer before the start of the string. */
+	while ((t > s) && (t[-1] != '/')) t--;
 	return (t);
 }
 

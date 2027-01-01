@@ -397,6 +397,7 @@ delta_main(int ac, char **av)
 		if (df & DELTA_DONTASK) {
 			unless (d = comments_get(s->gfile, nrev, s, d)) {
 				errors |= 1;
+				sccs_free(s);
 				break;
 			}
 			if (prefer_cfile) comments_readcfile(s, 0, d);
@@ -438,6 +439,7 @@ delta_main(int ac, char **av)
 		if (diffs) fclose(diffs);
 		if (rc == -4) {	/* interrupt in comment prompt */
 			errors |= 4;
+			sccs_free(s);
 			break;
 		}
 		if (rc == -2) goto next; /* no diff in file */
@@ -520,6 +522,7 @@ next:		if (init) fclose(init);
 		unless (df & DELTA_DONTASK) comments_done();
 		name = sfileNext();
 	}
+	free_pfile(&pf);
 	if (didci) fclose(didci);
 	if (sfileDone()) errors |= 64;
 	if (locked_proj) {

@@ -81,7 +81,9 @@ hasLocalWork(char *gfile)
 	char	*sfile = name2sccs(gfile);
 	int	rc = 1;
 
-	unless (s = sccs_init(sfile, SILENT)) return (-1);
+	s = sccs_init(sfile, SILENT);
+	free(sfile);
+	unless (s) return (-1);
 	if (HASGRAPH(s)) {
 		if ((FLAGS(s, sccs_top(s)) & D_CSET)
 		    && !sccs_clean(s, CLEAN_CHECKONLY|SILENT)) {

@@ -29,6 +29,16 @@ jobs:
           FREAD_UBSAN=1 sh scripts/test-fread-native.sh
           sh scripts/test-heap-lines-native.sh
           HEAP_LINES_UBSAN=1 sh scripts/test-heap-lines-native.sh
+          sh scripts/test-number-path-native.sh
+          sh scripts/test-clean-pfile-ownership-native.sh
+          sh scripts/test-cli-owned-vectors-native.sh
+          sh scripts/test-cli-sccs-exit-native.sh
+          export ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:detect_leaks=1
+          export UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1
+          NUMBER_PATH_SANITIZE=2 sh scripts/test-number-path-native.sh
+          CLEAN_PFILE_SANITIZE=2 sh scripts/test-clean-pfile-ownership-native.sh
+          CLI_VECTORS_SANITIZE=2 sh scripts/test-cli-owned-vectors-native.sh
+          CLI_SCCS_EXIT_SANITIZE=2 sh scripts/test-cli-sccs-exit-native.sh
           sh scripts/test-master-exit-ownership-native.sh
           ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:detect_leaks=1 \
             UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 \
