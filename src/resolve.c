@@ -79,7 +79,7 @@ resolve_main(int ac, char **av)
 {
 	char	**aliases = 0;
 	int	c;
-	opts	opts;
+	opts	*o;
 	longopt	lopts[] = {
 		{ "auto-only", 305}, /* different than --batch */
 		{ "batch", 310},
@@ -91,100 +91,109 @@ resolve_main(int ac, char **av)
 		{ 0, 0 }
 	};
 
-	bzero(&opts, sizeof(opts));
+	/* Passes may longjmp after updating ownership. Keep that state
+	 * outside the automatic variables of this setjmp frame. */
+	unless (o = new(opts)) {
+		perror("resolve: allocate options");
+		return (1);
+	}
 	localDB = resyncDB = 0;
 	nfiles = 0;
 	tick = 0;
 	nticks = 0;
-	opts.pass1 = opts.pass2 = opts.pass3 = opts.pass4 = 1;
+	o->pass1 = o->pass2 = o->pass3 = o->pass4 = 1;
 	setmode(0, _O_TEXT);
 	while ((c = getopt(ac, av, "l|y|m;aAcdFi;qrSs|tTx;1234v", lopts)) != -1) {
 		unless ((c == 's') || (c == 'S')) {
-			opts.nav = bk_saveArg(opts.nav, av, c);
+			o->nav = bk_saveArg(o->nav, av, c);
 		}
 		switch (c) {
-		    case 'a': opts.automerge = 1; break;	/* doc 2.0 */
-		    case 'A': opts.advance = 1; break;		/* doc 2.0 */
-		    case 'c': opts.noconflicts = 1; break;	/* doc 2.0 */
+		    case 'a': o->automerge = 1; break;	/* doc 2.0 */
+		    case 'A': o->advance = 1; break;		/* doc 2.0 */
+		    case 'c': o->noconflicts = 1; break;	/* doc 2.0 */
 		    case 'd': 					/* doc 2.0 */
-			opts.debug = 1; putenv("BK_DEBUG_CMD=YES"); break;
-		    case 'F': opts.force = 1; break;		/* undoc? 2.0 */
+			o->debug = 1; putenv("BK_DEBUG_CMD=YES"); break;
+		    case 'F': o->force = 1; break;		/* undoc? 2.0 */
 		    case 'l':					/* doc 2.0 */
 			if (optarg) {
-				opts.log = fopen(optarg, "a");
+				o->log = fopen(optarg, "a");
 			} else {
-				opts.log = stderr;
+				o->log = stderr;
 			}
 			break;
-		    case 'm': opts.mergeprog = optarg; break;	/* doc 2.0 */
-		    case 'q': opts.quiet = 1; break;		/* doc 2.0 */
-		    case 'r': opts.remerge = 1; break;		/* doc 2.0 */
+		    case 'm': o->mergeprog = optarg; break;	/* doc 2.0 */
+		    case 'q': o->quiet = 1; break;		/* doc 2.0 */
+		    case 'r': o->remerge = 1; break;		/* doc 2.0 */
 		    case 's':	/* --subset */
 			unless (optarg) {
 				fprintf(stderr,
 				    "bk %s -sALIAS: ALIAS "
 				    "cannot be omitted\n", prog);
-				return (1);
+				freeLines(aliases, free);
+				c = 1;
+				goto err;
 			}
 			aliases = addLine(aliases, strdup(optarg));
 			break;
-		    case 'S': opts.standalone = 1; break;
-		    case 'T': opts.textOnly = 1; break;		/* doc 2.0 */
+		    case 'S': o->standalone = 1; break;
+		    case 'T': o->textOnly = 1; break;		/* doc 2.0 */
 		    case 'i':
-			opts.partial = 1;
-			opts.includes = addLine(opts.includes, strdup(optarg));
+			o->partial = 1;
+			o->includes = addLine(o->includes, strdup(optarg));
 			break;
 		    case 'x':
-			opts.partial = 1;
-			opts.excludes = addLine(opts.excludes, strdup(optarg));
+			o->partial = 1;
+			o->excludes = addLine(o->excludes, strdup(optarg));
 			break;
 		    case 'y': 					/* doc 2.0 */
-			unless (opts.comment = optarg) opts.comment = "";
+			unless (o->comment = optarg) o->comment = "";
 			break;
-		    case '1': opts.pass1 = 0; break;		/* doc 2.0 */
-		    case '2': opts.pass2 = 0; break;		/* doc 2.0 */
-		    case '3': opts.pass3 = 0; break;		/* doc 2.0 */
-		    case '4': opts.pass4 = 0; break;		/* doc 2.0 */
-		    case 'v': opts.verbose = 1; break;
+		    case '1': o->pass1 = 0; break;		/* doc 2.0 */
+		    case '2': o->pass2 = 0; break;		/* doc 2.0 */
+		    case '3': o->pass3 = 0; break;		/* doc 2.0 */
+		    case '4': o->pass4 = 0; break;		/* doc 2.0 */
+		    case 'v': o->verbose = 1; break;
 		    case 305: // --auto-only
-			opts.autoOnly = 1;
+			o->autoOnly = 1;
 			break;
 		    case 310: // --batch
-			opts.batch = opts.automerge = opts.autoOnly = 1;
+			o->batch = o->automerge = o->autoOnly = 1;
 			break;
 		    case 320: // --progress
-			opts.progress = 1;
+			o->progress = 1;
 			break;
 		    default: bk_badArg(c, av);
 		}
 	}
-	trigger_setQuiet(opts.quiet);
+	/* The option parser owns this temporary list; it is not used by passes. */
+	freeLines(aliases, free);
+	trigger_setQuiet(o->quiet);
 	/*
 	 * It is the responsibility of the calling code to set this env
 	 * var to indicate that we were not run standalone, we are called
 	 * from a higher level
 	 */
 	if (getenv("FROM_PULLPUSH") && streq(getenv("FROM_PULLPUSH"), "YES")) {
-		opts.from_pullpush = 1;
+		o->from_pullpush = 1;
 	}
-	if (opts.progress && !opts.verbose) {
-		opts.quiet = 1;
+	if (o->progress && !o->verbose) {
+		o->quiet = 1;
 	}
 	T_PERF("resolve_main");
-	unless (opts.mergeprog) opts.mergeprog = getenv("BK_RESOLVE_MERGEPROG");
+	unless (o->mergeprog) o->mergeprog = getenv("BK_RESOLVE_MERGEPROG");
 	if ((av[optind] != 0) && isdir(av[optind])) chdir(av[optind++]);
 	while (av[optind]) {
-		opts.includes = addLine(opts.includes, strdup(av[optind++]));
-		opts.partial = 1;
+		o->includes = addLine(o->includes, strdup(av[optind++]));
+		o->partial = 1;
 	}
-	if (opts.partial) opts.pass4 = 0;
+	if (o->partial) o->pass4 = 0;
 
-	unless (opts.textOnly) {
+	unless (o->textOnly) {
 		char	*p = getenv("BK_GUI");
 
 		/* use citool for commit if environment allows it */
 		unless (p) putenv("BK_GUI=1");
-		unless (gui_useDisplay()) opts.textOnly = 1; 
+		unless (gui_useDisplay()) o->textOnly = 1;
 		unless (p) putenv("BK_GUI=");
 	}
 
@@ -202,26 +211,26 @@ resolve_main(int ac, char **av)
 	/*
 	 * Make sure we are where we think we are.
 	 */
-	opts.nested = bk_nested2root(opts.standalone);
+	o->nested = bk_nested2root(o->standalone);
 	unless (exists(ROOT2RESYNC)) {
-		unless (opts.quiet) {
+		unless (o->quiet) {
 			fprintf(stderr, "resolve: "
 			    "Nothing to resolve.\n");
 		}
-		freeStuff(&opts);
-		return (0);
+		c = 0;
+		goto err;
 	}
 	unless (writable(".")) {
 		fprintf(stderr,
 		    "resolve: repository root directory is not writable.\n");
-		freeStuff(&opts);
-		return (1);
+		c = 1;
+		goto err;
 	}
 	if (proj_isCaseFoldingFS(0)) {
 		localDB = mdbm_mem();
 		resyncDB = mdbm_mem();
 	}
-	opts.complist = nested_complist(0, 0);
+	o->complist = nested_complist(0, 0);
 	putenv("_BK_MV_OK=1");
 
 	if (c = setjmp(cleanup_jmp)) {
@@ -229,18 +238,22 @@ resolve_main(int ac, char **av)
 		goto err;
 	}
 
-	c = passes(&opts);
+	c = passes(o);
 	/* A normal failure return can bypass the final pass cleanup. */
-	freeStuff(&opts);
-	if (!opts.quit) resolve_post(&opts, c);
+	freeStuff(o);
+	if (!o->quit) resolve_post(o, c);
 
-err:	if (localDB) mdbm_close(localDB);
+err:	freeStuff(o);
+	if (localDB) mdbm_close(localDB);
 	if (resyncDB) mdbm_close(resyncDB);
-	freeLines(opts.complist, free);
-	freeLines(opts.nav, free);
-	freeLines(opts.includes, free);
-	freeLines(opts.excludes, free);
-	freeLines(opts.notmerged, free);
+	localDB = resyncDB = 0;
+	freeLines(o->aliases, free);
+	freeLines(o->complist, free);
+	freeLines(o->nav, free);
+	freeLines(o->includes, free);
+	freeLines(o->excludes, free);
+	freeLines(o->notmerged, free);
+	free(o);
 	return (c);
 }
 
