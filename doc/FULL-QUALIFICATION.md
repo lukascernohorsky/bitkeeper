@@ -239,3 +239,27 @@ test-home corrections. The headless Diff Tool and GUI lifecycle
 models passed on the combined tree. The GUI lane now additionally
 requires actual Tk empty-panel/resize and lifecycle tests; no GUI
 test is replaced or disabled.
+
+### Integrated CI #40 (qualified GUI synchronization)
+
+The 382 existing defensive rows are preserved. Compared with CI #39,
+222 PASS (+1), 119 FAIL (-2), 20 PARTIAL (+1), 16 SKIP and 5 NO_ASSERTIONS;
+2479 assertions (+55), 20 skips, 19 known failures. `t.nested-changes`
+now passes and `t.nested-changes-inc-exc` has 11 assertions and one known
+failure. The remaining rows are identical. All eight comparison archives
+were verified by SHA-256. Per-process sanitizer reports 1662→1661; direct
+objects 3970→3970, bytes 1255333→1257047; indirect objects 12836→12847,
+bytes 8924866→8938520. Direct stacks involving `key2path` decrease from
+10 to 6 objects (four targeted objects removed); these are reported
+objects, not distinct defects, and the total is not an overall reduction.
+The ordinary GUI and object lanes passed. The in-tree lane failed at
+`test-build`, before the historical regression receipt. Its existing inert
+GUI smoke isolation fixture lacked the new clean-repository public command
+responses and the Diff Tool close driver marker. The exact old fixture
+fails locally on the integrated smoke script; the updated fixture checks
+both the required ordinary command environment and success/failure
+cleanup, with all original private lock/database ownership assertions
+intact. Further startup coverage from master must be synchronized after
+qualification and this fixture extended accordingly. Full sanitizer and
+ordinary qualification are not yet green; master/stable not promoted from
+this integration branch.

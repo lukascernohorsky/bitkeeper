@@ -28,6 +28,13 @@ printf '%s\n' "$1" >> "$FAKE_AUDIT"
 case "$1" in
     setup) mkdir -p repository/BitKeeper; echo first > "$BK_DOTBK/state";;
     new|commit|edit|check) :;;
+    difftool)
+        test "$#" -eq 1 && test "${BK_REGRESSION:-}" = YES
+        echo 'No files found with differences';;
+    citool)
+        test "$#" -eq 1 && test "${BK_GUI_LEVEL:-}" = 0
+        test -z "${BK_REGRESSION:-}"
+        echo 'No files found to checkin';;
     prs)
         state=$(cat "$BK_DOTBK/state")
         case "$2" in
@@ -39,6 +46,7 @@ case "$1" in
     wish)
         case "$3" in
             difftool) echo BK_GUI_REPO_DIFF_OK;;
+            difftool-close) echo BK_GUI_REPO_DIFF_CLOSE_OK;;
             citool)
                 if [ "${FAKE_CITOOL_FAIL:-0}" = 1 ]; then exit 7; fi
                 echo second > "$BK_DOTBK/state"

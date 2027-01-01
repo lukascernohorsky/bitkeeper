@@ -702,3 +702,24 @@ Oba headless modely Diff Tool a životního cyklu GUI na společném
 stromu prošly. GUI větev CI navíc vyžaduje skutečné Tk kontroly
 prázdných panelů, změny rozměru i životního cyklu. Žádné původní
 testy nejsou nahrazeny ani vypnuty.
+
+### Integrovaná CI #40 (přenos ověřených GUI změn)
+
+Zůstává 382 instrumentovaných řádků. Proti CI #39: 222 PASS (+1),
+119 FAIL (-2), 20 PARTIAL (+1), 16 SKIP a 5 NO_ASSERTIONS; 2479 asercí
+(+55), 20 přeskočení a 19 známých selhání. `t.nested-changes` nyní prošel,
+`t.nested-changes-inc-exc` má 11 asercí a jedno známé selhání. Ostatní
+řádky jsou shodné. Všech osm porovnávaných archivů má ověřený SHA-256.
+Procesové reporty 1662→1661, přímé objekty 3970→3970, bajty
+1255333→1257047; nepřímé objekty 12836→12847, bajty 8924866→8938520.
+Přímé objekty se zásobníkem `key2path` klesly z 10 na 6 (čtyři cílené
+objekty odstraněny); počty nejsou počty samostatných chyb a nejde o
+celkové snížení. Běžné GUI a object testy prošly. In-tree skončil už při
+`test-build`, před historickou regresí. Starý izolovaný test GUI smoke
+neznal nové odpovědi čistého repozitáře ani marker uzavření Diff Toolu.
+Původní fixture na přesném integrovaném skriptu lokálně selže, nová
+ověřuje požadované běžné prostředí příkazů i úklid při úspěchu a chybě;
+vlastnické kontroly privátních locků a databáze zůstávají. Další ověřené
+GUI testy z masteru je třeba po kvalifikaci přenést a fixture doplnit.
+Úplná instrumentovaná ani běžná kvalifikace zatím neprošla; integrovaná
+větev se nepovyšuje do master/stable.
