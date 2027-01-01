@@ -186,3 +186,25 @@ hidden root. The hosted installed test covers the actual argument-free
 clean Citool and verifies native X11 focus on Quit and the file tree;
 the headless model verifies both the no-op empty selection and focus
 conditions. The physical user's environment still needs confirmation.
+
+
+### Citool startup outside a repository
+
+A clean initialized repository is distinct from a directory with no
+BitKeeper repository at all. The latter was previously routed through
+`bk_dieError` into a modal message box before `.citool` is created; the
+packaged script has already withdrawn the Tk root. The root lookup now
+reports its diagnostic once without starting a second repository check.
+A normal Unix terminal invocation exits with status 1 and a clear
+stderr message. Genuine GUI launches before `.citool` exists have an
+independent visible error window; OK, Escape and the window-manager close
+exit with status 1. An explicit repository directory is resolved from
+that directory, not the unrelated working directory.
+
+The headless test selects the actual startup bodies and uses ordinary
+root lookup stubs. The installed qualification must run `bk citool`
+without arguments or regression mode from a proven non-repository,
+check the exact exit and diagnostic, and verify a live GUI error window
+with its OK and close callbacks. The original source fails the headless
+startup check; native hosted and physical FreeBSD/Tk validation remain
+separate evidence. No repository is initialized by the error handling.

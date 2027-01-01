@@ -189,4 +189,47 @@ eat $r
 close $w
 eat $r
 check [expr {$edit_busy==0 && [lsearch -exact [chan names] $r]<0}] "editor EOF did not release wait"
+# No actual repository or GUI is required to exercise the exact startup
+# control flow. Stub only the external root lookup and the final presenter.
+loadProc [file join $root src gui citool.tcl] citool::parse
+namespace eval ::citool {
+    variable root
+    variable directory ""
+    variable paths {}
+    variable scopes {}
+    variable partial 0
+    variable resolve 0
+    variable extras 1
+    variable includeRoot 1
+    variable calls {}
+}
+proc citool::bk {dir args} {
+    lappend ::citool::calls [list $dir {*}$args]
+    if {$dir eq $::fixtureDir && $args eq {root -R}} {return $dir}
+    return -code error -errorcode {CHILDSTATUS 1 1} "root: cannot find package root."
+}
+set ch [file tempfile fixtureDir]
+close $ch
+file delete $fixtureDir
+file mkdir $fixtureDir
+try {
+    set rc [catch {citool::parse} detail]
+    check [expr {$rc==1 && [string match {*Cannot find a BitKeeper repository*} $detail]}] "missing repository not diagnosed"
+    check [expr {$::citool::calls eq [list [list [pwd] root]]}] "startup failure executed another repository command"
+    set ::citool::calls {}
+    check [expr {![citool::parse $fixtureDir] && $::citool::root eq $fixtureDir}] "explicit directory did not select its own repository"
+    check [expr {$::citool::calls eq [list [list $fixtureDir root -R]]}] "explicit directory inspected unrelated current directory"
+} finally {file delete $fixtureDir}
+loadProc [file join $root src gui common.tcl] bk_message_console
+loadProc [file join $root src gui citool.tcl] citool::reportFailure
+unset -nocomplain ::env(BK_REGRESSION)
+set ::env(BK_GUI_LEVEL) 1
+set ::tcl_platform(platform) unix
+set ::unlocked 0
+proc citool::unlock {} {incr ::unlocked}
+proc message {detail args} {set ::presented [list $detail {*}$args]}
+proc winfo {args} {error "console-only early failure attempted to open a window"}
+citool::reportFailure "outside repository"
+check [expr {$unlocked==1 && $presented eq [list "outside repository" -title "BitKeeper Error" -icon error -parent . -exit 1]}] "console startup failure was not terminal"
+puts "PASS: Citool missing root, explicit directory and CLI error routing"
 puts "PASS: Rename Tool geometry, preserved text bindings, coalesced wizard resize, Citool focus/empty selection and editor EOF"

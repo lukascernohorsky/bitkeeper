@@ -8,12 +8,12 @@ proc bgerror {message} {
 }
 
 if {[llength $argv] != 4} {
-    puts stderr "usage: test-gui-repository.tcl difftool|difftool-close|citool FILE OLD NEW"
+    puts stderr "usage: test-gui-repository.tcl difftool|difftool-close|citool|citool-error-button|citool-error-close FILE OLD NEW"
     exit 2
 }
 lassign $argv tool file old new
-if {$tool ni {difftool difftool-close citool}} { error "unknown GUI repo test: $tool" }
-set launch [expr {$tool eq "difftool-close" ? "difftool" : $tool}]
+if {$tool ni {difftool difftool-close citool citool-error-button citool-error-close}} { error "unknown GUI repo test: $tool" }
+set launch [expr {$tool eq "difftool-close" ? "difftool" : [string match citool-error-* $tool] ? "citool" : $tool}]
 set argv0 [file join $env(BK_DATA) gui lib $launch]
 set argv [expr {$launch eq "difftool" ? [list $file] : {}}]
 set argc [llength $argv]
@@ -44,6 +44,29 @@ if {[catch {
             flush stdout
             .menu.quit invoke
             error "Diff Tool Quit did not exit"
+        }
+        citool-error-button - citool-error-close {
+            if {[winfo exists .citool] || ![winfo exists .citoolError] ||
+                ![winfo viewable .citoolError] || [wm state .] ne "withdrawn"} {
+                error "Startup error did not create an independent visible window"
+            }
+            if {![string match {*Cannot find a BitKeeper repository*} [.citoolError.detail cget -text]]} {
+                error "Startup error did not explain repository discovery failure"
+            }
+            if {$tool eq "citool-error-button"} {
+                set closeCommand [list .citoolError.ok invoke]
+            } else {
+                set closeCommand [wm protocol .citoolError WM_DELETE_WINDOW]
+                if {$closeCommand eq ""} { error "No window-manager close handler" }
+            }
+            # The callback must run through the normal Tk event loop.
+            set ::heartbeat 0
+            after 25 {set ::heartbeat 1}
+            vwait ::heartbeat
+            puts "BK_GUI_CITOOL_STARTUP_[string range $tool 13 end]_OK"
+            flush stdout
+            uplevel #0 $closeCommand
+            error "Startup error window did not exit"
         }
         citool {
             if {![winfo viewable .citool]} { error "Check In Tool window is not visible" }

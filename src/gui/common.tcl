@@ -194,6 +194,13 @@ proc displayMessage {msg {exit {}}} \
 	}
 }
 
+# Keep console diagnostics consistent for ordinary top-level CLI launches.
+# GUI children and Windows still get a visible error presentation.
+proc bk_message_console {} {
+    return [expr {[info exists ::env(BK_REGRESSION)] ||
+        ($::env(BK_GUI_LEVEL) == 1 && $::tcl_platform(platform) ne "windows")}]
+}
+
 proc message {message args} \
 {
 	if {[dict exists $args -exit]} {
@@ -211,9 +218,7 @@ proc message {message args} \
 	    dict unset args -gui
 	}
 
-	if {!$forceGui && ([info exists ::env(BK_REGRESSION)]
-	    || ($::env(BK_GUI_LEVEL) == 1
-		&& $::tcl_platform(platform) ne "windows"))} {
+	if {!$forceGui && [bk_message_console]} {
 		if {[info exists ::env(BK_REGRESSION)]
 		    && $::env(BK_GUI_LEVEL) > 1} {
 			append message " (LEVEL: $::env(BK_GUI_LEVEL))"

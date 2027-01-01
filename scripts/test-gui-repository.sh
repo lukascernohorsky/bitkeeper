@@ -33,6 +33,34 @@ BK_HOST=bkci.example.test
 export HOME BK_TEST_HOME TMPDIR _BK_UNIQ_DIR BK_NONET BK_HOST
 unset BK_REGRESSION
 
+# The reported failure occurs before a repository is initialized. Do not
+# inherit a GUI nesting level or BK_REGRESSION from the test driver.
+mkdir "$work/outside"
+cd "$work/outside"
+unset BK_GUI_LEVEL
+if "$bk" root >/dev/null 2>&1; then
+    echo "Outside fixture unexpectedly belongs to a repository" >&2
+    exit 1
+fi
+rc=0
+"$bk" citool >"$work/citool-outside.log" 2>&1 || rc=$?
+cat "$work/citool-outside.log"
+test "$rc" = 1
+grep -F 'Cannot find a BitKeeper repository' "$work/citool-outside.log"
+test ! -e BitKeeper
+echo 'BK_GUI_CITOOL_OUTSIDE_OK'
+# Simulate a genuine GUI child. Its error window must be visible and close
+# through either the button or the window-manager protocol, even though
+# the packaged script withdraws the Tk root before repository discovery.
+for mode in citool-error-button citool-error-close; do
+    rc=0
+    BK_GUI_LEVEL=1 "$bk" wish "$driver" "$mode" unused unused unused \
+        >"$work/$mode.log" 2>&1 || rc=$?
+    cat "$work/$mode.log"
+    test "$rc" = 1
+    grep -Fx "BK_GUI_CITOOL_STARTUP_${mode#citool-error-}_OK" "$work/$mode.log"
+done
+test ! -e BitKeeper
 cd "$work"
 "$bk" setup -Fcheckout=get repository
 cd repository
@@ -62,6 +90,11 @@ if ! BK_GUI_LEVEL=0 "$bk" citool >"$work/citool-empty.log" 2>&1; then
 fi
 grep -F 'No files found to checkin' "$work/citool-empty.log"
 echo "BK_GUI_REPO_CITOOL_EMPTY_OK"
+# An explicit directory is usable even from the non-repository fixture.
+(cd "$work/outside" && "$bk" citool "$work/repository") \
+    >"$work/citool-explicit.log" 2>&1
+grep -F 'No files found to checkin' "$work/citool-explicit.log"
+echo 'BK_GUI_CITOOL_EXPLICIT_DIRECTORY_OK'
 "$bk" edit "$file"
 printf '%s\n' "$after" > "$file"
 

@@ -71,3 +71,22 @@ skrytým kořenem. Hostovaný test instalovaného nástroje ověřuje
 skutečný čistý Citool bez parametrů i X11 fokus Quit a seznamu
 souborů; headless model ověřuje také opakovanou prázdnou volbu.
 Na fyzickém prostředí uživatele musí opravu ještě potvrdit provoz.
+
+
+### Citool spuštěný mimo repozitář
+
+Čistý inicializovaný repozitář není totéž co adresář bez BitKeeperu.
+Původní chybová cesta volala `bk_dieError` a otevírala modální dialog
+ještě před vytvořením `.citool`, přičemž kořen Tk byl již skrytý.
+Nově se jednou vyhodnotí hledání kořene a běžné spuštění z unixového
+terminálu skončí s kódem 1 a srozumitelnou zprávou na stderr. Skutečné
+GUI spuštění dostane samostatné viditelné chybové okno s funkčním OK,
+Escape a zavřením správcem oken. Výslovný adresář repozitáře se hledá
+od tohoto adresáře, nikoli od nesouvisejícího pracovního adresáře.
+
+Headless test ověřuje skutečné procedury; původní verze v něm selže.
+Instalovaná kvalifikace spouští skutečný `bk citool` bez parametrů a bez
+regresního režimu v adresáři prokazatelně mimo repozitář, kontroluje
+návratový kód, hlášení i viditelné chybové okno a jeho uzavření. Fyzické
+ověření FreeBSD/Tk a hostované GUI jsou samostatné důkazy. Chybová cesta
+nesmí žádný repozitář inicializovat.
