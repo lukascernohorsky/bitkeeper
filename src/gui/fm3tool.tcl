@@ -2716,4 +2716,4 @@ image create photo right216 -data {
 	RFwEhfAhAiMIvgVCICJCCCF0SAEAOw==
 }
 
-fm3tool
+if {[catch {fm3tool} detail]} {bk_startupFailure $detail}

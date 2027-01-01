@@ -208,3 +208,26 @@ check the exact exit and diagnostic, and verify a live GUI error window
 with its OK and close callbacks. The original source fails the headless
 startup check; native hosted and physical FreeBSD/Tk validation remain
 separate evidence. No repository is initialized by the error handling.
+
+
+### Shared startup failure audit
+
+The active GUI inventory also exposed early repository/file errors in
+Revision Tool and the standalone ChangeSet and Diff tools. Root discovery
+now reports a fatal error instead of falling through to a repository-only
+operation; the ordinary terminal path exits nonzero and the genuine GUI
+path uses the same independent error presenter as Citool. FMtool and
+FM3tool also route startup failures through this presenter. A valid
+plain-file Diff Tool comparison outside a repository remains supported.
+
+Rename Tool previously read stdin synchronously before its main window
+could respond. It now processes bounded batches of complete lines in
+nonblocking callbacks, unregisters at EOF, and retains functional Quit and
+window-manager close before the producer finishes. Partial input cannot
+enable mutation controls. The local headless ordinary pipe test checks
+partial lines, split file lists, and EOF; the installed GUI suite must
+also verify the real open input channel, error exits for both root lookup
+modes, missing merge inputs, and a successful plain-file comparison.
+Setup/Install/Help/Message/Output and Bug/Support form entry points were
+reviewed; no identical repository discovery startup path was identified
+in those tools. Actual cross-platform completion remains a separate gate.

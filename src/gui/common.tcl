@@ -160,8 +160,7 @@ proc cd2product {{path ""}} {
 	set cmd [list exec bk root]
 	if {$path ne ""} { lappend cmd $path }
 	if {[catch { cd [{*}$cmd] } err]} {
-		puts "Could not change directory to product root."
-		exit 1
+		error "Cannot find a BitKeeper repository.\n$err"
 	}
 }
 
@@ -231,6 +230,30 @@ proc message {message args} \
 	if {[info exists exit]} {
 		exit $exit
 	}
+}
+
+# Fatal startup failures occur before the staged tool's withdrawn root is
+# visible. Return to the top-level Tk event loop with an independent error
+# window, or print an ordinary terminal diagnostic and exit immediately.
+proc bk_startupFailure {detail {parent .} {dialog .bkStartupError}} {
+    if {[bk_message_console]} {
+        message $detail -title "BitKeeper Error" -icon error -parent . -exit 1
+        return
+    }
+    if {[winfo exists $parent] && [winfo viewable $parent]} {
+        message $detail -title "BitKeeper Error" -icon error -parent $parent -exit 1
+        return
+    }
+    toplevel $dialog
+    wm title $dialog "BitKeeper Error"
+    wm protocol $dialog WM_DELETE_WINDOW {exit 1}
+    ttk::label $dialog.detail -text $detail -wraplength 420 -justify left
+    ttk::button $dialog.ok -text OK -command {exit 1}
+    pack $dialog.detail -padx 16 -pady 12 -fill x
+    pack $dialog.ok -padx 16 -pady {0 12}
+    bind $dialog <Escape> {exit 1}
+    bind $dialog <Return> {exit 1}
+    focus $dialog.ok
 }
 
 # usage: centerWindow pathName ?width height?

@@ -665,15 +665,11 @@ proc startup {{buildwidgets {}}} \
 		set lfile [lindex $argv 0]
 		set rfile [lindex $argv 1]
 		set outputFile [lindex $argv 2]
-		if {![file exists $lfile] && ![file readable $lfile]} {
-			displayMessage \
-			    "File \"$lfile\" does not exist or is not readable"
-			exit 1
+		if {![file isfile $lfile] || ![file readable $lfile]} {
+			error "File \"$lfile\" does not exist or is not readable"
 		}
-		if {![file exists $rfile] && ![file readable $rfile]} {
-			displayMessage \
-			    "File \"$rfile\" does not exist or is not readable"
-			exit 1
+		if {![file isfile $rfile] || ![file readable $rfile]} {
+			error "File \"$rfile\" does not exist or is not readable"
 		}
 		if {$buildwidgets == 1} {widgets $lfile $rfile $outputFile}
 		readFiles $lfile $rfile $outputFile
@@ -720,5 +716,4 @@ proc fmtool {} \
 
 }
 
-fmtool
-
+if {[catch {fmtool} detail]} {bk_startupFailure $detail}

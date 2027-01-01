@@ -221,6 +221,7 @@ try {
     check [expr {$::citool::calls eq [list [list $fixtureDir root -R]]}] "explicit directory inspected unrelated current directory"
 } finally {file delete $fixtureDir}
 loadProc [file join $root src gui common.tcl] bk_message_console
+loadProc [file join $root src gui common.tcl] bk_startupFailure
 loadProc [file join $root src gui citool.tcl] citool::reportFailure
 unset -nocomplain ::env(BK_REGRESSION)
 set ::env(BK_GUI_LEVEL) 1
@@ -232,4 +233,38 @@ proc winfo {args} {error "console-only early failure attempted to open a window"
 citool::reportFailure "outside repository"
 check [expr {$unlocked==1 && $presented eq [list "outside repository" -title "BitKeeper Error" -icon error -parent . -exit 1]}] "console startup failure was not terminal"
 puts "PASS: Citool missing root, explicit directory and CLI error routing"
+# The standalone Revtool path must stop on failed root lookup rather than
+# continue into repository inspection or construct an invisible modal box.
+loadProc [file join $root src gui revtool.tcl] revtool_cd2root
+proc cd2root {args} {return -1}
+set dashs 1
+check [expr {[catch revtool_cd2root detail]==1 &&
+    [string match {*Cannot find a BitKeeper repository*} $detail]}] "standalone Revtool ignored failed root lookup"
+
+# Observe the production reader with ordinary partial and split input.
+loadProc [file join $root src gui renametool.tcl] readRenameInput
+set leftCount 0; set rightCount 0
+set renameInputLeft 1; set renameInputDone 0
+set leftLines {}; set rightLines {}
+proc .files.l {op where line} {lappend ::leftLines $line}
+proc .files.r {op where line} {lappend ::rightLines $line}
+lassign [chan pipe] r w
+fconfigure $r -blocking 0
+fconfigure $w -buffering none
+fileevent $r readable [list readRenameInput $r]
+puts -nonewline $w "left"
+pauseEvents
+check [expr {$leftCount==0 && !$renameInputDone}] "Rename Tool treated partial input as EOF"
+puts $w " file"
+puts $w ""
+puts $w "right file"
+pauseEvents
+check [expr {$leftCount==1 && $rightCount==1 && !$renameInputDone &&
+    $leftLines eq [list "left file\n"] && $rightLines eq [list "right file\n"]}] "Rename Tool did not retain ordinary split input"
+close $w
+pauseEvents
+check [expr {$renameInputDone && [fileevent $r readable] eq ""}] "Rename Tool reader survived EOF"
+close $r
+puts "PASS: Rename Tool nonblocking partial input and EOF, shared startup error routing"
+
 puts "PASS: Rename Tool geometry, preserved text bindings, coalesced wizard resize, Citool focus/empty selection and editor EOF"

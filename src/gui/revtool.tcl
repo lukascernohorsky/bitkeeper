@@ -2296,7 +2296,7 @@ proc openChangesetHistory {} \
 	# calling that proc or it might try to diff
 	# non-existent revs in the selected file.
 	if {[info exists diffpair]} {unset diffpair}
-	revtool_cd2root
+	if {[catch {revtool_cd2root} detail]} {bk_startupFailure $detail; return}
 	revtool ChangeSet
 }
 
@@ -2316,7 +2316,7 @@ proc revtool_cd2root {} \
 	global	dashs
 	
 	if {$dashs} {
-		cd2root
+		if {[cd2root] == -1} {error "Cannot find a BitKeeper repository."}
 	} else {
 		cd2product
 	}
@@ -2518,11 +2518,7 @@ proc arguments {} \
 		revtool_cd2root
 		# This should match the CHANGESET path defined in sccs.h
 		set fname ChangeSet
-		catch {exec bk sane -r} err
-		if {[lindex $errorCode 2] == 1} {
-			displayMessage "$err" 0
-			exit 1
-		}
+		if {[catch {exec bk sane -r 2>@1} err]} {error $err}
 	} elseif {$fnum == 1} {
 		set fname $opts(file,1)
 
@@ -2532,26 +2528,14 @@ proc arguments {} \
 			set fname [resolveSymlink $fname]
 		}
 		if {[file isdirectory $fname]} {
-			catch {cd $fname} err
-			if {$err != ""} {
-				displayMessage "Unable to cd to $fname"
-				exit 1
-			}
+			if {[catch {cd $fname} err]} {error "Unable to cd to $fname: $err"}
 			revtool_cd2root
 			# This should match the CHANGESET path defined in sccs.h
 			set fname ChangeSet
-			catch {exec bk sane} err
-			if {[lindex $errorCode 2] == 1} {
-				displayMessage "$err" 0
-				exit 1
-			}
+			if {[catch {exec bk sane 2>@1} err]} {error $err}
 		} else {
 			if {[exec bk sfiles -g "$fname"] == ""} {
-				puts stderr \
-				  "\"$fname\" is not a revision controlled file"
-				displayMessage \
-				    "\"$fname\" not a bk controlled file"
-				exit
+				error "\"$fname\" is not a revision controlled file"
 			}
 		}
 	}
@@ -2722,4 +2706,4 @@ proc set_tooltips {} \
 	    -command [list revtool_popup_rev $w(aptext)] "#"
 }
 
-main
+if {[catch {main} detail]} {bk_startupFailure $detail}

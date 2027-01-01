@@ -837,7 +837,7 @@ proc main {argv} {
 	} else {
 		set scope {}
 		if {$standalone} {
-			cd2root
+			if {[cd2root] == -1} {error "Cannot find a BitKeeper repository."}
 			set scope {-S}
 		} else {
 			cd2product
@@ -871,4 +871,4 @@ proc cleanAlias {alias} {
 	return $output
 }
 
-main $argv
+if {[catch {main $argv} detail]} {bk_startupFailure $detail}

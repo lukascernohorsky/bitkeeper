@@ -49,6 +49,52 @@ test "$rc" = 1
 grep -F 'Cannot find a BitKeeper repository' "$work/citool-outside.log"
 test ! -e BitKeeper
 echo 'BK_GUI_CITOOL_OUTSIDE_OK'
+# All repository-only entry points must reject both default and standalone
+# startup without reaching a hidden modal dialog or reporting false success.
+for tool in revtool csettool difftool; do
+    for flag in default -S; do
+        rc=0
+        if [ "$flag" = default ]; then
+            "$bk" "$tool" >"$work/$tool-$flag.log" 2>&1 || rc=$?
+        else
+            "$bk" "$tool" "$flag" >"$work/$tool-$flag.log" 2>&1 || rc=$?
+        fi
+        cat "$work/$tool-$flag.log"
+        test "$rc" = 1
+        grep -F 'Cannot find a BitKeeper repository' "$work/$tool-$flag.log"
+    done
+done
+rc=0
+"$bk" fmtool absent-left absent-right absent-output >"$work/fmtool-missing.log" 2>&1 || rc=$?
+cat "$work/fmtool-missing.log"
+test "$rc" = 1
+grep -F 'does not exist or is not readable' "$work/fmtool-missing.log"
+test ! -e absent-output
+rc=0
+"$bk" fm3tool absent-merge >"$work/fm3tool-missing.log" 2>&1 || rc=$?
+cat "$work/fm3tool-missing.log"
+test "$rc" = 1
+grep -F 'absent-merge' "$work/fm3tool-missing.log"
+echo 'BK_GUI_OTHER_STARTUP_ERRORS_OK'
+# Rename Tool must show and close while its ordinary input producer is
+# still open, without performing repository operations on partial input.
+mkfifo "$work/rename-input"
+sleep 4 >"$work/rename-input" &
+feeder=$!
+rc=0
+"$bk" wish "$driver" renametool-wait unused unused unused <"$work/rename-input" \
+    >"$work/renametool-wait.log" 2>&1 || rc=$?
+wait "$feeder"
+cat "$work/renametool-wait.log"
+test "$rc" = 0
+grep -Fx 'BK_GUI_RENAMETOOL_WAIT_CLOSE_OK' "$work/renametool-wait.log"
+# Plain local-file comparison must remain usable outside repositories.
+printf '%s\n' ordinary-left > local-left.txt
+printf '%s\n' ordinary-right > local-right.txt
+"$bk" wish "$driver" difftool-local local-left.txt ordinary-left ordinary-right \
+    >"$work/difftool-local.log" 2>&1
+cat "$work/difftool-local.log"
+grep -Fx 'BK_GUI_DIFFTOOL_LOCAL_OK' "$work/difftool-local.log"
 # Simulate a genuine GUI child. Its error window must be visible and close
 # through either the button or the window-manager protocol, even though
 # the packaged script withdraws the Tk root before repository discovery.

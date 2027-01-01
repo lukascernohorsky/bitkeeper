@@ -309,9 +309,31 @@ proc fillFile {which file} \
 
 }
 
+# Read a bounded number of complete lines per callback; a partial line
+# or a producer that has not closed stdin must not block Tk's event loop.
+proc readRenameInput {channel} {
+    global leftCount rightCount renameInputLeft renameInputDone
+    for {set count 0} {$count < 64} {incr count} {
+        if {[gets $channel file] < 0} {break}
+        if {$file eq ""} {
+            set renameInputLeft 0
+        } elseif {$renameInputLeft} {
+            .files.l insert end "$file\n"
+            incr leftCount
+        } else {
+            .files.r insert end "$file\n"
+            incr rightCount
+        }
+    }
+    if {[eof $channel]} {
+        fileevent $channel readable ""
+        set renameInputDone 1
+    }
+}
+
 proc getFiles {} \
 {
-	global	leftCount rightCount leftFile rightFile gc
+	global leftCount rightCount leftFile rightFile gc renameInputLeft renameInputDone
 
 	busy 1
 	.files.l configure -state normal
@@ -320,21 +342,19 @@ proc getFiles {} \
 	set rightFile ""
 	set leftCount 0
 	set rightCount 0
-	set left 1
-	while {[gets stdin file] >= 0} {
-		if {$file == ""} {
-			set left 0
-			continue
-		}
-		if {$left == 1} {
-			.files.l insert end "$file\n"
-			incr leftCount
-		} else {
-			.files.r insert end "$file\n"
-			incr rightCount
-		}
-	}
+    foreach button {deleteAll guess createAll} {
+        .menu.$button configure -state disabled
+    }
+    set renameInputLeft 1
+    set renameInputDone 0
+    fconfigure stdin -blocking 0
+    fileevent stdin readable [list readRenameInput stdin]
+    vwait ::renameInputDone
+
 	if {$leftCount == 0 && $rightCount == 0} { exit 0 }
+    if {$leftCount > 0} {.menu.deleteAll configure -state normal}
+    if {$rightCount > 0} {.menu.createAll configure -state normal}
+    if {$leftCount > 0 && $rightCount > 0} {.menu.guess configure -state normal}
 	if {$leftCount > $rightCount} {
 		set ht $leftCount
 	} else {
@@ -700,11 +720,12 @@ proc busy {busy} \
 		.diffs.r configure -cursor left_ptr
 		set isBusy 0
 	}
-	update
+	update idletasks
 }
 
 proc pixSelect {which line file x y} \
 {
+    if {$::isBusy} {return}
 	set l [$which index "@$x,$y linestart"]
 
 	## Protect against selecting below the end of the list
@@ -1162,8 +1183,9 @@ proc main {} \
 
 	update idletasks
 
-	after idle [list focus -force .]
+    wm protocol . WM_DELETE_WINDOW exit
 	after idle [list wm deiconify .]
+	after idle [list focus -force .]
 
 	getFiles
 
@@ -1174,4 +1196,4 @@ proc main {} \
 	}
 }
 
-main
+if {[catch {main} detail]} {bk_startupFailure $detail}

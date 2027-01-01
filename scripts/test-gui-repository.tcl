@@ -12,18 +12,33 @@ if {[llength $argv] != 4} {
     exit 2
 }
 lassign $argv tool file old new
-if {$tool ni {difftool difftool-close citool citool-error-button citool-error-close}} { error "unknown GUI repo test: $tool" }
-set launch [expr {$tool eq "difftool-close" ? "difftool" : [string match citool-error-* $tool] ? "citool" : $tool}]
+if {$tool ni {difftool difftool-close difftool-local citool citool-error-button citool-error-close renametool-wait}} { error "unknown GUI repo test: $tool" }
+set launch [expr {[string match difftool-* $tool] ? "difftool" : [string match citool-error-* $tool] ? "citool" : $tool eq "renametool-wait" ? "renametool" : $tool}]
 set argv0 [file join $env(BK_DATA) gui lib $launch]
-set argv [expr {$launch eq "difftool" ? [list $file] : {}}]
+set argv [expr {$tool eq "difftool-local" ? [list $file local-right.txt] : $launch eq "difftool" ? [list $file] : {}}]
 set argc [llength $argv]
 
 if {[catch {
     package require Tk 8.6-
+    if {$tool eq "renametool-wait"} {
+        after 250 {
+            if {![winfo viewable .] || $::renameInputDone ||
+                [.menu.deleteAll cget -state] ne "disabled" ||
+                [.menu.createAll cget -state] ne "disabled"} {
+                error "Rename Tool did not wait responsively with mutation controls disabled"
+            }
+            set closeCommand [wm protocol . WM_DELETE_WINDOW]
+            if {$closeCommand eq ""} {error "Rename Tool lacks a close handler"}
+            puts "BK_GUI_RENAMETOOL_WAIT_CLOSE_OK"
+            flush stdout
+            uplevel #0 $closeCommand
+            error "Rename Tool close did not exit while stdin remained open"
+        }
+    }
     source $argv0
     update
     switch -- $tool {
-        difftool - difftool-close {
+        difftool - difftool-close - difftool-local {
             if {![winfo viewable .]} { error "Diff Tool window is not visible" }
             test_diffCount 1
             set left [test_getLeftDiffs]
@@ -40,7 +55,11 @@ if {[catch {
                 uplevel #0 $closeCommand
                 error "Diff Tool window-manager close did not exit"
             }
-            puts "BK_GUI_REPO_DIFF_OK"
+            if {$tool eq "difftool-local"} {
+                puts "BK_GUI_DIFFTOOL_LOCAL_OK"
+            } else {
+                puts "BK_GUI_REPO_DIFF_OK"
+            }
             flush stdout
             .menu.quit invoke
             error "Diff Tool Quit did not exit"

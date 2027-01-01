@@ -90,3 +90,25 @@ regresního režimu v adresáři prokazatelně mimo repozitář, kontroluje
 návratový kód, hlášení i viditelné chybové okno a jeho uzavření. Fyzické
 ověření FreeBSD/Tk a hostované GUI jsou samostatné důkazy. Chybová cesta
 nesmí žádný repozitář inicializovat.
+
+
+### Společná revize chyb při startu
+
+Inventář GUI odhalil časné chyby při hledání repozitáře či souboru také
+u Revtoolu a samostatného režimu ChangeSet a Diff Tool. Nyní odmítnou
+chybějící kořen před repozitářovou operací a používají s Citool společnou
+chybovou cestu: nenulový kód z terminálu, samostatné viditelné okno u
+skutečného GUI spuštění. Stejnou cestu používají FMtool a FM3tool při
+chybě startu. Platné porovnání dvou běžných souborů mimo repozitář zůstává
+zachováno.
+
+Rename Tool dříve synchronně četl stdin ještě před plně responzivním
+oknem. Nově zpracovává omezené dávky celých řádků neblokujícím callbackem,
+při EOF ho odregistruje a umožní Quit a zavření okna ještě před dokončením
+producenta. Částečný vstup neaktivuje ovládání měnící soubory. Headless
+test kontroluje běžný rozdělený vstup a EOF. Instalovaná kvalifikace má
+ověřit skutečně otevřený vstup, chyby hledání kořene v obou režimech,
+chybějící vstup merge a normální porovnání souborů. Setup/Install/Help,
+Message/Output a Bug/Support byly v inventáři zkontrolovány; stejná chyba
+hledání repozitáře při startu v nich nebyla nalezena. Fyzické platformy
+je třeba ověřit samostatně.

@@ -398,7 +398,7 @@ proc gotoProductCset {} \
 	}
 
 	pack forget .menu.product
-	cd2product
+	if {[catch {cd2product} detail]} {bk_startupFailure $detail; return}
 	set dashs 0
 	getFiles $productCset ""
 }
@@ -704,15 +704,15 @@ proc main {argv} {
 		}
 	}
 	if {$local && ($useStdin || $revs ne "" || $file_rev ne "")} {
-		message "-L can only be combined with -S" -exit 1
+		error "-L can only be combined with -S"
 	}
 	if {$useStdin && ($revs ne "" || $file_rev ne "")} {
-		message "Can't use - option with any other options" -exit 1
+		error "Can't use - option with any other options"
 	}
 	if {$revs eq ""} {set revs +}
 	if {$dashs} {
 		if {[cd2root [file dirname $file_rev]] == -1} {
-			message "CsetTool must be run in a repository" -exit 0
+			error "Cannot find a BitKeeper repository."
 		}
 	} else {
 		cd2product $file_rev
@@ -728,7 +728,7 @@ proc main {argv} {
 	} else {
 		if {$local} {
 			if {[catch {bk_repogca $dashs $localUrl} gca] || $gca eq ""} {
-				message "Could not get repo GCA:\n$gca" -exit 1
+				error "Could not get repo GCA:\n$gca"
 			}
 			set revs [expr {$dashs ? "@@${gca}.." : "@${gca}.."}]
 		}
@@ -737,4 +737,4 @@ proc main {argv} {
 	finish_gui
 }
 
-main $argv
+if {[catch {main $argv} detail]} {bk_startupFailure $detail}
