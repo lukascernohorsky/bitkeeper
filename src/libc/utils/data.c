@@ -38,11 +38,11 @@ data_resize(DATA *d, u32 newlen)
 	u32	size;
 
 	if (d->size < newlen) {
-		if (newlen <= (2 << 30)) {
+		if (newlen <= (2U << 30)) {
 			size = 64;
 			while (size < newlen) size *= 2;
-		} else if (newlen < (3 << 30)) {
-			size = (3 << 30);
+		} else if (newlen < (3U << 30)) {
+			size = (3U << 30);
 		} else {
 			assert(newlen < 0xfff00000);	// 3.99G max
 			size = 0xfff00000;
@@ -57,7 +57,7 @@ data_append(DATA *d, void *data, u32 len)
 	u32	newlen = d->len + len;
 
 	data_resize(d, newlen + 1);
-	memcpy(d->buf + d->len, data, len);
+	if (len) memcpy(d->buf + d->len, data, len);
 	d->len = newlen;
 	d->buf[newlen] = 0;	/* trailing null */
 }
