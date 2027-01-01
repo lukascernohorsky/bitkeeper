@@ -37,10 +37,21 @@ prs_main(int ac, char **av)
 	return (log_main(ac, av));
 }
 
+/* Release the format storage owned by this invocation. Range endpoints
+ * may point into argv; their existing ownership contract is unchanged. */
+private void
+log_options_release(Opts *opts)
+{
+	free(opts->dspec);
+	freeLines(opts->begin, free);
+	free(opts->end);
+}
+
 int
 log_main(int ac, char **av)
 {
-	Opts	*opts;
+	Opts	state = {0};
+	Opts	*opts = &state;
 	sccs	*s = 0;
 	ser_t	e;
 	int	log = streq(av[0], "log");
@@ -65,7 +76,6 @@ log_main(int ac, char **av)
 		{ 0, 0 }
 	};
 
-	opts = new(Opts);
 	opts->doheader = !log;
 	while ((c = getopt(ac, av, "0123456789abc;C;d:DfhL|MnopSr;Y",
 		    lopts)) != -1) {
@@ -83,7 +93,10 @@ log_main(int ac, char **av)
 		    case 'b': opts->reverse++; break;		/* undoc */
 		    case 'C': cset = optarg; break;		/* doc 2.0 */
 		    case 'd':					/* doc 2.0 */
-			if (opts->dspec) usage();
+			if (opts->dspec) {
+				log_options_release(opts);
+				usage();
+			}
 			opts->dspec = strdup(optarg);
 			break;
 		    case 'h': opts->doheader = 0; break;	/* doc 2.0 */
@@ -97,35 +110,53 @@ log_main(int ac, char **av)
 		    case 'o':
 			 fprintf(stderr,
 			     "%s: the -o option has been removed\n", av[0]);
+			 log_options_release(opts);
 			 usage();
 		    case 'p': want_parent = 1; break;
 		    case 'S': standalone = 1; break;
 		    case 'x':
 			fprintf(stderr, "prs: -x support dropped\n");
+			log_options_release(opts);
 			usage();
 		    case 'Y': 	/* for backward compat, undoc 2.0 */
 			      break;
 		    case 'c':
-			if (range_addArg(&opts->rargs, optarg, 1)) usage();
+			if (range_addArg(&opts->rargs, optarg, 1)) {
+				log_options_release(opts);
+				usage();
+			}
 			break;
 		    case 'r':
-			if (range_addArg(&opts->rargs, optarg, 0)) usage();
+			if (range_addArg(&opts->rargs, optarg, 0)) {
+				log_options_release(opts);
+				usage();
+			}
 			break;
 		    case 300:	/* --dspecf */
-			if (opts->dspec) usage();
+			if (opts->dspec) {
+				log_options_release(opts);
+				usage();
+			}
 			unless (opts->dspec = loadfile(optarg, 0)) {
 				fprintf(stderr,
 				    "%s: cannot load file \"%s\"\n",
 				    prog, optarg);
-				return (1);
+				rc = 1;
+				goto out;
 			}
 			break;
 		    case 310:	/* --lattice */
-			if (rflags) bk_badArg(c, av);
+			if (rflags) {
+				log_options_release(opts);
+				bk_badArg(c, av);
+			}
 		    	rflags = RANGE_LATTICE;
 			break;
 		    case 320:	/* --longest */
-			if (rflags) bk_badArg(c, av);
+			if (rflags) {
+				log_options_release(opts);
+				bk_badArg(c, av);
+			}
 		    	rflags = RANGE_LONGEST;
 			break;
 		    case 330:	/* --dspecbegin */
@@ -133,7 +164,9 @@ log_main(int ac, char **av)
 			dspec_collapse(&spec, 0, 0);
 		    	opts->begin = addLine(opts->begin, spec);
 			break;
-		    default: bk_badArg(c, av);
+		    default:
+			log_options_release(opts);
+			bk_badArg(c, av);
 		}
 	}
 	unless (rflags) rflags = RANGE_SET;
@@ -147,19 +180,23 @@ log_main(int ac, char **av)
 		unless (specf && (opts->dspec = loadfile(specf, 0))) {
 			fprintf(stderr,
 			    "%s: cant find %s/%s\n", av[0], bk_data, spec);
-			return (1);
+			free(specf);
+			rc = 1;
+			goto out;
 		}
 		free(specf);
 	}
 	if (local) {
 		if (range_urlArg(&opts->rargs, url, standalone) ||
 		    range_addArg(&opts->rargs, "+", 0)) {
-			return (1);
+			rc = 1;
+			goto out;
 		}
 	} else if (standalone) {
 		fprintf(stderr,
 		    "%s: -S only can be used if -L is also used\n", prog);
-		return (1);
+		rc = 1;
+		goto out;
 	}
 	spec = 0;
 	// this calls exit(1) on error
@@ -169,11 +206,13 @@ log_main(int ac, char **av)
 	if (opts->rargs.rstart && (cset || tip)) {
 		fprintf(stderr, "%s: -c, -C, and -r are mutually exclusive.\n",
 		    av[0]);
+		log_options_release(opts);
 		exit(1);
 	}
 	if (cset && want_parent) {
 		fprintf(stderr, "%s: -p and -C are mutually exclusive.\n",
 		    av[0]);
+		log_options_release(opts);
 		exit(1);
 	}
 	if (log) pid = mkpager();
@@ -240,10 +279,7 @@ next:		rc = 1;
 		sccs_free(s);
 	}
 	if (sfileDone()) rc = 1;
-	free(opts->dspec);
-	freeLines(opts->begin, free);
-	free(opts->end);
-	free(opts);
+out:	log_options_release(opts);
 	if (log && (pid > 0)) {
 		fclose(stdout);
 		waitpid(pid, 0, 0);

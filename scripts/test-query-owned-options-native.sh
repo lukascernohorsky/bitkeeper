@@ -83,3 +83,115 @@ esac
 "${CC:-cc}" -std=gnu99 -O2 -Wall -Wextra -Werror "$@" "$work/test.c" -o "$work/test"
 "$work/test"
 echo 'PASS: actual grep option ownership for repeated revision/date/range and ordinary command outcomes'
+# Actual log/prs entry ownership. Format lookup, file scans and range/pager
+# operations are ordinary local fixtures, never external calls.
+awk '/^log_options_release\(Opts \*opts\)$/ {p=1;n++;print "static void"} p {print} p && /^}/ {p=0} END {if(n!=1)exit 1}' src/prs.c > "$work/log-release.h"
+awk '/^log_main\(int ac, char \*\*av\)$/ {p=1;n++;print "static int"} p {print} p && /^}/ {p=0} END {if(n!=1)exit 1}' src/prs.c > "$work/log-main.h"
+cat > "$work/log.c" <<'C'
+#define _GNU_SOURCE
+#include <assert.h>
+#include <setjmp.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#define unless(x) if(!(x))
+#define streq(a,b) (!strcmp(a,b))
+#define T_DEBUG(...) ((void)0)
+#define INIT_NOCKSUM 1
+#define PRS_ALL 1
+#define PRS_LF 2
+#define RANGE_LATTICE 1
+#define RANGE_LONGEST 2
+#define RANGE_SET 4
+#define SILENT 8
+#define D_SET 1
+#define HASGRAPH(s) ((s)->graph)
+#define MERGE(s,d) ((void)(s),(void)(d),0)
+#define PARENT(s,d) ((void)(s),(d)-1)
+#define FLAGS(s,d) ((s)->flags[(d)])
+#define REV(s,d) ((void)(s),(void)(d),"1.1")
+#define TREE(s) ((void)(s),1u)
+typedef unsigned ser_t;
+typedef struct {char *rstart,*rstop;} RANGE;
+typedef struct {int flags,doheader,reverse,nrevs;char *dspec,**begin,*end;RANGE rargs;} Opts;
+typedef struct {char *sfile,*gfile;int graph;ser_t rstart,rstop;unsigned flags[3];} sccs;
+typedef struct {const char *name;int n;} longopt;
+static unsigned live,logged,scanned,scandone,pagers,waits;
+static int scenario,position,optind,exit_status;
+static jmp_buf done;
+static char *optarg,*prog="log",*bk_data="local";
+static void *own(size_t n){void *p=calloc(1,n);assert(p);live++;return p;}
+#define new(type) (type*)own(sizeof(type))
+static void release(void *p){if(p){assert(live);live--;free(p);}}
+static char *copy(const char *s){char *p=own(strlen(s)+1);strcpy(p,s);return p;}
+static char **addLine(char **v,char *a){size_t n=1;if(v){while(v[n])n++;}else v=own(16*sizeof(*v));assert(n<15);v[n]=a;v[n+1]=0;return v;}
+static void freeLines(char **v,void (*f)(void *)){if(v){for(size_t n=1;v[n];n++)f(v[n]);release(v);}}
+static char *aprintf(const char *fmt,...){char b[128];va_list a;va_start(a,fmt);int n=vsnprintf(b,sizeof b,fmt,a);va_end(a);assert(n>=0&&n<(int)sizeof b);return copy(b);}
+static int fixture_getopt(int n,char **v,const char *s,longopt *l){(void)n;(void)v;(void)s;(void)l;optind=1;optarg="ordinary";int p=position++;
+    if(p==0&&(scenario==1||scenario==2||scenario==3||scenario==5||scenario==6))return 330;
+    if(p==1&&scenario==1)return 300;
+    if(p==1&&scenario==5)return 'd';
+    if(p==2&&scenario==5)return 'o';
+    if(p==1&&scenario==6)return 'd';
+    if(p==2&&scenario==6)return 'd';
+    if(p==0&&scenario==4)return 'S';
+    if(p==0&&(scenario==7||scenario==8))return 'd';
+    if(p==1&&scenario==7)return 'r';
+    if(p==2&&scenario==7)return 'C';
+    if(p==1&&scenario==8)return 'p';
+    if(p==2&&scenario==8)return 'C';
+    if(p==0&&scenario==9)return 'd';
+    if(p==1&&scenario==9)return -2;
+    return -1;
+}
+#define getopt fixture_getopt
+static __attribute__((noreturn)) void fixture_exit(int rc){exit_status=rc;longjmp(done,1);}
+static __attribute__((noreturn)) void usage(void){fixture_exit(1);}
+static __attribute__((noreturn)) void bk_badArg(int c,char **v){assert(c==-2&&v);fixture_exit(2);}
+static char *loadfile(const char *p,int n){assert(p&&!n);if(scenario==1||scenario==2)return 0;return copy("ordinary format");}
+static char *bk_searchFile(const char *p){assert(!strcmp(p,"dspec-prs")||!strcmp(p,"dspec-log"));return scenario==3?0:copy("ordinary default path");}
+static void dspec_collapse(char **p,char **begin,char **end){assert(p&&*p);if(begin){assert(!*begin&&end&&!*end);*begin=copy("begin");*end=copy("end");}}
+static int range_addArg(RANGE *r,char *p,int date){assert(r&&p&&!date);r->rstart=p;return 0;}
+static int range_urlArg(RANGE *r,char *url,int standalone){(void)r;(void)url;(void)standalone;abort();}
+static int mkpager(void){pagers++;return 0;}
+static char *sfiles_local(char *r,char *s){(void)r;(void)s;abort();}
+static char *sfileFirst(char *p,char **v,int n){assert(p&&v&&!n);scanned++;return scenario==10?0:"ordinary file";}
+static char *sfileNext(void){return 0;}
+static char *sfileRev(void){return 0;}
+static int sfileDone(void){scandone++;return scenario==11;}
+static sccs *sccs_init(char *n,int flags){assert(n&&flags==INIT_NOCKSUM);sccs *s=own(sizeof(*s));s->sfile=n;s->gfile=n;s->graph=1;return s;}
+static void sccs_free(sccs *s){release(s);}
+static int range_process(char *p,sccs *s,int f,RANGE *r){assert(p&&s&&f&&r);s->rstart=1;s->rstop=2;return 0;}
+static ser_t sccs_findrev(sccs *s,char *p){assert(s&&p);return 1;}
+static void poly_range(sccs *s,ser_t d,int n){assert(s&&d&&!n);}
+static ser_t sccs_kid(sccs *s,ser_t d){assert(s&&d);return 2;}
+static void doLog(Opts *o,sccs *s){assert(o->dspec&&s);logged++;}
+static int fixture_fclose(FILE *f){(void)f;abort();}
+static int waitpid(int pid,int *status,int flags){(void)pid;(void)status;(void)flags;waits++;abort();}
+#define fclose fixture_fclose
+#define free release
+#define strdup copy
+#define exit fixture_exit
+#include "log-release.h"
+#include "log-main.h"
+#undef exit
+#undef strdup
+#undef free
+static void run(void){
+    char *av[]={scenario==12?"log":"prs",0};
+    unsigned before_scan=scanned,before_done=scandone,before_log=logged,before_pager=pagers;
+    position=0;exit_status=0;
+    int fatal=setjmp(done);
+    if(!fatal){int rc=log_main(1,av);assert(rc==(scenario>=1&&scenario<=4||scenario==11?1:0));assert(scenario<5||scenario>=10);}
+    else{assert(scenario>=5&&scenario<=9);assert(exit_status==(scenario==9?2:1));}
+    assert(!live&&!waits);
+    int ordinary=scenario==0||scenario>=10;
+    assert(scanned==before_scan+(unsigned)ordinary&&scandone==before_done+(unsigned)ordinary);
+    assert(logged==before_log+(unsigned)(ordinary&&scenario!=10));
+    assert(pagers==before_pager+(unsigned)(scenario==12));
+}
+int main(void){for(int rep=0;rep<32;rep++)for(scenario=0;scenario<13;scenario++)run();puts("PASS: actual log/prs ordinary and usage exit ownership across 416 fixture invocations");return 0;}
+C
+"${CC:-cc}" -std=gnu99 -O2 -Wall -Wextra -Werror -Wno-parentheses "$@" "$work/log.c" -o "$work/log"
+if ! "$work/log" 2>"$work/log-diagnostics"; then cat "$work/log-diagnostics" >&2; exit 1; fi
