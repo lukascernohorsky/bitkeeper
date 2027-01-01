@@ -5,6 +5,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 trap 'exit 1' HUP INT TERM
 awk '/^shellSplit\(const char \*line\)/ {print "static char **"; p=1} p {print} p && /^}/ {n++;p=0} END {if(n!=1)exit 1}' src/libc/utils/lines.c > "$work/shellsplit.h"
+awk '/^shellSplit_test_main\(/ {print "static int"; p=1} p {print} p && /^}/ {n++;p=0} END {if(n!=1)exit 1}' src/utils.c > "$work/shellcaller.h"
 cat > "$work/test.c" <<'C'
 #include <assert.h>
 #include <ctype.h>
@@ -23,6 +24,12 @@ static char **addLine(char **v,char *a) {
 #define free track_free
 #include "shellsplit.h"
 #undef malloc
+#define EACH(v) for(i=1;(v)&&v[i];i++)
+static void freeLines(char **v,void (*release)(void *)) {
+    if(v){for(unsigned j=1;v[j];j++)release(v[j]);track_free(v);}
+}
+#include "shellcaller.h"
+#undef EACH
 #undef free
 static void verify(const char *input,const char *expected,int second) {
     char **v=shellSplit(input);
@@ -45,7 +52,9 @@ int main(void) {
             snprintf(input,sizeof input,"\"%s\" tail",word);verify(input,word,1);
         }
     }
-    puts("PASS: actual shellSplit owns every temporary buffer in ordinary long-token parsing");
+    char *args[]={"shellSplit_test","'one two' tail",NULL};
+    assert(shellSplit_test_main(2,args)==0&&live==0);
+    puts("PASS: actual shellSplit owns every temporary buffer and its CLI caller releases results");
     return 0;
 }
 C
@@ -55,5 +64,5 @@ case ${SHELLSPLIT_SANITIZE:-0} in
  2) set -- -fsanitize=address,undefined -fno-sanitize-recover=all;;
  *) exit 2;;
 esac
-"${CC:-cc}" -std=gnu99 -O2 -Wall -Wextra -Werror "$@" "$work/test.c" -o "$work/test"
+"${CC:-cc}" -std=gnu99 -O2 -Wall -Wextra -Werror -Wno-unused-parameter "$@" "$work/test.c" -o "$work/test"
 "$work/test"

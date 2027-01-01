@@ -71,8 +71,9 @@ fread(void *buf, size_t size, size_t count, FILE *fp)
 		fp->_r = 0;
 	total = resid;
 	p = buf;
-	while (resid > (r = fp->_r)) {
-		if (p != fp->_p) {
+	while (resid > (size_t)(r = fp->_r)) {
+		/* A newly opened stream has no buffered bytes or pointer. */
+		if (r && p != fp->_p) {
 			memcpy((void *)p, (void *)fp->_p, (size_t)r);
 			fp->_p += r;
 		}
@@ -89,7 +90,7 @@ fread(void *buf, size_t size, size_t count, FILE *fp)
 		 * writing to reading.
 		 */
 		if ((fp->_flags & __SRD) && !HASUB(fp) &&
-		    (fp->_bf._size > 0) && (resid >= fp->_bf._size)) {
+		    (fp->_bf._size > 0) && (resid >= (size_t)fp->_bf._size)) {
 			char *obuf = (char *)fp->_bf._base;
 			size_t osize = fp->_bf._size;
 			fp->_bf._base = p;

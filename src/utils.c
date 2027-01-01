@@ -1769,6 +1769,7 @@ shellSplit_test_main(int ac, char **av)
 	EACH (lines) {
 		printf("%d: (%s)\n", i, lines[i]);
 	}
+	freeLines(lines, free);
 	return (0);
 }
 
