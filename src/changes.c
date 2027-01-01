@@ -1554,8 +1554,13 @@ cset(hash *state, sccs *sc, char *compKey, char *pkey, FILE *f, char *dspec)
 			assert(dkey);
 
 			/* call cset() recursively */
-			if (opts.excF && match_globs(key2path(dkey, 0, 0, 0),
-				opts.excF, 0)) continue;
+			if (opts.excF) {
+				char *path = key2path(dkey, 0, 0, 0);
+				int excluded = match_globs(path, opts.excF, 0) != 0;
+
+				free(path);
+				if (excluded) continue;
+			}
 			cret = cset(state, s, dkey, key, f, dspec);
 			if (cret && fsave) {
 				/*

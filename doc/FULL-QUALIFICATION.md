@@ -198,3 +198,24 @@ no package root, quiet no RESYNC, decline, and inert option dispatch.
 The previous code failed the ownership assertion; normal and UBSan
 runs of the corrected entry pass. Full defensive qualification remains
 required; no release promotion is claimed.
+
+### Follow-up: local changes component path ownership
+
+The CI 38 ownership report includes four direct objects allocated by
+`key2path` at the ordinary component-exclusion check in `cset()`.
+The parser returns an owned pathname, whereas `match_globs` returns a
+borrowed matching pattern; the previous expression discarded the
+pathname whether it matched or not. Release the pathname immediately
+after the unchanged exclusion check, before either continuing or
+recursing. No filter result, recursion rule, or database lifetime
+has changed.
+
+The isolated host fixture extracts the actual component filter,
+`isKey`, `key2path`, and the ordinary glob matcher. It verifies
+256 calls with no filter, one match, no match, or both matches,
+checks restored source keys and exact allocation ownership, and
+never accesses a repository or network. The original source fails
+the ownership assertion; corrected normal and UBSan runs pass
+alongside the previous grep, log/prs, changes and abort tests.
+The full native CLI and hosted instrumented suite still require
+qualification; this is not a release result.

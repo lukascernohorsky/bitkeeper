@@ -664,3 +664,22 @@ ani síť: 128 běžných volání pokrývá chybějící kořen, tichý
 chybějící RESYNC, odmítnutí a inertní předání parametrů. Původní
 kód selhal na kontrole vlastnictví, oprava uspěla normálně i pod
 UBSan. Stále je nutné úplné CI, nejde o připravené vydání.
+
+### Navazující oprava: vlastnictví cesty komponenty v changes
+
+Hlášení CI 38 obsahuje čtyři přímé objekty alokované funkcí
+`key2path` při běžné kontrole výluky komponenty v `cset()`.
+Parser vrací vlastněnou cestu a `match_globs` vypůjčený vzor;
+původní výraz cestu ztrácel bez ohledu na výsledek shody. Cesta
+se nyní uvolní ihned po nezměněné kontrole výluky, před pokračováním
+nebo rekurzí. Výsledek filtru, pravidla rekurze ani životnost
+databáze se nemění.
+
+Izolovaný hostitelský test používá skutečný filtr komponenty,
+`isKey`, `key2path` a běžný glob matcher. Ověřuje 256 volání
+bez filtru, s jednou shodou, bez shody a se dvěma shodami,
+obnovení původních klíčů a vlastnictví alokací. Nepřistupuje k
+repozitáři ani síti. Původní kód selhal na kontrole vlastnictví;
+normální i UBSan běh opravy prošel s dosavadními testy grep,
+log/prs, changes a abort. Úplná nativní CLI a CI kvalifikace
+je stále nutná; nejde o připravené vydání.

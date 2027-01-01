@@ -394,3 +394,75 @@ C
 "${CC:-cc}" -std=gnu99 -O2 -Wall -Wextra -Werror "$@" "$work/abort.c" -o "$work/abort"
 "$work/abort" > "$work/abort.log" 2>&1
 echo 'PASS: actual abort entry and package-root refusal retain no heap options (128 isolated ordinary calls)'
+# Exercise the exact component filter before cset recursion, together
+# with the real local key parser and glob matcher. No repository or
+# network is accessed by this fixture.
+awk '/^\t\t\t\/\* call cset\(\) recursively \*\// {p=1;n++;next} p&&/^[[:space:]]*cret = cset\(/ {p=0} p {print} END {if(n!=1||p)exit 1}' src/changes.c > "$work/component-filter.h"
+awk '/^isKey\(char \*key\)/ {print "static int";p=1;n++} p{print} p&&/^}/ {p=0} END {if(n!=1)exit 1}' src/slib.c > "$work/component-iskey.h"
+awk '/^key2path\(char \*key,/ {print "static char *";p=1;n++} p {print} p&&/^}/ {p=0} END {if(n!=1)exit 1}' src/key2path.c > "$work/component-key2path.h"
+awk '/^glob_equals\(void\)/ {print "static int";p=1;n++} /^match_one\(/ {print "static int";p=1;n++} /^match_globs\(/ {print "static char *";p=1;n++} p {print} p&&/^}/ {p=0} END {if(n!=3)exit 1}' src/libc/utils/glob.c > "$work/component-glob.h"
+cat > "$work/component.c" <<'C'
+#include <assert.h>
+#include <ctype.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#define unless(x) if(!(x))
+#define streq(a,b) (!strcmp(a,b))
+#define MAXKEY 256
+#define INIT_MUSTEXIST 1
+#define INIT_NOCKSUM 2
+#define C(c) (ignorecase ? tolower(c) : (c))
+#define EACH(globs) for(i=1; globs[i]; ++i)
+typedef unsigned char u8;
+typedef int MDBM,sccs;
+static unsigned allocs, releases, live, recursed;
+static struct {char **excF;} opts;
+static int strcnt(const char *s,int c){int n=0;for(;*s;s++)if(*s==c)n++;return n;}
+#include "component-iskey.h"
+static char *fixture_strdup(const char *s){char *p=strdup(s);assert(p);++allocs;++live;return p;}
+static void fixture_free(void *p){if(p){assert(live);--live;++releases;free(p);}}
+static MDBM *md5key2key(void){abort();}
+static char *mdbm_fetch_str(MDBM *db,char *key){assert(!db&&key);return NULL;}
+static char *name2sccs(char *path){(void)path;abort();}
+static sccs *sccs_init(char *s,int flags){(void)s;(void)flags;abort();}
+static int sccs_ino(sccs *s){(void)s;abort();}
+static void sccs_sdelta(sccs *s,int ino,char *key){(void)s;(void)ino;(void)key;abort();}
+static void sccs_free(sccs *s){(void)s;abort();}
+#define strdup fixture_strdup
+#define free fixture_free
+#include "component-key2path.h"
+#include "component-glob.h"
+static void run(char **exclude,int wantrec,int wantalloc){
+    char keys[][MAXKEY]={
+        "u@h|component/ChangeSet|20261231000000|12345",
+        "u@h|docs/ChangeSet|20261231000001|12346"
+    };
+    char *dkey; unsigned before=allocs;
+    opts.excF=exclude;
+    recursed=0;
+    for(unsigned n=0;n<sizeof(keys)/sizeof(*keys);n++){
+        dkey=keys[n];
+#include "component-filter.h"
+        ++recursed;
+    }
+    assert(recursed==(unsigned)wantrec&&allocs-before==(unsigned)wantalloc&&live==0&&allocs==releases);
+    /* The parser temporarily edits the key delimiter; both keys must be restored. */
+    assert(!strcmp(keys[0],"u@h|component/ChangeSet|20261231000000|12345"));
+    assert(!strcmp(keys[1],"u@h|docs/ChangeSet|20261231000001|12346"));
+}
+int main(void){
+    char *match[]={NULL,"component/*",NULL},*miss[]={NULL,"other/*",NULL};
+    char *both[]={NULL,"*/ChangeSet",NULL};
+    for(unsigned n=0;n<64;n++){
+        run(NULL,2,0);
+        run(match,1,2);
+        run(miss,2,2);
+        run(both,0,2);
+    }
+    return 0;
+}
+C
+"${CC:-cc}" -std=gnu99 -O2 -Wall -Wextra -Werror -Wno-parentheses -Wno-error=implicit-fallthrough "$@" "$work/component.c" -o "$work/component"
+"$work/component"
+echo 'PASS: actual changes component exclusion releases key paths (256 ordinary fixture invocations)'
