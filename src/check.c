@@ -144,6 +144,18 @@ private	int	bp_fullcheck;	/* do bam CRC */
 private	char	**subrepos = 0;
 private	int	lock_csets = 0;	/* --parallel */
 
+/* Early validation never reaches the post-check completion path. */
+private int
+check_early_exit(int rc, char **bp_missing)
+{
+	if (cset) locked_free(cset);
+	cset = 0;
+	freeLines(bp_missing, free);
+	freeLines(doMarks, free);
+	doMarks = 0;
+	return (rc);
+}
+
 int
 check_main(int ac, char **av)
 {
@@ -152,7 +164,7 @@ check_main(int ac, char **av)
 	FILE	*f;
 	FILE	*fsavedump = 0;
 	MDBM	*idDB;
-	MDBM	*pathDB = mdbm_mem();
+	MDBM	*pathDB;
 	sccs	*s;
 	int	ferr, errors = 0, eoln_native = 1;
 	int	i, e;
@@ -183,7 +195,11 @@ check_main(int ac, char **av)
 	while ((c = getopt(ac, av, "@|aBcdefgpMN;RsTuvw", lopts)) != -1) {
 		switch (c) {
 			/* XXX: leak - free parent freeLines(parent, 0) */
-		    case '@': if (bk_urlArg(&parent, optarg)) return (1);break;
+		    case '@':
+			if (bk_urlArg(&parent, optarg)) {
+				return (check_early_exit(1, bp_missing));
+			}
+			break;
 		    case 'a': all++; break;			/* doc 2.0 */
 		    case 'B': doBAM++; break;
 		    case 'c':					/* doc 2.0 */
@@ -195,7 +211,9 @@ check_main(int ac, char **av)
 		    case 'f': fix++; break;			/* doc 2.0 */
 		    case 'g': goneKey++; break;			/* doc 2.0 */
 		    case 'p': polyErr++; break;		/* doc 2.0 */
-		    case 'M': doMarks = allocLines(4); break;
+		    case 'M':
+			unless (doMarks) doMarks = allocLines(4);
+			break;
 		    case 'N': nfiles = atoi(optarg); break;
 		    case 'R': resync++; break;			/* doc 2.0 */
 		    case 's': stripdel++; break;
@@ -222,22 +240,22 @@ check_main(int ac, char **av)
 
 	if (goneKey && badWritable) {
 		fprintf(stderr, "check: cannot have both -g and -w\n");
-		return (1);
+		return (check_early_exit(1, bp_missing));
 	}
 
 	if (all && (!av[optind] || !streq("-", av[optind]))) {
 		fprintf(stderr, "check: -a syntax is ``bk -r check -a''\n");
-		return (1);
+		return (check_early_exit(1, bp_missing));
 	}
 	if (proj_cd2root()) {
 		fprintf(stderr, "check: cannot find package root.\n");
-		return (1);
+		return (check_early_exit(1, bp_missing));
 	}
 	/* We need write perm on the tmp dirs, etc. */
 	if (chk_permissions()) {
 		fprintf(stderr,
 		    "Insufficient repository permissions.\n");
-		return (1);
+		return (check_early_exit(1, bp_missing));
 	}
 	/* Go get the ChangeSet file if it is missing */
 	if (!exists(CHANGESET) && (fix > 1)) {
@@ -253,18 +271,18 @@ check_main(int ac, char **av)
 		} else {
 			e = system("bk -?BK_NO_REPO_LOCK=YES -r check -acff");
 		}
-		return (SYSRET(e));
+		return (check_early_exit(SYSRET(e), bp_missing));
 	}
 
 	/* Make sure we're sane or bail. */
-	if (sane(0, resync)) return (1);
+	if (sane(0, resync)) return (check_early_exit(1, bp_missing));
 
 	checkout = proj_checkout(0);
 
 	/* revtool: the code below is restored from a previous version */
 	unless ((cset = locked_init(CHANGESET, flags|INIT_MUSTEXIST))) {
 		fprintf(stderr, "Can't init ChangeSet\n");
-		return (1);
+		return (check_early_exit(1, bp_missing));
 	}
 	if ((all || nfiles) && verbose) nfiles = repo_nfiles(0, 0);
 	if (verbose > 1) {
@@ -280,11 +298,14 @@ check_main(int ac, char **av)
 	if (doBAM || !bp_serverID(buf, 1)) {
 		bp_missing = allocLines(64);
 	}
-	if (all && bp_index_check(!verbose)) return (1);
+	if (all && bp_index_check(!verbose)) {
+		return (check_early_exit(1, bp_missing));
+	}
 	unless (idDB = loadDB(IDCACHE, 0, DB_IDCACHE)) {
 		perror("idcache");
-		return (1);
+		return (check_early_exit(1, bp_missing));
 	}
+	pathDB = mdbm_mem();
 
 	/*
 	 * Get the list of components that exist under this

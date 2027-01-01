@@ -92,3 +92,80 @@ case "${CLI_LOCAL_CLEANUP_SANITIZE:-0}" in
 esac
 "${CC:-cc}" -std=gnu99 -O2 -g -D_FORTIFY_SOURCE=2 -Wall -Wextra -Werror -Wno-parentheses "$@" "$work/test.c" -o "$work/test"
 if ! "$work/test" 2>"$work/diagnostics"; then cat "$work/diagnostics" >&2; exit 1; fi
+# Execute the actual check_main initialization/validation prefix. The boundary
+# after idcache setup models the normal continuation only; repository operations
+# and the repair-restart command are inert stubs, never executed externally.
+awk '/^check_early_exit\(int rc, char \*\*bp_missing\)$/ {p=1;n++;print "static int"} p {print} p && /^}/ {p=0} END {if(n!=1)exit 1}' src/check.c > "$work/check-early.h"
+awk '/^check_main\(int ac, char \*\*av\)$/ {p=1;n++;print "static int"} p&&/Get the list of components/ {print " */"; print "return fixture_continue(idDB, pathDB, bp_missing);\n}";end=1;exit} p{print} END{if(n!=1||!end)exit 1}' src/check.c > "$work/check-prefix.h"
+cat > "$work/check-early.c" <<'C'
+#define _GNU_SOURCE
+#include <assert.h>
+#include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#define unless(x) if(!(x))
+#define streq(a,b) (!strcmp(a,b))
+#define INIT_NOCKSUM 1
+#define INIT_CHKXOR 2
+#define INIT_MUSTEXIST 4
+#define GET_DTIME 1
+#define CHANGESET "ChangeSet"
+#define IDCACHE "idcache"
+#define DB_IDCACHE 1
+#define SYSRET(e) (e)
+#define MAXKEY 2048
+typedef unsigned long long u64;typedef unsigned u32;typedef unsigned ser_t;
+typedef struct {int key;} MDBM,sccs,ticker,pfile;
+typedef struct {const char *name;int value;} longopt;
+static int timestamps,all,flags,details,check_eoln,fix,goneKey,polyErr,resync,stripdel,undoMarks,verbose,badWritable,lock_csets,bp_fullcheck;
+static sccs *cset;
+static char **parent,**doMarks;
+static unsigned dbs,scs,lines,continuations,restarts,repairs,marks_allocated;
+static int scenario,position,optind;
+static char *optarg;
+static MDBM *mdbm_mem(void){MDBM *d=malloc(sizeof(*d));assert(d);d->key=42;dbs++;return d;}
+static void mdbm_close(MDBM *d){assert(d&&d->key==42&&dbs);d->key=0;dbs--;free(d);}
+static char **allocLines(int n){char **v=calloc((size_t)n+1,sizeof(*v));assert(v);lines++;if(n==4)marks_allocated++;return v;}
+static void freeLines(char **v,void (*f)(void *)){if(v){assert(lines);for(int i=1;v[i];i++)f(v[i]);free(v);lines--;}}
+static sccs *locked_init(const char *p,int f){assert(!strcmp(p,CHANGESET)&&(f&INIT_MUSTEXIST));if(scenario==5)return 0;sccs *s=malloc(sizeof(*s));assert(s);s->key=17;scs++;return s;}
+static int locked_free(sccs *s){assert(s&&s->key==17&&scs);s->key=0;scs--;free(s);return 0;}
+static int fixture_getopt(int n,char **v,const char *s,longopt *l){(void)n;(void)v;(void)s;(void)l;optind=1;optarg="ordinary";if(position++==0)return 'M';if(position==2&&(scenario==0||scenario==11))return 'M';int i=position-2-(scenario==0||scenario==11);if(i==0){if(scenario==0)return 'g';if(scenario==1||scenario==6)return 'a';if(scenario==9)return 'B';if(scenario==10)return '@';if(scenario==12)return 'f';}if(i==1){if(scenario==0)return 'w';if(scenario==12)return 'f';}return -1;}
+#define getopt fixture_getopt
+static int bk_urlArg(char ***p,const char *s){assert(p==&parent&&!strcmp(s,"ordinary")&&scenario==10);return 1;}
+static void bk_badArg(int c,char **v){(void)c;(void)v;abort();}
+static int proj_cd2root(void){return scenario==2;}
+static int chk_permissions(void){return scenario==3;}
+static int exists(const char *p){assert(!strcmp(p,CHANGESET));return scenario!=12;}
+static void fetch_changeset(int n){assert(!n&&scenario==12&&!dbs&&!scs);repairs++;}
+static int fixture_system(const char *p){assert(scenario==12&&strstr(p,"check -acff"));restarts++;return 7;}
+#define system fixture_system
+static int sane(int n,int r){assert(!n&&!r);return scenario==4;}
+static int proj_checkout(int n){assert(!n);return 0;}
+static int repo_nfiles(int a,int b){assert(!a&&!b);return 2;}
+static int bp_serverID(char *buf,int n){assert(buf&&n==1);return scenario!=6&&scenario!=7;}
+static int bp_index_check(int v){assert(v);return scenario==6;}
+static MDBM *loadDB(const char *p,int n,int f){assert(!strcmp(p,IDCACHE)&&!n&&f==DB_IDCACHE);if(scenario==7){errno=ENOENT;return 0;}return mdbm_mem();}
+static int fixture_continue(MDBM *idDB,MDBM *pathDB,char **bp_missing){assert(dbs==2&&scs==1&&cset&&doMarks);assert(lines==(unsigned)(bp_missing?2:1));assert(bp_missing!=0?scenario==9:scenario!=9);continuations++;mdbm_close(idDB);mdbm_close(pathDB);locked_free(cset);cset=0;freeLines(bp_missing,free);freeLines(doMarks,free);doMarks=0;return 0;}
+#include "check-early.h"
+#include "check-prefix.h"
+int main(void){
+    const int expected[]={1,1,1,1,1,1,1,1,0,0,1,0,7};
+    for(int repeat=0;repeat<32;repeat++)for(scenario=0;scenario<13;scenario++){
+        unsigned before=continuations,prev=restarts,prev_marks=marks_allocated;
+        char *av[]={"check",scenario==6?"-":"ordinary",0};
+        timestamps=all=details=check_eoln=fix=goneKey=polyErr=resync=stripdel=undoMarks=verbose=badWritable=lock_csets=bp_fullcheck=0;flags=INIT_NOCKSUM;position=0;
+        assert(check_main(2,av)==expected[scenario]);
+        assert(!dbs&&!scs&&!lines&&!cset&&!doMarks);
+        assert(continuations==before+(scenario==8||scenario==9||scenario==11));
+        assert(restarts==prev+(scenario==12)&&repairs==restarts);
+        assert(marks_allocated==prev_marks+1);
+    }
+    puts("PASS: actual check_main early ownership, status and normal continuation boundary (416 invocations)");
+    return 0;
+}
+C
+# The exact prefix declares variables used only by the omitted scan. Do not
+# treat those intentional unused locals as fixture compilation failures.
+"${CC:-cc}" -std=gnu99 -O2 -g -D_FORTIFY_SOURCE=2 -Wall -Wextra -Werror -Wno-parentheses -Wno-unused-variable -Wno-unused-but-set-variable "$@" "$work/check-early.c" -o "$work/check-early"
+if ! "$work/check-early" 2>"$work/check-diagnostics"; then cat "$work/check-diagnostics" >&2; exit 1; fi
