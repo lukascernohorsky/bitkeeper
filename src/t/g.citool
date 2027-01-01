@@ -558,12 +558,21 @@ EOF
 err=$?
 test $err -ne 1 && { echo failed; echo "exited $err; expected 1"; exit 1; }
 MSG=`cat "$OUT"`
-test "$MSG" = "bk: Cannot find product root." || {
+# Assert the complete new diagnostic using the same actual Tcl working
+# directory spelling as Citool, without assuming the runner's temp path.
+fixture_dir=$(bk tclsh <<'EOF'
+puts [pwd]
+EOF
+) || exit 1
+test -n "$fixture_dir" || exit 1
+WANT="Cannot find a BitKeeper repository for $fixture_dir.
+root: cannot find package root."
+test "$MSG" = "$WANT" || {
 	echo failed
 	echo "did not get a sane error message"
 	echo
 	echo "wanted:"
-	echo "bk: Cannot find product root."
+	echo "$WANT"
 	echo
 	echo "got:"
 	cat "$OUT"
