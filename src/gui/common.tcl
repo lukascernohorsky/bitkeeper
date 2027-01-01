@@ -415,10 +415,9 @@ proc restoreGeometry {app {w .}} \
 	}
 	
 	if {$width eq ""} {
-		# We need to call update to force the recalculation of
-		# geometry. We're assuming the state of the widget is
-		# withdrawn so this won't cause a screen update.
-		update
+		# Recalculate requested geometry without dispatching
+		# arbitrary input or channel callbacks during startup.
+		update idletasks
 		set width [winfo reqwidth $w]
 		set height [winfo reqheight $w]
 	}
@@ -984,7 +983,7 @@ set ::display_text_sizes on
 proc displayTextSize {text w h} \
 {
 	if {!$::display_text_sizes} { return }
-	if {![info exists ::textWidgets($text,w)]} { return }
+	if {![winfo exists $text] || ![info exists ::textWidgets($text,w)]} { return }
 
 	set oldW $::textWidgets($text,w)
 	set oldH $::textWidgets($text,h)
@@ -1000,6 +999,7 @@ proc displayTextSize {text w h} \
 
 	if {[info exists ::textSize($text)]} {
 		after cancel $::textSize($text)
+		unset ::textSize($text)
 	}
 
 	if {$w <= 1 && $h <= 1} { return }
@@ -1007,6 +1007,7 @@ proc displayTextSize {text w h} \
 	set font  [$text cget -font]
 	set fontW [font measure $font 0]
 	set fontH [dict get [font metrics $font] -linespace]
+	if {$fontW <= 0 || $fontH <= 0} {return}
 
 	set cwidth  [expr {$w / $fontW}]
 	set cheight [expr {$h / $fontH}]
@@ -1022,26 +1023,36 @@ proc displayTextSize {text w h} \
 
 proc hideTextDisplaySize {w} \
 {
-	place forget $w.__size
+	unset -nocomplain ::textSize($w)
+	if {[winfo exists $w.__size]} {place forget $w.__size}
 }
 
-## Trace the text command to grab new text widgets as they are
-## created and add bind their <Configure> event to show text
-## size when they are changed.
+proc forgetTextWidget {w} {
+	if {[info exists ::textSize($w)]} {
+		after cancel $::textSize($w)
+		unset ::textSize($w)
+	}
+	unset -nocomplain ::textWidgets($w,w) ::textWidgets($w,h) ::textWidgets($w,mapped)
+}
+
+proc initTextWidget {w} {
+	if {![info exists ::textWidgets($w,mapped)] ||
+	    $::textWidgets($w,mapped) || ![winfo exists $w]} {return}
+	set ::textWidgets($w,mapped) 1
+	# Append: the tool may have its own geometry callback.
+	bind $w <Configure> +[list displayTextSize %W %w %h]
+}
+
+## Trace new text widgets without replacing their existing Map, Configure
+## or Destroy handlers. Install the size overlay only after initial map.
 proc traceTextWidget {cmd code widget event} \
 {
+	if {$code != 0 || ![winfo exists $widget]} {return}
 	set ::textWidgets($widget,w) 0
 	set ::textWidgets($widget,h) 0
-
-	## Bind the <Map> event so that the first time the text widget
-	## is drawn, we configure our display text size popups.  Note
-	## that the reason we do this is so that we don't display the
-	## text size popups on the initial draw of the widget but only
-	## after they've been resized at some point by the user.
-	bind $widget <Map> {
-	    bind %W <Map> ""
-	    bind %W <Configure> "displayTextSize %%W %%w %%h"
-	}
+	set ::textWidgets($widget,mapped) 0
+	bind $widget <Map> +[list initTextWidget %W]
+	bind $widget <Destroy> +[list forgetTextWidget %W]
 	label $widget.__size -relief solid -borderwidth 1 -background #FEFFE6
 }
 trace add exec text leave traceTextWidget

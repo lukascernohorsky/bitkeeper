@@ -21,8 +21,9 @@ proc eat {fd} \
 	if {[gets $fd buf] >= 0} {
 		puts $buf
 	} elseif {[eof $fd]} {
-		set edit_busy 0
+		fileevent $fd readable ""
 		catch {close $fd}
+		set edit_busy 0
 	}
 }
 
@@ -52,7 +53,8 @@ proc cmd_edit {which} \
 			set merge [tmpfile ciedit]
 			set cmd [list bk fmtool $old $filename $merge]
 			set fd [open "| $cmd" r]
-			fileevent $fd readable "eat $fd"
+			fconfigure $fd -blocking 0
+			fileevent $fd readable [list eat $fd]
 			vwait edit_busy
 			if {[file readable $merge]} {
 				if {!$gc(windows)} {
@@ -82,10 +84,12 @@ proc cmd_edit {which} \
 			set geom "$gc(ci.editWidth)x$gc(ci.editHeight)"
 			set cmd [list $term -g $geom -e $editor $filename]
 			set fd [open "| $cmd" r]
-			fileevent $fd readable "eat $fd"
+			fconfigure $fd -blocking 0
+			fileevent $fd readable [list eat $fd]
 			vwait edit_busy
 		}
 	}
+	set edit_busy 0
 	cmd_refresh 1
 }
 

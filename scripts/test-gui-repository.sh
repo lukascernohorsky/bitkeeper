@@ -54,6 +54,14 @@ if ! BK_REGRESSION=YES "$bk" difftool >"$work/difftool-empty.log" 2>&1; then
 fi
 grep -F 'No files found with differences' "$work/difftool-empty.log"
 echo "BK_GUI_REPO_DIFF_EMPTY_OK"
+# Test the public Citool command in the same truly clean repository,
+# without regression mode masking a modal startup dialog.
+if ! BK_GUI_LEVEL=0 "$bk" citool >"$work/citool-empty.log" 2>&1; then
+    cat "$work/citool-empty.log" >&2
+    exit 1
+fi
+grep -F 'No files found to checkin' "$work/citool-empty.log"
+echo "BK_GUI_REPO_CITOOL_EMPTY_OK"
 "$bk" edit "$file"
 printf '%s\n' "$after" > "$file"
 

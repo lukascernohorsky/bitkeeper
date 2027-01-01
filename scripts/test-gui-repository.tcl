@@ -48,7 +48,18 @@ if {[catch {
         citool {
             if {![winfo viewable .citool]} { error "Check In Tool window is not visible" }
             test_selectFile $file
+            if {[tk windowingsystem] eq "x11"} {
+                set button $::citool::buttons.quit
+                focus -force $button
+                update
+                if {[focus] ne $button} {error "Citool stole focus from the Quit button"}
+                focus -force $::citool::tree
+                update
+                if {[focus] ne $::citool::tree} {error "Citool stole focus from the file tree"}
+                puts "BK_GUI_REPO_CITOOL_FOCUS_OK"
+            }
             set editor $::citool::editor
+            focus $editor
             $editor delete 1.0 end
             $editor insert 1.0 "native GUI file revision"
             update

@@ -146,3 +146,43 @@ the corrected source passes the ordinary model. Native GUI qualification
 must also verify real empty panes, resizing, idle callbacks, clean
 repository startup and the actual close action. No claim is made about
 physical FreeBSD/Tk behavior until it is independently exercised.
+
+### Follow-up audit of GUI event loops
+
+The broad master CI 16 for the first Diff Tool correction reported 28
+passing GUI test rows, one intentional macOS-only skip, and no failure.
+The active packaging inventory was then inspected, including Diff Tool,
+Rename Tool, ChangeSet Tool, Review Tool, merge tools, check-in/editor,
+Help, Message, Output, Setup/Install, Bug and Support forms.
+
+Rename Tool had its own recursive `update` in a Configure callback;
+that callback now uses the real text geometry and retains a positive
+pre-map baseline. The shared text-size overlay used to replace a tool's
+Configure binding at first map, undoing the geometry callbacks in the
+diff/merge tools; it now appends once and cancels its own timer on widget
+destruction. Geometry restoration drains idle work only. Setup/Install
+wizard label resizing coalesces pending requests and skips unchanged or
+destroyed widgets. The check-in editor uses nonblocking output and removes
+the callback at EOF, and Output Tool also unregisters its reader before
+closing. These are concrete normal GUI lifecycle corrections, not proof
+that every tool independently exhibited the same reported freeze.
+
+The original Rename Tool geometry body fails a bounded headless callback
+regression. Both the existing Diff Tool model and new lifecycle model
+pass locally, including partial ordinary pipe output, repeated resize,
+preserving tool bindings and cancellation. The targeted hosted lane must
+run the real Tk lifecycle test; broad GUI regression remains required
+before promotion. No physical FreeBSD display is claimed.
+
+Citool was also reported to show the same symptom. Its top-level
+FocusIn binding received descendant events and redirected focus even
+from the Quit button or file tree; focus is now assigned to an editable
+comments widget only when the actual Citool toplevel receives it.
+Repeated empty selections no longer reset the editor and its focus
+after initialization. Opening a clean repository reports an ordinary
+informational result parented to Citool (and exits normally in the
+top-level Unix invocation), instead of opening an error box on a
+hidden root. The hosted installed test covers the actual argument-free
+clean Citool and verifies native X11 focus on Quit and the file tree;
+the headless model verifies both the no-op empty selection and focus
+conditions. The physical user's environment still needs confirmation.

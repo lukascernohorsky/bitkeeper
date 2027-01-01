@@ -34,3 +34,40 @@ Původní master neprojde headless regresí nadbytečného posunu, oprava
 ano. Nativní GUI test musí dále potvrdit skutečné prázdné panely,
 změnu velikosti, odezvu, čistý repozitář a zavření okna. Výsledek
 na fyzickém FreeBSD/Tk zatím není ověřen.
+
+### Navazující kontrola GUI smyček
+
+Předchozí celková master CI 16 zahrnovala 28 úspěšných GUI testů,
+jedno úmyslné přeskočení pouze pro macOS a žádné selhání. Následně
+byly zkontrolovány aktivní instalační seznamy nástrojů Diff, Rename,
+ChangeSet, Revtool, Merge, Citool/editor, Help, Message, Output,
+Setup/Install a formuláře Bug/Support.
+
+Rename Tool měl vlastní rekurzivní `update` v callbacku Configure.
+Nově měří skutečnou výšku textu bez rekurze a před zobrazením
+ponechá platnou výchozí hodnotu. Společný indikátor velikosti textu
+dříve přepisoval Configure handler nástroje při prvním zobrazení;
+nyní jej připojí jen jednou a při zničení widgetu zruší svůj
+časovač. Obnova geometrie zpracuje pouze idle úlohy. Průvodce
+Setup/Install slučuje požadavky na zalomení textu a neaktualizuje
+stejnou hodnotu ani zničený widget. Editor Citool čte výstup
+neblokujícím způsobem a odregistruje callback při EOF, totéž
+ukončení čtečky platí pro Output Tool.
+
+Původní Rename Tool selhal v omezené headless regresi Configure;
+opravený model i regresní test Diff Tool prošly. Skutečné Tk
+a celkové GUI testy musí potvrdit CI před začleněním. Neznamená
+to, že všechny tyto nástroje již vykazovaly stejný problém na
+fyzickém FreeBSD; opraveny jsou konkrétní zjištěné mechanismy.
+
+Stejný příznak byl nahlášen také u Citool. Jeho FocusIn handler
+přijímal události potomků a přesměrovával fokus i z tlačítka Quit
+nebo seznamu souborů. Nově jej přiřadí editovatelným komentářům
+pouze při příchodu fokusu do samotného hlavního okna. Opakovaná
+prázdná volba již po inicializaci neresetuje editor ani fokus.
+Čistý repozitář je běžný informační výsledek s rodičem Citool,
+na Unixu příkaz normálně skončí namísto chybového dialogu nad
+skrytým kořenem. Hostovaný test instalovaného nástroje ověřuje
+skutečný čistý Citool bez parametrů i X11 fokus Quit a seznamu
+souborů; headless model ověřuje také opakovanou prázdnou volbu.
+Na fyzickém prostředí uživatele musí opravu ještě potvrdit provoz.

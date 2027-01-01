@@ -16,6 +16,7 @@ proc read_output {wait} {
     global fp
 
     if {[eof $fp]} {
+        fileevent $fp readable ""
         catch {close $fp}
         unset fp
         .close configure -state normal
@@ -106,7 +107,7 @@ proc main {argv} {
     grid .close -row 2 -column 0 -columnspan 2 -sticky se -padx 5 -pady {5 10}
 
     wm deiconify .
-    update
+    update idletasks
 
     set cmdline "|[list {*}$cmd 2>@1]"
     if {[catch {open $cmdline r} fp]} {

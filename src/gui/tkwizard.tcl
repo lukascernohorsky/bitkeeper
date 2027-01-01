@@ -1322,6 +1322,30 @@ namespace eval ::tkwizard::layout-default {
     array set widget {}
 }
 
+# Coalesce pending resize callbacks. The original deferred wrapping
+# work could accumulate extra geometry changes and touch destroyed labels.
+proc ::tkwizard::layout-default::cancelWrap {w} {
+    variable wrapTimer
+    if {[info exists wrapTimer($w)]} {
+        after cancel $wrapTimer($w)
+        unset wrapTimer($w)
+    }
+}
+proc ::tkwizard::layout-default::scheduleWrap {w width} {
+    variable wrapTimer
+    cancelWrap $w
+    if {$width <= 10 || ![winfo exists $w]} {return}
+    set wrapTimer($w) [after 1 [list ::tkwizard::layout-default::applyWrap $w [expr {$width-10}]]]
+}
+proc ::tkwizard::layout-default::applyWrap {w width} {
+    variable wrapTimer
+    unset -nocomplain wrapTimer($w)
+    if {![winfo exists $w]} {return}
+    if {[$w cget -wraplength] != $width} {
+        $w configure -wraplength $width
+    }
+}
+
 # this is the public interface to this layout, and is accessible via
 # an interpreter alias created by the init command. Note that in all
 # procs, the wizard name is the first argument. This is done by 
@@ -1465,17 +1489,10 @@ proc ::tkwizard::layout-default::build {name} \
     # when our label widgets change size we want to reset the
     # wraplength to that same size.
     foreach w {title description} {
-	bind $widget($w) <Configure> {
-	    # yeah, I know this looks weird having two after idle's, but
-	    # it helps prevent the geometry manager getting into a tight
-	    # loop under certain circumstances
-	    #
-	    # note that subtracting 10 is just a somewhat arbitrary number
-	    # to provide a little padding...
-	    after idle {after 1 {%W configure -wraplength [expr {%w -10}]}}
-	}
+	bind $widget($w) <Configure> [list ::tkwizard::layout-default::scheduleWrap %W %w]
+	bind $widget($w) <Destroy> +[list ::tkwizard::layout-default::cancelWrap %W]
     }
-    
+
     grid $widget(frame).titleframe   -row 0 -column 0 -sticky nsew -padx 0
     
     grid $widget(frame).sep1  -row 1 -sticky ew 
