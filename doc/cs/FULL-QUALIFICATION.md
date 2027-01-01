@@ -476,3 +476,6 @@ souborů repozitáře i kontrolovanou chybu uprostřed posloupnosti.
 uvolňuje právě aktuální soubor a DB/seznam. Dále ověřuje obě varianty
 progress souhrnu takepatch, jehož formátovaný počet konfliktů se uvolní
 hned po výstupu.
+Lokální krok `bk names` v hostitelské regresi zastupuje neprovádějící
+stub s přesnou kontrolou příkazu; kontrola návratových hodnot v
+hostitelském kompilátoru s Fortify zůstává zapnutá.

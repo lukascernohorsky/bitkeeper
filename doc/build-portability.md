@@ -962,3 +962,6 @@ repository file transformations and a controlled mid-sequence failure.
 existing error path still releases only the current file and the DB/list.
 It also checks both forms of the takepatch progress summary, whose
 formatted conflict count is released immediately after output.
+The local-project `bk names` step is an inert checked stub in this
+host ownership fixture, not an actual subprocess; this also keeps the
+fortified host compiler's unused-result checks intact.

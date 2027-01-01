@@ -101,18 +101,18 @@ typedef struct {int key;} sccs;
 typedef int ser_t;
 typedef int MDBM;
 typedef struct {void *refProj;char **filelist;} Opts;
-static unsigned dbs,transforms,fix_fail,prune_live,prune_errors,progress_calls;
+static unsigned dbs,transforms,fix_fail,prune_live,prune_errors,prune_commands,progress_calls;
 static sccs objects[3];
 #define DB_IDCACHE 0
 #define INIT_MUSTEXIST 1
 #define PATHNAME(s,d) ((void)(s),(void)(d),"path")
-static char *proj_root(void *p){assert(p);return "repo";}
-static char *getIDCACHE(void *p){assert(p);return "idcache";}
+static char *proj_root(void *p){(void)p;return "repo";}
+static char *getIDCACHE(void *p){(void)p;return "idcache";}
 static MDBM *loadDB(char *path,int a,int b){static MDBM db;assert(!strcmp(path,"repo/idcache")&&!a&&!b);dbs++;return &db;}
 static void mdbm_close(MDBM *db){assert(db&&dbs);dbs--;}
 static int bypath(const void *a,const void *b){(void)a;(void)b;return 0;}
 static void sortLines(char **v,int (*cmp)(const void *,const void *)){assert(v&&cmp);}
-static sccs *sccs_keyinit(void *p,char *key,int flags,MDBM *db){assert(p&&flags==INIT_MUSTEXIST&&db);int n=*key-'1';assert(n>=0&&n<3);objects[n].key=n+1;sccses++;return &objects[n];}
+static sccs *sccs_keyinit(void *p,char *key,int flags,MDBM *db){(void)p;assert(flags==INIT_MUSTEXIST&&db);int n=*key-'1';assert(n>=0&&n<3);objects[n].key=n+1;sccses++;return &objects[n];}
 static int do_file(Opts *o,sccs *s,char **n){assert(o&&s&&n);transforms++;if(sccses>prune_live)prune_live=sccses;return (unsigned)s->key==fix_fail;}
 static ser_t sccs_top(sccs *s){assert(s);return 1;}
 static int fixPath(sccs *s,char *path){assert(s&&path);return 0;}
@@ -121,9 +121,14 @@ static int prune_report(FILE *f,const char *fmt,...){
     char buf[128];va_list ap;va_start(ap,fmt);int n=vsnprintf(buf,sizeof buf,fmt,ap);va_end(ap);
     assert(f==stderr&&!strcmp(buf,"here: file transform failed\n  2\n"));prune_errors++;return n;
 }
+static int prune_system(const char *command){
+    assert(!strcmp(command,"bk -r names -q"));prune_commands++;return 0;
+}
 #define verbose(x) (void)0
 #define fprintf prune_report
+#define system prune_system
 #include "prune.h"
+#undef system
 #undef fprintf
 #undef verbose
 static void prune_test(void){
@@ -134,6 +139,12 @@ static void prune_test(void){
         assert(fixFiles(&o,nest)==pass&&!o.filelist&&!live&&!sccses&&!dbs);
         assert(transforms==(pass?2:3)&&prune_live==1);
     }
+    /* Local-project success must request the ordinary names operation,
+     * without executing a real child in this ownership-only fixture. */
+    o.refProj=0;fix_fail=0;transforms=prune_live=0;
+    o.filelist=addLine(0,own("a|1"));o.filelist=addLine(o.filelist,own("b|2"));
+    assert(fixFiles(&o,nest)==0&&!o.filelist&&!live&&!sccses&&!dbs);
+    assert(transforms==2&&prune_live==1);
 }
 static void progress_record(const char *path,const char *fmt,...){
     assert(!strcmp(path,"BitKeeper/log/progress-sum")&&fmt);progress_calls++;
@@ -167,7 +178,7 @@ int main(void){
         assert(r2c_test(0)==1&&!live);assert(r2c_test(1)==0&&!live);
         poly_test();assert(!live);send_test();assert(!live);pattern_test();prune_test();progress_test(0);progress_test(2);
     }
-    assert(aliases==128&&unlinks==64&&prune_errors==64&&progress_calls==128);puts("PASS: actual CLI owned aliases, copy paths, revision paths, poly lists, nested send, default regex, file transforms and patch progress lifetime");return 0;
+    assert(aliases==128&&unlinks==64&&prune_errors==64&&prune_commands==64&&progress_calls==128);puts("PASS: actual CLI owned aliases, copy paths, revision paths, poly lists, nested send, default regex, file transforms and patch progress lifetime");return 0;
 }
 C
 case ${CLI_OWNED_SANITIZE:-0} in
