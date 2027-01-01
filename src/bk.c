@@ -1727,6 +1727,7 @@ launch_wish(char *script, char **av)
 	unless (gui_useDisplay()) {
 		fprintf(stderr,
 		    "Cannot find a display to use (set $DISPLAY?).\n");
+		free(systemWish);
 		exit(1);
 	}
 	for (i = 0; readwrite[i]; i++) {
@@ -1754,6 +1755,7 @@ launch_wish(char *script, char **av)
 	for (i = 0; av[i]; i++) {
 		if (ac >= (MAXARGS-10)) {
 			fprintf(stderr, "bk: too many args\n");
+			free(systemWish);
 			exit(1);
 		}
 		for (j = 0; wishargs[j].name; j++) {
@@ -1780,6 +1782,7 @@ launch_wish(char *script, char **av)
 	for (i = 0; av[i]; i++) {
 		if (ac >= (MAXARGS-10)) {
 			fprintf(stderr, "bk: too many args\n");
+			free(systemWish);
 			exit(1);
 		}
 		for (j = 0; wishargs[j].name; j++) {

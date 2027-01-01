@@ -529,3 +529,16 @@ při stávajícím ukončení. Přerušený delta příkaz uvolní objekt SCCS.
 Návratové hodnoty, rollback a výstupní chování se nemění. Test skutečných
 úseků kódu prochází 64 opakováními normálně i pod UBSan; původní
 partition a delta testy prokážou neuklizené alokace. Úplná kvalifikace čeká.
+
+## Plošná instrumentace CI #33 – zachycení skrytých reportů
+
+První dvě ze čtyř částí CI #33 s novým zachycením reportů podle testu a
+PID prokázaly úniky alokací v běžných ukončovacích cestách. Samotné
+`launch_wish` neuvolňovalo cestu interpretu při chybějícím displeji či
+překročení počtu argumentů; `sort` při chybě argumentu, otevření souboru
+nebo další pracovní alokace nedokončilo úklid. Opravujeme pouze vlastnictví
+a zachováváme existující návratové stavy a běžné řazení. Nová lokální
+regrese skutečných produkčních úseků používá pouze inertní lokální
+fixture, bez displeje či skutečně spouštěného podprocesu. Původní kód
+selhal (134), opravený prošel běžně i pod UBSan. Celá CI #33 ještě musí
+prokázat výsledky všech čtyř částí; žádné reporty nejsou potlačeny.

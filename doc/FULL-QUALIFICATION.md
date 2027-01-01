@@ -53,3 +53,16 @@ exit status and output policies are unchanged. Actual extracted cleanup
 routines pass 64 repetitions normally and with UBSan; original partition
 and interrupted-delta fixtures fail on owned allocations. The full
 instrumented CLI suite remains required.
+
+## CI #33 hidden per-process ownership receipts
+
+The first two of four instrumented shards exposed ordinary cleanup
+paths previously hidden by process stderr redirection. The Wish launcher
+now frees its owned interpreter path before existing no-display and
+argument-limit exits. Sort allocates after argument parsing and releases
+its temporary arrays and blocks on file-open and allocation failures,
+retaining normal sorting and existing failure status. The actual extracted
+production ownership controls use inert local fixtures, without an actual
+GUI or subprocess. The original source fails (134); corrected ordinary
+and UBSan runs pass. Full CI #33 must still report all four shards; no
+sanitation diagnostics are disabled or suppressed.

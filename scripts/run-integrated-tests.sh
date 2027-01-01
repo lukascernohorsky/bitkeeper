@@ -53,6 +53,8 @@ case "$lane" in
         capture fread-ubsan.log env FREAD_UBSAN=1 sh scripts/test-fread-native.sh
         capture shell-ownership.log sh scripts/test-shell-ownership-native.sh
         capture shell-ownership-ubsan.log env SHELL_OWNERSHIP_UBSAN=1 sh scripts/test-shell-ownership-native.sh
+        capture cli-sort-wish-ownership.log sh scripts/test-cli-sort-wish-ownership-native.sh
+        capture cli-sort-wish-ownership-ubsan.log env CLI_SORT_WISH_UBSAN=1 sh scripts/test-cli-sort-wish-ownership-native.sh
         capture heap-lines.log sh scripts/test-heap-lines-native.sh
         capture heap-lines-ubsan.log env HEAP_LINES_UBSAN=1 sh scripts/test-heap-lines-native.sh
         capture trigger-env-ownership.log sh scripts/test-trigger-env-ownership-native.sh

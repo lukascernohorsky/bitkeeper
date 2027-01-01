@@ -24,7 +24,7 @@ typedef	struct	mem {
 	struct	mem *next;
 } mem_t;
 
-private void	slurp(FILE *f, char ***linesp, mem_t **memp, int *np);
+private int	slurp(FILE *f, char ***linesp, mem_t **memp, int *np);
 private	int	(*sortfcn)(const void *a, const void *b);
 private	int	sortfield = 0;
 
@@ -33,7 +33,11 @@ moreMem(mem_t *m)
 {
 	mem_t	*n = new(mem_t);
 
-	unless (n && (n->data = malloc(n->left = 4<<20))) return (0);
+	unless (n) return (0);
+	unless (n->data = malloc(n->left = 4<<20)) {
+		free(n);
+		return (0);
+	}
 	n->avail = n->data;
 	n->next = m;
 	return (n);
@@ -71,11 +75,11 @@ field_sort(const void *a, const void *b)
 int
 sort_main(int ac, char **av)
 {
-	char	**lines = allocLines(50000);
+	char	**lines = 0;
 	int	n = 0;
 	int	uflag = 0, rflag = 0, nflag = 0, showcount = 0;
-	int	i, c, count = 1;
-	mem_t	*mem;
+	int	i, c, count = 1, status = 0;
+	mem_t	*mem = 0;
 	FILE	*f;
 	longopt	lopts[] = {
 		{ "count", 300 },
@@ -93,22 +97,27 @@ sort_main(int ac, char **av)
 		}
 	}
 
+	lines = allocLines(50000);
 	unless (lines && (mem = moreMem(0))) {
 		perror("malloc");
-		exit(1);
+		status = 1;
+		goto out;
 	}
 	if (av[optind]) {
 		while (av[optind]) {
 			unless (f = fopen(av[optind], "r")) {
 				perror(av[optind]);
-				exit(1);
+				status = 1;
+				goto out;
 			}
-			slurp(f, &lines, &mem, &n);
+			status = slurp(f, &lines, &mem, &n);
 			fclose(f);
+			if (status) goto out;
 			optind++;
 		}
 	} else {
-		slurp(stdin, &lines, &mem, &n);
+		status = slurp(stdin, &lines, &mem, &n);
+		if (status) goto out;
 	}
 	sortfcn = nflag ? number_sort : string_sort;
 	qsort((void*)&lines[1], n, sizeof(char *),
@@ -125,6 +134,7 @@ sort_main(int ac, char **av)
 		puts(lines[i]);
 		count = 1;
 	}
+out:
 	free(lines);
 	while (mem) {
 		mem_t	*memnext = mem->next;
@@ -132,14 +142,14 @@ sort_main(int ac, char **av)
 		free(mem);
 		mem = memnext;
 	}
-	return (0);
+	return (status);
 }
 
-private void
+private int
 slurp(FILE *f, char ***linesp, mem_t **memp, int *np)
 {
 	char	**lines = *linesp;
-	mem_t	*mem = *memp;
+	mem_t	*mem = *memp, *next;
 	char	*p;
 	int	i;
 	int	n = *np;
@@ -149,10 +159,14 @@ slurp(FILE *f, char ***linesp, mem_t **memp, int *np)
 		chomp(buf);
 		i = strlen(buf) + 1;
 		unless (mem->left > i) {
-			unless (mem = moreMem(mem)) {
+			unless (next = moreMem(mem)) {
 				perror("malloc");
-				exit(1);
+				*linesp = lines;
+				*memp = mem;
+				*np = n;
+				return (1);
 			}
+			mem = next;
 		}
 		p = mem->avail;
 		strcpy(p, buf);
@@ -164,4 +178,5 @@ slurp(FILE *f, char ***linesp, mem_t **memp, int *np)
 	*linesp = lines;
 	*memp = mem;
 	*np = n;
+	return (0);
 }
