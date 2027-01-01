@@ -230,6 +230,8 @@ resolve_main(int ac, char **av)
 	}
 
 	c = passes(&opts);
+	/* A normal failure return can bypass the final pass cleanup. */
+	freeStuff(&opts);
 	resolve_post(&opts, c);
 
 err:	if (localDB) mdbm_close(localDB);
@@ -553,10 +555,14 @@ resolve_components(opts *opts)
 	unless (n->tip) goto out; /* tag only */
 	sccs_close(s);
 	freeLines(revs, free);
+	revs = 0;
 	unless (opts->aliases) opts->aliases = addLine(0, strdup("HERE"));
 
 	nested_aliases(n, 0, &opts->aliases, start_cwd, NESTED_PENDING);
 	assert(n->alias);
+	/* Tagging copies no alias strings into the component metadata. */
+	freeLines(opts->aliases, free);
+	opts->aliases = 0;
 	opts->nav = unshiftLine(opts->nav, strdup("-S"));
 	opts->nav = unshiftLine(opts->nav, strdup("resolve"));
 	opts->nav = unshiftLine(opts->nav, strdup("--sigpipe"));
@@ -648,6 +654,15 @@ missing:		fprintf(stderr, "%s: component %s is missing!\n", prog,
 			unless (exists(buf)) {
 				proj_cd2product();
 				fprintf(stderr, "Aborting\n");
+				FREE(compCset);
+				FREE(compCset2);
+				FREE(resync);
+				freeLines(unresolved, 0);
+				free(cwd);
+				freeLines(revs, free);
+				sccs_free(s);
+				nested_free(n);
+				freeStuff(opts);
 				/* exit resolve_main() */
 				longjmp(cleanup_jmp, 1000+1);
 				/* NOT REACHED */
@@ -681,6 +696,7 @@ missing:		fprintf(stderr, "%s: component %s is missing!\n", prog,
 	freeLines(unresolved, 0);
 out:	chdir(cwd);
 	free(cwd);
+	freeLines(revs, free);
 	sccs_free(s);
 	nested_free(n);
 	return (errors);
@@ -1855,6 +1871,8 @@ can be resolved.  Please rerun resolve and fix these first.\n", n);
 			goto err;
 		}
 	}
+	freeLines(conflicts, free);
+	conflicts = 0;
 	resolve_tags(opts);
 	unless (opts->quiet || !opts->resolved) {
 		fprintf(stdlog,
@@ -1863,7 +1881,8 @@ can be resolved.  Please rerun resolve and fix these first.\n", n);
 	}
 
 	if (opts->errors) {
-err:		unless (opts->autoOnly) {
+err:		freeLines(conflicts, free);
+		unless (opts->autoOnly) {
 			fprintf(stderr,
 			    "resolve: had errors, nothing is applied.\n");
 		}
@@ -1958,6 +1977,7 @@ err:		unless (opts->autoOnly) {
 		for (i = 0; nav[i]; i++) free(nav[i]);
 		proj_restoreAllCO(0, opts->idDB, 0, 0);
 		rc = WIFEXITED(rc) ? WEXITSTATUS(rc) : 1;
+		freeStuff(opts);
 		longjmp(cleanup_jmp, 1000+rc); /* exit resolve_main() */
 	}
 
@@ -1993,10 +2013,10 @@ err:		unless (opts->autoOnly) {
 	/*
 	 * Since we are about to commit, clean up the r.files
 	 */
-	freeLines(conflicts, free);
 	opts->remerge = 1;  /* Make sure we catch all r.files */
 	conflicts = find_files(opts, 0);
 	EACH(conflicts) xfile_delete(conflicts[i], 'r');
+	freeLines(conflicts, free);
 nocommit:
 
 
@@ -2060,6 +2080,7 @@ nocommit:
 					fprintf(stderr,
 					    "No files listed need deltas\n");
 				}
+				freeLines(pfiles, free);
 				return (0);
 			}
 			av = (char **)malloc((nLines(pfiles) + 5) *
@@ -3074,9 +3095,13 @@ freeStuff(opts *opts)
 	 * Clean up allocations/files/dbms
 	 */
 	if (opts->log && (opts->log != stderr)) fclose(opts->log);
+	opts->log = 0;
 	if (opts->rootDB) mdbm_close(opts->rootDB);
+	opts->rootDB = 0;
 	if (opts->idDB) mdbm_close(opts->idDB);
+	opts->idDB = 0;
 	if (opts->goneDB) mdbm_close(opts->goneDB);
+	opts->goneDB = 0;
 }
 
 private void
@@ -3259,6 +3284,8 @@ resolve_cleanup(opts *opts, int what)
 	 */
 	if (!rc && opts->moveup && moveupComponent()) rc = 1;
 exit:
+	/* Early exits (for example a missing RESYNC directory) also own DBs. */
+	freeStuff(opts);
 	sccs_unlockfile(RESOLVE_LOCK);
 	longjmp(cleanup_jmp, rc+1000);
 }

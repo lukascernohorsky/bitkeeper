@@ -43,6 +43,8 @@ jobs:
           USER_CACHE_SANITIZE=2 sh scripts/test-user-cache-ownership-native.sh
           sh scripts/test-weave-exit-ownership-native.sh
           WEAVE_EXIT_SANITIZE=2 sh scripts/test-weave-exit-ownership-native.sh
+          sh scripts/test-resolve-exit-ownership-native.sh
+          RESOLVE_EXIT_SANITIZE=2 sh scripts/test-resolve-exit-ownership-native.sh
           sh scripts/test-master-exit-ownership-native.sh
           ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:detect_leaks=1 \
             UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 \
@@ -86,8 +88,10 @@ jobs:
           if [ "$LANE" = defensive ]; then
             export CFLAGS='-O1 -g -fPIE -fstack-protector-strong -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer'
             export LDFLAGS='-pie -Wl,-z,relro,-z,now -fsanitize=address,undefined'
-            export ASAN_OPTIONS='halt_on_error=1:abort_on_error=1:detect_leaks=1'
-            export UBSAN_OPTIONS='halt_on_error=1:print_stacktrace=1'
+            # Preserve per-process findings even when an historical test
+            # redirects a child process's stderr. Keep all checks enabled.
+            export ASAN_OPTIONS="halt_on_error=1:abort_on_error=1:detect_leaks=1:log_path=$RUNNER_TEMP/memory-evidence/asan"
+            export UBSAN_OPTIONS="halt_on_error=1:print_stacktrace=1:log_path=$RUNNER_TEMP/memory-evidence/ubsan"
           fi
           ./configure --prefix=/usr --libexecdir=/usr/lib/bitkeeper --with-deps=system
           make -j2 2>&1 | tee "$RUNNER_TEMP/memory-evidence/build.log"
@@ -105,6 +109,13 @@ jobs:
           (cd src/t && MAKE=make ./doit -i -j2 -t "$work" $tests) \
             2>&1 | tee "$RUNNER_TEMP/memory-evidence/regressions.log" || rc=$?
           if [ "$LANE" = defensive ]; then
+            # A nonempty runtime diagnostic file is a failed qualification,
+            # even if the historical harness reported success.
+            if test -n "$(find "$RUNNER_TEMP/memory-evidence" -maxdepth 1 -type f \
+                \( -name 'asan.*' -o -name 'ubsan.*' \) -size +0c -print -quit)"; then
+              echo 'Sanitizer diagnostics captured in per-process artifact files'
+              rc=1
+            fi
             scan_rc=0
             grep -REn 'runtime error:|ERROR: (AddressSanitizer|LeakSanitizer|UndefinedBehaviorSanitizer)|SUMMARY: (AddressSanitizer|UndefinedBehaviorSanitizer)|AddressSanitizer:DEADLYSIGNAL' \
               "$RUNNER_TEMP/memory-evidence/regressions.log" src/t/output/ || scan_rc=$?
