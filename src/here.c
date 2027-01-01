@@ -31,7 +31,7 @@ here_main(int ac, char **av)
 	if (!av[1] || streq(av[1], "list") || (av[1][0] == '-')) {
 		/* alias for 'bk alias <opts> HERE' */
 		i = (av[1] && streq(av[1], "list")) ? 2 : 1;
-		nav = addLine(nav, "alias");
+		nav = addLine(nav, strdup("alias"));
 		/* copy options */
 		for (; av[i] && (av[i][0] == '-') && av[i][1]; i++) {
 			if (streq(av[i], "--")) {
@@ -40,11 +40,11 @@ here_main(int ac, char **av)
 			}
 			nav = addLine(nav, strdup(av[i]));
 		}
-		nav = addLine(nav, "here");
+		nav = addLine(nav, strdup("here"));
 		nav = addLine(nav, 0);
 		getoptReset();
 		rc = alias_main(nLines(nav), nav+1);
-		freeLines(nav, 0);
+		freeLines(nav, free);
 		return (rc);
 
 	} else if (streq(av[1], "add") ||

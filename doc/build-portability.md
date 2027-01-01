@@ -939,3 +939,26 @@ fragments against ordinary local inputs in normal and UBSan modes;
 all five affected production translation units compile as ELF64 with
 unchanged warning counts. Full native ASan/UBSan/LSan CI is still required;
 no sanitizer or regression selection is disabled.
+
+CI #27 (ef0a6a6c) again passed the ordinary CLI/GUI jobs. The completed
+instrumented shards 0–2 produced 153 complete passes of 287 selected
+regressions; the previous empty basename and valid-date overflow reports
+were not present in the three verified result archives. Shard 3 is still
+required for the aggregate result. Confirmed allocation stacks identify
+additional ownership errors in `here` list options, copied SCCS and ordinary
+paths, `r2c` key-to-path results, product-key lists stored as hash pointer
+values, component token lists after nested patch cleanup, and default PCRE2
+patterns created within `diff_mem`. Release only
+owned allocations, preserve borrowed values and all command semantics.
+The ordinary real-source fixture fails against the old `here` list path and
+passes 64 cycles with the corrections, with ordinary and UBSan runs under
+sh/dash/bash. Six actual production ELF64 objects compile with unchanged
+warning counts. Hosted ASan/UBSan/LeakSanitizer remain mandatory; no full
+regression qualification or master promotion is claimed.
+
+The same ordinary ownership fixture now checks a sequence of successful
+repository file transformations and a controlled mid-sequence failure.
+`fixFiles` releases each completed SCCS file before proceeding; its
+existing error path still releases only the current file and the DB/list.
+It also checks both forms of the takepatch progress summary, whose
+formatted conflict count is released immediately after output.

@@ -362,6 +362,7 @@ sendNested(char *revArgs, char *dflag, char *wrapperArgs, char *out)
 		p = aprintf("%s/BitKeeper/tmp/PATCH", path);
 		unlink(p);
 		free(p);
+		freeLines(comp, free);
 	}
 	unlink("BitKeeper/tmp/PATCH");
 	rc = 0;

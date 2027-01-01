@@ -303,7 +303,7 @@ diff_mem(char *data[2], size_t len[2], df_opt *dop, FILE *fout)
 	df_hash *dhash;
 	header  *fh;
 	filedf  fop = {{0}};
-	pcre2_code *re = 0;
+	pcre2_code *re = 0, *prior_pattern = dop->pattern;
 	pcre2_match_data *match_data = 0;
 	hunk    *h, *hlist = 0, range;
 
@@ -443,6 +443,12 @@ diff_mem(char *data[2], size_t len[2], df_opt *dop, FILE *fout)
 	}
 
 out:	pcre2_match_data_free(match_data);
+	/* diff_cleanOpts may create a default pattern for this call. Do
+	 * not release the caller's precompiled pattern. */
+	unless (prior_pattern) {
+		pcre2_code_free_8(dop->pattern);
+		dop->pattern = 0;
+	}
 	EACHP(fop.fn_defs, fh) free(fh->s);
 	FREE(fop.fn_defs);
 	FREE(fop.lines[DF_LEFT]);

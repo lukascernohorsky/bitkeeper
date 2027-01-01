@@ -454,3 +454,25 @@ případ; uvolňuje se i původní vlastněný pracovní adresář a spojovaný
 prošly, pět produkčních překladových jednotek ELF64 se přeložilo se
 stejnými počty varování jako původně. Úplný ASan/UBSan/LSan běh zůstává
 povinný, žádná kontrola ani test nejsou vypnuty.
+
+CI #27 (ef0a6a6c) znovu dokončila všechny tři běžné CLI/GUI úlohy. První
+tři dokončené instrumentované části potvrdily 153 úplných úspěchů z 287
+vybraných zkoušek; v ověřených archivech se již neobjevily předchozí chyby
+prázdného názvu a přetečení při rozpoznávání data. Na čtvrtou část se čeká.
+Další potvrzené výpisy alokací vedly k opravám vlastnictví argumentů `here`,
+cest v `cp`, výsledku mapování klíče na cestu v `r2c`, seznamů klíčů uložených
+jako hodnoty hash tabulky, seznamů tokenů po úklidu vnořených patchů
+a dočasného výchozího PCRE2 vzoru v `diff_mem`.
+Uvolňují se výhradně vlastní alokace, vypůjčené hodnoty i význam příkazů
+zůstávají zachovány. Původní běžný scénář `here` selže, nová skutečná
+hostitelská fixture prochází 64 cykly v běžném i UBSan režimu pod sh,
+dash a bash. Šest produkčních ELF64 objektů se sestavilo se stejnými počty
+varování. ASan/UBSan/LeakSanitizer v CI zůstávají povinné; neprohlašujeme
+úplnou kvalifikaci ani změnu masteru.
+
+Stejná regrese vlastnictví nyní ověřuje několik úspěšných transformací
+souborů repozitáře i kontrolovanou chybu uprostřed posloupnosti.
+`fixFiles` po dokončení uvolní každý SCCS soubor, původní chybová větev
+uvolňuje právě aktuální soubor a DB/seznam. Dále ověřuje obě varianty
+progress souhrnu takepatch, jehož formátovaný počet konfliktů se uvolní
+hned po výstupu.

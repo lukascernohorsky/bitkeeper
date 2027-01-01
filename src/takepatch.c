@@ -334,6 +334,7 @@ doit:	if (opts->newProject) {
 			    remote, remote == 1 ? ", " : "s,",
 			    t, opts->conflicts == 1 ? " " : "s",
 			    files, files == 1 ? "" : "s");
+			free(t);
 		} else {
 			fprintf(stderr,
 			    "takepatch: "

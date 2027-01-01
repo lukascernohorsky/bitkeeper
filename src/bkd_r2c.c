@@ -25,7 +25,7 @@ int
 r2c_main(int ac, char **av)
 {
 	int	c;
-	char	*file = 0;
+	char	*file = 0, *owned_file = 0;
 	char	*p;
 	int	rc = 1;
 	int	product = 1;
@@ -59,7 +59,7 @@ r2c_main(int ac, char **av)
 		idDB = loadDB(IDCACHE, 0, DB_IDCACHE);
 		goneDB = loadDB(GONE, 0, DB_GONE);
 
-		file = key2path(file, idDB, goneDB, &md5DB);
+		file = owned_file = key2path(file, idDB, goneDB, &md5DB);
 		mdbm_close(idDB);
 		mdbm_close(goneDB);
 		mdbm_close(md5DB);
@@ -88,6 +88,7 @@ r2c_main(int ac, char **av)
 	free(p);
 	rc = 0;
 out:	if (revs) freeLines(revs, free);
+	free(owned_file);
 	free(sfile);
 	return (rc);
 }

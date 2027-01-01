@@ -705,7 +705,7 @@ fixFiles(Opts *opts, char **deepnest)
 	EACH(opts->filelist) {
 		rk = strchr(opts->filelist[i], '|');
 		rk++;
-		if (s = sccs_keyinit(opts->refProj, rk, INIT_MUSTEXIST, idDB)) {
+		if ((s = sccs_keyinit(opts->refProj, rk, INIT_MUSTEXIST, idDB))) {
 			if (do_file(opts, s, deepnest) ||
 			    !(d = sccs_top(s)) ||
 			    (opts->refProj && fixPath(s, PATHNAME(s, d))) ||
@@ -715,6 +715,8 @@ fixFiles(Opts *opts, char **deepnest)
 				    prog, rk);
 			    	goto err;
 			}
+			sccs_free(s);
+			s = 0;
 		}
 	}
 	unless (opts->refProj) {

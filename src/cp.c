@@ -80,7 +80,7 @@ cp(char *from, char *to, int quiet)
 	sccs	*s;
 	ser_t	d;
 	char	buf[100];
-	char	*sfile, *gfile, *tmp;
+	char	*sfile, *gfile = 0, *tmp;
 	char	*oldroot = 0;
 	FILE	*f = 0;
 	int	err;
@@ -89,10 +89,13 @@ cp(char *from, char *to, int quiet)
 	sfile = name2sccs(from);
 	unless (s = sccs_init(sfile, INIT_MUSTEXIST)) {
 		fprintf(stderr, "%s: %s: No such file\n", prog, from);
+		free(sfile);
 		return (1);
 	}
 	unless (HASGRAPH(s) && s->cksumok) {
 err:		sccs_free(s);
+		free(sfile);
+		free(gfile);
 		return (1);
 	}
 	free(sfile);
@@ -171,6 +174,8 @@ err:		sccs_free(s);
 		}
 	}
 	sccs_free(s);
+	free(sfile);
+	free(gfile);
 	err = sys("bk", "-?BK_NO_REPO_LOCK=YES", "edit", "-q", to, SYS);
 	unless (WIFEXITED(err) && WEXITSTATUS(err) == 0) return (1);
 	putenv("_BK_MV_OK=1");

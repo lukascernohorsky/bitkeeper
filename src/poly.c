@@ -357,7 +357,11 @@ poly_pull(int got_patch, char *mergefile)
 	if (polyFlush()) goto err;
 	rc = 0;
 err:
-	if (cmarks) hash_free(cmarks);
+	if (cmarks) {
+		/* Each value owns its list and the copied product keys. */
+		EACH_HASH(cmarks) freeLines(*(char ***)cmarks->vptr, free);
+		hash_free(cmarks);
+	}
 	FREE(polylist);
 	sccs_free(cset);
 	FREE(resync);
