@@ -171,11 +171,14 @@ resolve_binary(resolve *rs)
 	rs->res_contents = 1;
 	if (get_revs(rs, n)) {
 		rs->opts->errors = 1;
-		freenames(n, 1);
-		return (-1);
+		ret = -1;
+		goto out;
 	}
 	unless (LOCKED(rs->s)) {
-		if (edit(rs)) return (-1);
+		if (edit(rs)) {
+			ret = -1;
+			goto out;
+		}
 	}
 	if (sameFiles(n->local, n->remote)) {
 		automerge(rs, n, 1);
@@ -183,9 +186,10 @@ resolve_binary(resolve *rs)
 	} else {
 		ret = resolve_loop("binary conflict", rs, b_funcs);
 	}
-	unlink(n->local);
+out:	unlink(n->local);
 	unlink(n->gca);
 	unlink(n->remote);
 	freenames(n, 1);
+	rs->tnames = 0;
 	return (ret);
 }

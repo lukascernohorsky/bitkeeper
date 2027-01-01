@@ -43,6 +43,8 @@ jobs:
           USER_CACHE_SANITIZE=2 sh scripts/test-user-cache-ownership-native.sh
           sh scripts/test-weave-exit-ownership-native.sh
           WEAVE_EXIT_SANITIZE=2 sh scripts/test-weave-exit-ownership-native.sh
+          sh scripts/test-remote-exit-ownership-native.sh
+          REMOTE_EXIT_SANITIZE=2 sh scripts/test-remote-exit-ownership-native.sh
           sh scripts/test-resolve-exit-ownership-native.sh
           RESOLVE_EXIT_SANITIZE=2 sh scripts/test-resolve-exit-ownership-native.sh
           sh scripts/test-master-exit-ownership-native.sh

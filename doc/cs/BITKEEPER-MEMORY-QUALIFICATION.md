@@ -20,3 +20,21 @@ diagnostický soubor každého procesu i při přesměrování stderr.
 Neprázdný sanitizer report znamená neúspěch a je uložen do artefaktu.
 Nejde o náhradu plošného testování všech 382 historických testů ani
 úplnou kvalifikaci pro stable.
+
+## CI #8 (8fa9c150)
+
+Všech sedm funkčních CLI testů prošlo, ale uložené per-process reporty
+odhalily 16 procesů s úniky. Opakované záznamy odpovídají zejména třem
+oblastem: vlastnictví popisu spojení a formátované adresy v
+`remote_cmd`, databáze uniqdb při ukončení a opuštění interaktivního
+řešení konfliktu přes `q`. Změna ukončení textového a binárního řešení
+konfliktu uklidí jeho dočasné revize, objekt, seznam a databáze před
+návratem. Zachová původní neúspěšný stav, ponechá RESYNC beze změny
+a nespustí post-trigger. Reálný historický `t.merge` obsahuje kontrolu
+ukončení přes `q`, zachování RESYNC a následného abortu.
+
+Lokální cílené regresní testy s běžným kompilátorem a UBSan prošly;
+čtyři produkční jednotky resolve, resolve_contents, resolve_binaries
+a remote se sestavily na ELF64. Překlad info vyžaduje libtomcrypt,
+jež lokálně chybí; proběhne v hostované cílené CI. Další kvalifikace
+musí zachovat vlastní důkaz bez nálezů ve všech per-process reportech.

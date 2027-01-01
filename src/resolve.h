@@ -55,6 +55,7 @@ typedef struct {
 	u32	resolveNames:1;	/* resolve (or don't resolve) conflicts */
 	u32	noconflicts:1;	/* do not handle conflicts */
 	u32	errors:1;	/* set if there are errors, don't apply */
+	u32	quit:1;		/* content resolver requested an orderly exit */
 	u32	quiet:1;	/* no output except for errors or progress */
 	u32	verbose:1;	/* all output, no progress */
 	u32	progress:1;	/* output progress bars */

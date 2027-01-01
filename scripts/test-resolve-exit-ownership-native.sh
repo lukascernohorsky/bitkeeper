@@ -10,13 +10,14 @@ awk '/^freeStuff\(opts \*opts\)$/ {p=1;n++;print "static void"} p {print} p && /
 awk '/^[[:space:]]*conflicts = find_files\(opts, 0\);/ {p=1;n++} p&&n==1 {if(/resolve_tags\(opts\);/)exit;print}' src/resolve.c > "$work/conflicts.h"
 # Extract the exact error path release, not its unrelated UI behavior.
 awk '/^err:[[:space:]]*freeLines\(conflicts, free\);/ {sub(/^err:/,"");print;n++} END{if(n!=1)exit 1}' src/resolve.c > "$work/error.h"
-for file in cleanup conflicts error; do test -s "$work/$file.h"; done
+awk '/^c_quit\(resolve \*rs\)$/ {p=1;n++;print "static int"} p {print} p && /^}/ {p=0} END {if(n!=1)exit 1}' src/resolve_contents.c > "$work/quit.h"
+for file in cleanup conflicts error quit; do test -s "$work/$file.h"; done
 cat > "$work/test.c" <<'C'
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-typedef struct {FILE *log;void *rootDB,*idDB,*goneDB;int progress,debug,errors;} opts;
+typedef struct {FILE *log;void *rootDB,*idDB,*goneDB;int progress,debug,errors,quit;} opts;
 static unsigned owned, closed, lists;
 static void *db(void) {void *p=calloc(1,1);assert(p);owned++;return p;}
 static void mdbm_close(void *p){assert(p&&owned);free(p);owned--;closed++;}
@@ -36,9 +37,25 @@ static int tick,nfiles=1,nticks;
 #define EACH(v) for(i=1;(v)&&(v)[i];i++)
 #define streq(a,b) (!strcmp((a),(b)))
 #define unless(x) if(!(x))
-static int fault;
-static void conflict(opts *o,char *v){(void)v;o->errors=fault;}
-static void conflict_test(int fail){
+static int fault, restored, unlocked, cwd_changed;
+#define RESYNC2ROOT ".."
+#define ROOT2RESYNC "RESYNC"
+#define RESOLVE_LOCK "RESYNC/lock"
+static int exists(const char *p){return !strcmp(p,"../RESYNC")||!strcmp(p,"file");}
+static void chdir(const char *p){assert(!strcmp(p,".."));cwd_changed++;}
+static void proj_restoreAllCO(int a,int b,int c,int d){assert(!a&&!b&&!c&&!d&&cwd_changed>restored);restored++;}
+static void sccs_unlockfile(const char *p){assert(!strcmp(p,"RESYNC/lock")&&restored>unlocked);unlocked++;}
+typedef struct {char *gfile;int locked;} fake_sccs;
+typedef struct {opts *opts;fake_sccs *s;} resolve;
+#define LOCKED(s) ((s)->locked)
+#define SILENT 0
+static int marked;
+static fake_sccs *sccs_restart(fake_sccs *s){return s;}
+static void sccs_unedit(fake_sccs *s,int mode){assert(!mode);s->locked=0;}
+static void xfile_store(const char *p,int type,const char *s){assert(!strcmp(p,"file")&&type=='a'&&!*s);marked++;}
+#include "quit.h"
+static void conflict(opts *o,char *v){(void)v;o->errors=fault==1;o->quit=fault==2;}
+static int conflict_test(int fail){
     opts o={0};opts *opts=&o;char **conflicts=0;int i;
     fault=fail;
 #include "conflicts.h"
@@ -48,10 +65,11 @@ static void conflict_test(int fail){
 err:
 #include "error.h"
     assert(!lists);
+    return 0;
 }
 int main(void){
     for(int i=0;i<64;i++){
-        opts o={tmpfile(),db(),db(),db(),0,0,0};assert(o.log);
+        opts o={tmpfile(),db(),db(),db(),0,0,0,0};assert(o.log);
         unsigned prev=closed;
         freeStuff(&o);assert(!o.log&&!o.rootDB&&!o.idDB&&!o.goneDB);
         assert(!owned&&closed==prev+3);
@@ -60,9 +78,16 @@ int main(void){
         freeStuff(&o);assert(!o.log&&!owned&&closed==prev+4);
         freeStuff(&o);assert(!owned&&closed==prev+4);
         assert(fputs("",stderr)>=0);
-        conflict_test(0);conflict_test(1);
+        assert(conflict_test(0)==0&&conflict_test(1)==0);
+        int before=restored;
+        assert(conflict_test(2)==1&&!lists&&restored==before+1&&unlocked==restored);
+        fake_sccs s={"file",1};resolve rs={&o,&s};o.quit=0;
+        int m=marked;
+        assert(c_quit(&rs)==1&&o.quit&&marked==m+1&&restored==before+1);
+        fake_sccs missing={"missing",1};rs.s=&missing;o.quit=0;
+        assert(c_quit(&rs)==1&&o.quit&&!missing.locked&&marked==m+1);
     }
-    puts("PASS: actual resolve cleanup closes each owned DB once and releases conflict lists on success/error");
+    puts("PASS: actual resolve cleanup closes each owned DB once and releases conflict lists on success/error/quit");
 }
 C
 case "${RESOLVE_EXIT_SANITIZE:-0}" in

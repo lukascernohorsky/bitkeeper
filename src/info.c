@@ -361,6 +361,7 @@ out:	unless (tcpsock < 0) closesocket(tcpsock);
 	unless (udpsock < 0) closesocket(udpsock);
 	free(portfile);
 	free(lockfile);
+	if (opts.uniq_daemon && opts.db) hash_free(opts.db);
 	free(opts.dir);
 	return (rc);
 }
@@ -383,6 +384,7 @@ info_shell_main(int ac, char **av)
 		    case 'f': opts.do_sync = 0; break;
 		    case 'x': opts.dashx = 1; break;
 		    case 330:	// --dir=<db-directory>
+			free(opts.dir);
 			opts.dir = strdup(optarg);
 			break;
 		    case 340:	// --uniqdb
@@ -398,8 +400,12 @@ info_shell_main(int ac, char **av)
 	if (opts.uniq_daemon) {
 		uniqdb_read(&opts);
 	} else {
+		char *dir;
+
 		mkdirp(opts.dir);
-		opts.dir = fullLink(opts.dir, 0, 1);
+		dir = fullLink(opts.dir, 0, 1);
+		free(opts.dir);
+		opts.dir = dir;
 		chdir(opts.dir);
 	}
 	opts.fin = stdin;
@@ -408,6 +414,8 @@ info_shell_main(int ac, char **av)
 		info_cmds(&opts);
 	}
 	db_close(&opts);
+	if (opts.uniq_daemon && opts.db) hash_free(opts.db);
+	free(opts.dir);
 	return (0);
 }
 

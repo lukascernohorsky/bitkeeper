@@ -24,6 +24,7 @@ static char **lines(void){char **v=own(4*sizeof(*v));v[1]=own(8);v[2]=own(8);ret
 static void freeLines(char **v,void (*f)(void *)){if(v){for(int i=1;v[i];i++)f(v[i]);release(v);}}
 static void closesocket(int fd){assert(fd==3||fd==4);closed++;}
 static void mdbm_close(void *p){assert(p);release(p);}
+static void hash_free(void *p){assert(p);release(p);}
 #define free release
 static int uniq_test(int fd,int present){
     char **ports=present?lines():NULL;char *t=own(8),*portfile=own(8);
@@ -31,7 +32,7 @@ static int uniq_test(int fd,int present){
 }
 static int info_test(int rc,int active){
     int tcpsock=active?3:-1,udpsock=active?4:-1;char *portfile=own(8),*lockfile=own(8);
-    struct {char *dir;} opts={own(8)};
+    struct {char *dir;int uniq_daemon;void *db;} opts={own(8),active,active?own(8):NULL};
 #include "info.h"
 }
 static void commit_test(int present){

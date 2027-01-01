@@ -138,7 +138,10 @@ remote_cmd(char **av, char *url, FILE *in, FILE *out, FILE *err,
 	unless (r) return (1<<2);
 	r->remote_cmd = 1;
 	if (r->type == ADDR_HTTP) stream = 0;
-	if (bkd_connect(r, (opts & REMOTE_BKDERRS) ? 0: SILENT)) return (1<<3);
+	if (bkd_connect(r, (opts & REMOTE_BKDERRS) ? 0: SILENT)) {
+		remote_free(r);
+		return (1<<3);
+	}
 	u = remote_unparse(r);
 	tmpf = bktmp(0);
 	f = fopen(tmpf, "w");
@@ -281,6 +284,8 @@ err:		if (err) fprintf(err, "##### %s #####\n", u);
 out:	if (zin) fclose(zin);
 	wait_eof(r, 0);
 	disconnect(r);
+	remote_free(r);
+	free(u);
 	return (i);
 }
 
