@@ -101,6 +101,7 @@ esac
 # Exercise the actual command entry, including early exits and updated state
 # crossing the existing cleanup jump. Only the surrounding repo operations
 # are inert; no repository files, subprocesses or network are needed.
+awk '/^resolve_run\(opts \*o\)$/ {p=1;n++;print "static int"} p {print} p && /^}/ {p=0} END {if(n!=1)exit 1}' src/resolve.c > "$work/run.h"
 awk '/^resolve_main\(int ac, char \*\*av\)$/ {p=1;n++;print "static int"} p {print} p && /^}/ {p=0} END {if(n!=1)exit 1}' src/resolve.c > "$work/main.h"
 cat > "$work/main.c" <<'C'
 #define _GNU_SOURCE
@@ -111,7 +112,6 @@ cat > "$work/main.c" <<'C'
 #include <strings.h>
 #include <string.h>
 #define unless(x) if(!(x))
-#define new(type) (type*)calloc(1,sizeof(type))
 #define T_PERF(x) ((void)0)
 #define ROOT2RESYNC "RESYNC"
 #define _O_TEXT 0
@@ -127,7 +127,11 @@ typedef struct {
 } opts;
 static void *localDB,*resyncDB;
 static int nfiles,tick,nticks;
-static jmp_buf cleanup_jmp;
+static jmp_buf cleanup_jmp, fatal_jmp;
+static void *options_heap;
+static __attribute__((unused)) void *fixture_new(size_t n){assert(!options_heap);return options_heap=calloc(1,n);}
+static void __attribute__((unused)) fixture_free(void *p){if(p==options_heap)options_heap=0;free(p);}
+#define new(type) (type*)fixture_new(sizeof(type))
 static unsigned owned,closed,lists,posts;
 static int scenario,position,optind;
 static char *optarg;
@@ -137,33 +141,44 @@ static void mdbm_close(void *p){assert(p&&owned);free(p);owned--;closed++;}
 #include "cleanup.h"
 static char **addLine(char **v,char *a){size_t n=0;if(v){while(v[n])n++;}else lists++;v=realloc(v,(n+2)*sizeof(*v));assert(v&&a);v[n]=a;v[n+1]=0;return v;}
 static void freeLines(char **v,void (*f)(void *)){if(v){assert(lists);for(size_t i=0;v[i];i++)f(v[i]);free(v);lists--;}}
-static char **bk_saveArg(char **v,char **av,int c){(void)av;(void)c;return addLine(v,strdup("option"));}
-static int fixture_getopt(int n,char **v,const char *s,longopt *l){(void)n;(void)v;(void)s;(void)l;static const int options[]={'q','T','i','x','s'};optind=1;if(position==5)return -1;int c=options[position++];optarg=(c=='i'||c=='x'||(c=='s'&&scenario!=0))?"ordinary":0;return c;}
+static char **bk_saveArg(char **v,char **av,int c){(void)av;if(c<0)return v;return addLine(v,strdup("option"));}
+static int fixture_getopt(int n,char **v,const char *s,longopt *l){(void)n;(void)v;(void)s;(void)l;static const int options[]={'q','T','i','x','s'};optind=1;if(scenario==8)return -1;if(scenario==9)return -2;if(position==5)return -1;int c=options[position++];optarg=(c=='i'||c=='x'||(c=='s'&&scenario!=0))?"ordinary":0;return c;}
 #define getopt fixture_getopt
-static void bk_badArg(int c,char **v){(void)c;(void)v;abort();}
+static void bk_badArg(int c,char **v){(void)v;assert(c==-2&&scenario==9);longjmp(fatal_jmp,2);}
 static void setmode(int f,int m){(void)f;(void)m;}
-static void trigger_setQuiet(int q){assert(q);}
+static void trigger_setQuiet(int q){assert(q==(scenario!=8));}
 static int isdir(const char *p){(void)p;return 0;}
 static int chdir(const char *p){(void)p;abort();}
-static int gui_useDisplay(void){abort();}
+static int gui_useDisplay(void){assert(scenario==8);return 0;}
 static void proj_checkout(int n){assert(!n);}
-static int bk_nested2root(int s){assert(!s);return 1;}
+static int bk_nested2root(int s){assert(!s);if(scenario==8)longjmp(fatal_jmp,1);return 1;}
 static int exists(const char *p){assert(streq(p,ROOT2RESYNC));return scenario!=1;}
 static int writable(const char *p){assert(streq(p,"."));return scenario!=2;}
 static int proj_isCaseFoldingFS(int n){assert(!n);return 1;}
 static char **nested_complist(int a,int b){assert(!a&&!b);return addLine(0,strdup("component"));}
 static int passes(opts *o){assert(o->nav&&o->includes&&o->excludes&&o->complist);o->rootDB=mdbm_mem();o->idDB=mdbm_mem();o->goneDB=mdbm_mem();o->nav=addLine(o->nav,strdup("nested argument"));o->aliases=addLine(0,strdup("HERE"));o->notmerged=addLine(0,strdup("ordinary file"));if(scenario==5){freeStuff(o);longjmp(cleanup_jmp,1004);}if(scenario==6){longjmp(cleanup_jmp,1005);}if(scenario==7)o->quit=1;return scenario==3?0:3;}
 static void resolve_post(opts *o,int c){assert(!o->rootDB&&!o->idDB&&!o->goneDB);assert(c==(scenario==3?0:3));posts++;}
+#include "run.h"
+#define free fixture_free
 #include "main.h"
+#undef free
+static void fatal_test(void){
+    char *av[]={"resolve",0};position=0;
+    int rc=setjmp(fatal_jmp);
+    if(!rc){resolve_main(1,av);abort();}
+    assert(rc==(scenario==8?1:2));
+    assert(!options_heap&&!owned&&!lists);
+}
 int main(void){
     const int expected[]={1,0,1,0,3,4,5,3};char *av[]={"resolve", "ordinary operand",0};
     for(int repeat=0;repeat<32;repeat++)for(scenario=0;scenario<8;scenario++){
         unsigned before=posts, prev=closed;position=0;
         assert(resolve_main(2,av)==expected[scenario]);
-        assert(!owned&&!lists);assert(posts==before+(scenario==3||scenario==4));
+        assert(!options_heap&&!owned&&!lists);assert(posts==before+(scenario==3||scenario==4));
         assert(closed==prev+(scenario>=3?5:0));
     }
-    puts("PASS: actual resolve_main ownership across 256 ordinary/cleanup-jump fixture invocations");
+    for(int repeat=0;repeat<32;repeat++)for(scenario=8;scenario<10;scenario++)fatal_test();
+    puts("PASS: actual resolve_main ownership across 256 ordinary/cleanup-jump and 64 pre-jump fatal fixture invocations");
     return 0;
 }
 C

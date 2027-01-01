@@ -74,12 +74,33 @@ private int	nfiles;		/* # files in RESYNC */
 private ticker	*tick;		/* progress-bar ticker state */
 private u64	nticks = 0;	/* current progress-bar tick count */
 
+/* Keep the mutable options in the caller's frame, not the setjmp frame.
+ * Early argument/root errors may exit before any resolver jump is active. */
+private int
+resolve_run(opts *o)
+{
+	int c;
+
+	if (c = setjmp(cleanup_jmp)) {
+		c = (c >= 1000 ? c-1000 : 1);
+		return (c);
+	}
+
+	c = passes(o);
+	/* A normal failure return can bypass the final pass cleanup. */
+	freeStuff(o);
+	if (!o->quit) resolve_post(o, c);
+
+	return (c);
+}
+
 int
 resolve_main(int ac, char **av)
 {
 	char	**aliases = 0;
 	int	c;
-	opts	*o;
+	opts	state;
+	opts	*o = &state;
 	longopt	lopts[] = {
 		{ "auto-only", 305}, /* different than --batch */
 		{ "batch", 310},
@@ -91,12 +112,7 @@ resolve_main(int ac, char **av)
 		{ 0, 0 }
 	};
 
-	/* Passes may longjmp after updating ownership. Keep that state
-	 * outside the automatic variables of this setjmp frame. */
-	unless (o = new(opts)) {
-		perror("resolve: allocate options");
-		return (1);
-	}
+	bzero(o, sizeof(*o));
 	localDB = resyncDB = 0;
 	nfiles = 0;
 	tick = 0;
@@ -233,15 +249,7 @@ resolve_main(int ac, char **av)
 	o->complist = nested_complist(0, 0);
 	putenv("_BK_MV_OK=1");
 
-	if (c = setjmp(cleanup_jmp)) {
-		c = (c >= 1000 ? c-1000 : 1);
-		goto err;
-	}
-
-	c = passes(o);
-	/* A normal failure return can bypass the final pass cleanup. */
-	freeStuff(o);
-	if (!o->quit) resolve_post(o, c);
+	c = resolve_run(o);
 
 err:	freeStuff(o);
 	if (localDB) mdbm_close(localDB);
@@ -253,7 +261,6 @@ err:	freeStuff(o);
 	freeLines(o->includes, free);
 	freeLines(o->excludes, free);
 	freeLines(o->notmerged, free);
-	free(o);
 	return (c);
 }
 
