@@ -505,3 +505,13 @@ stránkovaná data, provádění triggerů, síťové chování ani trvalý záp
 databáze. Regresní test používá skutečné úseky produkčního kódu ve
 64 opakováních s neaktivními závislostmi; sanitizéry zůstávají povinné.
 Úplná kvalifikace dosud neproběhla.
+
+### Navazující oprava vlastnictví argumentů commitu
+
+Při stávajících chybách validace příkazové řádky se uvolní uložené
+argumenty a aliasy. Diagnostika i návratové hodnoty zůstávají stejné.
+Dvě předčasná ukončení uzavřou také paměťový proud seznamu souborů.
+Regresní test skutečných úseků kódu prochází 13 běžných cest ve 32
+opakováních, včetně delegování na neaktivní náhradu komponenty.
+Původní kód testem neprojde; nový prošel běžně i pod UBSan.
+Integrované kontroly sanitizéry a kontrola úniků zůstávají povinné.

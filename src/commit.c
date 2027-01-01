@@ -93,7 +93,7 @@ commit_main(int ac, char **av)
 				fprintf(stderr,
 				    "bk %s -sALIAS: ALIAS "
 				    "cannot be omitted\n", prog);
-				return (1);
+				goto args_error;
 			}
 			unless (aliases) {
 				/* LM3DI: always commit product */
@@ -106,13 +106,13 @@ commit_main(int ac, char **av)
 			if (optarg) {
 				fprintf(stderr, "%s: commit -S<tag> is now "
 				    "commit --tag=<tag>\n", prog);
-				return (1);
+				goto args_error;
 			}
 			opts.standalone = 1;
 			break;
 		    case 'y':					/* doc 2.0 */
 			dflags |= DELTA_DONTASK;
-			if (comments_save(optarg)) return (1);
+			if (comments_save(optarg)) goto args_error;
 			break;
 		    case 'Y':					/* doc 2.0 */
 			/*
@@ -124,7 +124,7 @@ commit_main(int ac, char **av)
 				fprintf(stderr,
 				    "%s: can't read comments from %s\n",
 				    prog, optarg);
-				exit(1);
+				goto args_exit;
 			}
 			optarg = cmtsFile;
 			nav = bk_saveArg(nav, av, c);
@@ -132,7 +132,8 @@ commit_main(int ac, char **av)
 				fprintf(stderr,
 				    "commit: can't read comments from %s\n",
 				    optarg);
-				exit(1);
+				free(cmtsFile);
+				goto args_exit;
 			}
 			dflags |= DELTA_DONTASK;
 			free(cmtsFile);
@@ -142,7 +143,7 @@ commit_main(int ac, char **av)
 			break;
 		    case 300:	/* --tag=TAG */
 			sym = optarg;
-			if (sccs_badTag(sym, ADMIN_NEWTAG)) exit (1);
+			if (sccs_badTag(sym, ADMIN_NEWTAG)) goto args_exit;
 			break;
 		    case 301:	/* --sub-commit */
 			opts.standalone = subCommit = 1;
@@ -150,7 +151,10 @@ commit_main(int ac, char **av)
 		    case 302:	/* --ci */
 			opts.ci = 1;
 			break;
-		    default: bk_badArg(c, av);
+		    default:
+			freeLines(nav, free);
+			freeLines(aliases, free);
+			bk_badArg(c, av);
 		}
 	}
 
@@ -160,7 +164,7 @@ commit_main(int ac, char **av)
 	if (opts.standalone && aliases) {
 		fprintf(stderr, "%s: options -S and -sALIAS "
 		    "cannot be combined.\n", prog);
-		return (1);
+		goto args_error;
 	}
 	if (aliases && !nested) {
 		EACH(aliases) {
@@ -170,18 +174,22 @@ commit_main(int ac, char **av)
 				fprintf(stderr,
 				    "%s: -sALIAS only allowed in product\n",
 				    prog);
-				return (1);
+				goto args_error;
 			}
 		}
 		freeLines(aliases, free);
 		aliases = 0;
 	}
-	if (opts.import && opts.resync) usage();
+	if (opts.import && opts.resync) {
+		freeLines(nav, free);
+		freeLines(aliases, free);
+		usage();
+	}
 	if (sym && proj_isComponent(0)) {
 		unless (subCommit) {
 			fprintf(stderr,
 			    "%s: component tags not yet supported.\n", prog);
-			return (1);
+			goto args_error;
 		}
 		sym = 0;
 	}
@@ -194,7 +202,7 @@ commit_main(int ac, char **av)
 		if (pendingFiles[0] || do_stdin) {
 			fprintf(stderr,
 			    "%s: Must use -S with -l or \"-\"\n", prog);
-			return (1);
+			goto args_error;
 		}
 		cmdlog_lock(CMD_NESTED_WRLOCK);
 		nav = unshiftLine(nav, strdup("--sub-commit"));
@@ -230,11 +238,13 @@ commit_main(int ac, char **av)
 			fprintf(stderr,
 			    "You must use one of the -c, -Y or -y "
 			    "options when using \"-\"\n");
+			fclose(f);
 			return (1);
 		}
 		if (pendingFiles[0]) {
 			unless (fin = fopen(pendingFiles, "r")) {
 				perror(pendingFiles);
+				fclose(f);
 				return (1);
 			}
 		} else {
@@ -370,6 +380,16 @@ commit_main(int ac, char **av)
 	unlink("ChangeSet");
 	T_PERF("before do_commit");
 	return (do_commit(av, opts, sym, pendingFiles, modFiles, dflags));
+
+args_error:
+	freeLines(nav, free);
+	freeLines(aliases, free);
+	return (1);
+
+args_exit:
+	freeLines(nav, free);
+	freeLines(aliases, free);
+	exit(1);
 }
 
 /*

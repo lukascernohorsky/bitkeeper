@@ -27,3 +27,13 @@ No change is made to mapped data, trigger execution, network behavior or
 database persistence. Extracted production cleanup tests cover 64 repetitions
 of ordinary success and failure with inert dependencies; all integrated
 sanitizer checks remain mandatory. Full qualification is still pending.
+
+### Pending commit option ownership follow-up
+
+Existing command-line validation exits now release saved argument and alias
+lists, preserving diagnostics and return/exit statuses. Two early failures
+after opening the in-memory pending-list stream also close that stream.
+A fixture exercises actual option parsing and cleanup for 13 ordinary paths
+over 32 repetitions, including accepted nested delegation with inert
+dependencies; it fails on the previous source and passes normally and with
+UBSan. Integrated sanitizer and leak checks remain required.
