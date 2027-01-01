@@ -13,3 +13,17 @@ are unchanged. Actual extracted source tests cover success/failure,
 inert lock operations, both resolve nonlocal exits and count output,
 with mandatory ASan/UBSan and leak checks in integrated CI. This remains
 an unqualified candidate until full required tests pass.
+
+### Integrated defensive CI 30 follow-up (2027-01-01)
+
+The actual four shard receipts for 9d0eae0 report 238 of 382 tests
+fully passing (19 more than CI 29), 23 partial, 16 skipped, five without
+assertions, 100 failures and none missing. Ordinary CLI/GUI jobs all passed.
+This follow-up releases metadata for successfully loaded paging regions
+in ordinary unmap context, not in the fault handler; it also releases owned
+trigger lists, push revision lists, csets range output, and uniqdb memory
+hashes and directory strings at their existing cleanup boundaries.
+No change is made to mapped data, trigger execution, network behavior or
+database persistence. Extracted production cleanup tests cover 64 repetitions
+of ordinary success and failure with inert dependencies; all integrated
+sanitizer checks remain mandatory. Full qualification is still pending.

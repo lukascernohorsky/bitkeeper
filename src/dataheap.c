@@ -564,9 +564,30 @@ struct	MAP {
 	/* page pointers point to first byte in page */
 	u8	*startp;	/* page containing first byte in range */
 	u8	*endp;		/* page containing last byte in range */
+	MAP	*retired_next;	/* metadata awaiting normal-context release */
 };
 private	MAP	**maps;
+private	MAP	*retired_maps;
 private	u32	pagesz;		/* size of system's page tables */
+
+/* A fault can interrupt the allocator, so do not allocate/free here. */
+private void
+retire_map(MAP *map)
+{
+	map->retired_next = retired_maps;
+	retired_maps = map;
+}
+
+private void
+drain_retired_maps(void)
+{
+	MAP	*map;
+
+	while ((map = retired_maps)) {
+		retired_maps = map->retired_next;
+		free(map);
+	}
+}
 
 private	void *
 allocPage(size_t size)
@@ -677,6 +698,7 @@ faulthandler(int sig, siginfo_t *si, void *unused)
 			}
 		}
 		removeArrayN(maps, i);
+		retire_map(map);
 		--i;
 	}
 	unless (found) {
@@ -722,6 +744,7 @@ dataunmap(FILE *f, int keep)
 		freeLines((char **)maps, 0);
 		maps = 0;
 	}
+	drain_retired_maps();
 	if (cnt) T_PERF("dataunmap loaded %d blocks from %s", cnt, name);
 }
 

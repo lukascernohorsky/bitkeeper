@@ -45,13 +45,18 @@ csets_main(int ac, char **av)
 		char	*range;
 
 		range = backtick("bk range -u", &rc);
-		if (rc) goto out;
+		if (rc || !range) {
+			free(range);
+			if (!rc) rc = 1;
+			goto out;
+		}
 		if (gui) {
 			rc = systemf("bk difftool -r%s", range);
 		} else {
 			rc = systemf("bk rset --elide -Hr%s | bk diffs %s -",
 			    range, stats ? "--stats-only" : "-Hpu");
 		}
+		free(range);
 		goto out;
 	}
 	if (exists("RESYNC/BitKeeper/etc/csets-in")) {

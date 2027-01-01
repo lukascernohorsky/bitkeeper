@@ -568,6 +568,7 @@ out:
 	}
 	free(url);
 	nested_free(n);
+	freeLines(revs, free);
 	return (rc);
 }
 

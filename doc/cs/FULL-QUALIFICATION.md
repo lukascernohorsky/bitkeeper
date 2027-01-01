@@ -492,3 +492,16 @@ běžné chybě; čekání, identita a chování zámků se nemění. Testy skut
 fragmentů ověřují normální i chybové cesty s inertními operacemi;
 hostované ASan/UBSan a kontrola úniků zůstávají povinné. Kandidát zatím
 nesplnil úplnou kvalifikaci.
+
+### Navazující opravy po integrovaném CI 30 (1. ledna 2027)
+
+Čtyři skutečné výstupy CI pro 9d0eae0 uvádějí 238 z 382 plně úspěšných
+testů (o 19 více), 23 částečných, 16 přeskočených, pět bez kontrolních
+bodů a 100 neúspěšných, žádný chybějící. Běžné CLI/GUI prošlo.
+Metadata načtených stránkovaných oblastí se uvolňují mimo obsluhu
+výpadku stránky. Uvolňují se také seznamy triggerů a revizí, text rozsahu
+changesetů, paměťová databáze uniqdb a řetězce adresářů. Nemění se
+stránkovaná data, provádění triggerů, síťové chování ani trvalý zápis
+databáze. Regresní test používá skutečné úseky produkčního kódu ve
+64 opakováních s neaktivními závislostmi; sanitizéry zůstávají povinné.
+Úplná kvalifikace dosud neproběhla.

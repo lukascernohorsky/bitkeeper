@@ -176,13 +176,13 @@ trigger(char *cmd, char *when)
 		unless (getenv("BK_STATUS")) putenv("BK_STATUS=UNKNOWN");
 		rc = runTriggers(
 		    strneq(cmd, "remote ",7), event, what, when, triggers);
-		freeLines(triggers, free);
 	} else {
 		if (f) {
 			fprintf(f, "No %s triggers found\n", buf);
 		}
 	}
-out:	freeLines(dirs, free);
+out:	freeLines(triggers, free);
+	freeLines(dirs, free);
 	if (streq(what, "resolve") && use_enclosing) chdir(RESYNC2ROOT);
 	if (f) fclose(f);
 	return (rc);
@@ -213,7 +213,10 @@ getTriggers(char **lines, char *dir, char *prefix)
 	int	i;
 
 	files = getdir(dir);
-	unless (files) return (0);
+	unless (files) {
+		freeLines(lines, free);
+		return (0);
+	}
 	EACH (files) {
 		int	flen = strlen(files[i]);
 		/* skip files that don't match prefix */
