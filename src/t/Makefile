@@ -64,7 +64,14 @@ output/OUT.t.%: t.% ../bk$(EXE) doit
 	mkdir -p "$$DIR" || exit; \
 	BK_ROOT="$(BK_ROOT)"; \
 	export BK_ROOT; \
-	if ../bk time -f'Test $< (%e secs)\n' "$(SHELL)" \
+	if test -n "$$BK_MEMCHECK_DIR"; then \
+	    test -d "$$BK_MEMCHECK_DIR" || exit 1; \
+	    set -- valgrind --tool=memcheck --trace-children=yes --leak-check=full \
+	        --show-leak-kinds=all --errors-for-leak-kinds=definite,indirect,possible \
+	        --track-origins=yes --error-exitcode=97 --xml=yes \
+	        "--xml-file=$$BK_MEMCHECK_DIR/$<.%p.xml"; \
+	else set --; fi; \
+	if "$$@" ../bk time -f'Test $< (%e secs)\n' "$(SHELL)" \
 		-c 'exec ./doit -t "$$1" "$$2" > "$$3" 2>&1' sh "$$DIR" "$<" "$@"; \
 	then	rm -rf "$$DIR"; \
 	else	printf 'failure of %s in %s\n' "$$PWD/$<" "$$DIR" >> "$@"; \

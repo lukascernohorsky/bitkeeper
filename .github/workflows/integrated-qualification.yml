@@ -3,6 +3,11 @@ on:
   push:
     branches: ['tests/bitkeeper-integrated-qualification-*']
   workflow_dispatch:
+    inputs:
+      release_memcheck:
+        description: Run the independent, slow pre-release Memcheck matrix
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -11,18 +16,20 @@ concurrency:
 jobs:
   qualify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: ${{ (startsWith(matrix.lane, 'memcheck-') || matrix.lane == 'defensive-gui') && 240 || 120 }}
     strategy:
       fail-fast: false
       max-parallel: 2
       matrix:
-        lane: [in-tree, object, gui, defensive-0, defensive-1, defensive-2, defensive-3]
+        lane: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.release_memcheck && '["memcheck-0","memcheck-1","memcheck-2","memcheck-3","defensive-gui"]' || '["in-tree","object","gui","defensive-0","defensive-1","defensive-2","defensive-3"]') }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
       - name: Confirm exact Ubuntu host and install standard test tools
         shell: sh
+        env:
+          LANE: ${{ matrix.lane }}
         run: |
           set -eu
           . /etc/os-release
@@ -34,6 +41,9 @@ jobs:
             tcl tk libssl-dev libpcre2-dev liblz4-dev zlib1g-dev git file perl ruby \
             rcs openssh-client openssh-server netcat-openbsd net-tools iproute2 tini gdb \
             diffutils patch gzip xvfb xauth fonts-dejavu-core binutils
+          case "$LANE" in
+            memcheck-*) sudo apt-get install -y --no-install-recommends valgrind libc6-dbg python3;;
+          esac
       - name: Run exact candidate with isolated local test network
         shell: sh
         env:

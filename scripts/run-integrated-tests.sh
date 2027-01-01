@@ -7,8 +7,9 @@ lane=$1 root=$2 work=$3 checkout=$4 tree=$5 run=$6 attempt=$7
 test "$(id -u)" -ne 0
 test "${BK_NONET:-}" = YES
 case "$lane" in
-    in-tree|object|gui) shard=0; shards=1;;
+    in-tree|object|gui|defensive-gui) shard=0; shards=1;;
     defensive-[0-3]) shard=${lane#defensive-}; shards=4;;
+    memcheck-[0-3]) shard=${lane#memcheck-}; shards=4;;
     *) exit 2;;
 esac
 cd "$root"
@@ -30,15 +31,17 @@ capture()
 if [ "$lane" = in-tree ]; then
     capture test-build.log env BK_REQUIRE_BASH_SYNTAX=yes make test-build
     capture documentation.log tclsh scripts/check-documentation.tcl
+    capture memcheck-evidence-fixtures.log python3 scripts/test-memcheck-evidence.py
 fi
 build=$root
 layout=in-tree
 case "$lane" in
     object) build=$work/objects; layout=object;;
     defensive-*) build=$work/defensive; layout=object;;
+    memcheck-*) build=$work/memcheck; layout=object;;
 esac
 output=$build/src/t/output
-if [ "$lane" != gui ]; then
+if [ "$lane" != gui ] && [ "$lane" != defensive-gui ]; then
     tclsh scripts/check-regression-evidence.tcl --begin src/t "$output" \
       "$results/receipt" "$run" "$attempt" "$checkout" "$tree" "$layout" \
       "$shard" "$shards" > "$results/selected-tests.txt"
@@ -110,7 +113,8 @@ else
 fi
 capture build.log make -C "$build" -j2
 capture help-documentation.log tclsh "$root/scripts/check-documentation.tcl" --help-file "$build/src/bkhelp.txt"
-if [ "$shards" -gt 1 ]; then
+case "$lane" in
+  defensive-*)
     readelf -W -d "$build/src/bk" > "$results/needed.log"
     grep -Eq 'NEEDED.*libasan\.so' "$results/needed.log"
     grep -Eq 'NEEDED.*libubsan\.so' "$results/needed.log"
@@ -120,8 +124,9 @@ if [ "$shards" -gt 1 ]; then
     grep -Fxq 'OBSERVED: immediate binding' "$results/hardening.log"
     grep -Fxq 'OBSERVED: stack protector runtime reference' "$results/hardening.log"
     printf 'PASS: real ASan/UBSan imports, PIE/NX/full RELRO/canary and native libcrypto\n'
-fi
-if [ "$lane" = gui ]; then
+    ;;
+esac
+if [ "$lane" = gui ] || [ "$lane" = defensive-gui ]; then
     git -C "$root" ls-files "src/t/g.*" | sed "s|^src/t/||" | LC_ALL=C sort > "$results/gui-expected.txt"
     # Each selected real GUI script has an independent Xvfb and transcript.
     # A timeout, missing log or any failed script is not counted as passed.
@@ -132,6 +137,12 @@ if [ "$lane" = gui ]; then
     cmp "$results/gui-expected.txt" "$results/gui-actual.txt"
     printf 'test\tstatus\tassertions\tskips\tknown_failures\n' > "$results/gui-evidence.tsv"
     failed=0
+    if [ "$lane" = defensive-gui ]; then
+        mkdir "$results/gui-sanitizer"
+        ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:detect_leaks=1:log_path=$results/gui-sanitizer/asan
+        UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1:log_path=$results/gui-sanitizer/ubsan
+        export ASAN_OPTIONS UBSAN_OPTIONS
+    fi
     for testname do
         case "$testname" in *~|*.swp) continue;; esac
         log=$results/OUT.$testname
@@ -141,6 +152,16 @@ if [ "$lane" = gui ]; then
     done
     cat "$results/gui-evidence.tsv"
     test "$(wc -l < "$results/gui-evidence.tsv")" -eq "$(( $(wc -l < "$results/gui-expected.txt") + 1 ))"
+    if [ "$lane" = defensive-gui ]; then
+        if test -n "$(find "$results/gui-sanitizer" -maxdepth 1 -type f -size +0c -print -quit)"; then
+            echo 'Unresolved instrumented GUI process diagnostics' >&2
+            failed=1
+        fi
+        scan=0
+        grep -En 'runtime error:|ERROR: (AddressSanitizer|LeakSanitizer|UndefinedBehaviorSanitizer)|AddressSanitizer:DEADLYSIGNAL' \
+            "$results"/OUT.g.* || scan=$?
+        if [ "$scan" -ne 1 ]; then failed=1; fi
+    fi
     git -C "$root" diff --exit-code "$checkout" -- src/t >/dev/null
     test "$failed" -eq 0
     exit
@@ -151,6 +172,20 @@ selected=$(tr '\n' ' ' < "$results/selected-tests.txt")
 test -n "$selected"
 printf 'CLI shard %s/%s: %s tests selected\n' "$shard" "$shards" "$(wc -l < "$results/selected-tests.txt")"
 rc=0
+limit=90m
+case "$lane" in
+    memcheck-*)
+        valgrind --version > "$results/memcheck-version.txt"
+        readelf -W -d "$build/src/bk" > "$results/needed.log"
+        if grep -Eq 'NEEDED.*lib(asan|ubsan)\.so' "$results/needed.log"; then
+            echo 'Memcheck requires an independent uninstrumented build' >&2
+            exit 1
+        fi
+        mkdir "$results/memcheck"
+        BK_MEMCHECK_DIR=$results/memcheck; export BK_MEMCHECK_DIR
+        limit=210m
+        ;;
+esac
 # Report only counts, not arbitrary test output, while tests are running.
 (
     while sleep 60; do
@@ -162,7 +197,7 @@ rc=0
     done
 ) &
 progress=$!
-timeout --signal=TERM --kill-after=30s 90m make -C "$build" test-regression \
+timeout --signal=TERM --kill-after=30s "$limit" make -C "$build" test-regression \
     REGRESSION_JOBS=2 "TESTS=$selected" > "$results/regression.log" 2>&1 || rc=$?
 kill "$progress" 2>/dev/null || :
 wait "$progress" 2>/dev/null || :
@@ -180,4 +215,14 @@ tclsh "$root/scripts/check-regression-evidence.tcl" --check "$root/src/t" "$outp
 printf 'checker_exit\t%s\n' "$check" >> "$results/regression-status.tsv"
 cat "$results/regression-summary.log"
 awk -F '\t' '$2=="FAIL" || $2=="MISSING" {print "CLI " $1 ": " $2}' "$results/regression-evidence.tsv"
-test "$rc" -eq 0 && test "$check" -eq 0
+memcheck=0
+case "$lane" in
+    memcheck-*)
+        python3 "$root/scripts/check-memcheck-evidence.py" \
+            "$results/selected-tests.txt" "$results/memcheck" \
+            > "$results/memcheck-evidence.tsv" || memcheck=$?
+        printf 'memcheck_exit\t%s\n' "$memcheck" >> "$results/regression-status.tsv"
+        cat "$results/memcheck-evidence.tsv"
+        ;;
+esac
+test "$rc" -eq 0 && test "$check" -eq 0 && test "$memcheck" -eq 0

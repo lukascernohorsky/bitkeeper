@@ -4,7 +4,7 @@
 set -eu
 [ "$#" -eq 8 ] || exit 2
 lane=$1 root=$2 checkout=$3 tree=$4 run=$5 attempt=$6 owner=$7 group=$8
-case "$lane" in in-tree|object|gui|defensive-[0-3]) ;; *) exit 2;; esac
+case "$lane" in in-tree|object|gui|defensive-gui|defensive-[0-3]|memcheck-[0-3]) ;; *) exit 2;; esac
 test "$(id -u)" -eq 0
 test "$(pwd -P)" = "$root"
 test "$(sh scripts/ci-checkout-evidence.sh "$root")" = "$checkout $tree"
