@@ -2758,6 +2758,16 @@ chkCaseChg(char **applied)
 	return (0);
 }
 
+/* Release the pass 4a temporaries before the existing cleanup jump. */
+private void
+pass4a_release(FILE *f, FILE *save, MDBM *permDB, sccs *s)
+{
+	if (s) sccs_free(s);
+	if (save) fclose(save);
+	if (f) fclose(f);
+	if (permDB) mdbm_close(permDB);
+}
+
 /*
  * Make sure there are no edited files, no RENAMES, and {r,m}.files and
  * apply all files.
@@ -2774,7 +2784,7 @@ pass4_apply(opts *opts)
 	char	**applied = 0;
 	char	buf[MAXPATH];
 	char	key[MAXKEY];
-	MDBM	*permDB = mdbm_mem();
+	MDBM	*permDB = 0;
 	char	*cmd;
 	hash	*emptydirs;
 	char	**dirlist;
@@ -2814,7 +2824,6 @@ pass4_apply(opts *opts)
 		    case 2: flags = CLEAN_ABORT; break;
 		    default: flags = CLEAN_ABORT|CLEAN_PENDING; break;
 		}
-		mdbm_close(permDB);
 		resolve_cleanup(opts, CLEAN_NOSHOUT|flags);
 	}
 
@@ -2830,11 +2839,11 @@ pass4_apply(opts *opts)
 	sprintf(key, "bk sfiles -r '%s' > " PASS4_TODO, ROOT2RESYNC);
 	if (system(key) || !(f = fopen(PASS4_TODO, "r+")) || !save) {
 		fprintf(stderr, "Unable to create|open " PASS4_TODO);
-		fclose(save);
-		mdbm_close(permDB);
+		pass4a_release(f, save, permDB, 0);
 		resolve_cleanup(opts, 0);
 	}
 	chmod(PASS4_TODO, 0666);
+	permDB = mdbm_mem();
 	while (fnext(buf, f)) {
 		if (opts->progress) progress(tick, ++nticks);
 		chop(buf);
@@ -2845,7 +2854,7 @@ pass4_apply(opts *opts)
 		unless (r = sccs_init(buf, 0)) {
 			fprintf(stderr,
 			    "resolve: can't init %s - abort.\n", buf);
-			fclose(save);
+			pass4a_release(f, save, permDB, 0);
 			fprintf(stderr, "resolve: no files were applied.\n");
 			resolve_cleanup(opts, 0);
 		}
@@ -2854,8 +2863,7 @@ pass4_apply(opts *opts)
 			sccs_adminFlag(r, F);
 			fprintf(stderr, "resolve: bad file %s;\n", r->sfile);
 			fprintf(stderr, "resolve: no files were applied.\n");
-			fclose(save);
-			mdbm_close(permDB);
+			pass4a_release(f, save, permDB, r);
 			resolve_cleanup(opts, 0);
 		}
 		/* Can I write where the file wants to go? */
@@ -2872,7 +2880,7 @@ pass4_apply(opts *opts)
 				fprintf(stderr,
 				    "\nWill not overwrite edited %s\n",
 				    l->gfile);
-				fclose(save);
+				pass4a_release(f, save, permDB, l);
 				resolve_cleanup(opts, 0);
 			}
 			/* Can I write where it used to live? */
@@ -2901,6 +2909,7 @@ pass4_apply(opts *opts)
 
 	if (eperm) {
 		getMsg("write_perms", 0, '=', stderr);
+		fclose(f);
 		resolve_cleanup(opts, 0);
 	}
 
@@ -2915,6 +2924,7 @@ pass4_apply(opts *opts)
 			fprintf(stderr,
 			    "Unable to create backup %s from %s\n",
 			    BACKUP_SFIO, BACKUP_LIST);
+			fclose(f);
 			resolve_cleanup(opts, 0);
 		}
 		save = fopen(BACKUP_LIST, "rt");
@@ -2927,6 +2937,8 @@ pass4_apply(opts *opts)
 			if (opts->log) fprintf(stdlog, "unlink(%s)\n", buf);
 			if (rm_sfile(buf, emptydirs)) {
 				fclose(save);
+				fclose(f);
+				hash_free(emptydirs);
 				restore_backup(BACKUP_SFIO, 0);
 				resolve_cleanup(opts, 0);
 			}
@@ -2963,9 +2975,7 @@ pass4_apply(opts *opts)
 			fprintf(stderr,
 			    "resolve: failed to remove conflict %s\n",
 			    &buf[offset]);
-			unapply(applied);
-			restore_backup(BACKUP_SFIO, 0);
-			resolve_cleanup(opts, 0);
+			goto err;
 		}
 		if (opts->log) {
 			fprintf(stdlog, "copy(%s, %s)\n", buf, &buf[offset]);
@@ -2973,7 +2983,9 @@ pass4_apply(opts *opts)
 		if (fileLink(buf, &buf[offset])) {
 			fprintf(stderr,
 			    "copy(%s, %s) failed\n", buf, &buf[offset]);
-err:			unapply(applied);
+err:			if (f) fclose(f);
+			unapply(applied);
+			freeLines(applied, free);
 			restore_backup(BACKUP_SFIO, 0);
 			resolve_cleanup(opts, 0);
 		} else {
@@ -2982,6 +2994,7 @@ err:			unapply(applied);
 		applied = addLine(applied, strdup(buf + offset));
 	}
 	fclose(f);
+	f = 0;
 
 	if (xfile_exists("RESYNC/ChangeSet", 'd')) {
 		xfile_store("ChangeSet", 'd', "");

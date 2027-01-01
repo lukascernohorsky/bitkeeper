@@ -169,3 +169,137 @@ int main(void){
 C
 "${CC:-cc}" -std=gnu99 -O2 -g -D_FORTIFY_SOURCE=2 -Wall -Wextra -Werror -Wno-parentheses "$@" "$work/main.c" -o "$work/main"
 "$work/main"
+# Compile the production pass4 function and its release helper. Repository
+# operations are counted local fixtures; no subprocess or repository mutation.
+awk '/^pass4a_release\(FILE \*f, FILE \*save, MDBM \*permDB, sccs \*s\)$/ {p=1;n++;print "static void"} p {print} p && /^}/ {p=0} END {if(n!=1)exit 1}' src/resolve.c > "$work/pass4-release.h"
+awk '/^pass4_apply\(opts \*opts\)$/ {p=1;n++;print "static int"} p {print} p && /^}/ {p=0} END {if(n!=1)exit 1}' src/resolve.c > "$work/pass4.h"
+cat > "$work/pass4.c" <<'C'
+#define _GNU_SOURCE
+#include <assert.h>
+#include <setjmp.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#define unless(x) if(!(x))
+#define EACH(v) for(i=1;v&&(v)[i];i++)
+#define EACH_HASH(h) for((h)->kptr=0;(h)->kptr;)
+#define ROOT2RESYNC "RESYNC"
+#define RESYNC2ROOT ".."
+#define CSETS_IN "CSETS_IN"
+#define BACKUP_LIST "backup-list"
+#define BACKUP_SFIO "backup-sfio"
+#define PASS4_TODO "todo"
+#define MAXPATH 1024
+#define MAXKEY 2048
+#define CMD_WRLOCK 1
+#define CMD_IGNORE_RESYNC 2
+#define CMD_NESTED_WRLOCK 4
+#define CLEAN_MVRESYNC 1
+#define CLEAN_ABORT 2
+#define CLEAN_PENDING 4
+#define CLEAN_NOSHOUT 8
+#define CLEAN_OK 16
+#define CLEAN_RESYNC 32
+#define ADMIN_FORMAT 1
+#define ADMIN_TIME 2
+#define ADMIN_BK 4
+#define SILENT 8
+#define INIT_NOCKSUM 1
+#define HASH_MEMHASH 1
+#define DS_PENDING 1
+#define SYS 0
+#define stdlog (opts->log?opts->log:stderr)
+typedef struct {int id;} MDBM;
+typedef struct {char *sfile,*gfile;} sccs;
+typedef struct {char *kptr;} hash;
+typedef struct {FILE *log;int pass,from_pullpush,standalone,progress,quiet,applied,verbose,fullCheck,moveup;MDBM *idDB;} opts;
+static int scenario,files,dbs,sccses,hashes,lists,opened,removed,linked,unapplied,restored,checked,cleanup_flags,saveco,iditems;
+static int tick,nticks,nfiles=2;
+static MDBM *localDB;
+static jmp_buf done;
+static void resolve_cleanup(opts *o,int flags){assert(o->pass==4);cleanup_flags=flags;longjmp(done,1);}
+static void cmdlog_lock(int flags){assert(flags==(CMD_WRLOCK|CMD_IGNORE_RESYNC|CMD_NESTED_WRLOCK));}
+static void unfinished(opts *o){if(scenario==1)resolve_cleanup(o,0);}
+static int trigger(const char *cmd,const char *phase){assert(!strcmp(cmd,"apply")&&!strcmp(phase,"pre"));return scenario==2?3:0;}
+static int fixture_chdir(const char *p){assert(!strcmp(p,ROOT2RESYNC)||!strcmp(p,RESYNC2ROOT));return 0;}
+static int fixture_system(const char *cmd){assert(strstr(cmd,PASS4_TODO));return scenario==3;}
+static int fixture_unlink(const char *p){return scenario==15&&!strcmp(p,"BitKeeper/log/HERE");}
+static int fixture_chmod(const char *p,int mode){assert(!strcmp(p,PASS4_TODO)&&mode==0666);return 0;}
+static FILE *fixture_fopen(const char *p,const char *mode){FILE *f=tmpfile();assert(f);files++;opened++;if(!strcmp(p,PASS4_TODO)){fputs("RESYNC/alpha\nRESYNC/beta\n",f);rewind(f);}else if(!strcmp(mode,"rt")){assert(!strcmp(p,BACKUP_LIST));fputs("alpha\nbeta\n",f);rewind(f);}return f;}
+static int fixture_fclose(FILE *f){assert(f&&files);files--;return fclose(f);}
+static int fnext(char *b,FILE *f){return fgets(b,MAXPATH,f)!=0;}
+static void chop(char *b){size_t n=strlen(b);assert(n&&b[n-1]=='\n');b[n-1]=0;}
+static MDBM *mdbm_mem(void){MDBM *d=malloc(sizeof(*d));assert(d);d->id=42;dbs++;return d;}
+static void mdbm_close(MDBM *d){assert(d&&d->id==42&&dbs);d->id=0;dbs--;free(d);}
+static sccs *make_sccs(const char *p){sccs *s=calloc(1,sizeof(*s));assert(s);s->sfile=strdup(p);s->gfile=strdup(p);sccses++;return s;}
+static sccs *sccs_init(const char *p,int n){assert(!n);if(scenario==4)return 0;return make_sccs(p);}
+static void sccs_free(sccs *s){assert(s&&sccses);free(s->sfile);free(s->gfile);free(s);sccses--;}
+static int sccs_adminFlag(sccs *s,int flags){assert(s&&flags);return scenario==5;}
+static int writeCheck(sccs *s,MDBM *d){assert(s&&d&&d->id==42);return scenario==7;}
+static int sccs_ino(sccs *s){assert(s);return 1;}
+static void sccs_sdelta(sccs *s,int n,char *key){assert(n==1);strcpy(key,s->sfile);}
+static sccs *sccs_keyinit(int n,char *key,int flags,MDBM *d){assert(!n&&flags==INIT_NOCKSUM&&d);return scenario==13?0:make_sccs(key+7);}
+static void proj_saveCO(sccs *s){assert(s);saveco++;}
+static int sccs_clean(sccs *s,int flags){assert(s&&flags==SILENT);return scenario==6;}
+static void idcache_item(MDBM *d,char *key,char *p){assert(d&&key&&p&&!strcmp(key+7,p));iditems++;}
+static int BAMkey(const char *key){assert(key);return 0;}
+static int proj_checkout(int n){assert(!n);return 3;}
+static void proj_saveCOkey(int n,const char *p,int co){assert(!n&&p&&co==3);saveco++;}
+static void progress(int a,int b){(void)a;(void)b;}
+static void progress_adjustMax(int a,int b){(void)a;(void)b;}
+static void progress_done(int a,const char *s){(void)a;(void)s;}
+static void getMsg(const char *s,int n,char c,FILE *f){assert(s&&!n&&c=='='&&f==stderr);}
+static int size(const char *p){assert(!strcmp(p,BACKUP_LIST));return scenario==13||scenario==14?0:1;}
+static int sysio(const char *a,const char *b,int n,...){assert(!strcmp(a,BACKUP_LIST)&&!strcmp(b,BACKUP_SFIO)&&!n);return scenario==8;}
+static hash *hash_new(int n){assert(n==HASH_MEMHASH);hash *h=calloc(1,sizeof(*h));assert(h);hashes++;return h;}
+static void hash_free(hash *h){assert(h&&hashes);free(h);hashes--;}
+static int rm_sfile(const char *p,hash *h){assert(p&&h);removed++;return scenario==9;}
+static void concat_path(char *buf,const char *a,const char *b){sprintf(buf,"%s/%s",a,b);}
+static int isdir(const char *p){(void)p;return 0;}
+static void hash_deleteStr(hash *h,char *p){assert(h&&p);}
+static void rmEmptyDirs(hash *h){assert(h);}
+static char **addLine(char **v,char *p){size_t n=1;if(v){while(v[n])n++;}else{lists++;v=calloc(2,sizeof(*v));assert(v);}v=realloc(v,(n+2)*sizeof(*v));assert(v&&p);v[n]=p;v[n+1]=0;return v;}
+static void freeLines(char **v,void (*f)(void *)){if(v){assert(lists);for(size_t n=1;v[n];n++)if(f)f(v[n]);free(v);lists--;}}
+static void unapply(char **v){assert(!files);if(v)for(size_t n=1;v[n];n++){assert(!strcmp(v[n],n==1?"alpha":"beta"));unapplied++;}}
+static void restore_backup(const char *p,int n){assert(!strcmp(p,BACKUP_SFIO)&&!n&&!files&&!lists&&!hashes);restored++;}
+static int exists(const char *p){return (scenario==10&&!strcmp(p,"beta"))||(scenario==15&&!strcmp(p,"RESYNC/BitKeeper/log/HERE"));}
+static int fileLink(const char *src,const char *dst){assert(!strncmp(src,"RESYNC/",7));assert(!strcmp(src+7,dst));if(scenario==11&&!strcmp(dst,"beta"))return 1;linked++;return 0;}
+static int xfile_exists(const char *p,int n){(void)p;(void)n;return 0;}
+static void xfile_store(const char *p,int n,const char *s){(void)p;(void)n;(void)s;abort();}
+static void proj_dirstate(int n,const char *p,int e,int z){(void)n;(void)p;(void)e;(void)z;abort();}
+static int fileMove(const char *a,const char *b){(void)a;(void)b;abort();}
+static int chkCaseChg(char **v){(void)v;abort();}
+static void proj_restoreAllCO(int n,MDBM *d,int t,int z){assert(!n&&d&&!t&&!z);}
+static int proj_sync(int n){assert(!n);return 0;}
+static void sync(void){abort();}
+static int run_check(int q,int v,char **a,int n,int *part){assert(q&&!v&&a&&!n);checked++;*part=0;return scenario==12;}
+static int proj_isComponent(int n){assert(!n);return 0;}
+#define fopen fixture_fopen
+#define fclose fixture_fclose
+#define system fixture_system
+#define chdir fixture_chdir
+#define unlink fixture_unlink
+#define chmod fixture_chmod
+#include "pass4-release.h"
+#include "pass4.h"
+static void run(void){
+        MDBM id={42};
+        opts o={0};o.idDB=&id;o.quiet=1;
+        files=dbs=sccses=hashes=lists=opened=removed=linked=unapplied=restored=checked=cleanup_flags=saveco=iditems=0;
+        if(!setjmp(done)){pass4_apply(&o);abort();}
+        assert(!files&&!dbs&&!sccses&&!hashes&&!lists);
+        assert(cleanup_flags==(scenario==0||scenario==13||scenario==14?(CLEAN_OK|CLEAN_RESYNC|CLEAN_PENDING):scenario==2?(CLEAN_NOSHOUT|CLEAN_MVRESYNC):0));
+        if(scenario==1||scenario==2)assert(!opened);
+        if((scenario>=10&&scenario<=12)||scenario==15){assert(restored==1);assert(unapplied==(scenario==12||scenario==15?2:1));}
+        if(scenario==9)assert(restored==1&&!unapplied);
+        if(scenario==0||scenario==13||scenario==14){assert(linked==2&&checked==1&&!restored&&saveco==2);assert(iditems==(scenario==13?0:2));}
+        if(scenario>=3&&scenario<=8)assert(!restored&&!linked);
+}
+int main(void){
+    for(int rep=0;rep<16;rep++)for(scenario=0;scenario<16;scenario++)run();
+    puts("PASS: actual pass4 ordinary ownership and rollback order across 256 fixture invocations");
+    return 0;
+}
+C
+"${CC:-cc}" -std=gnu99 -O2 -g -D_FORTIFY_SOURCE=2 -Wall -Wextra -Werror -Wno-parentheses "$@" "$work/pass4.c" -o "$work/pass4"
+"$work/pass4"
