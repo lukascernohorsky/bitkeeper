@@ -174,6 +174,7 @@ int	move_remote(resolve *rs, char *sfile);
 int	ok_local(sccs *s, int check_pending);
 void	type_delta(resolve *, char *, ser_t, ser_t, int);
 int	res_abort(resolve *rs);
+void	resolve_release_pass2_quit(resolve *rs);
 int	res_clear(resolve *rs);
 int	res_diff(resolve *rs);
 int	res_difftool(resolve *rs);

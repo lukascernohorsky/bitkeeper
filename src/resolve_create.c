@@ -387,6 +387,7 @@ res_quit(resolve *rs)
 	assert(exists(RESYNC2ROOT "/" ROOT2RESYNC));
 	chdir(RESYNC2ROOT);
 	proj_restoreAllCO(0, 0, 0, 0);
+	resolve_release_pass2_quit(rs);
 	sccs_unlockfile(RESOLVE_LOCK);
 	exit(1);
 	return (-1);

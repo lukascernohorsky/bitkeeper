@@ -84,6 +84,36 @@ pass2_release(opts *o)
 	o->pass2_names = 0;
 }
 
+/* Release only the resolver invocation's owned objects. */
+private void
+resolve_options_release(opts *o)
+{
+	pass2_release(o);
+	freeStuff(o);
+	if (localDB) mdbm_close(localDB);
+	if (resyncDB) mdbm_close(resyncDB);
+	localDB = resyncDB = 0;
+	freeLines(o->aliases, free);
+	freeLines(o->complist, free);
+	freeLines(o->nav, free);
+	freeLines(o->includes, free);
+	freeLines(o->excludes, free);
+	freeLines(o->notmerged, free);
+	o->aliases = o->complist = o->nav = 0;
+	o->includes = o->excludes = o->notmerged = 0;
+}
+
+/* The interactive name resolver quits through the command-level exit,
+ * rather than the resolver-local cleanup jump. Only the active pass2
+ * invocation owns this record; other quit paths retain their old behavior. */
+void
+resolve_release_pass2_quit(resolve *rs)
+{
+	opts *o = rs->opts;
+
+	if (o->pass2_current == rs) resolve_options_release(o);
+}
+
 /* Keep the mutable options in the caller's frame, not the setjmp frame.
  * Early argument/root errors may exit before any resolver jump is active. */
 private int
@@ -261,17 +291,7 @@ resolve_main(int ac, char **av)
 
 	c = resolve_run(o);
 
-err:	pass2_release(o);
-	freeStuff(o);
-	if (localDB) mdbm_close(localDB);
-	if (resyncDB) mdbm_close(resyncDB);
-	localDB = resyncDB = 0;
-	freeLines(o->aliases, free);
-	freeLines(o->complist, free);
-	freeLines(o->nav, free);
-	freeLines(o->includes, free);
-	freeLines(o->excludes, free);
-	freeLines(o->notmerged, free);
+err:	resolve_options_release(o);
 	return (c);
 }
 
