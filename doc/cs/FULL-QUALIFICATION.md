@@ -542,3 +542,14 @@ regrese skutečných produkčních úseků používá pouze inertní lokální
 fixture, bez displeje či skutečně spouštěného podprocesu. Původní kód
 selhal (134), opravený prošel běžně i pod UBSan. Celá CI #33 ještě musí
 prokázat výsledky všech čtyř částí; žádné reporty nejsou potlačeny.
+
+Všechny čtyři části CI #33: celkem 382 testů, 211 plně úspěšných,
+134 neúspěšných, 16 částečných, 16 přeskočených a 5 bez asercí.
+Běžná kvalifikace CLI a GUI prošla ve všech třech úlohách. Přísnější
+zachycení na úrovni jednotlivých testů není přímo srovnatelné se staršími
+výsledky založenými pouze na stderr. Další oprava resolveru uvolní vlastněné
+seznamy a databáze při stávajících předčasných návratech a skocích na úklid.
+Stav vlastnictví zůstane platný i po skoku, chování a podmínky triggerů se
+nemění. Test skutečných produkčních úseků prošel 256 scénáři běžně i pod
+UBSan; původní kód selže. Plná instrumentace a kontrola úniků zůstávají
+povinné.

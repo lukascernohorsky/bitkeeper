@@ -66,3 +66,15 @@ production ownership controls use inert local fixtures, without an actual
 GUI or subprocess. The original source fails (134); corrected ordinary
 and UBSan runs pass. Full CI #33 must still report all four shards; no
 sanitation diagnostics are disabled or suppressed.
+
+All four CI #33 shards are now accounted for: 382 tests, 211 PASS,
+134 FAIL, 16 PARTIAL, 16 SKIP and 5 NO_ASSERTIONS. The ordinary CLI
+and GUI qualification had three successful jobs. The stricter per-test
+capture makes these counts non-comparable with the old stderr-only run.
+Further ordinary resolver cleanup releases option-owned lists and databases
+on existing early returns and cleanup jumps. The option state now remains
+valid across a cleanup jump; the existing behavior and trigger gates are
+unchanged. Actual isolated production-fragment controls pass 256 ordinary
+and cleanup-jump invocations with both the normal compiler and UBSan;
+the original source fails the ownership test. Full instrumented CI, including
+address and leak diagnostics, remains required.
