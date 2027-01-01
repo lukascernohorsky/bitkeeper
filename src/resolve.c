@@ -230,6 +230,8 @@ resolve_main(int ac, char **av)
 	}
 
 	c = passes(&opts);
+	/* A normal failure return can bypass the final pass cleanup. */
+	freeStuff(&opts);
 	resolve_post(&opts, c);
 
 err:	if (localDB) mdbm_close(localDB);
@@ -553,10 +555,14 @@ resolve_components(opts *opts)
 	unless (n->tip) goto out; /* tag only */
 	sccs_close(s);
 	freeLines(revs, free);
+	revs = 0;
 	unless (opts->aliases) opts->aliases = addLine(0, strdup("HERE"));
 
 	nested_aliases(n, 0, &opts->aliases, start_cwd, NESTED_PENDING);
 	assert(n->alias);
+	/* Tagging copies no alias strings into the component metadata. */
+	freeLines(opts->aliases, free);
+	opts->aliases = 0;
 	opts->nav = unshiftLine(opts->nav, strdup("-S"));
 	opts->nav = unshiftLine(opts->nav, strdup("resolve"));
 	opts->nav = unshiftLine(opts->nav, strdup("--sigpipe"));
@@ -681,6 +687,7 @@ missing:		fprintf(stderr, "%s: component %s is missing!\n", prog,
 	freeLines(unresolved, 0);
 out:	chdir(cwd);
 	free(cwd);
+	freeLines(revs, free);
 	sccs_free(s);
 	nested_free(n);
 	return (errors);
@@ -3078,9 +3085,13 @@ freeStuff(opts *opts)
 	 * Clean up allocations/files/dbms
 	 */
 	if (opts->log && (opts->log != stderr)) fclose(opts->log);
+	opts->log = 0;
 	if (opts->rootDB) mdbm_close(opts->rootDB);
+	opts->rootDB = 0;
 	if (opts->idDB) mdbm_close(opts->idDB);
+	opts->idDB = 0;
 	if (opts->goneDB) mdbm_close(opts->goneDB);
+	opts->goneDB = 0;
 }
 
 private void
@@ -3263,6 +3274,8 @@ resolve_cleanup(opts *opts, int what)
 	 */
 	if (!rc && opts->moveup && moveupComponent()) rc = 1;
 exit:
+	/* Early exits (for example a missing RESYNC directory) also own DBs. */
+	freeStuff(opts);
 	sccs_unlockfile(RESOLVE_LOCK);
 	longjmp(cleanup_jmp, rc+1000);
 }

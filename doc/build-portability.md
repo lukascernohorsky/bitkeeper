@@ -912,3 +912,30 @@ identical content. `tclsh scripts/test-version-metadata.tcl` covers the
 actual generator and Unix wrapper and isolated production Make recipes
 without building or running BitKeeper. Full native and binary
 reproducibility qualification remains separate.
+
+### Integrated defensive qualification
+
+CI #26 (e3a40559) completed all three ordinary CLI/GUI jobs. Its four
+instrumented shards reported 190 PASS, 14 PARTIAL, 16 SKIP, four
+NO_ASSERTIONS, 156 FAIL and two MISSING out of 382 selected tests, an
+increase of 64 fully passing tests from CI #25. The SCCS path fixture
+passed with ASan/UBSan in all four shards. One remaining AddressSanitizer
+report concerns reading before an empty basename, and three ordinary
+numeric date checks report signed overflow during revision recognition.
+These are not a completed full qualification.
+
+The basename scan now checks its lower bound before accessing a previous
+character, retaining ordinary and trailing-slash behavior. Revision
+recognition parses bounded decimal components before publishing any
+result, so a valid long numeric date can be handled by the date parser
+rather than overflowing an intermediate signed value. Failed revision
+recognition cannot be treated as an exact match; branch lookup bounds
+its added suffix. The original decimal helper reproduces the date UBSan
+failure in the isolated ordinary fixture, while the corrected fixture
+passes. Resolve cleanup now clears closed ownership slots and handles
+ordinary early exits and tag-only input; the owned saved cwd and joined
+revision string are also released. The tests execute actual source
+fragments against ordinary local inputs in normal and UBSan modes;
+all five affected production translation units compile as ELF64 with
+unchanged warning counts. Full native ASan/UBSan/LSan CI is still required;
+no sanitizer or regression selection is disabled.

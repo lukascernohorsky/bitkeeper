@@ -432,3 +432,25 @@ skutečném převodu. Stejná pravidla platí pro sousední převody názvů SCC
 Nativní izolované zkoušky běžných cest, vnořených adresářů a fyzického i
 odvozeného pfile prošly běžně i s UBSan; úplné ASan/LSan i CI zůstávají
 povinné.
+
+CI #26 (e3a40559) dokončila běžné CLI/GUI 3/3. Čtyři instrumentované
+části z 382 vybraných testů vykázaly 190 PASS, 14 PARTIAL, 16 SKIP,
+4 NO_ASSERTIONS, 156 FAIL a 2 MISSING, tedy o 64 plných úspěchů více
+než CI #25. Zkouška SCCS cest prošla s ASan/UBSan ve všech čtyřech
+částech. Zbývající hlášení ASan se týká čtení před začátkem prázdného
+názvu; tři běžné kontroly datumu hlásí přetečení při rozpoznávání revize.
+Celková kvalifikace zatím neprošla.
+
+Při hledání basename se nyní mez ověřuje před čtením předchozího
+znaku; běžné cesty i koncové lomítko zachovávají význam. Rozpoznávání
+revize kontroluje desetinné komponenty před zveřejněním výsledku, takže
+platný dlouhý číselný datum nepřeteče a může ho zpracovat datový parser.
+Neplatná revize se nepovažuje za přesnou shodu; přidání koncovky větve
+je omezené velikostí bufferu. Izolovaná zkouška původních skutečných
+funkcí reprodukuje původní UBSan chybu a po opravě prochází. Úklid resolve
+nuluje uzavřené vlastněné záznamy, pokrývá chybové návraty a tag-only
+případ; uvolňuje se i původní vlastněný pracovní adresář a spojovaný
+řetězec revizí. Běžné a UBSan zkoušky skutečného kódu pro sh, dash a bash
+prošly, pět produkčních překladových jednotek ELF64 se přeložilo se
+stejnými počty varování jako původně. Úplný ASan/UBSan/LSan běh zůstává
+povinný, žádná kontrola ani test nejsou vypnuty.

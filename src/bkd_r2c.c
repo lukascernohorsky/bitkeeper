@@ -83,7 +83,9 @@ r2c_main(int ac, char **av)
 		FREE(p);
 		FREE(file);
 	}
-	printf("%s\n", joinLines(",", revs));
+	p = joinLines(",", revs);
+	printf("%s\n", p);
+	free(p);
 	rc = 0;
 out:	if (revs) freeLines(revs, free);
 	free(sfile);

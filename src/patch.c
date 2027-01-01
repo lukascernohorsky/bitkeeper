@@ -33,6 +33,8 @@ patch_main(int ac, char **av)
 	char	*input = 0;
 	char	*dir = 0;
 
+	/* main already owns its saved directory; release it before replacing. */
+	FREE(start_cwd);
 	start_cwd = strdup(proj_cwd());
 
 	/*

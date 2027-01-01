@@ -1215,25 +1215,23 @@ private int
 scanrev(char *s, ser_t *a, ser_t *b, ser_t *c, ser_t *d)
 {
 	char	*p;
+	ser_t	v[4] = {0, 0, 0, 0};
+	ser_t	*out[4] = {a, b, c, d};
+	unsigned n = 0, i, digit;
 
-	/* make sure it's well formed or take nothing. */
-	for (p = s; isdigit(*p) || (*p == '.'); p++);
-	if (*p) return (0);
-
-	*a = atoi_p(&s);
-	if (b && *s == '.') {
-		s++;
-		*b = atoi_p(&s);
-		if (c && *s == '.') {
-			s++;
-			*c = atoi_p(&s);
-			if (d && *s == '.') {
-				s++;
-				*d = atoi((const u8 *)s);
-				return (4);
-			} else return (3);
-		} else return (2);
-	} else return (1);
+	/* Parse locally before publishing any component. The scanner is
+	 * also used to distinguish ordinary numeric dates from revisions. */
+	for (p = s; *p; p++) {
+		if (*p == '.') {
+			if (++n == 4) return (0);
+		} else if ((*p >= '0') && (*p <= '9')) {
+			digit = *p - '0';
+			if (v[n] > ((unsigned)INT_MAX - digit) / 10) return (0);
+			v[n] = v[n] * 10 + digit;
+		} else return (0);
+	}
+	for (i = 0; (i <= n) && out[i]; i++) *out[i] = v[i];
+	return (i);
 }
 
 private void
@@ -1243,7 +1241,9 @@ explode_rev(sccs *sc, ser_t d, char *rev)
 
 	if (strcnt(rev, '.') > 3) FLAGS(sc, d) |= D_ERROR|D_BADFORM;
 	R[0] = R[1] = R[2] = R[3] = 0;
-	scanrev(rev, &R[0], &R[1], &R[2], &R[3]);
+	unless (scanrev(rev, &R[0], &R[1], &R[2], &R[3])) {
+		FLAGS(sc, d) |= D_ERROR|D_BADFORM;
+	}
 	R0_SET(sc, d, R[0]);
 	R1_SET(sc, d, R[1]);
 	R2_SET(sc, d, R[2]);
@@ -1619,7 +1619,7 @@ rfind(sccs *s, char *rev)
 		return (0);
 	}
 	R[0] = R[1] = R[2] = R[3] = 0;
-	scanrev(rev, &R[0], &R[1], &R[2], &R[3]);
+	unless (scanrev(rev, &R[0], &R[1], &R[2], &R[3])) return (0);
 	debug((stderr, "aka %d.%d.%d.%d\n", R[0], R[1], R[2], R[3]));
 	for (d = TABLE(s); d >= TREE(s); d--) {
 		if (TAG(s, d)) continue;
@@ -1651,7 +1651,7 @@ findrev(sccs *s, char *rev)
 	ser_t	max = 0;
 	ser_t	e = 0, f = 0;
 	symbol	*sym;
-	char	buf[20];
+	char	buf[MAXREV];
 
 	debug((stderr,
 	    "findrev(%s in %s def=%s)\n",
@@ -1712,6 +1712,7 @@ findrev(sccs *s, char *rev)
 		/* XXX - should this be a while loop, decrementing the
 		 * third digit until it find it???  Nahh.
 		 */
+		if (strlen(rev) > sizeof (buf) - sizeof (".1")) return (0);
 		sprintf(buf, "%s.1", rev);
 		unless (e = rfind(s, buf)) { /* well formed */
 			debug((stderr, "findrev(%s) =  Not found\n", rev));
