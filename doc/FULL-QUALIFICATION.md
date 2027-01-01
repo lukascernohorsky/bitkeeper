@@ -78,3 +78,21 @@ unchanged. Actual isolated production-fragment controls pass 256 ordinary
 and cleanup-jump invocations with both the normal compiler and UBSan;
 the original source fails the ownership test. Full instrumented CI, including
 address and leak diagnostics, remains required.
+
+## CI #34 comparable strict receipts
+
+The four shard archives of CI #33 and #34 were verified against their GitHub
+SHA-256 digests. All 382 strict test classifications are unchanged (211
+PASS, 134 FAIL, 16 PARTIAL, 16 SKIP, 5 NO_ASSERTIONS, zero MISSING), and
+all three ordinary CLI/GUI jobs passed. The number of per-process sanitizer
+report files decreased from 2,466 to 1,829 (25.8%); summed direct leaked
+objects decreased from 5,101 to 4,182 (18.0%). These are report and object
+counts, not distinct defects. The sort and Wish launcher allocation groups
+have disappeared, and direct allocations with resolve_main in the stack
+fell from 419 to 170. Further ordinary pass4 rollback and check
+initialization ownership guards are now tested: 256 pass4 scenarios and
+416 check_main scenarios passed normally and with UBSan; original-source
+controls failed. Earlier resolver and check cleanup fixtures continue to
+pass. The remaining high-volume check_main cluster is not attributed to
+these early-return fixes without further evidence. Full ASan/UBSan and
+leak checks remain required.

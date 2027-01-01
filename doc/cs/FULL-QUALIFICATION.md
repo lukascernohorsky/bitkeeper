@@ -553,3 +553,19 @@ Stav vlastnictví zůstane platný i po skoku, chování a podmínky triggerů s
 nemění. Test skutečných produkčních úseků prošel 256 scénáři běžně i pod
 UBSan; původní kód selže. Plná instrumentace a kontrola úniků zůstávají
 povinné.
+
+## Srovnatelné výsledky CI #34
+
+Archivy všech čtyř částí CI #33 a #34 byly ověřeny proti SHA-256 z GitHubu.
+Klasifikace všech 382 testů je stejná (211 PASS, 134 FAIL, 16 PARTIAL,
+16 SKIP, 5 NO_ASSERTIONS, nula MISSING); všechny tři běžné CLI/GUI úlohy
+prošly. Počet reportů sanitizéru jednotlivých procesů klesl z 2 466 na
+1 829 (25,8 %) a součet přímo uniklých objektů z 5 101 na 4 182 (18,0 %).
+Jde o počty reportů a objektů, nikoli odlišných chyb. Skupiny alokací
+sort a Wish vymizely; alokace s resolve_main v zásobníku klesly ze 419
+na 170. Další opravy vlastnictví v pass4 a inicializaci check ověří
+256 scénářů rollbacku a 416 scénářů check_main, všechny prošly normálně
+i pod UBSan; testy původního kódu prokázaly selhání. Dřívější regresní
+testy zůstaly úspěšné. Velkou zbývající skupinu check_main nelze bez
+dalšího důkazu připsat stejným předčasným návratům. Úplná instrumentace
+ASan/UBSan včetně kontroly úniků zůstává povinná.
