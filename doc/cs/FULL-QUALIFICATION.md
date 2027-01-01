@@ -421,3 +421,14 @@ případů; původní kontrola vlastnictví selže, běžné a UBSan běhy po op
 projdou a produkční `get.c` se přeloží. Původní nativní případy `t.get`
 zůstávají, doplněna je oddělená a opakovaná volba `-G`. Plná kvalifikace
 zůstává povinná; úplný lokální build nemohl proběhnout bez hlaviček LZ4.
+
+
+CI #25: běžné CLI/GUI úlohy prošly 3/3, instrumentované části zatím
+126 PASS, 9 PARTIAL, 16 SKIP, 5 NO_ASSERTIONS, 224 FAIL a 2 MISSING.
+Opakovaná hlášení ASan ukazují na společnou rutinu práce s cestou
+pracovního souboru SCCS. Ověření hranic komponenty musí předcházet práci
+s ukazateli, pevnou dočasnou kopii cesty nahrazuje kopie pouze při
+skutečném převodu. Stejná pravidla platí pro sousední převody názvů SCCS.
+Nativní izolované zkoušky běžných cest, vnořených adresářů a fyzického i
+odvozeného pfile prošly běžně i s UBSan; úplné ASan/LSan i CI zůstávají
+povinné.

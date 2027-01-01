@@ -368,3 +368,15 @@ cases; the previous ownership check fails, normal and UBSan runs pass, and
 the actual `get.c` object builds. The existing native `t.get` cases are
 retained and a separate/repeated `-G` case is added. Full qualification
 remains mandatory; local full build lacked the LZ4 development headers.
+
+
+CI #25 completed ordinary CLI/GUI qualification (3/3 jobs), but the four
+instrumented shards remain red (126 pass, 9 partial, 16 skipped, 5 without
+assertions, 224 failures, 2 missing). The repeated ASan reports point to a
+common SCCS working-file path lookup. Keep directory-component checks
+within the actual string and avoid the fixed-size temporary path copy;
+apply the same pointer-bounds rule to adjacent SCCS path conversions.
+The native fixture exercises ordinary local working-file and physical
+pfile lookups, nested directories, and repeated conversions. Its normal
+and UBSan runs passed; remote ASan/LSan and full CLI qualification remain
+required. Do not treat repeated reports as distinct defects.

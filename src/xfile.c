@@ -114,25 +114,28 @@ xfile_exists(char *pathname, char key)
 
 	if (key == 'p') {
 		struct	stat	sb;
-		char	*p;
-		char	buf[MAXPATH];
+		char	*p, *buf = 0, *path = pathname;
 
 		/*
 		 * A writable gfile implies we have a pfile so we don't
-		 * even look.
+		 * even look.  Only copy when removing a complete SCCS
+		 * component, and check its bounds before looking behind '/'.
 		 */
-		strcpy(buf, pathname);
-		if ((p = strrchr(buf, '/')) &&
-		    strneq(p-4, "SCCS", 4) &&
-		    ((p-4 == buf) || (p[-5] == '/')) &&
-		    (p[2] == '.')) {
-			memmove(p-4, p+3, strlen(p+3)+1);
+		p = strrchr(pathname, '/');
+		if (p && (p - pathname >= 4) &&
+		    strneq(p - 4, "SCCS", 4) &&
+		    ((p - 4 == pathname) || (p[-5] == '/')) &&
+		    p[1] && (p[2] == '.')) {
+			buf = strdup(pathname);
+			if (!buf) return (0);
+			p = buf + (p - pathname);
+			memmove(p - 4, p + 3, strlen(p + 3) + 1);
+			path = buf;
 		}
-		if (!lstat(buf, &sb) &&
-		    S_ISREG(sb.st_mode) &&
-		    (sb.st_mode & 0200)) {
-			return (1);
-		}
+		ret = !lstat(path, &sb) &&
+		    S_ISREG(sb.st_mode) && (sb.st_mode & 0200);
+		free(buf);
+		if (ret) return (1);
 	}
 	if (key == 'P') key = 'p';	/* P - physical pfile */
 	xfile = getxfile(pathname, key);

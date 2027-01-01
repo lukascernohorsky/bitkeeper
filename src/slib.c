@@ -5385,7 +5385,7 @@ sccs_filetype(char *name)
 #ifdef	ATT_SCCS
 	return ((int)s[1]);
 #endif
-	if ((name <= &s[-4]) && pathneq("SCCS", &s[-4], 4)) {
+	if ((s - name >= 4) && pathneq("SCCS", &s[-4], 4)) {
 		return ((int)s[1]);
 	}
 	return (0);
@@ -5408,7 +5408,7 @@ sccs2name(char *sfile)
 		s = &new[2];
 	} else {
 		assert(s[1] == 's' && s[2] == '.');
-		if ((s >= (new + 4)) &&
+		if ((s - new >= 4) &&
 		    (s[-1] == 'S') && (s[-2] == 'C') &&
 		    (s[-3] == 'C') && (s[-4] == 'S')) {
 			t = &s[-4];
@@ -5431,7 +5431,7 @@ mksccsdir(char *sfile)
 	char	*s = rindex(sfile, '/');
 
 	if (!s) return;
-	if ((s >= sfile + 4) &&
+	if ((s - sfile >= 4) &&
 	    s[-1] == 'S' && s[-2] == 'C' && s[-3] == 'C' && s[-4] == 'S') {
 		*s = 0;
 		mkdir(sfile, 0777);
@@ -5451,8 +5451,12 @@ name2sccs(char *name)
 	char	*s, *newname;
 
 	/* maybe it has the SCCS in it already */
-	if (s = rindex(name, '/')) s -= 4;	/* point it at start of SCCS/ */
-	unless (s >= name) s = 0;
+	s = rindex(name, '/');
+	if (s && (s - name >= 4)) {
+		s -= 4;	/* point it at start of SCCS/ */
+	} else {
+		s = 0;
+	}
 
 	/* DIR_WITH_SCCS/GOTTEN screwed us up, this should fix it */
 	if (s && strneq(s, "SCCS/", 5) && ((s == name) || (s[-1] == '/'))) {
