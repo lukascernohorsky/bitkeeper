@@ -50,3 +50,22 @@ produkční úsek, 64 úspěšných i 64 chybových odeslání bez skutečné
 síťové komunikace. Původní kód selhal na vlastnictví odpovědi;
 běžný test a UBSan s opravou prošly. Hostovaná CI zůstává podmínkou
 prokázání čisté kvalifikace.
+
+## Širší kvalifikace před masterem
+
+Cílená CI #10 (d29d3fdd) skončila 3/3, včetně sedmi skutečných
+CLI regresí pod ASan/UBSan/LeakSanitizerem bez reportu, a již
+ověřeného běžného GUI smoke testu. Před začleněním do hlavní
+linie ale ověřujeme také celý běžný historický inventář této
+konkrétní větve (381 CLI skriptů, 29 GUI skriptů), nikoli širokou
+paralelní větev s jinou kryptografickou implementací.
+
+Explicitní commit marker `[master-full]` na stávající testovací
+větvi spouští pouze tři širší běžné kontroly (in-tree, object,
+GUI); běžná cílená CI nad novou produkční změnou zůstává stejná.
+Širší běh používá privátní síťový namespace s jediným loopback
+rozhraním, klíče a účty jsou pouze dočasné lokální fixture.
+Identitu checkoutu, kopii vstupů a každý test ověřuje samostatný
+checker. Chybějící či selhané testy nelze kvalifikovat; částečné,
+přeskočené nebo bez pozitivních asercí jsou vykázány odděleně.
+Nejde o vydání stable ani plnou kvalifikaci všech testů pod sanitizéry.
