@@ -592,3 +592,26 @@ rollback a zámky se nemění. Izolované kontroly skutečných produkčních ú
 prošly běžně i pod UBSan (320 scénářů resolve_main, 256 scénářů pass2 a
 předchozí kontroly). Úplná instrumentovaná kvalifikace těchto dvou změn
 čeká. Kontroly sanitizérů nejsou oslabeny.
+
+## Srovnatelné výsledky CI #36 a izolovaná oprava ukončení resolveru
+
+Archivy všech čtyř částí CI #35 a #36 odpovídají publikovaným SHA-256.
+Všech 382 klasifikací, 2 020 asercí, 20 jednotlivých přeskočení a
+16 známých neúspěchů zůstalo stejných: 214 PASS, 129 FAIL, 18 PARTIAL,
+16 SKIP, 5 NO_ASSERTIONS a žádný chybějící test. Běžné CLI/GUI 3/3.
+Reporty procesů klesly z 1 806 na 1 799, avšak přímo uniklé objekty
+vzrostly ze 4 163 na 4 401 a nepřímo uniklé ze 14 263 na 14 948.
+Jde o možnou regresi, nikoli důkaz odstranění všech úniků. Zmizelo 13
+přímých alokací options před skokem. Párové alokace pass2 klesly z 59
+na 58, přibyly ale reporty databází a navigace. Počty nejsou počty
+odlišných chyb.
+
+Běžná interaktivní volba ukončení resolveru obnoví checkout a ukončí
+proces přímo mimo jeho stávající úklidový skok. Pouze u aktivního
+vlastníka pass2 nyní uvolní vlastněné objekty po obnově a před původním
+odemknutím a exit(1). Ostatní cesty ukončení ani obecný exit nebo obsluha
+signálů se nemění. Izolovaná regrese skutečných produkčních úseků prošla
+64 scénáři aktivního i jiného ukončení běžně i pod UBSan, včetně zachování
+předchozích 320 resolve_main, 256 pass4, 256 pass2 a starších kontrol.
+Původní kód selhal na kontrole vlastnictví. Další CI izoluje právě tuto
+opravu; ostatní připravené změny čekají na srovnatelné výsledky.

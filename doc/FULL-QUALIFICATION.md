@@ -119,3 +119,27 @@ rollback and lock semantics are retained. The isolated production-fragment
 controls passed normally and with UBSan (320 resolve_main and 256 pass2
 scenarios along with the earlier controls); full instrumented qualification
 of these two changes remains pending. No sanitizer checks are weakened.
+
+## CI #36 comparable strict receipts and isolated quit correction
+
+All four archives of CI #35 and #36 matched the published SHA-256 values.
+All 382 test classifications, 2,020 assertions, 20 individual skips and
+16 known failures are identical: 214 PASS, 129 FAIL, 18 PARTIAL, 16 SKIP,
+5 NO_ASSERTIONS, none missing. Ordinary CLI/GUI jobs passed 3/3. Per-process
+reports decreased from 1,806 to 1,799, but direct leaked objects increased
+from 4,163 to 4,401 and indirect objects from 14,263 to 14,948. This is a
+potential regression, not evidence that the repair eliminated all leaks.
+The 13 direct pre-jump options objects disappeared; pass2 paired objects
+changed from 59 to 58, while additional database/navigation ownership
+reports occurred. These are counts, not distinct defects.
+
+The ordinary interactive resolver quit path restores the checkout, then
+exits directly, bypassing the resolver cleanup jump. For the active pass2
+owner only, it now releases the invocation's existing owned objects after
+restore and before the original unlock and exit(1). Non-pass2 quit behavior
+is unchanged; no global exit or signal handler is changed. The actual
+isolated production-fragment test passed 64 active/non-pass2 quit scenarios
+with normal compilation and UBSan, retaining the previous 320 resolve_main,
+256 pass4, 256 pass2 and earlier controls. The original source failed the
+ownership assertion. The next CI isolates this correction; larger unrelated
+ownership changes are held until comparable results are available.
