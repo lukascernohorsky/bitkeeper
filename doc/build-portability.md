@@ -1038,3 +1038,25 @@ qualification remains required. Local LeakSanitizer cannot run under the
 executor's ptrace restriction, and production configure lacks compatible
 system Tcl/Tk development files in this environment. No sanitizer category
 or existing test is disabled.
+
+CI #45 passed all three ordinary jobs; the four defensive shards recorded
+227 complete passes, 114 failures, 20 partial, 16 skipped and five without
+assertions, with no missing scripts. The four archived sanitizer reports
+contain 1,542 LeakSanitizer process files, down from 1,577. None retained the
+`getdir_main`, `key2path_main` or `cmdlog_main` frames from the preceding
+ownership candidate. The next group covers resources needed by ordinary CLI
+preflight and listing: `helptopics` and `helpsearch` allocate their index
+maps only after the help file has opened; `comps` releases its argument
+arrays before its own existing usage diagnostics, and its Citool listing
+releases the current-component name even if not returned by the listing.
+The history-based `merge` preparation releases the filename after SCCS
+initialization, the opened history before the existing no-merge/tip
+usage exit, and temporary include/exclude strings when resolving the base.
+The underlying validation, child status, merge methods and output are not
+changed. Actual entry bodies passed 64 cycles with inert local ownership
+providers, ordinary help and component output, failed file/stream opens,
+plain single-tip history and successful merge preparation in all three
+methods. Each of the original source variants failed its ownership check.
+These are local normal and UBSan controls, not evidence that the whole
+instrumented suite is clean. Hosted native qualification remains required;
+no sanitizer check is disabled.

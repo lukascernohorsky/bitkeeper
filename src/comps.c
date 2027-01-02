@@ -47,7 +47,10 @@ comps_main(int ac, char **av)
 		    case 310:	/* --no-extras */
 			no_extras = 1;
 			break;
-		    default: bk_badArg(c, av);
+		    default:
+			freeLines(nav, 0);
+			freeLines(aliases, 0);
+			bk_badArg(c, av);
 		}
 	}
 	unless (aliases) {
@@ -60,7 +63,10 @@ comps_main(int ac, char **av)
 	aliases = 0;
 	nav = addLine(nav, 0);
 
-	if (av[optind]) usage();
+	if (av[optind]) {
+		freeLines(nav, 0);
+		usage();
+	}
 	if (citool) {
 		nav = unshiftLine(nav, "bk");
 		nav = addLine(nav, 0);	/* guarantee array termination */
@@ -134,7 +140,8 @@ comps_citool(char **av, int haveAliases, int no_extras)
 	EACH(next) puts(next[i]);
 	unless (WIFEXITED(status) && WEXITSTATUS(status) == 0) goto out;
 	rc = 0;
-out:	freeLines(next, free);
+out:	free(first);
+	freeLines(next, free);
 	hash_free(mods);
 	return (rc);
 }

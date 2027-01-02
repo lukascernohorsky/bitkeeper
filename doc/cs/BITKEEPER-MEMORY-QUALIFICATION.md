@@ -149,3 +149,21 @@ kontrolou. Běžný test, UBSan a offline sestavovací test prošly. Produkční
 konfigurace lokálně nenalezla kompatibilní systémové vývojové soubory
 Tcl/Tk a LeakSanitizer nelze v tomto prostředí spustit kvůli ptrace;
 plná nativní kvalifikace proto zůstává na CI. Kontroly se nevypínají.
+
+V CI #45 prošly všechny tři běžné úlohy, čtyři instrumentované části měly
+227 úplných úspěchů, 114 neúspěchů, 20 částečných výsledků, 16 přeskočení
+a pět bez kontrol, žádný chybějící skript. Čtyři archivy obsahovaly 1542
+procesových souborů LeakSanitizeru oproti 1577; předchozí zásobníky
+`getdir_main`, `key2path_main` a `cmdlog_main` již neobsahovaly. Další oprava
+se týká běžných příprav a výpisů: `helptopics` a `helpsearch` alokují mapy
+indexu až po otevření souboru nápovědy; `comps` před vlastním hlášením o
+použití uvolní svá pole argumentů a výpis Citoolu uvolní název aktuální
+komponenty, i když ji samotný výpis neobsahuje. Příprava `merge` z historie
+uvolní název po inicializaci SCCS, otevřenou historii před stávající
+diagnostikou nepřítomnosti druhé větve a dočasné seznamy při určení základu.
+Kontroly, návratový stav, metody slučování ani výstup se nemění. Skutečná
+těla funkcí prošla 64 cykly běžných lokálních modelů vlastnictví včetně
+úspěšných výpisů, chyb otevření, obyčejné historie s jedinou větví a všech
+tří variant přípravy sloučení. Každá z původních zdrojových variant selhala
+na odpovídající kontrole vlastnictví. Běžný test i UBSan prošly; celková
+instrumentovaná kvalifikace teprve čeká na CI, žádnou kontrolu nevypínáme.

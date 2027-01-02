@@ -51,15 +51,24 @@ merge_main(int ac, char **av)
 	}
 	if (av[optind] && !av[optind+1]) {
 		unless (sname = name2sccs(av[optind])) usage();
-		unless (s = sccs_init(sname, 0)) usage();
-		unless (sccs_findtips(s, &l, &r)) usage();
-		unless (g = sccs_gca(s, l, r, &inc, &exc)) usage();
-		if (inc) free(inc);
-		if (exc) free(exc);
+		s = sccs_init(sname, 0);
+		free(sname);
+		unless (s) usage();
+		unless (sccs_findtips(s, &l, &r)) {
+			sccs_free(s);
+			usage();
+		}
+		inc = exc = 0;
+		g = sccs_gca(s, l, r, &inc, &exc);
+		free(inc);
+		free(exc);
+		unless (g) {
+			sccs_free(s);
+			usage();
+		}
 		files[0] = getgfile(s, REV(s, l));
 		files[1] = getgfile(s, REV(s, g));
 		files[2] = getgfile(s, REV(s, r));
-		free(sname);
 		sccs_free(s);
 		freefiles = 1;
 	} else {

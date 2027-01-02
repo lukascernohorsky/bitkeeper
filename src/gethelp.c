@@ -159,8 +159,7 @@ helptopics_main(int ac, char **av)
 	char	buf[MAXLINE], name[MAXLINE];
 	char	*t;
 	int	c, first = 1, alias = 0, a = 0;
-	MDBM	*aliases = mdbm_mem();
-	MDBM	*dups = mdbm_mem();
+	MDBM	*aliases, *dups;
 	FILE	*f;
 	kvpair	kv;
 	char	*file = 0;
@@ -180,6 +179,8 @@ helptopics_main(int ac, char **av)
 		fprintf(stderr, "Unable to locate help file %s\n", file);
 		exit(1);
 	}
+	aliases = mdbm_mem();
+	dups = mdbm_mem();
 	printf("Summaries\n");
 	name[0] = 0;
 	while (fgets(buf, sizeof(buf), f)) {
@@ -228,7 +229,7 @@ helpsearch_main(int ac, char **av)
 	char	*str, *word;
 	FILE	*f;
 	char	*file = 0;
-	MDBM	*printed = mdbm_mem();
+	MDBM	*printed;
 
 	while ((c = getopt(ac, av, "adf:l", 0)) != -1) {
 		switch (c) {
@@ -249,6 +250,7 @@ helpsearch_main(int ac, char **av)
 		fprintf(stderr, "Unable to locate help file %s\n", file);
 		exit(1);
 	}
+	printed = mdbm_mem();
 	for (c = 0; word[c]; c++) word[c] = tolower(word[c]);
 	name[0] = 0;
 	while (fgets(buf, sizeof(buf), f)) {

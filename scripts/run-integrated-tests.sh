@@ -90,6 +90,7 @@ case "$lane" in
         capture cli-sccs-exit.log sh scripts/test-cli-sccs-exit-native.sh
         capture cli-exit-ownership.log sh scripts/test-cli-exit-ownership-native.sh
         capture cli-read-ownership.log sh scripts/test-cli-read-ownership-native.sh
+        capture cli-preflight-ownership.log sh scripts/test-cli-preflight-ownership-native.sh
         capture query-owned-options-sanitized.log env QUERY_OPTIONS_SANITIZE=2 ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 sh scripts/test-query-owned-options-native.sh
         capture shellsplit-growth-sanitized.log env SHELLSPLIT_SANITIZE=2 ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 sh scripts/test-shellsplit-growth-native.sh
         capture get-output-ownership-sanitized.log env GET_OUTPUT_SANITIZE=2 ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 sh scripts/test-get-output-ownership-native.sh
@@ -109,6 +110,7 @@ case "$lane" in
         capture cli-sccs-exit-sanitized.log env CLI_SCCS_EXIT_SANITIZE=2 ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 sh scripts/test-cli-sccs-exit-native.sh
         capture cli-exit-ownership-sanitized.log env CLI_EXIT_SANITIZE=2 ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 sh scripts/test-cli-exit-ownership-native.sh
         capture cli-read-ownership-sanitized.log env CLI_READ_SANITIZE=2 ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 sh scripts/test-cli-read-ownership-native.sh
+        capture cli-preflight-ownership-sanitized.log env CLI_PREFLIGHT_SANITIZE=2 ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 sh scripts/test-cli-preflight-ownership-native.sh
         # Actual compiler instrumentation, no disabled sanitizer categories.
         export CFLAGS='-O1 -g -fPIE -fstack-protector-strong -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer'
         export LDFLAGS='-pie -Wl,-z,relro,-z,now -fsanitize=address,undefined'
