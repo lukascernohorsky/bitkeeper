@@ -140,6 +140,33 @@ Nejde o tvrzení plné podpory GTK/Qt. Testy ověřují skutečné soubory motiv
 dědění, velikosti a fallback; skutečná Tk brána navíc kontroluje známé
 RGB pixely samostatného PNG a původní dodávaný obrázek.
 
+## Pátá etapa: skutečné ověřené barevné role desktopu
+
+Od ověřeného masteru `f1d525d5ac57dfbb143d9e68040f0ccc2e46de77`
+(CI #42, 5/5 včetně skutečných pixelů systémové ikony) lze na X11 načíst
+kompletní barvy z uživatelského souboru KDE `kdeglobals`: sekce
+Colors:Window, Colors:View a Colors:Selection. Cesta je určena
+XDG_CONFIG_HOME či HOME/.config, velikost je omezena na 64 KiB. XFCE
+může dodat úplné exportované role přes volitelné `/Gtk/ColorScheme`
+a stávající časově omezenou XSettings sondu. Tato schopnost není dostupná
+v každé konfiguraci; bez ní platí předchozí ověřená aproximace nebo legacy
+fallback. Nevyžaduje se knihovna GTK/Qt, nastavení systému se nemění.
+
+Úplné dvojice pozadí/popředí okna, pole a výběru musí mít kontrast nejméně
+4,5:1. Hover a zakázané popisky se ověří samostatně (4,5:1, resp. 3:1),
+při chybějících rolích lze odvodit čitelné doplňkové barvy. Ttk pole a
+výběr používají vlastní skutečné role, výchozí vlastněné nabídky barvy
+okna. Explicitní styly a resources, uživatelská témata a sémantické
+barvy diff/merge se nemění. Neplatný nebo neúplný nenulový výsledek se
+nekombinuje se starými rolemi, použije se původní ověřený motiv. Při
+přechodném nedostupném čtení se ponechá poslední ověřená sada, pokud se
+nezměnil známý motiv. Bez validního motivu nebo role se uvolní vlastněná
+menu a obnoví původní Tk motiv. Monitor zachytí i samostatnou změnu barvy
+textu výběru. Testy používají skutečný lokální soubor KDE a hodnoty
+XSettings; existující skutečná Tk brána kontroluje nezávislé role pole,
+výběru, nabídky, explicitní styl a obsah. Fyzické desktopy a plné GTK/Qt
+kreslení se nadále kvalifikují samostatně.
+
 ## Další dlouhodobý plán (UI-N01 až UI-N09)
 
 - **UI-N01:** přesná detekce desktopu, XSettings a Wayland/portal; bez

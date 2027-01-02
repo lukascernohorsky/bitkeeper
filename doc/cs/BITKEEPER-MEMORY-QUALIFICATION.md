@@ -288,3 +288,14 @@ práce s konceptem a návratové kódy jsou zachovány. Skutečný produkční
 vstup ověřuje 896 běžných scénářů normálně i s UBSan; editor, GUI a
 pošta jsou pouze lokální inertní modely bez kontaktování příjemce či sítě.
 Úplné instrumentované ASan/UBSan a LeakSanitizer testy jsou stále povinné.
+
+Místní sloučené CLI se skutečně sestavilo s ověřeným LZ4 1.11.1
+(chyběly systémové hlavičky), s libcrypto a bez Tcl/Tk/X11 závislostí
+v CLI. `bk sendbug -T` a `bk support -T` vracely stav 0 a hlášku
+`No message sent.` po výslovném zrušení i EOF, v privátním dočasném
+prostředí s inertním editorem a vypnutou sítí. Žádná zpráva se neodeslala.
+Sloučený `make test-build` prošel. Povinný ASan/UBSan+LSan je místně
+blokován omezením ptrace hostitele, žádná kontrola se nevypnula. Skutečné
+sloučení zachovává kvalifikovaný master
+`85a5235cccc4d22e175e1dbb9a2e96f386a49e05` (nativní barevné role)
+bez změny integrovaného runneru, workflow nebo nativní kryptografie.

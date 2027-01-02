@@ -64,8 +64,9 @@ proc ::bkappearance::query {args} {
 proc reset {{windowing x11} {desktop {}} {initial default}} {
     ::nativeui::appearance::stop_monitor ::bkappearance
     foreach var {started nativeCursor nativeFont} {set ::bkappearance::$var 0}
-    foreach var {activeProfile lastDesktop settingsValues monitorTimer ownTkFonts ownBkFonts appliedFontSpec chromePalette} {set ::bkappearance::$var {}}
+    foreach var {activeProfile lastDesktop settingsValues monitorTimer ownTkFonts ownBkFonts appliedFontSpec chromePalette chromeRoles fallbackTheme} {set ::bkappearance::$var {}}
     set ::bkappearance::chromeStarted 0
+    set ::bkappearance::chromeActive 0
     unset -nocomplain ::gc ::usergc ::State
     unset -nocomplain ::bkappearance::savedCursor ::env(BK_GUI_THEME) ::env(DESKTOP_SESSION)
     set ::env(XDG_CURRENT_DESKTOP) $desktop
@@ -165,6 +166,55 @@ foreach {windowing initial} {win32 vista aqua aqua} {
     check {$theme eq $initial && $::queries eq {}} "unexpected query"
     check {$::bkappearance::nativeFont && $::bkappearance::nativeCursor && [dict get $styles . -background] eq "#d9d9d9"} "OS theme modified"
 }
+# Real local KDE configuration, not a guessed color scheme name.
+set configdir [file join [lindex $argv 0] {kde fixture}]
+file mkdir $configdir
+set chan [open [file join $configdir kdeglobals] w]
+puts $chan {[Colors:Window]
+BackgroundNormal=238,236,230
+ForegroundNormal=17,34,51
+BackgroundAlternate=218,216,210
+ForegroundInactive=90,91,92
+[Colors:View]
+BackgroundNormal=250,248,245
+ForegroundNormal=34,51,68
+ForegroundInactive=112,112,112
+[Colors:Selection]
+BackgroundNormal=18,52,86
+ForegroundNormal=245,245,245}
+close $chan
+set kde [::bkappearance::kdeColorRoles [dict create XDG_CONFIG_HOME $configdir]]
+check {[dict get $kde frame] eq "#eeece6" && [dict get $kde surfaceFg] eq "#223344" && [dict get $kde selectionFg] eq "#f5f5f5"} "actual KDE config roles not read"
+check {[::bkappearance::kdeColorRoles [dict create XDG_CONFIG_HOME [file join $configdir absent]]] eq {}} "missing KDE config did not fall back"
+reset x11 KDE
+set queryValues [dict create {bk-read-kde-color-roles} $kde]
+::bkappearance::start
+check {$theme eq "bkAdaptive" && [dict get $styles . -background] eq "#eeece6" && [dict get $styles TEntry -fieldbackground] eq "#faf8f5" && [dict get $styles TEntry -foreground] eq "#223344" && [dict get $styles Treeview -selectforeground] eq "#f5f5f5"} "complete desktop roles not applied"
+set plan [::bkappearance::probe_plan]
+set previous $::bkappearance::activeProfile
+set current [::bkappearance::remember_values $plan [dict create qtPalette [dict replace $kde selectionFg #ffffff]]]
+check {[dict get $current palette] eq [dict get $previous palette] && $current ne $previous} "selection-only role change not observed"
+::bkappearance::monitor_changed $current
+check {[dict get $styles TEntry -selectforeground] eq "#ffffff"} "selection-only role live update lost"
+check {[::bkappearance::remember_values $plan [dict create qtPalette {}]] eq $current} "transient read failure erased last verified roles"
+set invalid [::bkappearance::remember_values $plan [dict create qtPalette [dict replace $kde selectionFg #123456]]]
+check {![dict exists $invalid nativeRoles] && ![dict get $invalid verifiedColor]} "unreadable complete selection accepted"
+::bkappearance::monitor_changed $invalid
+check {$theme eq "default"} "color-only invalid update did not restore original theme"
+reset x11 XFCE
+set xfce {bg_color:#203040;fg_color:#eeeeee;base_color:#fafafa;text_color:#223344;selected_bg_color:#123456;selected_fg_color:#ffffff}
+set queryValues [dict create {xfconf-query -c xsettings -p /Gtk/ColorScheme} $xfce]
+::bkappearance::start
+check {$theme eq "bkAdaptive" && [dict get $styles . -background] eq "#203040" && [dict get $styles TEntry -fieldbackground] eq "#fafafa" && [dict get $styles . -foreground] eq "#eeeeee" && [dict get $styles TEntry -foreground] eq "#223344"} "complete XSettings color roles not applied"
+set plan [::bkappearance::probe_plan]
+set invalid [::bkappearance::remember_values $plan [dict create theme Greybird gtkPalette {bg_color:#203040}]]
+check {![dict exists $invalid nativeRoles] && [dict get $invalid palette] eq [list #ffffff #f0f0f0 #e0e0e0 #202020 #3584e4]} "partial XSettings set mixed with old role tuple"
+::bkappearance::monitor_changed $invalid
+check {[dict get $styles . -background] eq "#f0f0f0"} "valid theme hint fallback lost"
+reset x11 KDE gtkbridge
+set queryValues [dict create {bk-read-kde-color-roles} $kde]
+::bkappearance::start
+check {$theme eq "gtkbridge"} "actual system role palette overwrote explicit user theme"
 foreach {color expected} {#000000 white #ffffff black #3584e4 black #3daee9 black} {
     check {[::bkappearance::contrastText $color] eq $expected} "contrast calculation wrong for $color"
 }

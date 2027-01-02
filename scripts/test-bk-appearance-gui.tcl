@@ -159,6 +159,21 @@ Size=16}
     check {[font configure TkTextFont -size] == 20 && [font configure bkBoldFont -size] == 20 && [font configure bkNoticeFont -size] == 20} "owned UI font not changed on real Tk"
     check {[.defaultMenu cget -background] eq "#f0f0f0" && [.defaultMenu cget -foreground] eq "#202020"} "owned real Tk menu did not follow live palette"
     checkExplicitMenus
+    # A complete actual role tuple can differ between the window, field
+    # and selection; preserve native selected text and semantic content.
+    set xfce {bg_color:#203040;fg_color:#eeeeee;base_color:#fafafa;text_color:#223344;selected_bg_color:#123456;selected_fg_color:#ffffff}
+    ::bkappearance::monitor_changed [::bkappearance::remember_values $plan [dict create gtkPalette $xfce]]
+    update idletasks
+    check {[ttk::style lookup . -background] eq "#203040" && [ttk::style lookup TEntry -fieldbackground] eq "#fafafa" && [ttk::style lookup TEntry -foreground] eq "#223344"} "actual Tk independent window/field color roles wrong"
+    check {[ttk::style lookup TEntry -selectbackground] eq "#123456" && [ttk::style lookup TEntry -selectforeground] eq "#ffffff" && [ttk::style lookup TEntry -foreground selected] eq "#ffffff"} "actual Tk selection color roles wrong"
+    check {[.defaultMenu cget -background] eq "#203040" && [.defaultMenu cget -foreground] eq "#eeeeee" && [string equal -nocase [.body cget -background] "#FFFFFF"]} "native role menu or semantic content changed incorrectly"
+    checkExplicitMenus
+    set changed [string map {selected_fg_color:#ffffff selected_fg_color:#eeeeee} $xfce]
+    ::bkappearance::monitor_changed [::bkappearance::remember_values $plan [dict create gtkPalette $changed]]
+    check {[ttk::style lookup TEntry -selectforeground] eq "#eeeeee"} "actual Tk selection-only live change lost"
+    ::bkappearance::monitor_changed [::bkappearance::remember_values $plan [dict create gtkPalette {bg_color:#203040}]]
+    check {[ttk::style lookup . -background] eq "#f0f0f0" && [.defaultMenu cget -background] eq "#f0f0f0"} "partial desktop role read did not return to exact hint palette"
+    checkExplicitMenus
     .defaultMenu configure -background #ffeeaa
     check {[.defaultMenu cget -background] eq "#ffeeaa" && ![dict exists $::bkappearance::ownedMenus .defaultMenu]} "explicit post-creation menu style not honored"
     destroy .dialog

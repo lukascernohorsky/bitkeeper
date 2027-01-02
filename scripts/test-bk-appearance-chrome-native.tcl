@@ -76,11 +76,21 @@ update idletasks
 ::bkappearance::classicChrome [dict create palette {#ffffff #f0f0f0 #e0e0e0 #202020 #3584e4}]
 check {[dict get $::menus .live -background] eq "#f0f0f0" && [dict get $::menus .live -foreground] eq "#202020"} "owned menu did not follow live palette"
 check {[dict get $::menus .default -background] eq "#303030"} "user menu was recolored"
+# Losing the complete system role capability releases only owned menu
+# colors, cancels adoption, and leaves user changes untouched.
+menu .beforeFallback
+::bkappearance::stopClassicChrome
+update idletasks
+check {[dict get $::menus .live] eq $::legacyColors && [dict get $::menus .beforeFallback] eq $::legacyColors && [dict get $::menus .default -background] eq "#303030" && $::bkappearance::ownedMenus eq {}} "return to original chrome altered explicit menu or retained owned style"
+menu .fallback
+update idletasks
+check {![dict exists $::bkappearance::ownedMenus .fallback]} "legacy fallback still adopted new menu"
+::bkappearance::classicChrome [dict create palette $::palette]
 menu .pending
 set pending [lindex [dict get $::bkappearance::pendingMenus .pending] 0]
 destroyMenu .pending
 check {$pending ni [after info]} "destroyed menu left idle timer"
-foreach w {.default .explicit .entry .resource .changed .next .live} {destroyMenu $w}
+foreach w {.default .explicit .entry .resource .changed .next .live .beforeFallback .fallback} {destroyMenu $w}
 ::bkappearance::chromeDestroyed .
 check {[trace info execution ::menu] eq {} && $::bkappearance::ownedMenus eq {} && $::bkappearance::pendingMenus eq {}} "root cleanup left menu trace/timer"
 # Model image copying and actual bounded Tk scaling arithmetic. Explicit

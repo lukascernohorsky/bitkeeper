@@ -381,3 +381,14 @@ remain unchanged. The actual command-entry fixture covers 896 ordinary
 cases (normal and UBSan), with all editor, GUI, and mail effects replaced
 by inert local counters. No external mail or network is accessed. Full
 hosted ASan/UBSan and LeakSanitizer checks remain mandatory.
+
+The local merged CLI built and linked with the project's verified LZ4
+1.11.1 (host headers were absent), retaining native libcrypto and no
+Tcl/Tk/X11 dependencies in the CLI. The actual `bk sendbug -T` and
+`bk support -T` both produced `No message sent.` and status 0 on explicit
+quit and on EOF, in a private temporary home with an inert editor and
+networking disabled. No message was sent. The merged `make test-build`
+passed. Mandatory local ASan/UBSan+LSan was blocked by the host ptrace
+restriction, not disabled. The true merge also retains qualified master
+`85a5235cccc4d22e175e1dbb9a2e96f386a49e05` (native color roles), without
+altering the integrated runner, workflow, or native crypto closure.
