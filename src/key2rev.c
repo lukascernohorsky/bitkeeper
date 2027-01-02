@@ -30,10 +30,12 @@ key2rev_main(int ac, char **av)
 	sccs	*s;
 	char	buf[MAXPATH];
 
+	(void)ac;
 	unless (av[1]) usage();
 	name = name2sccs(av[1]);
 	unless (s = sccs_init(name, 0)) {
 		perror(name);
+		free(name);
 		return (1);
 	}
 	free(name);
@@ -41,6 +43,7 @@ key2rev_main(int ac, char **av)
 		chop(buf);
 		unless (d = sccs_findKey(s, buf)) {
 			fprintf(stderr, "Can't find %s in %s\n", buf, s->sfile);
+			sccs_free(s);
 			exit(1);
 		}
 		printf("%s\n", REV(s, d));

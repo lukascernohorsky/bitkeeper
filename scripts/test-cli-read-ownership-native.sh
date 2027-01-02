@@ -159,3 +159,83 @@ esac
 "${CC:-cc}" -std=gnu99 -O2 -Wall -Wextra -Werror "$@" "$work/fixture.c" -o "$work/fixture"
 "$work/fixture" >/dev/null 2>"$work/diag" || { tail -20 "$work/diag" >&2; exit 1; }
 echo 'PASS: actual read-only directory, key lookup and command-log resource ownership'
+# Actual local what mapping owner and key2rev query entry. mopen/mclose
+# are the production mapping functions over real ordinary fixture files;
+# only the key lookup graph is modeled with counted, local ownership.
+awk '/^mopen\(char \*file, char \*mode\)/ {print "MMAP *";p=1;n++} /^mclose\(MMAP \*m\)/ {print "void";p=1;n++} p {print} p&&/^}/ {p=0} END{if(n!=2)exit 1}' src/libc/utils/mmap.c > "$work/mmaps.h"
+awk '/^print_id\(char \*file\)/ {print "static int";p=1;n++} p {print} p&&/^}/ {exit} END{if(n!=1)exit 1}' src/what.c > "$work/what.h"
+awk '/^key2rev_main\(int ac, char \*\*av\)/ {print "int";p=1;n++} p {print} p&&/^}/ {exit} END{if(n!=1)exit 1}' src/key2rev.c > "$work/key2rev.h"
+cp src/libc/mmap.h "$work/bk-mmap.h"
+cat > "$work/lookup.c" <<'C'
+#define _GNU_SOURCE
+#include <assert.h>
+#include <ctype.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <setjmp.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <unistd.h>
+#include "bk-mmap.h"
+#define unless(x) if(!(x))
+#define MAXPATH 512
+static unsigned live, lookups, graphFrees;
+static void *own(size_t n){void *p=calloc(1,n);assert(p);live++;return p;}
+static void release(void *p){if(p){assert(live);live--;free(p);}}
+static char *copy(const char *s){size_t n=strlen(s)+1;char *p=own(n);memcpy(p,s,n);return p;}
+#define new(type) ((type*)own(sizeof(type)))
+#define free release
+#include "mmaps.h"
+#include "what.h"
+typedef unsigned ser_t;
+typedef struct {char *sfile;} sccs;
+static int missingGraph, sequence, miss, exitCode;
+static jmp_buf stopped;
+static void usage(void){abort();}
+static char *name2sccs(char *path){assert(!strcmp(path,"local.txt"));return copy("SCCS/s.local.txt");}
+static sccs *sccs_init(char *path,int flags){assert(!flags&&!strcmp(path,"SCCS/s.local.txt"));if(missingGraph){errno=ENOENT;return NULL;}sccs *s=own(sizeof(*s));s->sfile=copy(path);return s;}
+static int fnext(char *buf,FILE *f){assert(f==stdin);if(sequence>=2)return 0;strcpy(buf,sequence++==0?"ordinary present key\n":miss?"ordinary different key\n":"ordinary present key\n");return 1;}
+static void chop(char *buf){buf[strcspn(buf,"\n")]=0;}
+static ser_t sccs_findKey(sccs *s,char *key){assert(s&&s->sfile);lookups++;return !strcmp(key,"ordinary present key")?1:0;}
+static void sccs_free(sccs *s){assert(s&&s->sfile);release(s->sfile);release(s);graphFrees++;}
+#define REV(s,d) ((void)(s),assert((d)==1),"1.1")
+static void __attribute__((noreturn)) exit_fixture(int rc){exitCode=rc;longjmp(stopped,1);}
+#define exit exit_fixture
+#include "key2rev.h"
+#undef exit
+#undef free
+static int call_key(char **av){if(!setjmp(stopped))return key2rev_main(2,av);return -99;}
+static void check_key(int missing,int absent,int expected,unsigned wantLookups,unsigned wantFrees){
+ char *av[]={"key2rev","local.txt",NULL};missingGraph=missing;miss=absent;sequence=0;exitCode=-1;lookups=graphFrees=0;
+ assert(!live);assert(call_key(av)==expected);assert(!live&&lookups==wantLookups&&graphFrees==wantFrees);
+ assert(exitCode==(expected==-99?1:-1));
+}
+int main(void){
+ FILE *f=fopen("ident.txt","w");assert(f);fputs("ordinary @(#) release 1.2\n",f);fclose(f);
+ f=fopen("empty.txt","w");assert(f);fclose(f);assert(mkdir("directory",0700)==0);
+ for(int i=0;i<64;i++){
+  assert(print_id("ident.txt")==0&&!live);
+  assert(print_id("empty.txt")==-1&&!live);
+  assert(print_id("directory")==-1&&!live);
+  assert(print_id("absent.txt")==-1&&!live);
+  check_key(0,0,0,2,1);
+  check_key(0,1,-99,2,1);
+  check_key(1,0,1,0,0);
+ }
+ return 0;
+}
+C
+"${CC:-cc}" -std=gnu99 -O2 -Wall -Wextra -Werror "$@" "$work/lookup.c" -o "$work/lookup"
+(cd "$work" && ./lookup) >"$work/lookup-output" 2>"$work/lookup-diag" || { tail -20 "$work/lookup-diag" >&2; exit 1; }
+test "$(grep -Fxc 'ident.txt:' "$work/lookup-output")" -eq 64
+test "$(grep -Fxc "$(printf '\trelease 1.2')" "$work/lookup-output")" -eq 64
+test "$(grep -Fxc '1.1' "$work/lookup-output")" -eq 192
+test "$(grep -Fxc 'what: empty.txt not a file' "$work/lookup-diag")" -eq 64
+test "$(grep -Fxc 'what: directory not a file' "$work/lookup-diag")" -eq 64
+test "$(grep -Fxc "Can't find ordinary different key in SCCS/s.local.txt" "$work/lookup-diag")" -eq 64
+echo 'PASS: actual what map and key2rev local read ownership (448 ordinary cases, exact output and status)'

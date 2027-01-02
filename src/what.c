@@ -54,6 +54,7 @@ print_id(char *file)
 	unless (m = mopen(file, "b")) return (-1);
 	if ((m->fd == -1) && !m->size) {
 		fprintf(stderr, "what: %s not a file\n", file);
+		mclose(m);
 		return (-1);
 	}
 

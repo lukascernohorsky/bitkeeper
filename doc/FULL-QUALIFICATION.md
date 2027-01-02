@@ -392,3 +392,39 @@ passed. Mandatory local ASan/UBSan+LSan was blocked by the host ptrace
 restriction, not disabled. The true merge also retains qualified master
 `85a5235cccc4d22e175e1dbb9a2e96f386a49e05` (native color roles), without
 altering the integrated runner, workflow, or native crypto closure.
+
+## CI #51 – ordinary local read-only query ownership
+
+The exact integrated run for `77c7de7386b3fd17f398050592afadee18602029`
+passed all three ordinary jobs; the four strict shards remain 236 PASS,
+103 FAIL, 22 PARTIAL, 16 SKIP and five NO_ASSERTIONS (382, none missing).
+The four verified archives contain 1,271 actual LeakSanitizer leak reports
+(CI #50: 1,304), one separate infrastructure report and no separate ASan
+reports. The earlier support/bug recipient allocation group is absent.
+These are counts of per-process report files, not counts of distinct defects.
+Four logs each contain the local `what_main` and `key2rev_main` owners.
+
+The existing `what` nonfile/empty-file return now closes the zero-sized
+mapping object and preserves the historical diagnostic and status. The
+ordinary `key2rev` open failure releases its owned path; a lookup miss
+releases the SCCS object before the unchanged exit. Existing read-only
+output, validation and status semantics are unaffected. The production
+mapping open/close bodies run over genuine ordinary local regular, empty,
+missing and directory fixtures, while the actual `key2rev` command body
+uses a counted local graph owner with ordinary hit/miss/open-failure
+results. The original CLI read fixture remains mandatory and now adds 448
+cases (normal and UBSan) with exact output and status checks. Hosted ASan,
+UBSan and LeakSanitizer checks remain mandatory. No malformed repository,
+remote access or exploit reproduction is used.
+
+The local integrated CLI compiled and linked with the native libcrypto
+provider and verified pinned LZ4 1.11.1. In a valid private repository with
+networking disabled, actual `bk what` returned the expected ordinary
+identification string, retained the historical empty-file status 1, and
+`bk key2rev` returned `1.1` for the file's genuine key and status 1 for a
+legitimate committed key of another file. Empty standard input with an
+absent filename retained its existing success/empty-output status; the
+actual open-failure cleanup is covered by the counted fixture. Complete
+`make test-build` passed. The local mandatory ASan/UBSan+LSan attempt was
+blocked by the host's ptrace restriction, not disabled. Full hosted
+instrumented qualification remains required.

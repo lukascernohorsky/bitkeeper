@@ -299,3 +299,37 @@ blokován omezením ptrace hostitele, žádná kontrola se nevypnula. Skutečné
 sloučení zachovává kvalifikovaný master
 `85a5235cccc4d22e175e1dbb9a2e96f386a49e05` (nativní barevné role)
 bez změny integrovaného runneru, workflow nebo nativní kryptografie.
+
+## CI #51 – běžné vlastnictví lokálních dotazů pouze pro čtení
+
+Integrovaný běh `77c7de7386b3fd17f398050592afadee18602029` má tři běžné
+úlohy úspěšné. Čtyři přísné části: 236 PASS, 103 FAIL, 22 PARTIAL,
+16 SKIP a 5 NO_ASSERTIONS (382, žádný chybějící). Čtyři ověřené archivy
+obsahují 1 271 skutečných hlášení LeakSanitizeru proti 1 304 v CI #50,
+jedno samostatné hlášení infrastruktury a žádné další ASan. Dřívější
+skupina alokace příjemce hlášení chyby/podpory se již nevyskytuje. Jde o
+počty procesových reportů, ne jednotlivých chyb. Čtyři hlášení obsahují
+`what_main` a další čtyři `key2rev_main`.
+
+Stávající návrat `what` pro prázdný či ne-soubor nyní uvolní vlastněný
+objekt mapování nulové velikosti, původní hláška i stav zůstávají. Při
+běžném selhání otevření `key2rev` se uvolní cesta; nenalezení revize
+uvolní SCCS objekt před nezměněným ukončením. Výpis, kontroly a stavy
+čtení se nemění. Skutečné mapovací procedury se testují na běžných
+lokálních souborech, prázdném souboru, adresáři a nedostupném souboru;
+skutečný vstup `key2rev` používá počítaný lokální model grafu pro hit,
+miss a selhání otevření. Dosavadní regresní test čtení zůstává povinný a
+přidává 448 scénářů normálně i s UBSan, včetně přesných výpisů a stavů.
+ASan/UBSan a LeakSanitizer v CI zůstávají povinné. Nepoužívají se
+poškozené repozitáře, síť ani reprodukce zneužití.
+
+Místní integrovaná CLI se sestavila s nativním libcrypto a ověřeným
+LZ4 1.11.1. V platném privátním repozitáři s vypnutou sítí skutečný
+`bk what` vrátil přesný běžný identifikační řetězec a zachoval stav 1
+pro prázdný soubor; `bk key2rev` vrátil `1.1` pro skutečný klíč souboru
+a stav 1 pro platný klíč jiného commitnutého souboru. Prázdný vstup
+s nedostupným názvem zachoval dosavadní úspěch bez výpisu; samotné
+selhání otevření se ověřuje počítaným fixture. Kompletní `make test-build`
+prošel. Povinný ASan/UBSan+LSan byl místně blokován omezením ptrace
+hostitele, kontrola se nevypnula. Úplná hostovaná instrumentovaná
+kvalifikace je nadále nutná.
