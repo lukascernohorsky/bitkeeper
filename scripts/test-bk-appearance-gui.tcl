@@ -68,7 +68,52 @@ if {$ws eq "x11"} {
     unset ::env(BK_GUI_THEME)
     check {[image width $unscaled] == [image width $baseline]} "legacy icon size changed"
     image delete $baseline $scaled $unscaled
-    tk scaling $oldScaling
+    # Actual Tk decode and known RGB pixels, with process-local XDG roots.
+    set temporary [file tempfile iconwork]
+    close $temporary;file delete $iconwork;file mkdir $iconwork
+    set savedEnvironment {}
+    foreach key {XDG_DATA_HOME XDG_DATA_DIRS HOME} {if {[info exists ::env($key)]} {dict set savedEnvironment $key $::env($key)}}
+    set savedSettings $::bkappearance::settingsValues
+    try {
+        set ::env(XDG_DATA_HOME) $iconwork
+        set ::env(XDG_DATA_DIRS) [file join $iconwork system]
+        set ::env(HOME) [file join $iconwork home]
+        set themed [file join $iconwork icons Fixture]
+        file mkdir [file join $themed 16 actions]
+        set index [open [file join $themed index.theme] w]
+        puts $index {[Icon Theme]
+Name=Fixture
+Directories=16/actions
+[16/actions]
+Size=16}
+        close $index
+        set sourceIcon [image create photo -width 16 -height 16]
+        $sourceIcon put #123456 -to 0 0 16 16
+        $sourceIcon write [file join $themed 16 actions go-previous.png] -format png
+        image delete $sourceIcon
+        tk scaling 1.333333
+        set plan [::bkappearance::probe_plan]
+        ::bkappearance::remember_values $plan [dict create iconTheme Fixture]
+        set themedImage [::bkappearance::controlImage $file namedSystemIcon]
+        check {$themedImage eq "namedSystemIcon" && [image width $themedImage] == 16 && [$themedImage get 0 0] eq {18 52 86}} "actual selected theme PNG not decoded"
+        image delete $themedImage
+        set ::env(BK_GUI_THEME) legacy
+        set fallback [::bkappearance::controlImage $file]
+        check {[image width $fallback] == 13 && [image height $fallback] == 16} "legacy theme did not retain actual bundled icon"
+        image delete $fallback
+        unset ::env(BK_GUI_THEME)
+        ::bkappearance::remember_values $plan [dict create iconTheme Missing]
+        set fallback [::bkappearance::controlImage $file]
+        check {[image width $fallback] == 13 && [image height $fallback] == 16} "missing theme did not retain actual bundled icon"
+        image delete $fallback
+    } finally {
+        foreach key {XDG_DATA_HOME XDG_DATA_DIRS HOME} {
+            if {[dict exists $savedEnvironment $key]} {set ::env($key) [dict get $savedEnvironment $key]} else {unset -nocomplain ::env($key)}
+        }
+        set ::bkappearance::settingsValues $savedSettings
+        file delete -force $iconwork
+        tk scaling $oldScaling
+    }
     ttk::button .button -text "OK"
     ttk::entry .entry
     ttk::treeview .tree

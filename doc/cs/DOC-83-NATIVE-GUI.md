@@ -120,6 +120,26 @@ hostitel nepovoluje izolovaný X11 displej, takže skutečný Tk výsledek této
 etapy musí potvrdit CI. Plný nativní GTK/Qt vzhled, fyzické desktopy a
 skutečné dialogy i změna DPI mezi monitory zůstávají samostatným cílem.
 
+## Čtvrtá etapa: volitelné skutečné systémové ikony PNG
+
+Od ověřeného masteru `7a0f1e4b8af8f3355dd0e719b49c8c646d394001`
+(CI #41, 5/5 včetně skutečného Tk 8.6/9.1) se zjišťuje skutečné nastavení
+motivu ikon XFCE (`/Net/IconThemeName`), GNOME (`icon-theme`) nebo KDE
+(`Icons/Theme`). Samotný název desktopu není dostačující. Pokud je motiv
+ověřen a nainstalovaný, lze pro stávající navigační tlačítka a zavírání
+vybrat `go-previous`, `go-next` a `window-close` ve formátu PNG. Zachovává
+se pořadí uživatelských a systémových XDG cest, omezené dědění motivů
+včetně `hicolor`, deklarovaný rozměr a skutečná geometrie 16/32/48/64 px.
+Nespouští se obsah motivu, není nutný GTK/Qt ani SVG dekodér; neplatná nebo
+chybějící data a nepodporované rozměry/formáty použijí dosavadní dodávané
+ikony. Explicitní legacy režim zachovává původní pixely, loga a sémantické
+ikony zůstávají beze změny. Windows/macOS zachovávají stávající nativní Tk.
+Nové nastavení se použije pro nově vytvořené ikony; živá výměna již
+existujících obrázků a fyzické desktopy jsou samostatná další etapa.
+Nejde o tvrzení plné podpory GTK/Qt. Testy ověřují skutečné soubory motivů,
+dědění, velikosti a fallback; skutečná Tk brána navíc kontroluje známé
+RGB pixely samostatného PNG a původní dodávaný obrázek.
+
 ## Další dlouhodobý plán (UI-N01 až UI-N09)
 
 - **UI-N01:** přesná detekce desktopu, XSettings a Wayland/portal; bez

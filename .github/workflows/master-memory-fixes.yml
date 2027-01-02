@@ -307,6 +307,7 @@ jobs:
               appearancework=$(mktemp -d /tmp/bk-appearance.XXXXXXXX)
               "$TCLSH" scripts/test-bk-appearance-native.tcl "$appearancework"
               "$TCLSH" scripts/test-bk-appearance-chrome-native.tcl
+              "$TCLSH" scripts/test-bk-system-icons-native.tcl "$appearancework/system-icons"
               rm -rf "$appearancework"
               timeout 30 "$TCLSH" scripts/test-bk-appearance-gui.tcl
               "$TCLSH" scripts/test-bk-nativecursor-native.tcl

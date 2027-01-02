@@ -170,6 +170,36 @@ behavior is required in the existing Linux and FreeBSD real Tk gates;
 physical desktop font/DPI and full GTK/Qt rendering remain to be verified.
 No external font or icon library is mandatory.
 
+## Fourth milestone: optional installed Freedesktop PNG icons
+
+Starting with qualified master `7a0f1e4b8af8f3355dd0e719b49c8c646d394001`
+(CI #41, all five jobs passed, including real Tk 8.6/9.1), optional desktop
+settings probes read XFCE `/Net/IconThemeName`, GNOME interface `icon-theme`,
+or KDE `Icons/Theme`. A desktop name alone is insufficient. A validated
+setting must resolve to an installed icon theme with a declared,
+exact-sized PNG. Only previous/next/close controls opt in to `go-previous`,
+`go-next` and `window-close`; semantic history, diff/merge, logos and
+user-provided content remain unchanged.
+
+The X11 resolver checks XDG and home/system icon roots in order, declared
+size/scale, bounded inheritance and `hicolor`, and verifies ordinary PNG
+headers and square pixel sizes 16/32/48/64 before Tk decoding. It does not
+recursively scan directories, send theme text to a shell, require SVG
+support, load GTK/Qt, add a runtime package or change system settings.
+Missing/invalid data, unsupported formats/sizes and decoder errors retain
+existing bundled/scaled icons; `BK_GUI_THEME=legacy` retains the exact
+original pixels. Windows/macOS keep their current Tk themes. This is a
+bounded subset of the icon-theme specification, not general native GTK/Qt
+rendering. The existing observer updates the preference for newly created
+controls, not existing image objects.
+
+The headless regression uses actual temporary `index.theme`/PNG files,
+XDG precedence (including spaces), inheritance/cycles, exact-size checks,
+missing data and validated preference retention. The real Tk gate creates
+an independent PNG and checks known RGB pixels and the original bundled
+fallback in both Tk 8.6 and Tk 9.1. Physical desktop appearance and live
+replacement of existing icons remain a separate qualification.
+
 ## Shared source and update policy
 
 `src/gui/nativeui/appearance.tcl` and `cursor.tcl` are an unchanged
@@ -203,7 +233,7 @@ CI-only image comparison method, never a product runtime dependency.
 | --- | --- | --- |
 | UI-N01 desktop detection | Windowing system; optional desktop-specific settings reads | XSettings/portal and Wayland detection without shell probing, tested on physical desktops |
 | UI-N02 widgets/dialogs | Confirmed native Tk themes on Windows/macOS; adaptive Ttk chrome on Unix | Optional capability-tested GTK/Qt renderer/theme adapter and platform file/directory dialogs; parent, cancellation, modal focus and failure behavior preserved |
-| UI-N03 fonts/colors/icons | Validated live owned UI font hints, adaptive Ttk/default classic menu colors/contrast, DPI-scaled bundled navigation icons; semantic content and overrides kept | Actual GTK/Qt palette roles, themed system icons with bundled fallback, all classic control pairs and readable diff/merge/search surfaces |
+| UI-N03 fonts/colors/icons | Validated live owned UI font hints, adaptive Ttk/default classic menu colors/contrast, DPI-scaled bundled navigation icons, optional installed exact-size Freedesktop PNGs; semantic content and overrides kept | Actual GTK/Qt palette roles, additional native icon formats/roles and live replacement, all classic control pairs and readable diff/merge/search surfaces |
 | UI-N04 light/dark | Ttk chrome and default classic menus light/dark with explicit current-look fallback | Complete dark classic controls, dialogs and physical platform contrast checks |
 | UI-N05 DPI | Tk-native font scaling and bounded integer enlargement of bundled navigation/close icons | DPI-aware remaining images, geometry and live per-monitor scaling, 1920x1080 and common high-DPI cases |
 | UI-N06 cursors | Optional shared native Xcursor client-window bridge, validated theme/size, pre-map root/dialog and busy restoration | Hosted actual image verification, physical X11/Wayland/macOS/Windows windows and system dialogs; resize/drag/text roles across platforms |
