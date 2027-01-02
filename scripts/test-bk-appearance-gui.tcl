@@ -42,8 +42,15 @@ if {$ws eq "x11"} {
     .defaultMenu add command -label Ordinary
     .defaultMenu add checkbutton -label Check -variable ::checked
     menu .explicitMenu -background #ffeeaa -foreground black
-    menu .entryMenu
-    .entryMenu add command -label Special -background #ffeeaa -foreground black
+    # Tk 8.6 defaults to a tearoff entry at index 0; Tk 9 defaults
+    # to no tearoff. Exercise both explicit states and the real index
+    # of each ordinary entry, not the toolkit-dependent first index.
+    foreach {m tearoff} {.entryMenu 0 .tearoffMenu 1} {
+        menu $m -tearoff $tearoff
+        $m add command -label Special -background #ffeeaa -foreground black
+        check {[$m type [$m index end]] eq "command"} "ordinary menu entry not located"
+        check {[$m entrycget [$m index end] -background] eq "#ffeeaa"} "explicit entry color missing before adaptation"
+    }
     option add *resourceMenu.background #ffeeaa interactive
     menu .resourceMenu
     menu .lateMenu
@@ -78,7 +85,18 @@ if {$ws eq "x11"} {
     check {[winfo viewable .] && [winfo viewable .dialog] && [winfo viewable .body]} "widgets or dialog not mapped"
     check {[string equal -nocase [.body cget -background] "#FFFFFF"] && [.body tag cget changed -foreground] eq "black"} "legacy diff content palette changed"
     check {[.defaultMenu cget -background] eq "#303030" && [.defaultMenu cget -foreground] eq "#eeeeee" && [.defaultMenu cget -activebackground] eq "#414141"} "real default menu contrast not applied"
-    check {[.explicitMenu cget -background] eq "#ffeeaa" && [.entryMenu entrycget 0 -background] eq "#ffeeaa" && [.resourceMenu cget -background] eq "#ffeeaa" && [.lateMenu cget -background] eq "#ffeeaa"} "explicit menu/resource colors overwritten"
+    proc checkExplicitMenus {} {
+        check {[.explicitMenu cget -background] eq "#ffeeaa"} "explicit constructor color overwritten"
+        foreach m {.entryMenu .tearoffMenu} {
+            check {[$m entrycget [$m index end] -background] eq "#ffeeaa" && [$m entrycget [$m index end] -foreground] eq "black"} "explicit ordinary entry color overwritten ($m)"
+        }
+        check {[.resourceMenu cget -background] eq "#ffeeaa"} "explicit resource color overwritten"
+        check {[.lateMenu cget -background] eq "#ffeeaa"} "explicit late color overwritten"
+        foreach m {.explicitMenu .entryMenu .tearoffMenu .resourceMenu .lateMenu} {
+            check {![dict exists $::bkappearance::ownedMenus $m]} "explicit menu was adopted ($m)"
+        }
+    }
+    checkExplicitMenus
     # Busy root restores inherited or explicit cursor; explicit dialog
     # cursor is left alone. Cursor pixel appearance needs physical desktop.
     set previous [. cget -cursor]
@@ -95,6 +113,7 @@ if {$ws eq "x11"} {
     check {[string equal -nocase [.body tag cget changed -background] "#C8A0FF"] && [font configure bkButtonFont -size] == 17 && [font configure bkFixedFont -size] == 19 && [font configure TkMenuFont -size] == 22} "theme/font switch changed explicit or semantic content"
     check {[font configure TkTextFont -size] == 20 && [font configure bkBoldFont -size] == 20 && [font configure bkNoticeFont -size] == 20} "owned UI font not changed on real Tk"
     check {[.defaultMenu cget -background] eq "#f0f0f0" && [.defaultMenu cget -foreground] eq "#202020"} "owned real Tk menu did not follow live palette"
+    checkExplicitMenus
     .defaultMenu configure -background #ffeeaa
     check {[.defaultMenu cget -background] eq "#ffeeaa" && ![dict exists $::bkappearance::ownedMenus .defaultMenu]} "explicit post-creation menu style not honored"
     destroy .dialog
