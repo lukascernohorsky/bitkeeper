@@ -23,6 +23,20 @@ if bk _test ! -f SCCS/s.foo.c; then echo fail; fi
 bk commit $Q -ywhatever
 echo OK
 
+echo $N List existing canonical file names ...........................$NL
+bk names -l -v foo.c > GOT 2> ERR || fail -f ERR
+printf 'foo.c\n' > WANT
+cmpfiles GOT WANT
+printf 'names: all rename problems corrected\n' > WANT
+cmpfiles ERR WANT
+bk names -q foo.c > GOT 2> ERR || fail -f ERR
+test ! -s GOT || fail -f GOT
+test ! -s ERR || fail -f ERR
+bk cat foo.c > GOT || fail -f GOT
+printf 'data\n' > WANT
+cmpfiles GOT WANT
+echo OK
+
 echo $N Run undo where we try to delete RESYNC/BitKeeper/etc ........$NL
 touch afile
 bk new $Q afile

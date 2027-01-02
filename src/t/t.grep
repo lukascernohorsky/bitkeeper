@@ -269,6 +269,19 @@ cmpfiles GOT WANT
 echo OK
 # fall through to ...
 
+echo $N grep repeated revision and range options .......................$NL
+bk grep -r1.1 -r1.2 line4 file > GOT || fail -f GOT
+printf 'line4\n' > WANT
+cmpfiles GOT WANT
+bk grep -R1.1 -R1.1..1.2 line4 file > GOT || fail -f GOT
+cmpfiles WANT GOT
+rc=0
+bk grep -r1.2 not-present file > GOT 2> ERR || rc=$?
+test "$rc" = 1 || fail -f ERR
+test ! -s GOT || fail -f GOT
+test ! -s ERR || fail -f ERR
+echo OK
+
 echo $N annotated grep -R -ab .......................................$NL
 bk grep -R -ab line file > GOT
 cat > WANT <<EOF

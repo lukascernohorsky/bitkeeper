@@ -475,3 +475,39 @@ libcrypto and libc, with no GUI or legacy crypto dependencies. A mandatory
 local ASan/UBSan+LSan attempt reported the host ptrace infrastructure
 restriction; checks were not disabled. Hosted strict qualification is
 still open.
+
+## CI #53 – ordinary command option lifetime
+
+All four defensive archives of run 53323406152 at exact integrated commit
+`76f0544660110ff4500aba3d4c5a6cc1dc459ddb` and tree
+`50190a5e92d73cd74a73497fd76592810234906c` match their published SHA-256
+digests. Ordinary qualification passed 3/3. Strict qualification is still
+open: 240 PASS, 98 FAIL, 23 PARTIAL, 16 SKIP and five NO_ASSERTIONS (382,
+none missing), versus 236/103/22/16/5 in CI #52. There are 1,252 actual
+LeakSanitizer process reports (previously 1,265), one infrastructure log,
+and no separate ASan reports. No report contains the prior corrected
+range baseline, parent list or formatted comment allocation functions.
+Process reports are not counts of distinct defects.
+
+Four remaining reports contain an owned temporary grep argument, and nine
+contain the names command's allocated options container. The grep command
+now releases the owned revision and range strings before its existing
+preflight exits, preserving all diagnostics and statuses. The synchronous
+names command uses a zero-initialized automatic options object, whose
+address never escapes the invocation; normal owned subresources still
+follow their existing cleanup and rollback. No selection, rename,
+authorization, or output rules change.
+
+Actual uninstrumented native-libcrypto CLI built before and after the
+change against verified LZ4 1.11.1. Ten ordinary local command scenarios
+(six grep including revision, repeated revision/range, annotation,
+no-match status, and four names with list/verbose/quiet) preserved all
+30 stdout/stderr/status files byte for byte, and both working files
+remained unchanged. The two modified production objects were also built
+with UBSan, linked with the actual CLI and verified to reference UBSan
+handlers; the same command scenarios and their expected outputs passed.
+The existing actual query-ownership fixture passed normal and UBSan;
+`make test-build` passed (210 PASS records). New ordinary CLI assertions
+are included in `t.grep` and `t.names`; full hosted suite qualification
+remains required. Strict ASan/UBSan and LeakSanitizer gates are unchanged.
+No external contact or malformed repository fixture is used.

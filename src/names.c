@@ -54,12 +54,12 @@ names_main(int ac, char **av)
 	char	*p, *rk;
 	int	nfiles = 0, n = 0;
 	int	c, error = 0;
-	options	*opts;
+	options	state = {0};
+	options	*opts = &state;
 	ticker	*tick = 0;
 	char	*src, *dest;
 	char	rkey[MAXKEY];
 
-	opts = new(options);
 	opts->flags = SILENT;
 	while ((c = getopt(ac, av, "lN;qv", 0)) != -1) {
 		switch (c) {
@@ -73,7 +73,6 @@ names_main(int ac, char **av)
 	opts->flags |= INIT_NOCKSUM|INIT_MUSTEXIST|INIT_NOGCHK;
 	if (proj_cd2root()) {
 		fprintf(stderr, "%s: cannot find project root\n", prog);
-		free(opts);
 		return (1);
 	}
 	if (nfiles) tick = progress_start(PROGRESS_BAR, nfiles);
@@ -148,7 +147,6 @@ names_main(int ac, char **av)
 	freeLines(opts->renames, free);
 	if (opts->idDB) mdbm_close(opts->idDB);
 	if (tick) progress_done(tick, error ? "FAILED" : "OK");
-	free(opts);
 	return (error);
 }
 

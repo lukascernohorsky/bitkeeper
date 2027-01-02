@@ -81,12 +81,18 @@ grep_main(int ac, char **av)
 			/* fall through */
 		    case 'a':                       /* BK anno opt */
 			aflags = annotate_args(aflags, optarg);
-			if (aflags == -1) exit(2);
+			if (aflags == -1) {
+				free(rev);
+				free(range);
+				exit(2);
+			}
 			unless (opts.style) opts.style = 'a';
 			break;
 		    case 'r':                       /* BK rev opt */
 			if (strstr(optarg, "..")) {
 				fprintf(stderr, "grep: use -R for ranges.\n");
+				free(rev);
+				free(range);
 				exit(1);
 			}
 			free(rev);
@@ -125,16 +131,27 @@ grep_main(int ac, char **av)
 		    case 'q': opts.quiet = 1; break;    /* GNU compat */
 		    case 'v': opts.invert = 1; break;   /* GNU compat */
 		    case 'x': opts.wholeline = 1; break;/* GNU compat */
-		    default: bk_badArg(c, av);
+		    default:
+			free(rev);
+			free(range);
+			bk_badArg(c, av);
 		}
 	}
 	if (aflags && !opts.style) opts.style = 'a';    /* GNU compat */
-	if ((opts.before || opts.after) && (opts.style == 'A')) usage();
+	if ((opts.before || opts.after) && (opts.style == 'A')) {
+		free(rev);
+		free(range);
+		usage();
+	}
 	if (opts.list || opts.List) {
 		aflags = opts.style = opts.before = opts.after = 0;
 		opts.nonames = 1;
 	}
-	if (!av[optind] || (!av[optind+1] && streq(av[optind], "-"))) usage();
+	if (!av[optind] || (!av[optind+1] && streq(av[optind], "-"))) {
+		free(rev);
+		free(range);
+		usage();
+	}
 	pat = av[optind++];
 	pattern_flags = opts.nocase ? PCRE2_CASELESS : 0;
 	if (opts.wholeline) {

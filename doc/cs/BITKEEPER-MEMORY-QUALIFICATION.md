@@ -373,3 +373,36 @@ Kompletní `make test-build` prošel. ELF závislosti CLI zůstávají pcre2,
 zlib, libcrypto a libc, bez GUI či staré kryptografie. Místní povinný běh
 ASan/UBSan+LSan skončil omezením ptrace hostitele, žádná kontrola se
 nevypnula. Hostovaná přísná kvalifikace stále není uzavřena.
+
+## CI #53 – životnost voleb běžných příkazů
+
+Všechny čtyři přísné archivy běhu 53323406152 přesného integrovaného
+commitu `76f0544660110ff4500aba3d4c5a6cc1dc459ddb` a stromu
+`50190a5e92d73cd74a73497fd76592810234906c` odpovídají publikovaným
+SHA-256. Běžná kvalifikace 3/3 prošla. Přísná zůstává otevřená: 240 PASS,
+98 FAIL, 23 PARTIAL, 16 SKIP, pět NO_ASSERTIONS (382, žádný chybějící),
+proti 236/103/22/16/5 v CI #52. Je 1 252 skutečných procesových hlášení
+LeakSanitizeru (dříve 1 265), jedno infrastrukturní hlášení a žádný další
+ASan report. Dříve opravené alokace revize, rodičů a komentářů se už
+nevyskytují. Jde o procesová hlášení, nikoliv počty samostatných chyb.
+
+Čtyři zbývající hlášení obsahují dočasný vlastněný argument příkazu grep,
+devět vlastní alokaci objektu voleb příkazu names. Grep uvolní vlastněná
+revizi a rozsah před existujícími předběžnými ukončeními, při zachování
+všech diagnostik a návratových kódů. Synchronní names používá nulovaný
+lokální objekt voleb, jehož adresa neopouští volání; vlastněné podřízené
+zdroje mají stávající úklid a rollback. Výběr, přejmenování, autorizace
+ani pravidla výstupu se nemění.
+
+Skutečné nativní CLI s libcrypto se před úpravou i po ní sestavilo
+s ověřeným LZ4 1.11.1. Deset běžných lokálních scénářů (šest grep včetně
+revize, opakované revize/rozsahu, anotace, stavu bez shody, čtyři names
+s list/verbose/quiet) zachovalo bajt po bajtu 30 záznamů výstupu,
+diagnostiky a návratových kódů; oba pracovní soubory zůstaly nezměněny.
+Oba upravené produkční objekty byly sestaveny i s UBSan, propojeny se
+skutečným CLI a ověřeny odkazy na obsluhu UBSan; stejné scénáře a výstupy
+prošly. Existující produkční fixture vlastnictví argumentů prošla normálně
+i s UBSan; `make test-build` prošel (210 PASS záznamů). Nové běžné CLI
+aserty jsou v `t.grep` a `t.names`; úplná hostovaná kvalifikace je stále
+nutná. Přísné kontroly ASan/UBSan a LeakSanitizer zůstávají beze změny.
+Není použita externí komunikace ani poškozený repozitář.
