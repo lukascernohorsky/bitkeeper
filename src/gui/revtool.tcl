@@ -2515,7 +2515,7 @@ proc arguments {} \
 		puts stderr "Error: Incorrect argument or too many arguments."
 		exit 1
 	} elseif {$fnum == 0} {
-		revtool_cd2root
+		cd2implicitRoot $dashs
 		# This should match the CHANGESET path defined in sccs.h
 		set fname ChangeSet
 		if {[catch {exec bk sane -r 2>@1} err]} {error $err}

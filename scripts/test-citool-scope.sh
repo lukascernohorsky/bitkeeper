@@ -86,6 +86,24 @@ reject()
 }
 cd "$checkout"
 reject "$checkout"
+# All bare repository GUI commands must refuse before launching any child.
+for tool in difftool revtool csettool; do
+    rc=0
+    DISPLAY=:9876 BK_WISH="$work/wish" timeout -k 2 10 ./src/bk "$tool" > "$work/$tool.log" 2>&1 || rc=$?
+    test "$rc" = 1
+    test ! -e "$BK_TEST_WISH_MARK"
+    grep -F "across Git checkout $checkout." "$work/$tool.log"
+done
+for standalone in default -S; do
+    rc=0
+    if [ "$standalone" = default ]; then
+        ./src/bk root --gui-implicit > "$work/gui-root.log" 2>&1 || rc=$?
+    else
+        ./src/bk root --gui-implicit -S > "$work/gui-root.log" 2>&1 || rc=$?
+    fi
+    test "$rc" = 1
+    grep -F "across Git checkout $checkout." "$work/gui-root.log"
+done
 alias="$HOME/Projekty/checkout alias"
 ln -s "$checkout" "$alias"
 cd "$alias"
@@ -125,9 +143,26 @@ dispatch()
 # shared by both VCSs must continue to work.
 cd "$checkout"
 dispatch "$HOME"
+# Explicit paths must still dispatch; the actual Tk checks below and the
+# historical GUI suites verify these parsers with genuine file content.
+for tool in difftool revtool csettool; do
+    rc=0
+    DISPLAY=:9876 BK_WISH="$work/wish" timeout -k 2 10 "$bk" "$tool" "$HOME" > "$work/$tool-explicit.log" 2>&1 || rc=$?
+    test "$rc" = 42
+    test -e "$BK_TEST_WISH_MARK"
+    rm "$BK_TEST_WISH_MARK"
+done
 cd "$HOME/normal-subdir"
 test "$("$bk" root --citool-implicit)" = "$HOME"
+test "$("$bk" root --gui-implicit)" = "$HOME"
 dispatch
+for tool in difftool revtool csettool; do
+    rc=0
+    DISPLAY=:9876 BK_WISH="$work/wish" timeout -k 2 10 "$bk" "$tool" > "$work/$tool-subdir.log" 2>&1 || rc=$?
+    test "$rc" = 42
+    test -e "$BK_TEST_WISH_MARK"
+    rm "$BK_TEST_WISH_MARK"
+done
 cd "$work"
 "$bk" setup -Fcheckout=get dual
 git init -q --template= "$work/dual"
@@ -161,5 +196,29 @@ if [ "$gui" = yes ]; then
         test "$rc" = 1
         grep -Fx "BK_GUI_CITOOL_STARTUP_${mode#citool-error-}_OK" "$work/$mode.log"
     done
+    for tool in difftool revtool csettool; do
+        for mode in startup-$tool startup-bare-$tool; do
+            rc=0
+            BK_GUI_LEVEL=1 timeout -k 2 15 "$bk" wish "$driver" "$mode" unused expect-scope-boundary unused \
+                > "$work/$mode.log" 2>&1 || rc=$?
+            cat "$work/$mode.log"
+            test "$rc" = 1
+            grep -Fx "BK_GUI_STARTUP_ERROR_VISIBLE_$tool" "$work/$mode.log"
+        done
+    done
+    printf '%s\n' ordinary-left > local-left.txt
+    printf '%s\n' ordinary-right > local-right.txt
+    timeout -k 2 15 "$bk" wish "$driver" difftool-local local-left.txt ordinary-left ordinary-right \
+        > "$work/difftool-explicit.log" 2>&1
+    grep -Fx BK_GUI_DIFFTOOL_LOCAL_OK "$work/difftool-explicit.log"
+    # Explicit file/dir selection must open the real ancestor history
+    # only when the caller supplied its concrete path.
+    timeout -k 2 15 "$bk" wish "$driver" smoke-revtool "$HOME/tracked.txt" unused unused \
+        > "$work/revtool-explicit.log" 2>&1
+    grep -Fx BK_GUI_STARTUP_VISIBLE_revtool "$work/revtool-explicit.log"
+    timeout -k 2 15 "$bk" wish "$driver" smoke-csettool "$HOME" unused unused \
+        > "$work/csettool-explicit.log" 2>&1
+    grep -Fx BK_GUI_STARTUP_VISIBLE_csettool "$work/csettool-explicit.log"
 fi
 echo BK_CITOOL_CHECKOUT_SCOPE_OK
+echo BK_GUI_CHECKOUT_SCOPE_OK

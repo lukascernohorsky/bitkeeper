@@ -12,13 +12,15 @@ if {[llength $argv] != 4} {
     exit 2
 }
 lassign $argv tool file old new
-set earlyTools {revtool csettool fmtool fm3tool}
-set smokeTools {helptool setuptool installtool msgtool outputtool bugform supportform}
+set earlyTools {difftool revtool csettool fmtool fm3tool}
+set smokeTools {helptool setuptool installtool msgtool outputtool bugform supportform revtool csettool}
 if {[string match startup-* $tool]} {
     set launch [string range $tool 8 end]
+    set bare [string match bare-* $launch]
+    if {$bare} {set launch [string range $launch 5 end]}
     if {$launch ni $earlyTools} {error "unknown startup test: $tool"}
     switch -- $launch {
-        revtool - csettool {set argv {-S}}
+        difftool - revtool - csettool {set argv [expr {$bare ? {} : {-S}}]}
         fmtool {set argv {absent-left absent-right absent-output}}
         fm3tool {set argv {absent-merge}}
     }
@@ -29,6 +31,7 @@ if {[string match startup-* $tool]} {
         installtool {set argv [list [file join [pwd] unused-install-destination]]}
         msgtool {set argv {"ordinary startup message"}}
         outputtool {set argv {printf "ordinary startup output"}}
+        revtool - csettool {set argv [list $file]}
         default {set argv {}}
     }
 } else {
@@ -82,6 +85,10 @@ if {[catch {
     if {[string match startup-* $tool]} {
         if {![winfo exists .bkStartupError] || ![winfo viewable .bkStartupError] ||
             [wm state .] ne "withdrawn"} {error "Hidden-root startup error for $launch"}
+        if {$old eq "expect-scope-boundary" &&
+            ![string match {*across Git checkout*} [.bkStartupError.detail cget -text]]} {
+            error "Startup error did not diagnose the checkout boundary: $launch"
+        }
         set closeCommand [wm protocol .bkStartupError WM_DELETE_WINDOW]
         if {$closeCommand eq ""} {error "Startup window cannot be closed: $launch"}
         puts "BK_GUI_STARTUP_ERROR_VISIBLE_$launch"

@@ -164,6 +164,18 @@ proc cd2product {{path ""}} {
 	}
 }
 
+# Only implicit repository selections use this check. Explicit file/directory
+# selection and user-requested navigation retain their historical behavior.
+proc cd2implicitRoot {{standalone 0}} {
+    set cmd [list exec bk root --gui-implicit]
+    if {$standalone} { lappend cmd -S }
+    if {[catch {{*}$cmd 2>@1} detail options]} {
+        regsub {\n?child process exited abnormally$} $detail {} detail
+        return -options $options $detail
+    }
+    cd $detail
+}
+
 proc resolveSymlink {filename} {
 	catch {
 		set original_path [file dirname $filename]

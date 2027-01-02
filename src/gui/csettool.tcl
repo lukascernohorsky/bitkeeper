@@ -666,6 +666,7 @@ proc main {argv} {
 	set dashs 0
 	set local 0
 	set useStdin 0
+	set explicitDir 0
 	set revs ""
 	set file_rev ""
 	set localUrl ""
@@ -701,6 +702,8 @@ proc main {argv} {
 			set useStdin 1
 		} elseif {$file_rev ne "" || [catch {cd $path}]} {
 			usage
+		} else {
+			set explicitDir 1
 		}
 	}
 	if {$local && ($useStdin || $revs ne "" || $file_rev ne "")} {
@@ -710,7 +713,9 @@ proc main {argv} {
 		error "Can't use - option with any other options"
 	}
 	if {$revs eq ""} {set revs +}
-	if {$dashs} {
+	if {!$explicitDir && $file_rev eq ""} {
+		cd2implicitRoot $dashs
+	} elseif {$dashs} {
 		if {[cd2root [file dirname $file_rev]] == -1} {
 			error "Cannot find a BitKeeper repository."
 		}

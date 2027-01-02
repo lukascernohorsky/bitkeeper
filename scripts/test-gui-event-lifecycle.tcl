@@ -264,6 +264,36 @@ set dashs 1
 check [expr {[catch revtool_cd2root detail]==1 &&
     [string match {*Cannot find a BitKeeper repository*} $detail]}] "standalone Revtool ignored failed root lookup"
 
+# All default-repository GUI tools share the native guarded lookup.
+# No change of working directory is allowed on refusal, and the
+# standalone variant must request the physical component explicitly.
+loadProc [file join $root src gui common.tcl] cd2implicitRoot
+rename exec ::scopeFixtureExec
+rename cd ::scopeFixtureCd
+proc exec {args} {
+    lappend ::scopeCalls $args
+    if {$::scopeReject} {
+        return -code error -errorcode {CHILDSTATUS 1 1}             "BitKeeper GUI refuses to scan ancestor across Git checkout.\nchild process exited abnormally"
+    }
+    return /ordinary/repository
+}
+proc cd {path} {lappend ::scopeDirs $path}
+try {
+    set ::scopeCalls {}; set ::scopeDirs {}; set ::scopeReject 1
+    check [expr {[catch {cd2implicitRoot} detail] &&
+        $detail eq "BitKeeper GUI refuses to scan ancestor across Git checkout." &&
+        $::scopeDirs eq {}}] "implicit guard did not stop directory change"
+    check [expr {$::scopeCalls eq [list [list bk root --gui-implicit 2>@1]]}] "implicit root lookup changed"
+    set ::scopeCalls {}; set ::scopeReject 0
+    cd2implicitRoot 1
+    check [expr {$::scopeCalls eq [list [list bk root --gui-implicit -S 2>@1]] &&
+        $::scopeDirs eq {/ordinary/repository}}] "standalone guarded root lookup changed"
+} finally {
+    rename exec {}; rename ::scopeFixtureExec exec
+    rename cd {}; rename ::scopeFixtureCd cd
+}
+puts "PASS: shared guarded GUI lookup refuses before directory change and preserves standalone scope"
+
 # Observe the production reader with ordinary partial and split input.
 loadProc [file join $root src gui renametool.tcl] readRenameInput
 set leftCount 0; set rightCount 0

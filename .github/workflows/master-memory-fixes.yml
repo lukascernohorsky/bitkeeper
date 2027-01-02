@@ -150,6 +150,7 @@ jobs:
             timeout 30 xvfb-run -a tclsh scripts/test-gui-event-lifecycle.tcl gui
             timeout -k 5 60 xvfb-run -a sh scripts/test-source-citool-startup.sh "$PWD/src/bk" --gui
             timeout -k 5 90 xvfb-run -a sh scripts/test-citool-scope.sh "$PWD/src/bk" --gui
+            timeout -k 5 90 sh scripts/test-cli-repo-scope.sh "$PWD/src/bk"
             make install DESTDIR="$RUNNER_TEMP/memory-stage"
             timeout 180 xvfb-run -a sh scripts/smoke-installed.sh "$RUNNER_TEMP/memory-stage/usr/bin/bk" gui \
               2>&1 | tee "$RUNNER_TEMP/memory-evidence/gui.log"
@@ -276,6 +277,7 @@ jobs:
               gmake -j2
               timeout -k 5 60 sh scripts/test-source-citool-startup.sh "$PWD/src/bk" --gui
               timeout -k 5 90 sh scripts/test-citool-scope.sh "$PWD/src/bk" --gui
+              timeout -k 5 90 sh scripts/test-cli-repo-scope.sh "$PWD/src/bk"
               gmake install DESTDIR="$PWD/build/gui-stage"
               TCLSH="$TCLSH" sh scripts/test-manpage-rendering.sh
               "$TCLSH" scripts/test-gui-event-lifecycle.tcl

@@ -61,3 +61,22 @@ Běžné podadresáře repozitáře BitKeeper, skutečné komponenty i společn�
 kořen Git a BitKeeper zůstávají podporovány. Jestliže chce uživatel
 skutečně vybrat nadřazený adresář, může jej zadat explicitně.
 Chování samostatného příkazu `bk root` se nemění.
+
+
+### Other repository GUI tools / Další grafické nástroje
+
+Diff Tool, Revision Tool and ChangeSet Tool use the same boundary for
+implicit repository selection. Diff Tool checks the boundary before
+resolving aliases or starting its repository-wide file listing;
+Revision Tool and ChangeSet Tool do so before reading the implicit
+ChangeSet history. Standalone selection and options with no positional
+path are still checked. Explicit file/directory selection and genuine
+nested product navigation retain their historical behavior. Standalone
+`bk root` is unchanged.
+
+Stejná kontrola platí při implicitním výběru repozitáře také pro Diff
+Tool, Revision Tool a ChangeSet Tool. Kontrola proběhne před načítáním
+souborů nebo historie nadřazeného repozitáře, včetně režimu standalone.
+Explicitní cesty k souborům/adresářům a navigace ve skutečném vnořeném
+repozitáři zůstávají beze změny. Příkaz `bk root` si zachovává dosavadní
+chování.

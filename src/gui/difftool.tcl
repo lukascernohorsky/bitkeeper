@@ -757,10 +757,6 @@ proc main {argv} {
 	widgets
 	restoreGeometry diff
 
-	.diffs.status.middle configure -text "Looking for Changes..."
-	wm deiconify .
-	update idletasks
-
 	while {[llength $argv]} {
 		set arg [lindex $argv 0]
 		set argv [lrange $argv 1 end]
@@ -778,7 +774,7 @@ proc main {argv} {
 				if {$value eq ""} {bk_usage}
 				if {[string index $arg 1] eq "s"} {
 					lappend relative -s$value
-					lappend alias -s[cleanAlias $value]
+					lappend alias $value
 				} elseif {$rev2 ne ""} {
 					bk_usage
 				} elseif {[regexp {(.*)\.\.(.*)} $value -> first last]} {
@@ -798,6 +794,13 @@ proc main {argv} {
 		}
 	}
 	if {[llength $paths] > 2 || ([llength $alias] && $standalone)} {bk_usage}
+	if {![llength $paths]} {cd2implicitRoot $standalone}
+	.diffs.status.middle configure -text "Looking for Changes..."
+	wm deiconify .
+	update idletasks
+	# Resolve aliases only after approving the implicit repository scope.
+	# Their own error messages still have the visible parent.
+	set alias [lmap value $alias {format -s%s [cleanAlias $value]}]
 	lassign $paths path1 path2
 	set fp ""
 	if {$path2 ne ""} {
@@ -836,12 +839,7 @@ proc main {argv} {
 		}
 	} else {
 		set scope {}
-		if {$standalone} {
-			if {[cd2root] == -1} {error "Cannot find a BitKeeper repository."}
-			set scope {-S}
-		} else {
-			cd2product
-		}
+		if {$standalone} {set scope {-S}}
 		if {$local} {
 			if {[catch {bk_repogca $standalone $localUrl} rev1] || $rev1 eq ""} {
 				message "Could not get repo GCA:\n$rev1" -exit 1
