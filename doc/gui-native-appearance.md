@@ -200,6 +200,45 @@ an independent PNG and checks known RGB pixels and the original bundled
 fallback in both Tk 8.6 and Tk 9.1. Physical desktop appearance and live
 replacement of existing icons remain a separate qualification.
 
+## Fifth milestone: complete, verified desktop color roles
+
+Starting with qualified master `f1d525d5ac57dfbb143d9e68040f0ccc2e46de77`
+(CI #42, five successful jobs including real Tk system-icon pixels), the
+X11 adapter accepts actual complete desktop color roles, rather than only
+a light/dark theme-name approximation. KDE provides concrete RGB roles
+from the user's local `kdeglobals` Colors:Window, Colors:View and
+Colors:Selection sections (XDG_CONFIG_HOME or HOME/.config, maximum 64 KiB,
+no arbitrary theme loading). XFCE provides optional exported named colors
+from `/Gtk/ColorScheme` through the existing bounded XSettings query.
+This capability is not present on every GTK/XFCE configuration. Other GTK
+settings or incomplete configuration continue to use the previous verified
+hint or the legacy theme; no GTK/Qt library or settings write is required.
+
+A complete frame, field and selection foreground/background tuple must
+meet a 4.5:1 contrast ratio for each pair. The optional hover and disabled
+colors are independently checked (4.5:1 and 3:1 respectively); legible
+locally derived alternatives are used where the desktop does not provide
+those roles. Ttk fields and selected text now retain independent native
+roles instead of sharing the window text color. Default owned menus use
+window roles and only contrast-qualified hover/disabled values, with
+explicit user colors, resources, third-party themes, and classic semantic
+content untouched. A complete invalid or partial nonempty role read is
+not mixed with an older tuple; it returns to the exact prior hint palette.
+A transient unavailable read retains the last verified tuple unless the
+known theme changes. With no remaining hint and no complete role capability,
+owned menus are released and the original Tk theme is restored. The same
+observer recognizes changes to selection text even when the five principal
+colors are identical, and no new monitor or dependency is introduced.
+
+Headless regression reads a real private `kdeglobals` fixture and exercises
+actual XSettings data, separate field/selection roles, live selection-only
+changes, partial and unreadable palettes, missing settings, fallback
+ownership and explicit user themes. Real Tk regression additionally checks
+Ttk selection and default menu colors, explicit menu styles and unchanged
+diff content through the existing Linux/FreeBSD 8.6/9.1 gate. These are
+verified color roles, not a claim of full native GTK/Qt rendering, all
+platform appearance notifications or all classic-control dark conversion.
+
 ## Shared source and update policy
 
 `src/gui/nativeui/appearance.tcl` and `cursor.tcl` are an unchanged
@@ -233,7 +272,7 @@ CI-only image comparison method, never a product runtime dependency.
 | --- | --- | --- |
 | UI-N01 desktop detection | Windowing system; optional desktop-specific settings reads | XSettings/portal and Wayland detection without shell probing, tested on physical desktops |
 | UI-N02 widgets/dialogs | Confirmed native Tk themes on Windows/macOS; adaptive Ttk chrome on Unix | Optional capability-tested GTK/Qt renderer/theme adapter and platform file/directory dialogs; parent, cancellation, modal focus and failure behavior preserved |
-| UI-N03 fonts/colors/icons | Validated live owned UI font hints, adaptive Ttk/default classic menu colors/contrast, DPI-scaled bundled navigation icons, optional installed exact-size Freedesktop PNGs; semantic content and overrides kept | Actual GTK/Qt palette roles, additional native icon formats/roles and live replacement, all classic control pairs and readable diff/merge/search surfaces |
+| UI-N03 fonts/colors/icons | Validated live owned UI font hints, adaptive Ttk/default classic menu colors/contrast including complete KDE/XFCE exported roles, DPI-scaled bundled navigation icons, optional installed exact-size Freedesktop PNGs; semantic content and overrides kept | Full GTK/Qt role resolution/rendering, additional native icon formats/roles and live replacement, all classic control pairs and readable diff/merge/search surfaces |
 | UI-N04 light/dark | Ttk chrome and default classic menus light/dark with explicit current-look fallback | Complete dark classic controls, dialogs and physical platform contrast checks |
 | UI-N05 DPI | Tk-native font scaling and bounded integer enlargement of bundled navigation/close icons | DPI-aware remaining images, geometry and live per-monitor scaling, 1920x1080 and common high-DPI cases |
 | UI-N06 cursors | Optional shared native Xcursor client-window bridge, validated theme/size, pre-map root/dialog and busy restoration | Hosted actual image verification, physical X11/Wayland/macOS/Windows windows and system dialogs; resize/drag/text roles across platforms |

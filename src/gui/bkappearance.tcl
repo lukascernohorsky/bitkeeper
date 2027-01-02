@@ -16,7 +16,10 @@ namespace eval ::bkappearance {
     variable ownBkFonts {}
     variable appliedFontSpec {}
     variable chromeStarted 0
+    variable chromeActive 0
+    variable fallbackTheme {}
     variable chromePalette {}
+    variable chromeRoles {}
     variable classicOptionBackground {}
     variable pendingMenus {}
     variable ownedMenus {}
@@ -29,10 +32,14 @@ proc ::bkappearance::probe_plan {} {
     set plan [::nativeui::appearance::probe_plan [tk windowingsystem] [ttk::style theme names] \
         [array get ::env] ::nativeui::cursor::executable]
     switch -- [dict get $plan desktop] {
-        xfce {dict set plan probes iconTheme {xfconf-query -c xsettings -p /Net/IconThemeName}}
+        xfce {
+            dict set plan probes iconTheme {xfconf-query -c xsettings -p /Net/IconThemeName}
+            dict set plan probes gtkPalette {xfconf-query -c xsettings -p /Gtk/ColorScheme}
+        }
         gtk {dict set plan probes iconTheme {gsettings get org.gnome.desktop.interface icon-theme}}
     }
     if {[dict get $plan desktop] eq "qt"} {
+        dict set plan probes qtPalette {bk-read-kde-color-roles}
         # KDE stores QFont fields as a comma-separated value. Prefer its
         # matching reader; never load Qt or treat the string as Tcl code.
         foreach version {6 5} {
@@ -51,6 +58,10 @@ proc ::bkappearance::qtFont {value} {
     return "$family $size"
 }
 proc ::bkappearance::query {args} {
+    if {$args eq {bk-read-kde-color-roles}} {
+        if {[catch {kdeColorRoles [array get ::env]} roles]} {return {}}
+        return $roles
+    }
     ::nativeui::appearance::query {*}$args
 }
 # Only recognized light/dark preferences (or explicitly named variants)
@@ -67,6 +78,19 @@ proc ::bkappearance::colorHint {value} {
 proc ::bkappearance::remember_values {plan values} {
     variable lastDesktop
     variable settingsValues
+    set previousDesktop $lastDesktop
+    set previousHint [dict filter $settingsValues key theme scheme]
+    set roles {};set completeRead 0
+    if {[dict get $plan desktop] eq "qt" && [dict exists $values qtPalette]} {
+        set completeRead [expr {[dict get $values qtPalette] ne {}}]
+        set roles [validatedRoles [dict get $values qtPalette]]
+    } elseif {[dict get $plan desktop] eq "xfce" && [dict exists $values gtkPalette]} {
+        set completeRead [expr {[dict get $values gtkPalette] ne {}}]
+        set roles [gtkColorRoles [dict get $values gtkPalette]]
+    }
+    dict unset values qtPalette
+    dict unset values gtkPalette
+    if {$roles ne {}} {dict set values nativeRoles $roles}
     # Settings are data, never theme names to load or command text.
     foreach key {theme scheme scheme5 scheme6} {
         if {[dict exists $values $key]} {
@@ -86,6 +110,16 @@ proc ::bkappearance::remember_values {plan values} {
     if {[dict exists $settingsValues scheme] && [dict get $settingsValues scheme] in {prefer-dark prefer-light}} {
         set profile [::nativeui::appearance::profile $plan [dict remove $settingsValues theme]]
     }
+    # On a newly verified theme-name change, do not retain a previous
+    # desktop role tuple if the current read could not verify a new one.
+    if {$roles eq {} && ($completeRead || $previousDesktop ne $lastDesktop || $previousHint ne [dict filter $settingsValues key theme scheme])} {
+        dict unset settingsValues nativeRoles
+    }
+    if {[dict exists $settingsValues nativeRoles]} {
+        set roles [dict get $settingsValues nativeRoles]
+        dict set profile nativeRoles $roles
+        dict set profile palette [list [dict get $roles surface] [dict get $roles frame] [dict get $roles hover] [dict get $roles frameFg] [dict get $roles selection]]
+    }
     # A newly verified light profile can have the same colors as the
     # generic fallback. The shared observer must still notice qualification.
     dict set profile verifiedColor [hasColor]
@@ -94,7 +128,101 @@ proc ::bkappearance::remember_values {plan values} {
 }
 proc ::bkappearance::hasColor {} {
     variable settingsValues
-    expr {[dict exists $settingsValues theme] || [dict exists $settingsValues scheme]}
+    expr {[dict exists $settingsValues theme] || [dict exists $settingsValues scheme] || [dict exists $settingsValues nativeRoles]}
+}
+# Actual exported desktop color roles, all-or-nothing. KDE's user config
+# is read locally; Xfce's optional named XSettings scheme is queried via
+# the existing bounded adapter. No theme files or executable text loaded.
+proc ::bkappearance::kdeColorRoles {environment} {
+    set path {}
+    if {[dict exists $environment XDG_CONFIG_HOME] && [file pathtype [dict get $environment XDG_CONFIG_HOME]] eq "absolute"} {
+        set path [file join [dict get $environment XDG_CONFIG_HOME] kdeglobals]
+    } elseif {[dict exists $environment HOME] && [file pathtype [dict get $environment HOME]] eq "absolute"} {
+        set path [file join [dict get $environment HOME] .config kdeglobals]
+    }
+    if {$path eq {} || ![file isfile $path] || [file size $path] > 65536} {return {}}
+    set wanted [dict create Colors:Window/BackgroundNormal frame Colors:Window/ForegroundNormal frameFg \
+        Colors:Window/BackgroundAlternate hover Colors:Window/ForegroundInactive disabled \
+        Colors:View/BackgroundNormal surface Colors:View/ForegroundNormal surfaceFg \
+        Colors:View/ForegroundInactive fieldDisabled Colors:Selection/BackgroundNormal selection \
+        Colors:Selection/ForegroundNormal selectionFg]
+    set ch [open $path rb]
+    try {set data [read $ch 65537]} finally {close $ch}
+    if {[string length $data] > 65536} {return {}}
+    set section {};set roles {}
+    foreach line [split $data \n] {
+        set line [string trim $line]
+        if {[regexp {^\[([^\]]+)\]$} $line -> section]} {continue}
+        if {![regexp {^([A-Za-z]+)=(.*)$} $line -> key value] || ![dict exists $wanted $section/$key]} {continue}
+        dict set roles [dict get $wanted $section/$key] [kdeRgb $value]
+    }
+    # A successfully read config with no applicable entries is different
+    # from an unavailable file: explicitly discard any previous role tuple.
+    if {$roles eq {}} {return [dict create noRoles 1]}
+    return $roles
+}
+proc ::bkappearance::kdeRgb {value} {
+    if {![regexp {^\s*(0|[1-9][0-9]{0,2}),\s*(0|[1-9][0-9]{0,2}),\s*(0|[1-9][0-9]{0,2})\s*$} $value -> r g b] || $r>255 || $g>255 || $b>255} {return {}}
+    return [format #%02x%02x%02x $r $g $b]
+}
+proc ::bkappearance::gtkColorRoles {value} {
+    set wanted [dict create bg_color frame fg_color frameFg base_color surface text_color surfaceFg \
+        selected_bg_color selection selected_fg_color selectionFg]
+    set roles {}
+    foreach line [split $value "\n;"] {
+        if {![regexp {^\s*([a-z_]+)\s*:\s*(#[0-9A-Fa-f]{6})\s*$} $line -> key color] || ![dict exists $wanted $key]} {continue}
+        dict set roles [dict get $wanted $key] [string tolower $color]
+    }
+    return [validatedRoles $roles]
+}
+proc ::bkappearance::luminance {color} {
+    if {![regexp {^#([0-9a-fA-F]{2})([0-9a-fA-F]{2})([0-9a-fA-F]{2})$} $color -> r g b]} {error "not a concrete color"}
+    set linear {}
+    foreach component [list $r $g $b] {
+        scan $component %x value
+        set value [expr {$value/255.0}]
+        lappend linear [expr {$value <= 0.04045 ? $value/12.92 : pow(($value+0.055)/1.055,2.4)}]
+    }
+    lassign $linear r g b
+    expr {0.2126*$r+0.7152*$g+0.0722*$b}
+}
+proc ::bkappearance::contrastRatio {a b} {
+    lassign [lsort -real [list [luminance $a] [luminance $b]]] lo hi
+    expr {($hi+0.05)/($lo+0.05)}
+}
+proc ::bkappearance::blendColor {from to amount} {
+    scan $from #%2x%2x%2x r g b
+    scan $to #%2x%2x%2x tr tg tb
+    format #%02x%02x%02x [expr {round($r+($tr-$r)*$amount)}] [expr {round($g+($tg-$g)*$amount)}] [expr {round($b+($tb-$b)*$amount)}]
+}
+proc ::bkappearance::validatedRoles {roles} {
+    # Reject incomplete or unreadable palette as a whole; never mix a new
+    # background with a stale foreground from a separate settings read.
+    try {
+        set result {}
+        foreach key {frame frameFg surface surfaceFg selection selectionFg} {
+            set color [dict get $roles $key]
+            luminance $color
+            dict set result $key [string tolower $color]
+        }
+        foreach {bg fg} {frame frameFg surface surfaceFg selection selectionFg} {
+            if {[contrastRatio [dict get $result $bg] [dict get $result $fg]] < 4.5} {return {}}
+        }
+        foreach {key bg fg} {hover frame frameFg disabled frame frameFg fieldDisabled surface surfaceFg} {
+            set background [dict get $result $bg];set foreground [dict get $result $fg]
+            if {$key eq "hover"} {
+                set minimum 4.5;set base $foreground;set color $background
+                set suggestion [blendColor $background $foreground 0.1]
+            } else {
+                set minimum 3.0;set base $background;set color $foreground
+                set suggestion [blendColor $foreground $background 0.3]
+            }
+            if {[contrastRatio $base $suggestion] >= $minimum} {set color $suggestion}
+            if {[dict exists $roles $key] && ![catch {contrastRatio $base [dict get $roles $key]} ratio] && $ratio >= $minimum} {set color [dict get $roles $key]}
+            dict set result $key [string tolower $color]
+        }
+        return $result
+    } on error {message options} {return {}}
 }
 # Prefer whichever of black and white has higher contrast with the accent.
 proc ::bkappearance::contrastText {color} {
@@ -109,20 +237,31 @@ proc ::bkappearance::contrastText {color} {
     set luminance [expr {0.2126*$r+0.7152*$g+0.0722*$b}]
     expr {($luminance + 0.05)/0.05 >= 1.05/($luminance+0.05) ? "black" : "white"}
 }
-proc ::bkappearance::themeSettings {palette} {
-    lassign $palette surface frame hover fg accent
+proc ::bkappearance::themeSettings {profile} {
+    lassign [dict get $profile palette] surface frame hover fg accent
     set contrast [contrastText $accent]
     set disabled [expr {$fg eq "#eeeeee" ? "#bdbdbd" : "#555555"}]
+    set fieldFg $fg;set fieldDisabled $disabled
+    if {[dict exists $profile nativeRoles]} {
+        set roles [dict get $profile nativeRoles]
+        set contrast [dict get $roles selectionFg]
+        set disabled [dict get $roles disabled]
+        set fieldFg [dict get $roles surfaceFg]
+        set fieldDisabled [dict get $roles fieldDisabled]
+    }
     ttk::style configure . -background $frame -foreground $fg -fieldbackground $surface \
         -bordercolor $hover -troughcolor $hover -lightcolor $hover -darkcolor $frame \
         -selectbackground $accent -selectforeground $contrast
     ttk::style map . -foreground [list disabled $disabled] \
         -background [list active $hover disabled $frame]
     foreach style {TEntry TCombobox Treeview} {
-        ttk::style configure $style -fieldbackground $surface -background $surface -foreground $fg \
+        ttk::style configure $style -fieldbackground $surface -background $surface -foreground $fieldFg \
             -selectbackground $accent -selectforeground $contrast
-        ttk::style map $style -foreground [list disabled $disabled selected $contrast] \
+        ttk::style map $style -foreground [list disabled $fieldDisabled selected $contrast] \
             -background [list selected $accent] -fieldbackground [list readonly $frame]
+        if {[dict exists $profile nativeRoles]} {
+            ttk::style map $style -foreground [list {disabled readonly} $disabled selected $contrast disabled $fieldDisabled readonly $fg]
+        }
     }
     ttk::style configure TCheckbutton -indicatorbackground $surface
     ttk::style configure TRadiobutton -indicatorbackground $surface
@@ -136,7 +275,7 @@ proc ::bkappearance::applyTheme {profile} {
         if {"bkAdaptive" ni [ttk::style theme names]} {
             ttk::style theme create bkAdaptive -parent clam
         }
-        ttk::style theme settings bkAdaptive [list ::bkappearance::themeSettings [dict get $profile palette]]
+        ttk::style theme settings bkAdaptive [list ::bkappearance::themeSettings $profile]
         ttk::style theme use bkAdaptive
     }]} {return 0}
     return 1
@@ -393,8 +532,10 @@ proc ::bkappearance::menuHasResource {w} {
 }
 proc ::bkappearance::menuPalette {} {
     variable chromePalette
+    variable chromeRoles
     lassign $chromePalette surface frame hover fg accent
     set disabled [expr {$fg eq "#eeeeee" ? "#bdbdbd" : "#555555"}]
+    if {$chromeRoles ne {}} {set disabled [dict get $chromeRoles disabled]}
     # A single check/radio indicator color must work on normal and active
     # surfaces. Use the paired hover tone rather than a conflicting accent.
     return [dict create -background $frame -foreground $fg -activebackground $hover \
@@ -471,7 +612,8 @@ proc ::bkappearance::adoptMenu {w} {
 }
 proc ::bkappearance::menuCreated {command code result op} {
     variable pendingMenus
-    if {$code != 0} {return}
+    variable chromeActive
+    if {$code != 0 || !$chromeActive} {return}
     catch {
         forgetMenu $result
         if {[explicitMenuColors {*}[lrange $command 2 end]] || [menuHasResource $result]} {return}
@@ -500,16 +642,34 @@ proc ::bkappearance::chromeDestroyed {w} {
     variable pendingMenus
     variable ownedMenus
     variable chromeStarted
+    variable chromeActive
     if {$w ne "."} {forgetMenu $w;return}
     foreach pending [dict keys $pendingMenus] {forgetMenu $pending}
     foreach owned [dict keys $ownedMenus] {forgetMenu $owned}
     catch {trace remove execution ::menu leave ::bkappearance::menuCreated}
     set chromeStarted 0
+    set chromeActive 0
+}
+proc ::bkappearance::stopClassicChrome {} {
+    variable chromeActive
+    variable pendingMenus
+    variable ownedMenus
+    set chromeActive 0
+    foreach w [dict keys $pendingMenus] {forgetMenu $w}
+    foreach w [dict keys $ownedMenus] {
+        if {[winfo exists $w]} {catch {relinquishMenu $w [menuSnapshot $w]}}
+        forgetMenu $w
+    }
 }
 proc ::bkappearance::classicChrome {profile} {
     variable chromeStarted
+    variable chromeActive
     variable chromePalette
+    variable chromeRoles
+    set chromeActive 1
     set chromePalette [dict get $profile palette]
+    set chromeRoles {}
+    if {[dict exists $profile nativeRoles]} {set chromeRoles [dict get $profile nativeRoles]}
     if {!$chromeStarted && [llength [info commands ::menu]]} {
         trace add execution ::menu leave ::bkappearance::menuCreated
         bind all <Destroy> +[list ::bkappearance::chromeDestroyed %W]
@@ -623,10 +783,17 @@ proc ::bkappearance::monitor_step {epoch plan remaining values} {
 }
 proc ::bkappearance::monitor_changed {profile} {
     variable activeProfile
+    variable fallbackTheme
     # Font-only changes need not rebuild the Ttk theme or owned menus.
     if {![dict exists $activeProfile palette] || [dict get $profile palette] ne [dict get $activeProfile palette] ||
+        [dict filter $profile key nativeRoles] ne [dict filter $activeProfile key nativeRoles] ||
         ![dict exists $activeProfile verifiedColor] || [dict get $profile verifiedColor] != [dict get $activeProfile verifiedColor]} {
-        if {[applyTheme $profile]} {classicChrome $profile}
+        if {[applyTheme $profile]} {
+            classicChrome $profile
+        } elseif {![hasColor] && [ttk::style theme use] eq "bkAdaptive" && $fallbackTheme in [ttk::style theme names]} {
+            stopClassicChrome
+            ttk::style theme use $fallbackTheme
+        }
     }
     liveFonts [dict get $profile fontSpec]
     set activeProfile $profile
@@ -640,6 +807,7 @@ proc ::bkappearance::start {} {
     variable nativeCursor
     variable nativeFont
     variable activeProfile
+    variable fallbackTheme
     if {$started} {return}
     set started 1
     if {[legacy]} {return}
@@ -654,6 +822,7 @@ proc ::bkappearance::start {} {
         return
     }
     if {$ws ne "x11"} {return}
+    set fallbackTheme $current
     set plan [probe_plan]
     set values {}
     dict for {key command} [dict get $plan probes] {dict set values $key [query {*}$command]}
