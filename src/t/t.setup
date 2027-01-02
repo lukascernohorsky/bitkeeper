@@ -127,6 +127,26 @@ cd new-repo
 bk repocheck -q || fail
 echo OK
 
+echo $N Test setup directory creation diagnostics ...................$NL
+cd "$HERE"
+bk setup 'missing parent/new folder/repo' || fail
+(cd 'missing parent/new folder/repo' && bk repocheck -q) || fail
+touch 'plain file'
+bk setup 'plain file/child' 2>ERR && fail
+grep -Fq "setup: cannot create directory 'plain file/child':" ERR || fail -f ERR
+mkdir 'blocked parent' || fail
+chmod 555 'blocked parent' || fail
+# Check actual privilege rather than guessing from mode bits (e.g. root).
+if mkdir 'blocked parent/probe' 2>/dev/null; then
+	rmdir 'blocked parent/probe' || fail
+else
+	bk setup 'blocked parent/new folder/child' 2>ERR && fail
+	grep -Fq "setup: cannot create directory 'blocked parent/new folder' for repository 'blocked parent/new folder/child':" ERR || fail -f ERR
+	test ! -e 'blocked parent/new folder' || fail
+fi
+chmod 755 'blocked parent' || fail
+echo OK
+
 echo $N Test setup noargs with an existing, empty path...............$NL
 cd "$HERE"
 rm -rf new-repo
