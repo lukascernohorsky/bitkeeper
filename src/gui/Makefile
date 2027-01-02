@@ -27,6 +27,8 @@ else
 endif
 
 GUI_STAGE = $(GUI_SRCDIR)/../../scripts/stage-gui.tcl
+NATIVE_CURSOR ?= auto
+NATIVE_CURSOR_BUILD = $(GUI_SRCDIR)/../../scripts/build-nativecursor.sh
 
 REPO   := $(notdir $(abspath $(GUI_SRCDIR)/../..))
 GUIS	= revtool citool helptool difftool csettool fmtool fm3tool \
@@ -45,14 +47,23 @@ SRC	= appState.tcl ciedit.tcl citool.tcl \
 default: $(GUI_SRCDIR)/notes/BUILD
 	@cat $<
 
-.PHONY: ordered gui guis images $(GUIS)
-ordered: images $(GUIS)
+.PHONY: ordered gui guis images optional-nativecursor $(GUIS)
+ordered: images $(GUIS) optional-nativecursor
 
 gui guis: ordered
 	@echo GUIs are up-to-date
 
 $(GUIS) images:
 	$(Q)"$(BUILD_TCLSH)" "$(GUI_STAGE)" "$(SYS)" "$(GUI_SRCDIR)" "$(CURDIR)" "$@"
+
+# Only native Unix system-Tk GUI builds can select this optional bridge.
+# Its failure is a normal fallback unless explicitly required for qualification.
+optional-nativecursor:
+ifeq ($(SYS),unix)
+	$(Q)BK_CURSOR_PLATFORM="$(BK_HOST_OS)" BK_CURSOR_CROSS="$(BK_CROSS)" BK_CURSOR_TCL_ORIGIN="$(TCL_ORIGIN)" \
+	  CC="$(BUILD_CC)" PKG_CONFIG="$(PKG_CONFIG)" sh "$(NATIVE_CURSOR_BUILD)" "$(NATIVE_CURSOR)" "$(TCLSH)" \
+	  "$(GUI_SRCDIR)/nativeui/nativecursor.c" "$(CURDIR)/lib/nativeui"
+endif
 
 test: ordered $(DOIT) $(GUITEST) ../t/setup
 	@$(BK) get -S ../t/SCCS/s.g.* 

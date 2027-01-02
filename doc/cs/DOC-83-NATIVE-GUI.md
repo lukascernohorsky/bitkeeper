@@ -25,9 +25,8 @@ ověřené nastavení a při ukončení okna se časovač odstraní.
 
 V potvrzeném nativním režimu hlavní okno/podřízená okna dědí systémový
 kurzor. Po operaci s čekacím kurzorem hlavní okno obnoví původní hodnotu.
-Explicitní kurzory a nativní dialogy Tk zůstávají nedotčeny. Přesná velikost
-a motiv Xcursor vyžaduje další nativní kvalifikaci; volitelný nativní modul
-v této etapě není dodáván.
+Explicitní kurzory a nativní dialogy Tk zůstávají nedotčeny. Tato první
+etapa prošla CI #38 na Linuxu a FreeBSD s Tcl/Tk 8.6 a 9.1.
 
 Při nedostupnosti adaptéru zůstává současný vzhled jako fallback. Všechny
 změny vzhledu lze vypnout explicitně:
@@ -35,6 +34,48 @@ změny vzhledu lze vypnout explicitně:
 ```sh
 BK_GUI_THEME=legacy bk difftool
 ```
+
+## Druhá etapa: skutečný volitelný modul Xcursor
+
+Při nativním Unixovém sestavení se systémovým Tcl/Tk se volitelně sestaví
+modul Xcursor, jen pokud jsou dostupné odpovídající vývojové soubory Tcl/Tk
+a X11 a jejich ověřená verze souhlasí s vybraným interpretem. Používají se
+Tcl/Tk stubs a systémová libXcursor se načítá dynamicky až v GUI. CLI ani
+hlavní binární soubor tím nezískávají povinné grafické knihovny. Při chybějícím
+SDK, jiné platformě, cross sestavení či nedostupné vlastnosti zůstává
+současné chování. Neprovádějí se žádné systémové změny.
+
+Výchozí volba je `NATIVE_CURSOR=auto`. Pro kvalifikaci lze sestavení vyžadovat
+příkazem `make NATIVE_CURSOR=yes`, nebo vynechat `make NATIVE_CURSOR=no`;
+stejnou volbu používejte při `make install`. Architektonicky závislý soubor
+se v instalaci ukládá do soukromé cesty BitKeeperu `BKDIR/nativeui`; datový
+adresář GUI obsahuje pouze kontrolovaný relativní odkaz. Relokace instalace,
+instalace s/bez kompatibilních odkazů a přechod na fallback jsou otestovány.
+Explicitní `BK_GUI_THEME=legacy` nenačte modul ani tehdy, je-li sestavený.
+
+BitKeeper při startu Wish znovu využívá sdílené ověřené čtecí mechanismy
+nastavení, bez změny prostředí nebo systémových hodnot. Výslovné hodnoty
+`XCURSOR_THEME` a `XCURSOR_SIZE` mají přednost. Funkčnost skutečné knihovny
+a obrázku se ověří v dočasném nezobrazeném okně; až poté se nativní kurzor
+uplatní před prvním zobrazením hlavního/dialogového klientského okna.
+Po čekacím kurzoru se obnoví předchozí role a znovu použije nativní obrázek.
+Explicitní kurzory, textové a další role a systémové dialogy neměníme.
+Sdílený jediný časovač sleduje původně nepřepsaná nastavení motivu a velikosti
+bez globálních změn; při ukončení okna se odstraní.
+
+Skutečný modul se zde sestavil přísným překladem proti privátně extrahovaným
+oficiálním Debian SDK Tcl/Tk 8.6.16 a X11; všech 14 nástrojů prošlo skutečným
+GUI Make cílem. ELF64 má závislosti pouze na libX11 a libc. Stejný zdroj se
+přeložil a slinkoval i vůči hlavičkám/stubs Tcl/Tk 9.1, ale novější Debian
+interpreter zde nemohl běžet kvůli novější glibc. Jde pouze o ověření
+překladu/linku, nikoli o běžící Tk9.1. Lokálně byly ověřeny skutečné
+referenční obrázky Adwaita 48/24 a Breeze 24. Místní hostitel neumožňuje
+izolovaný X11 socket; skutečné vykreslení musí potvrdit navazující CI.
+Existující Linux GUI brána nyní vyžaduje Xvfb 1920×1080 a porovnání skutečných
+pixelů kurzoru, rozměrů a hotspotu při otevření okna a změně velikosti/motivu;
+FreeBSD 8.6/9.1 vyžaduje skutečné načtení modulu a použití před zobrazením.
+Fyzické desktopy XFCE/KDE, nativní Wayland a GTK/Qt dialogy zůstávají k
+samostatné kvalifikaci.
 
 ## Další dlouhodobý plán (UI-N01 až UI-N09)
 
@@ -55,9 +96,8 @@ BK_GUI_THEME=legacy bk difftool
 - **UI-N09:** multiplatformní GUI regrese (Linux, FreeBSD, Windows,
   macOS; XFCE/KDE/GNOME), nativní i zdrojové sestavení, dialogy a fokus.
 
-První etapa je otestována hlavně na skutečných Tcl procedurách bez displeje
-včetně sestavení všech 14 grafických nástrojů pro Unix i Windows. Pro
-skutečné Tk jsou přidány regresní testy v existujících Linux/FreeBSD CI
-branách. Nativní GTK/Qt kreslení, fyzické desktopy a výsledná vizuální
+První etapa byla ověřena také na skutečném Tk v CI #38. Druhá etapa má
+navazující regresní testy ve stejných existujících Linux/FreeBSD CI branách,
+nikoli další povinnou komponentu pro uživatele. Nativní GTK/Qt kreslení, fyzické desktopy a výsledná vizuální
 shoda musí být prokázány samostatně. Identita převzatých modulů, přesné
 kontrolní součty a podrobnější stav požadavků jsou v [anglické dokumentaci](../gui-native-appearance.md).

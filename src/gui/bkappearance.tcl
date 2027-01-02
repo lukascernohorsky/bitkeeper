@@ -4,6 +4,7 @@
 namespace eval ::bkappearance {
     variable started 0
     variable nativeCursor 0
+    variable xcursorBridge 0
     variable nativeFont 0
     variable activeProfile {}
     variable lastDesktop {}
@@ -121,13 +122,76 @@ proc ::bkappearance::applyTheme {profile} {
 }
 proc ::bkappearance::cursorInit {} {
     # Inherit native pointer from the window system; do not set children
-    # or explicit user resources. The Xcursor bridge is a later milestone.
+    # or explicit user resources.
     option add *Toplevel.cursor {} widgetDefault
     set spec [. configure -cursor]
     if {[lindex $spec 4] ne {} && [lindex $spec 4] eq [lindex $spec 3] &&
         [option get . cursor Cursor] eq {}} {
         . configure -cursor {}
     }
+}
+# Wish has already initialized Tk when a BitKeeper tool script starts.
+# Reuse nativeui's validated, bounded desktop reads without writing the
+# environment at that point. The bridge can select explicit images after
+# Tk initialization but before the root/client windows are first mapped.
+proc ::bkappearance::sampleCursorHints {} {
+    set environment [array get ::env]
+    ::nativeui::cursor::capture_provenance $environment
+    set result [::nativeui::cursor::hints $::tcl_platform(platform) $::tcl_platform(os) $environment]
+    foreach {key validator} {XCURSOR_THEME validTheme XCURSOR_SIZE validSize} {
+        if {[dict exists $environment $key]} {
+            set value [dict get $environment $key]
+            if {$validator eq "validTheme"} {
+                set value [::nativeui::cursor::validTheme $value 0]
+            } else {
+                set value [::nativeui::cursor::validSize $value]
+            }
+            if {$value ne {}} {dict set result $key $value}
+        }
+    }
+    set ::nativeui::cursor::cursorValues [dict merge $::nativeui::cursor::cursorValues $result]
+}
+proc ::bkappearance::newToplevel {command code result op} {
+    # A leave trace runs after a successful Tk toplevel creation but before
+    # the caller's first opportunity to map it. Do not change explicit
+    # cursor roles or propagate optional-adapter errors into creation.
+    if {$code == 0} {catch {::nativeui::cursor::apply_native $result}}
+}
+proc ::bkappearance::cursorDestroyed {window} {
+    if {$window eq "."} {
+        catch {trace remove execution ::toplevel leave ::bkappearance::newToplevel}
+        ::nativeui::cursor::stop_cursor_probe
+    }
+}
+proc ::bkappearance::initXcursor {} {
+    variable xcursorBridge
+    # Load only the module copied into this staged installation, not an
+    # auto_path package, environment override, or sibling project.
+    set module [file join $::nativeui::cursor::moduleDir nativecursor[info sharedlibextension]]
+    if {![file isfile $module] || [catch {load $module Nativecursor}]} {return 0}
+    sampleCursorHints
+    # Loading a stub extension does not prove that libXcursor or the
+    # requested image exists. Test a withdrawn temporary client window
+    # before changing any visible window or fallback configuration.
+    set probe .bkNativeCursorProbe
+    if {[winfo exists $probe]} {return 0}
+    set applied 0
+    try {
+        toplevel $probe -class BkNativeCursorProbe -cursor {}
+        wm withdraw $probe
+        set applied [::nativeui::cursor::apply_native $probe]
+    } on error {message options} {
+        set applied 0
+    } finally {
+        catch {destroy $probe}
+    }
+    if {!$applied} {return 0}
+    cursorInit
+    set xcursorBridge 1
+    ::nativeui::cursor::init_native
+    trace add execution ::toplevel leave ::bkappearance::newToplevel
+    bind all <Destroy> +[list ::bkappearance::cursorDestroyed %W]
+    return 1
 }
 proc ::bkappearance::rootBusy {} {
     variable nativeCursor
@@ -143,6 +207,7 @@ proc ::bkappearance::rootIdle {} {
         . configure -cursor $savedCursor
         unset savedCursor
     }
+    if {$::bkappearance::xcursorBridge} {::nativeui::cursor::apply_native .}
 }
 # Retain the legacy paired classic surfaces and diff colors for contrast;
 # only Ttk chrome is adapted during this first milestone.
@@ -198,7 +263,9 @@ proc ::bkappearance::start {} {
     if {$font ne {} && ![catch {::nativeui::appearance::apply_named_fonts $font {}} changed] && $changed} {
         set nativeFont 1
     }
-    if {$color || $nativeFont} {
+    if {[initXcursor]} {
+        set nativeCursor 1
+    } elseif {$color || $nativeFont} {
         set nativeCursor 1
         cursorInit
     }

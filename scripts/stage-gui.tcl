@@ -81,6 +81,7 @@ foreach tool [expr {$target eq "all" ? [dict keys $tools] : [list $target]}] {
             }
             foreach input $inputs {
                 puts -nonewline $ch [readBytes [file join $src $input]]
+                if {$input eq "nativeui/cursor.tcl"} {puts $ch {set ::nativeui::cursor::moduleDir [file join [file dirname [file normalize [info script]]] nativeui]}}
                 if {$input eq "common.tcl"} {puts $ch {::bkappearance::start}}
             }
             if {$tool eq "installtool"} {

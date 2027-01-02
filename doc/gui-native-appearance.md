@@ -33,13 +33,13 @@ changes are not yet enabled, to avoid overriding explicit preferences.
 For confirmed native appearance, root/toplevels inherit the platform
 pointer instead of being assigned a new fixed X11 arrow, and busy root
 windows restore the exact prior cursor. Explicit child cursors and native
-Tk dialogs are left alone. BitKeeper does not yet ship the optional native
-Xcursor bridge; accurate system cursor size/theme and X11/Wayland behavior
-still need platform qualification. No system cursor preferences are changed.
+Tk dialogs are left alone. This first milestone was qualified by CI #38
+for Linux and FreeBSD Tcl/Tk 8.6 and 9.1 before the second-stage cursor
+adapter below. No system cursor preferences are changed.
 
 If the adapter cannot verify a system capability, BitKeeper retains the
 current GUI appearance and font/cursor behavior for the unavailable role;
-no polling occurs without a verified adaptive color theme. For a completely
+no color polling occurs without a verified adaptive color theme. For a completely
 unchanged experience select the current legacy fallback explicitly:
 
 ```sh
@@ -49,6 +49,74 @@ BK_GUI_THEME=legacy bk difftool
 A missing, invalid or unknown preference is not interpreted as a request to change
 the entire look. The visual fallback does not affect repository validation,
 startup checks, build/debug tools or CLI behavior.
+
+## Second milestone: optional native X11 cursor bridge
+
+Native system-Tk GUI builds detect a compatible Tcl/Tk development SDK and
+X11 headers through pkg-config. The optional module is built only when the
+selected interpreter series matches both SDK versions and the actual
+header ABI matches. It links Tcl/Tk **stubs**, not a specific shared Tcl/Tk
+runtime; it loads libXcursor from the system dynamically only inside Wish.
+Linux/BSD native builds support automatic selection; cross builds, private
+Tcl/Tk runtimes, other platforms and missing development files retain the
+current fallback. Neither the core executable nor CLI-only builds link X11,
+Tk or libXcursor as a result of this change. No new mandatory runtime
+package, sibling checkout, or system configuration change is required.
+
+The optional module can be required for qualification or omitted at build
+time. Pass the same option to the install target if rebuilding:
+
+```sh
+make NATIVE_CURSOR=yes
+make NATIVE_CURSOR=yes install DESTDIR=/absolute/stage
+make NATIVE_CURSOR=no
+```
+
+The default is `NATIVE_CURSOR=auto`. A missing/incompatible SDK or failed
+optional build has no stale module; `yes` reports failure instead of
+silently accepting fallback. Source builds load only their generated module
+from `gui/lib/nativeui`. Install images place the architecture-specific
+module under the private BitKeeper executable tree (`BKDIR/nativeui`), with
+a checked relative symlink from the shareable GUI data tree. This also
+works without the legacy compatibility symlinks, after relocation, and when
+reinstalling without the optional module. `BK_GUI_THEME=legacy` bypasses
+runtime module loading entirely, even if a compiled module is present.
+
+BitKeeper launches Wish, so Tk is already initialized when a tool script
+runs. The adapter reuses shared nativeui's bounded, validated desktop
+cursor preference probes without changing the environment at that point.
+Explicit `XCURSOR_THEME` and `XCURSOR_SIZE` values take precedence. A
+withdrawn temporary client window confirms the actual cursor library/image
+can be applied before any visible native behavior is enabled. The root
+receives its cursor immediately while withdrawn; a successful Tcl
+`toplevel` creation trace applies it before the caller can map the new
+client window. Map/Enter handling also covers Tk-managed windows. Native
+OS dialogs, explicit widget/resource cursors, text, resize, drag and busy
+roles are not replaced. Root busy restoration reapplies the inherited
+cursor, and originally-unlocked theme/size preferences are monitored using
+the shared bounded/cancellable sampler without changing display-global
+Xcursor preferences. Root destruction cancels polling and removes the
+creation trace. On any unavailable native capability, the preceding
+BitKeeper appearance policy remains in effect.
+
+Locally the exact module compiled with `-Wall -Wextra -Werror` against
+privately extracted matching official Debian Tcl/Tk 8.6.16 and X11 SDK
+files. The actual GUI Make entry built all tools and the optional module;
+ELF dependencies were only libX11 and libc. The same C source compiled
+and linked against official Tcl/Tk 9.1 headers and stubs, including the
+SDK's external-TomMath flag; the newer Debian interpreter itself could not
+run on this host (newer glibc and runtime libraries required). Neither
+local result is claimed as a live Tk 9.1 qualification. Actual Adwaita
+48/24 and Breeze 24 reference images were read locally. The host cannot
+provide an isolated X11 socket, so rendered-cursor verification remains
+required in the existing Linux Xvfb 1920x1080 GUI gate and real FreeBSD
+Tk 8.6/9.1 GUI gates. Linux compares actual XFixes server pixels,
+dimensions and hotspots for root/dialog at first map and after theme/size
+changes (with the original content/selection preserved). FreeBSD tests
+native module load, pre-map application and explicit/Busy restoration in
+its own display. Runtime installation and architecture separation are
+also tested. Physical XFCE/KDE desktop windows, window-manager decorations,
+native Wayland and full GTK/Qt dialogs remain independent qualifications.
 
 ## Shared source and update policy
 
@@ -64,21 +132,30 @@ and the matching IDE nativeui sources at selection time:
 
 Update both files as a pinned, reviewed pair with explicit provenance and
 regressions; application-specific adaptations belong in `bkappearance.tcl`.
-The normal staging tool embeds the snapshot in each GUI script, so a sibling
-repository is never a runtime requirement. Optional native bridge source is
-not installed by this milestone.
+The normal staging tool embeds the Tcl snapshot in each GUI script, so a
+sibling repository is never a runtime requirement. The optional native C
+bridge and CI-only image verifier are also unchanged Apache-2.0 snapshots
+from Agent main `86b7520bcb5f68459d16c1515ad0c8214baa9df7c4c82ecb2090964d78c8cc1a`:
+
+| File | SHA-256 |
+| --- | --- |
+| nativecursor.c | `ec12afe48e1ed733143bc7c9726d5c9ae6b5ebdd81eaab3aeba30c6c5cdad8f8` |
+| test-nativecursor-image.py | `f29f560f6c6290fab09dcf55fe19c38e7fccc2e1b742c0baefd0211a5630d9da` |
+
+Only the C extension is installed when built; Python is an existing
+CI-only image comparison method, never a product runtime dependency.
 
 ## UI-N01–UI-N09 acceptance plan
 
-| Requirement | First milestone | Remaining qualification |
+| Requirement | Implemented milestones | Remaining qualification |
 | --- | --- | --- |
 | UI-N01 desktop detection | Windowing system; optional desktop-specific settings reads | XSettings/portal and Wayland detection without shell probing, tested on physical desktops |
 | UI-N02 widgets/dialogs | Confirmed native Tk themes on Windows/macOS; adaptive Ttk chrome on Unix | Optional capability-tested GTK/Qt renderer/theme adapter and platform file/directory dialogs; parent, cancellation, modal focus and failure behavior preserved |
 | UI-N03 fonts/colors/icons | Validated UI font hints, adaptive chrome colors/contrast; existing semantic content and overrides kept | Actual GTK/Qt palette roles, themed system icons with bundled fallback, all classic control pairs and readable diff/merge/search surfaces |
 | UI-N04 light/dark | Ttk chrome light/dark with explicit current-look fallback | Complete dark classic controls, dialogs and physical platform contrast checks |
 | UI-N05 DPI | Tk-native font scaling used where valid | DPI-aware images, geometry and per-monitor scaling, 1920x1080 and common high-DPI cases |
-| UI-N06 cursors | Inherited root/toplevel pointer, exact root busy restoration | Optional shared native Xcursor module, verified cursor themes/sizes, text/resize/drag/busy roles, actual X11/Wayland/macOS/Windows windows and dialogs |
-| UI-N07 adaptation | One bounded/cancellable Ttk color monitor | Live fonts, palette, icons, scaling and cursors without affecting user config/zoom or focus |
+| UI-N06 cursors | Optional shared native Xcursor client-window bridge, validated theme/size, pre-map root/dialog and busy restoration | Hosted actual image verification, physical X11/Wayland/macOS/Windows windows and system dialogs; resize/drag/text roles across platforms |
+| UI-N07 adaptation | Bounded/cancellable Ttk color and native cursor monitors, explicit overrides protected | Live fonts, palette, icons, scaling and physical desktop cursor changes without affecting user config/zoom or focus |
 | UI-N08 Tcl/Tk versions | Pure Tcl 8.6+ and existing Tk native theme mechanisms | Real Tk 8.6 and 9.x hosted and native OS tests for optional adapters |
 | UI-N09 regression tests | Headless actual procedures, all 14 GUI bundles on both staging paths, actual Tk fixture wired into current Linux and FreeBSD GUI gates | Windows/macOS desktop runs; XFCE, KDE/Plasma and real GTK/Qt environments; installed/source builds; screen size, keyboard, focus, selection, menu and modal regressions |
 

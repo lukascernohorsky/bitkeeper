@@ -17,6 +17,7 @@ cp "$source/src/gui/ide/emacs/vc-bk.el" "$source/src/contrib/git2bk.tcl" "$img/c
 if [ "$gui" = yes ]; then
     mkdir "$img/gui"
     cp -R -P "$obj/src/gui/lib" "$obj/src/gui/images" "$img/gui/"
+    sh "$source/scripts/stage-nativecursor.sh" "$img"
 fi
 # Expand manual inclusions in a scratch directory with the generated version
 # macro. Never create man.tmac, bk-macros or bkver-macro inside source/man.
