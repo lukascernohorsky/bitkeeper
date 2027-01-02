@@ -270,3 +270,21 @@ bajty textu i řádné 128KiB lokální BAM revize. Kompletní `make test-build`
 prošel. Místní povinný běh ASan/UBSan+LSan byl blokován omezením ptrace
 hostitele (chyba infrastruktury LSan), žádná kontrola se nevypnula.
 Skutečný pokles úniků musí doložit instrumentovaná CI.
+
+## CI #50 – běžné vlastnictví příjemce hlášení chyby/podpory
+
+Integrovaný kandidát `ad5c34564d1e79e68e46be15180b833b046d3dce`
+splnil všechny tři běžné úlohy. Čtyři přísné části mají nadále 236 PASS,
+103 FAIL, 22 PARTIAL, 16 SKIP a 5 NO_ASSERTIONS (382, žádný chybějící).
+Skutečných hlášení úniků LeakSanitizeru je 1 304 (CI #49: 1 311), jedno
+samostatné hlášení infrastruktury a žádné další ASan. Šest původních
+hlášení `get_main` chybí. Jde o počty procesových reportů, ne jednotlivých
+chyb. Třicet dva hlášení obsahuje alokaci seznamu příjemce hlášení chyby.
+
+Seznam se nyní alokuje až po existující výslovné volbě odeslání. Při
+otevření/ukončení GUI, běžném zrušení textového režimu, EOF a úpravě bez
+odeslání se zbytečný seznam nevytváří. Volba odeslání, příjemce, transport,
+práce s konceptem a návratové kódy jsou zachovány. Skutečný produkční
+vstup ověřuje 896 běžných scénářů normálně i s UBSan; editor, GUI a
+pošta jsou pouze lokální inertní modely bez kontaktování příjemce či sítě.
+Úplné instrumentované ASan/UBSan a LeakSanitizer testy jsou stále povinné.

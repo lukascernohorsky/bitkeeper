@@ -361,3 +361,23 @@ The complete offline `make test-build` passed. The local mandatory
 ASan/UBSan+LSan invocation was blocked by the host's ptrace restriction
 (LSan fatal infrastructure diagnostic); no checks were disabled. The
 instrumented hosted CI is the remaining proof of leak reduction.
+
+## CI #50 – ordinary support/bug recipient lifecycle
+
+The integrated candidate `ad5c34564d1e79e68e46be15180b833b046d3dce`
+passed all three ordinary jobs. Four strict shards retain 236 PASS,
+103 FAIL, 22 PARTIAL, 16 SKIP and five NO_ASSERTIONS (382, none missing).
+There are 1,304 actual LeakSanitizer leak reports (CI #49: 1,311), one
+separate LeakSanitizer infrastructure report and no separate ASan reports.
+The six earlier `get_main` reports are absent. These are counts of
+per-process report files, not counts of distinct defects. Thirty-two
+reports contain the support/bug entry's recipient allocation.
+
+The recipient vector is now acquired only on the existing explicit send
+choice. Ordinary GUI launch/return, text cancellation, EOF and editing
+without sending no longer allocate a never-used list; the actual send
+choice, recipient, transport, draft handling and existing status policy
+remain unchanged. The actual command-entry fixture covers 896 ordinary
+cases (normal and UBSan), with all editor, GUI, and mail effects replaced
+by inert local counters. No external mail or network is accessed. Full
+hosted ASan/UBSan and LeakSanitizer checks remain mandatory.

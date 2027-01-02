@@ -194,3 +194,80 @@ esac
 "${CC:-cc}" -std=gnu99 -O2 -Wall -Wextra -Werror "$@" "$work/test.c" -o "$work/test"
 "$work/test" >/dev/null 2>"$work/diag" || { tail -20 "$work/diag" >&2; exit 1; }
 echo 'PASS: actual lock identifiers, direct resolve exits, port merge-count and mail recipient ownership'
+# Actual support/bug lifecycle, with all editor, GUI, and mail effects
+# replaced by inert local counters. No mailbox, GUI, or network is accessed.
+awk '/^sendbug_main\(int ac,  char \*\*av\)/ {print "int";p=1;n++} p {print} p&&/^}/ {exit} END{if(n!=1)exit 1}' src/sendbug.c > "$work/sendbug.h"
+cat > "$work/sendbug.c" <<'C'
+#define _GNU_SOURCE
+#include <assert.h>
+#include <setjmp.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#define MAXLINE 1024
+#define MAXPATH 512
+#define unless(x) if(!(x))
+#define streq(a,b) (!strcmp((a),(b)))
+static jmp_buf quit;
+static unsigned live, allocations, launched, edited, mailCalls, removed, templates;
+static int display, guiResult, mailResult, exitCode;
+static const char *actions, *expectedRecipient, *expectedKey, *expectedUrl;
+static char *editor="inert editor";
+static int putenv_fixture(char *s){assert(streq(s,"BK_GUI=YES"));return 0;}
+static int getopt_fixture(int ac,char **av,const char *opts,void *unused){assert(!unused);return getopt(ac,av,opts);}
+static void bk_badArg(int c,char **av){(void)c;(void)av;abort();}
+static char **addLine(char **list,char *recipient){assert(!list&&streq(recipient,expectedRecipient));char **v=calloc(3,sizeof(*v));assert(v);v[1]=recipient;live++;allocations++;return v;}
+static void freeLines(char **v,void(*fn)(void*)){assert(v&&!fn&&live==1);free(v);live--;}
+static int gui_useDisplay(void){return display;}
+static int launch_wish(char *name,char **args){assert(!live&&!allocations&&!edited&&!mailCalls&&!removed&&!templates&&args);char expect[32];snprintf(expect,sizeof(expect),"%sform",expectedKey);assert(streq(name,expect));launched++;return guiResult;}
+static char *bktmp(char *path){strcpy(path,"ordinary draft");return path;}
+static FILE *open_fixture(const char *path,const char *mode){assert(streq(path,"ordinary draft")&&streq(mode,"wt"));FILE *f=tmpfile();assert(f);return f;}
+static void getMsg(char *key,int a,int b,FILE *f){char expect[32];snprintf(expect,sizeof(expect),"%stemplate",expectedKey);assert(streq(key,expect)&&!a&&!b&&f&&!live);templates++;fputs("ordinary draft",f);}
+static int system_fixture(const char *command){assert((streq(command,"inert editor 'ordinary draft'")||streq(command,"inert editor ordinary draft"))&&!live&&!mailCalls);edited++;return 0;}
+static char *fgets_fixture(char *buf,int n,FILE *f){assert(f==stdin&&n>=3&&!live);if(!*actions)return NULL;buf[0]=*actions++;buf[1]='\n';buf[2]=0;return buf;}
+static int bkmail(char *url,char **email,char *subject,char *path){char expect[32];snprintf(expect,sizeof(expect),"BK %s Request",expectedKey);assert(live==1&&allocations==1&&streq(path,"ordinary draft")&&streq(subject,expect)&&streq(url,expectedUrl)&&streq(email[1],expectedRecipient)&&!email[2]);mailCalls++;return mailResult;}
+static int unlink_fixture(const char *path){assert(streq(path,"ordinary draft")&&!live);removed++;return 0;}
+static void __attribute__((noreturn)) exit_fixture(int rc){exitCode=rc;longjmp(quit,1);}
+#define putenv putenv_fixture
+#define getopt getopt_fixture
+#define fopen open_fixture
+#define system system_fixture
+#define fgets fgets_fixture
+#define unlink unlink_fixture
+#define exit exit_fixture
+#include "sendbug.h"
+#undef exit
+static int call_sendbug(int ac,char **av){
+    if (!setjmp(quit)) return sendbug_main(ac,av);
+    return -99;
+}
+static void run(int support,int graphical,int explicitText,int smtp,int guiRC,int mailRC,const char *choices,unsigned expectAlloc,unsigned expectEdits,unsigned expectRemove){
+    char av0[40], option1[]="-T", option2[]="-e";char *av[4]={av0,NULL,NULL,NULL};int ac=1;
+    strcpy(av0,support?"/private/support":"bug");if(explicitText)av[ac++]=option1;if(smtp)av[ac++]=option2;
+    expectedKey=support?"support":"bug";expectedRecipient=support?"bitkeeper-support@bitkeeper.com":"bitkeeper-bugs@bitkeeper.com";
+    expectedUrl=smtp?"SMTP":"http://bitmover.com/cgi-bin/bkdmail";
+    display=graphical;guiResult=guiRC;mailResult=mailRC;actions=choices;exitCode=-1;
+    assert(!live);allocations=launched=edited=mailCalls=removed=templates=0;optind=1;
+    int rc=call_sendbug(ac,av);
+    if(graphical&&!explicitText)assert(rc==guiRC&&exitCode==-1);
+    else assert(rc==-99&&exitCode==0);
+    assert(!live&&allocations==expectAlloc&&mailCalls==expectAlloc&&edited==expectEdits&&removed==expectRemove);
+    assert(launched==(unsigned)(graphical&&!explicitText));assert(templates==(unsigned)(!graphical||explicitText));
+}
+int main(void){
+    for(int r=0;r<64;r++)for(int support=0;support<2;support++){
+        run(support,1,0,0,0,0,"",0,0,0);
+        run(support,1,0,0,7,0,"",0,0,0);
+        run(support,1,1,0,0,0,"q",0,1,1);
+        run(support,0,0,0,0,0,"",0,1,1);
+        run(support,0,0,0,0,0,"eq",0,2,1);
+        run(support,0,1,0,0,0,"s",1,1,1);
+        run(support,0,1,1,0,1,"s",1,1,0);
+    }
+    return 0;
+}
+C
+"${CC:-cc}" -std=gnu99 -O2 -Wall -Wextra -Werror "$@" "$work/sendbug.c" -o "$work/sendbug"
+"$work/sendbug" >/dev/null 2>"$work/sendbug-diag" || { tail -20 "$work/sendbug-diag" >&2; exit 1; }
+echo 'PASS: actual bug/support GUI launch, explicit text cancellation, EOF, edit, inert explicit send and recipient ownership (896 cases)'

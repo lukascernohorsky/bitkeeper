@@ -24,12 +24,12 @@ sendbug_main(int ac,  char **av)
 	char	*name;
 	FILE	*f;
 	char	*url = "http://bitmover.com/cgi-bin/bkdmail";
-	char	*key, **email;
+	char	*key, *recipient, **email;
 
 	/* we want to default to GUI tools, and let -t or no DISPLAY override that */
 	putenv("BK_GUI=YES");
 	
-	if (name = strrchr(av[0], '/')) {
+	if ((name = strrchr(av[0], '/'))) {
 		name++;
 	} else {
 		name = av[0];
@@ -49,10 +49,10 @@ sendbug_main(int ac,  char **av)
 	}
 	if (streq(name, "support")) {
 		key = "support";
-		email = addLine(0, "bitkeeper-support@bitkeeper.com");
+		recipient = "bitkeeper-support@bitkeeper.com";
 	} else {
 		key = "bug";
-		email = addLine(0, "bitkeeper-bugs@bitkeeper.com");
+		recipient = "bitkeeper-bugs@bitkeeper.com";
 	}
 
 	if (!textmode && gui_useDisplay()) {
@@ -72,6 +72,8 @@ sendbug_main(int ac,  char **av)
 		unless (fgets(buf, sizeof(buf), stdin)) buf[0] = 'q';
 		switch (buf[0]) {
 		    case 's':
+			/* Only the explicit send path needs a recipient vector. */
+			email = addLine(0, recipient);
 			sprintf(buf, "BK %s Request", key);
 			rc = bkmail(url, email, buf, bug);
 			freeLines(email, 0);
