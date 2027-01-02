@@ -102,8 +102,11 @@ jobs:
               test ! -e build/stage/usr/lib/bitkeeper/runtime
               if grep "_ORIGIN=bundled" src/conf.mk; then exit 1; fi
             fi
+            timeout -k 5 90 sh scripts/test-cli-repo-scope.sh "$PWD/src/bk"
             if [ "$GUI" = gui ]; then
-              timeout 60 xvfb-run -a sh scripts/smoke-installed.sh "$PWD/build/stage/usr/bin/bk" gui "$PWD/build/stage/usr/lib/bitkeeper" "$PWD/build/stage/usr/share/bitkeeper"
+              timeout -k 5 60 xvfb-run -a sh scripts/test-source-citool-startup.sh "$PWD/src/bk" --gui
+              timeout -k 5 90 xvfb-run -a sh scripts/test-citool-scope.sh "$PWD/src/bk" --gui
+              timeout 180 xvfb-run -a sh scripts/smoke-installed.sh "$PWD/build/stage/usr/bin/bk" gui "$PWD/build/stage/usr/lib/bitkeeper" "$PWD/build/stage/usr/share/bitkeeper"
             else
               test ! -e build/stage/usr/lib/bitkeeper/gui
               sh scripts/smoke-installed.sh "$PWD/build/stage/usr/bin/bk" cli-only "$PWD/build/stage/usr/lib/bitkeeper" "$PWD/build/stage/usr/share/bitkeeper"

@@ -24,7 +24,8 @@ jobs:
           bash scripts/test-gentoo-profile.sh
           out=$(sh scripts/package-community.sh gentoo)
           test "$out" = "build/gentoo/$(git rev-parse HEAD)"
-          mkdir -p "$RUNNER_TEMP/bk-native/scripts"
+          mkdir -p "$RUNNER_TEMP/bk-native/scripts" "$RUNNER_TEMP/bk-native/src/t"
+          cp src/t/gui-dialog-guard.tcl "$RUNNER_TEMP/bk-native/src/t/"
           cp scripts/test-community-*.sh scripts/smoke-installed.sh \
             scripts/check-package-runtime-profile.sh scripts/check-gentoo-gui-profile.sh \
             scripts/test-gui-repository.sh scripts/test-gui-repository.tcl "$RUNNER_TEMP/bk-native/scripts/"

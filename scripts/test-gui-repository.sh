@@ -33,10 +33,106 @@ BK_DOTBK=$work/dotbk
 BK_TMP=$work/tmp
 _BK_UNIQ_DIR=$work/uniq
 BK_NONET=YES
+BK_NEVER_NAG=1
 BK_HOST=bkci.example.test
-export HOME BK_TEST_HOME TMPDIR BK_DOTBK BK_TMP _BK_UNIQ_DIR BK_NONET BK_HOST
+export HOME BK_TEST_HOME TMPDIR BK_DOTBK BK_TMP _BK_UNIQ_DIR BK_NONET BK_NEVER_NAG BK_HOST
 unset BK_REGRESSION
 
+# The reported failure occurs before a repository is initialized. Do not
+# inherit a GUI nesting level or BK_REGRESSION from the test driver.
+mkdir "$work/outside"
+cd "$work/outside"
+unset BK_GUI_LEVEL
+if "$bk" root >/dev/null 2>&1; then
+    echo "Outside fixture unexpectedly belongs to a repository" >&2
+    exit 1
+fi
+rc=0
+"$bk" citool >"$work/citool-outside.log" 2>&1 || rc=$?
+cat "$work/citool-outside.log"
+test "$rc" = 1
+grep -F 'Cannot find a BitKeeper repository' "$work/citool-outside.log"
+test ! -e BitKeeper
+echo 'BK_GUI_CITOOL_OUTSIDE_OK'
+# All repository-only entry points must reject both default and standalone
+# startup without reaching a hidden modal dialog or reporting false success.
+for tool in revtool csettool difftool; do
+    for flag in default -S; do
+        rc=0
+        if [ "$flag" = default ]; then
+            "$bk" "$tool" >"$work/$tool-$flag.log" 2>&1 || rc=$?
+        else
+            "$bk" "$tool" "$flag" >"$work/$tool-$flag.log" 2>&1 || rc=$?
+        fi
+        cat "$work/$tool-$flag.log"
+        test "$rc" = 1
+        grep -F 'Cannot find a BitKeeper repository' "$work/$tool-$flag.log"
+    done
+done
+rc=0
+"$bk" fmtool absent-left absent-right absent-output >"$work/fmtool-missing.log" 2>&1 || rc=$?
+cat "$work/fmtool-missing.log"
+test "$rc" = 1
+grep -F 'does not exist or is not readable' "$work/fmtool-missing.log"
+test ! -e absent-output
+rc=0
+"$bk" fm3tool absent-merge >"$work/fm3tool-missing.log" 2>&1 || rc=$?
+cat "$work/fm3tool-missing.log"
+test "$rc" = 1
+grep -F 'absent-merge' "$work/fm3tool-missing.log"
+echo 'BK_GUI_OTHER_STARTUP_ERRORS_OK'
+# Run the error paths as genuine nested GUI launches as well. The modal
+# parent observer in the Tcl driver rejects every hidden/nonexistent parent.
+for tool in revtool csettool fmtool fm3tool; do
+    rc=0
+    BK_GUI_LEVEL=1 "$bk" wish "$driver" "startup-$tool" unused unused unused \
+        >"$work/gui-startup-$tool.log" 2>&1 || rc=$?
+    cat "$work/gui-startup-$tool.log"
+    test "$rc" = 1
+    grep -Fx "BK_GUI_STARTUP_ERROR_VISIBLE_$tool" "$work/gui-startup-$tool.log"
+done
+# All remaining tools' startup windows, without submitting forms or
+# choosing installation/setup actions. The install destination is inert.
+for tool in helptool setuptool installtool msgtool outputtool bugform supportform; do
+    "$bk" wish "$driver" "smoke-$tool" unused unused unused \
+        >"$work/gui-smoke-$tool.log" 2>&1
+    cat "$work/gui-smoke-$tool.log"
+    grep -Fx "BK_GUI_STARTUP_VISIBLE_$tool" "$work/gui-smoke-$tool.log"
+done
+test ! -e unused-install-destination
+test ! -e BitKeeper
+echo 'BK_GUI_STARTUP_DIALOG_PARENTS_OK'
+# Rename Tool must show and close while its ordinary input producer is
+# still open, without performing repository operations on partial input.
+mkfifo "$work/rename-input"
+sleep 4 >"$work/rename-input" &
+feeder=$!
+rc=0
+"$bk" wish "$driver" renametool-wait unused unused unused <"$work/rename-input" \
+    >"$work/renametool-wait.log" 2>&1 || rc=$?
+wait "$feeder"
+cat "$work/renametool-wait.log"
+test "$rc" = 0
+grep -Fx 'BK_GUI_RENAMETOOL_WAIT_CLOSE_OK' "$work/renametool-wait.log"
+# Plain local-file comparison must remain usable outside repositories.
+printf '%s\n' ordinary-left > local-left.txt
+printf '%s\n' ordinary-right > local-right.txt
+"$bk" wish "$driver" difftool-local local-left.txt ordinary-left ordinary-right \
+    >"$work/difftool-local.log" 2>&1
+cat "$work/difftool-local.log"
+grep -Fx 'BK_GUI_DIFFTOOL_LOCAL_OK' "$work/difftool-local.log"
+# Simulate a genuine GUI child. Its error window must be visible and close
+# through either the button or the window-manager protocol, even though
+# the packaged script withdraws the Tk root before repository discovery.
+for mode in citool-error-button citool-error-close; do
+    rc=0
+    BK_GUI_LEVEL=1 "$bk" wish "$driver" "$mode" unused unused unused \
+        >"$work/$mode.log" 2>&1 || rc=$?
+    cat "$work/$mode.log"
+    test "$rc" = 1
+    grep -Fx "BK_GUI_CITOOL_STARTUP_${mode#citool-error-}_OK" "$work/$mode.log"
+done
+test ! -e BitKeeper
 cd "$work"
 "$bk" setup -Fcheckout=get repository
 cd repository
@@ -66,6 +162,11 @@ if ! BK_GUI_LEVEL=0 "$bk" citool >"$work/citool-empty.log" 2>&1; then
 fi
 grep -F 'No files found to checkin' "$work/citool-empty.log"
 echo "BK_GUI_REPO_CITOOL_EMPTY_OK"
+# An explicit directory is usable even from the non-repository fixture.
+(cd "$work/outside" && "$bk" citool "$work/repository") \
+    >"$work/citool-explicit.log" 2>&1
+grep -F 'No files found to checkin' "$work/citool-explicit.log"
+echo 'BK_GUI_CITOOL_EXPLICIT_DIRECTORY_OK'
 "$bk" edit "$file"
 printf '%s\n' "$after" > "$file"
 

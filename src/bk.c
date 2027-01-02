@@ -53,6 +53,63 @@ private int	launch_L(char *script, char **av);
 #define	MAXARGS	1024
 #define	MAXPROCDEPTH	30	/* fallsafe, don't recurse deeper than this */
 
+/*
+ * Recognize only the unambiguous implicit whole-repository CLI forms.
+ * Do not reinterpret a directory, file list, revision, URL, stdin list,
+ * or unfamiliar command option here.  The command keeps its own parser.
+ * This is a conservative scope check, not a second getopt implementation.
+ */
+private int
+implicit_repo_scope(char **args)
+{
+	static const struct {
+		const char *name, *flags;
+		const char *longs[4];
+	} cmds[] = {
+		{"status", "v", {0}},
+		{"pending", "qS", {"--standalone", 0}},
+		{"changes", "0123456789aBDefkmnPqLRStTVv", {"--standalone", "--short", "--oneline", 0}},
+		{"check", "cdefgpRvw", {0}},
+		{"commit", "cdfqRSy", {"--standalone", "--ci", 0}},
+		{"pull", "iqRTuv", {"--batch", 0}},
+		{"push", "aqTv", {0}},
+		{"abort", "fpqS", {"--standalone", 0}},
+		{"resolve", "aAcdFqrST1234v", {"--standalone", "--auto-only", "--batch", 0}},
+		{"unpull", "fqSs", {"--standalone", 0}},
+		{"repostats", "S", {0}},
+		{"csets", "DTv", {"--stats", 0}},
+		{"fast-export", "qS", {0}},
+		{0, 0, {0}}
+	};
+	const char *arg, *p;
+	int i, j;
+
+	for (i = 0; cmds[i].name; ++i) {
+		if (streq(args[0], cmds[i].name)) break;
+	}
+	unless (cmds[i].name) return (0);
+	for (++args; arg = *args; ++args) {
+		if (streq(arg, "--")) return (!args[1]);
+		if ((arg[0] != '-') || !arg[1]) return (0);
+		if (arg[1] == '-') {
+			for (j = 0; cmds[i].longs[j]; ++j) {
+				if (streq(arg, cmds[i].longs[j])) break;
+			}
+			unless (cmds[i].longs[j]) return (0);
+			continue;
+		}
+		for (p = arg+1; *p; ++p) {
+			unless (strchr(cmds[i].flags, *p)) return (0);
+			/* A commit comment is data, not a repository selector. */
+			if ((*p == 'y') && streq(cmds[i].name, "commit")) {
+				if (!p[1] && !*++args) return (0);
+				break;
+			}
+		}
+	}
+	return (1);
+}
+
 #ifdef	PROFILE
 private void
 save_gmon(void)
@@ -514,6 +571,16 @@ baddir:						fprintf(stderr,
 			version_main(1, nav);
 			exit(1);
 		}
+
+		/* The user has not selected a repository explicitly.  Do this
+		 * before chdir, recursive dispatch, command logging or locks.
+		 * Keep non-repository diagnostics and internal subcommands intact.
+		 */
+		if (!bk_isSubCmd && !from_iterator && !todir && !toroot &&
+		    !dashr && !dashA && !dashU && !each_repo && !remote &&
+		    !aliases && !envargs && av[optind] &&
+		    implicit_repo_scope(&av[optind]) && proj_root(0) &&
+		    bk_implicit_root_guard(prog)) return (1);
 
 		/* -'?VAR=val&VAR2=val2' */
 		if (envargs) {
@@ -1718,6 +1785,25 @@ launch_wish(char *script, char **av)
 	char	cmd_path[MAXPATH];
 	char	*argv[MAXARGS];
 
+#ifndef WIN32
+	/*
+	 * A bare top-level repository tool has no useful GUI outside a repository
+	 * or across an unrelated Git checkout boundary. Reject it before
+	 * Wish can withdraw its root window or signals are ignored.  Nested GUI launches and explicit arguments still go
+	 * through citool's normal parser and dialog handling.
+	 */
+	if (!av[0]) {
+		char *level = getenv("BK_GUI_LEVEL");
+		const char *tool = 0;
+
+		if (streq(script, "citool")) tool = "Citool";
+		else if (streq(script, "difftool")) tool = "Diff Tool";
+		else if (streq(script, "revtool")) tool = "Revision Tool";
+		else if (streq(script, "csettool")) tool = "ChangeSet Tool";
+		if (tool && (!level || !*level || streq(level, "0")) &&
+		    bk_implicit_root_guard(tool)) return (1);
+	}
+#endif
 	path = systemWish = bk_findInterpreter(1);
 	unless (path) {
 		fprintf(stderr, "Cannot find configured Wish interpreter. Please install Tk.\n");
@@ -1816,12 +1902,12 @@ launch_wish(char *script, char **av)
 	FreeConsole();
 #endif
 	wret = waitpid(pid, &ret, 0);
-	upgrade_maybeNag(0);
 	if (wret < 0) {
 		return (126);
 	} else if (!WIFEXITED(ret)) {
 		return (127);
 	} else {
+		if (!WEXITSTATUS(ret)) upgrade_maybeNag(0);
 		return (WEXITSTATUS(ret));
 	}
 }

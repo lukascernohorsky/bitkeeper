@@ -195,6 +195,15 @@ Test-GuiWindow -Arguments @('msgtool','-T',$title,'Native Tcl/Tk message') -Titl
 # Help navigates its first real topic during startup and derives the final
 # title from that topic, so match the title family used by bkhelp.
 Test-GuiWindow -Arguments @('helptool') -Title 'BitKeeper help -- ' -TitlePrefix -ExitCode 0
+# Native startup before any repository exists; unlike the ordinary Unix
+# terminal invocation, Windows presents a visible, closeable error window.
+$outside = Join-Path $Work 'outside repository'
+$null = New-Item -ItemType Directory -Path $outside
+Remove-Item Env:BK_REGRESSION -ErrorAction SilentlyContinue
+Remove-Item Env:BK_GUI_LEVEL -ErrorAction SilentlyContinue
+Test-GuiWindow -Arguments @('citool') -Title 'BitKeeper Error' -ExitCode 1 -Directory $outside
+if (Test-Path -LiteralPath (Join-Path $outside 'BitKeeper')) { throw 'Citool initialized a repository unexpectedly' }
+Write-Host 'BK_WINDOWS_CITOOL_OUTSIDE_OK'
 Write-Host "BK_WINDOWS_NATIVE_GUI_OK tcltk=$tclVersion"
 
 function Invoke-GuiRepoBk {

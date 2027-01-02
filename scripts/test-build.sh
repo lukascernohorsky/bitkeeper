@@ -214,4 +214,5 @@ if PATH= "$stage_tcl" "$stage_helper" "$dllsrc" "$tmp/dll rejected" > "$tmp/dll.
 test ! -e "$tmp/dll rejected"
 # Exercise mandatory dependency notices using the real build script.
 sh "$root/scripts/test-dependency-licenses.sh"
+sh "$root/scripts/test-master-memory-fixes.sh" 0
 echo "Offline build infrastructure tests passed."

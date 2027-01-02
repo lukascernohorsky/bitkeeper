@@ -1,0 +1,287 @@
+name: BitKeeper master memory fixes
+# One short-lived integration branch. No broad development or packaging
+# changes are needed for this isolated ownership fix candidate.
+on:
+  push:
+    branches: [tests/bitkeeper-master-memory-fixes-20270101]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ownership:
+    if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[master-full]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify the exact candidate and all ownership regressions
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          sh scripts/test-master-memory-fixes.sh 0
+          sh scripts/test-crc32c-native.sh
+          CRC32C_UBSAN=1 sh scripts/test-crc32c-native.sh
+          sh scripts/test-data-native.sh
+          DATA_UBSAN=1 sh scripts/test-data-native.sh
+          sh scripts/test-fread-native.sh
+          FREAD_UBSAN=1 sh scripts/test-fread-native.sh
+          sh scripts/test-shell-ownership-native.sh
+          SHELL_OWNERSHIP_UBSAN=1 sh scripts/test-shell-ownership-native.sh
+          sh scripts/test-shell-repo-ownership-native.sh
+          SHELL_REPO_UBSAN=1 sh scripts/test-shell-repo-ownership-native.sh
+          sh scripts/test-heap-lines-native.sh
+          HEAP_LINES_UBSAN=1 sh scripts/test-heap-lines-native.sh
+          sh scripts/test-number-path-native.sh
+          sh scripts/test-clean-pfile-ownership-native.sh
+          sh scripts/test-cli-owned-vectors-native.sh
+          sh scripts/test-cli-sccs-exit-native.sh
+          export ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:detect_leaks=1
+          export UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1
+          NUMBER_PATH_SANITIZE=2 sh scripts/test-number-path-native.sh
+          CLEAN_PFILE_SANITIZE=2 sh scripts/test-clean-pfile-ownership-native.sh
+          CLI_VECTORS_SANITIZE=2 sh scripts/test-cli-owned-vectors-native.sh
+          CLI_SCCS_EXIT_SANITIZE=2 sh scripts/test-cli-sccs-exit-native.sh
+          sh scripts/test-user-cache-ownership-native.sh
+          USER_CACHE_SANITIZE=2 sh scripts/test-user-cache-ownership-native.sh
+          sh scripts/test-weave-exit-ownership-native.sh
+          WEAVE_EXIT_SANITIZE=2 sh scripts/test-weave-exit-ownership-native.sh
+          sh scripts/test-remote-exit-ownership-native.sh
+          REMOTE_EXIT_SANITIZE=2 sh scripts/test-remote-exit-ownership-native.sh
+          sh scripts/test-resolve-exit-ownership-native.sh
+          RESOLVE_EXIT_SANITIZE=2 sh scripts/test-resolve-exit-ownership-native.sh
+          sh scripts/test-master-exit-ownership-native.sh
+          ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:detect_leaks=1 \
+            UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 \
+            MASTER_EXIT_SANITIZE=2 sh scripts/test-master-exit-ownership-native.sh
+          ASAN_OPTIONS=halt_on_error=1:abort_on_error=1:detect_leaks=1 \
+            UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 \
+            sh scripts/test-master-memory-fixes.sh 2
+  native:
+    if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[master-full]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [ordinary, defensive]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install system build and GUI dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            build-essential pkgconf gperf groff ghostscript bison flex \
+            tcl tk tcl-dev tk-dev libssl-dev libpcre2-dev \
+            liblz4-dev zlib1g-dev file perl rcs git diffutils patch gzip xvfb xauth
+      - name: Build and verify the actual changed CLI paths
+        shell: bash
+        env:
+          LANE: ${{ matrix.lane }}
+          BK_NONET: 'YES'
+          DO_REMOTE: 'NO'
+          BK_HOST: bkci.example.test
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          mkdir -p "$RUNNER_TEMP/memory-evidence"
+          printf '%s\n' "$GITHUB_SHA" > "$RUNNER_TEMP/memory-evidence/head"
+          git rev-parse 'HEAD^{tree}' > "$RUNNER_TEMP/memory-evidence/tree"
+          if [ "$LANE" = defensive ]; then
+            export CFLAGS='-O1 -g -fPIE -fstack-protector-strong -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer'
+            export LDFLAGS='-pie -Wl,-z,relro,-z,now -fsanitize=address,undefined'
+            # Preserve per-process findings even when an historical test
+            # redirects a child process's stderr. Keep all checks enabled.
+            export ASAN_OPTIONS="halt_on_error=1:abort_on_error=1:detect_leaks=1:log_path=$RUNNER_TEMP/memory-evidence/asan"
+            export UBSAN_OPTIONS="halt_on_error=1:print_stacktrace=1:log_path=$RUNNER_TEMP/memory-evidence/ubsan"
+          fi
+          ./configure --prefix=/usr --libexecdir=/usr/lib/bitkeeper --with-deps=system
+          make -j2 2>&1 | tee "$RUNNER_TEMP/memory-evidence/build.log"
+          if [ "$LANE" = ordinary ]; then sh scripts/test-manpage-rendering.sh; fi
+          if [ "$LANE" = defensive ]; then
+            readelf -Wd src/bk > "$RUNNER_TEMP/memory-evidence/needed.log"
+            grep -Eq 'NEEDED.*libasan\.so' "$RUNNER_TEMP/memory-evidence/needed.log"
+            grep -Eq 'NEEDED.*libubsan\.so' "$RUNNER_TEMP/memory-evidence/needed.log"
+          fi
+          # Each named historical test uses only temporary local repositories.
+          # No remote fixture, server, proxy or external target is used.
+          tests='t.graph t.sccslog t.shellsplit t.dbfile t.merge t.smerge t.get t.shell'
+          work=$(mktemp -d /tmp/bk-memory-qualification.XXXXXXXX)
+          trap 'rm -rf "$work"' EXIT
+          rc=0
+          (cd src/t && MAKE=make ./doit -i -j2 -t "$work" $tests) \
+            2>&1 | tee "$RUNNER_TEMP/memory-evidence/regressions.log" || rc=$?
+          if [ "$LANE" = defensive ]; then
+            # A nonempty runtime diagnostic file is a failed qualification,
+            # even if the historical harness reported success.
+            if test -n "$(find "$RUNNER_TEMP/memory-evidence" -maxdepth 1 -type f \
+                \( -name 'asan.*' -o -name 'ubsan.*' \) -size +0c -print -quit)"; then
+              echo 'Sanitizer diagnostics captured in per-process artifact files'
+              rc=1
+            fi
+            scan_rc=0
+            grep -REn 'runtime error:|ERROR: (AddressSanitizer|LeakSanitizer|UndefinedBehaviorSanitizer)|SUMMARY: (AddressSanitizer|UndefinedBehaviorSanitizer)|AddressSanitizer:DEADLYSIGNAL' \
+              "$RUNNER_TEMP/memory-evidence/regressions.log" src/t/output/ || scan_rc=$?
+            if [ "$scan_rc" != 1 ]; then
+              echo 'Sanitizer findings or unreadable historical test output'
+              exit 1
+            fi
+          fi
+          test "$rc" = 0
+          for test in $tests; do
+            log="src/t/output/OUT.$test"
+            test -s "$log"
+            test ! -e "src/t/output/BAD.$test"
+            grep -Eq 'OK[[:space:]]*$' "$log"
+            grep -Fx 'All requested tests passed, must be my lucky day' "$log"
+            cp "$log" "$RUNNER_TEMP/memory-evidence/"
+          done
+          echo "PASS: eight named actual local CLI regression tests"
+          if [ "$LANE" = ordinary ]; then
+            tclsh scripts/test-difftool-idle.tcl
+            timeout 30 xvfb-run -a tclsh scripts/test-difftool-idle.tcl gui
+            tclsh scripts/test-gui-event-lifecycle.tcl
+            timeout 30 xvfb-run -a tclsh scripts/test-gui-event-lifecycle.tcl gui
+            timeout -k 5 60 xvfb-run -a sh scripts/test-source-citool-startup.sh "$PWD/src/bk" --gui
+            timeout -k 5 90 xvfb-run -a sh scripts/test-citool-scope.sh "$PWD/src/bk" --gui
+            timeout -k 5 90 sh scripts/test-cli-repo-scope.sh "$PWD/src/bk"
+            make install DESTDIR="$RUNNER_TEMP/memory-stage"
+            timeout 180 xvfb-run -a sh scripts/smoke-installed.sh "$RUNNER_TEMP/memory-stage/usr/bin/bk" gui \
+              2>&1 | tee "$RUNNER_TEMP/memory-evidence/gui.log"
+            grep -Fx 'BK_POSIX_GUI_REPO_OK' "$RUNNER_TEMP/memory-evidence/gui.log"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: master-memory-${{ matrix.lane }}
+          path: |
+            ${{ runner.temp }}/memory-evidence
+            src/t/output/
+          if-no-files-found: warn
+  broad:
+    # CI-only follow-up on exactly the same qualified production sources;
+    # do not re-run the targeted lane on this explicitly marked push.
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[master-full]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        lane: [in-tree, object, gui]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install system build dependencies and isolated GUI/SSH test tools
+        shell: sh
+        run: |
+          set -eu
+          . /etc/os-release
+          test "$ID" = ubuntu
+          test "$VERSION_ID" = 24.04
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential pkgconf gperf groff ghostscript bison flex \
+            tcl tk tcl-dev tk-dev libssl-dev libpcre2-dev liblz4-dev zlib1g-dev \
+            git file perl ruby rcs openssl openssh-client openssh-server netcat-openbsd net-tools iproute2 tini gdb \
+            diffutils patch gzip xvfb xauth fonts-dejavu-core binutils
+      - name: Prove source identity and run isolated full ordinary regressions
+        env:
+          LANE: ${{ matrix.lane }}
+        shell: sh
+        run: |
+          set -eu
+          identity=$(sh scripts/ci-checkout-evidence.sh "$GITHUB_WORKSPACE")
+          set -- $identity
+          test "$#" -eq 2
+          test "$1" = "$GITHUB_SHA"
+          if [ "$LANE" = in-tree ]; then sh scripts/test-manpage-rendering.sh; fi
+          sudo -n unshare --net --mount --propagation private --fork -- \
+            /bin/sh scripts/run-master-full-isolated.sh "$LANE" "$PWD" "$1" "$2" \
+            "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$(id -u)" "$(id -g)"
+      - name: Verify original checkout remains owned by runner
+        if: always()
+        shell: sh
+        run: |
+          test "$(stat -c '%u:%g' "$GITHUB_WORKSPACE")" = "$(id -u):$(id -g)"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: master-full-${{ matrix.lane }}
+          path: qualification-output/
+          if-no-files-found: warn
+          retention-days: 7
+
+  freebsd-gui:
+    # Native FreeBSD/Tcl-Tk matrix for changes to window/event ownership.
+    # Run once for a coherent GUI candidate, not on the same-tree broad marker.
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[gui-platform]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - series: "8.6"
+            tcl: tcl86
+            tk: tk86
+          - series: "9.1"
+            tcl: tcl
+            tk: tk
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Refresh host APT indexes and install VM dependencies
+        shell: sh
+        run: |
+          set -eu
+          test -s /etc/apt/sources.list.d/ubuntu.sources
+          sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=3 -o APT::Update::Error-Mode=any update
+          sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=3 install -y --no-install-recommends qemu-utils qemu-system-x86 ovmf
+      - uses: vmactions/freebsd-vm@ce0e1b31d546d0c27ad43c9ec18f10bca2487915
+        with:
+          release: "15.2"
+          copyback: false
+          prepare: |
+            mkdir -p /usr/local/etc/pkg/repos
+            printf '%s\n' 'FreeBSD-ports: { url: "pkg+https://pkg.FreeBSD.org/${ABI}/latest" }' > /usr/local/etc/pkg/repos/FreeBSD-ports.conf
+            pkg update -f
+            pkg install -y gmake pkgconf gperf groff ghostscript10 bison flex \
+              pcre2 liblz4 ${{ matrix.tcl }} ${{ matrix.tk }} git xorg-vfbserver xauth
+          run: |
+            set -eu
+            uname -a
+            case "$(uname -r)" in 15.2*) ;; *) exit 1 ;; esac
+            pw useradd bkci -m -s /bin/sh
+            chown -R bkci:bkci .
+            Xvfb :99 -screen 0 1920x1080x24 -nolisten tcp &
+            xpid=$!
+            trap 'kill "$xpid" 2>/dev/null || :' 0
+            sleep 2
+            su -m bkci -c '
+              set -eu
+              # Check the copied checkout as its actual, unprivileged owner.
+              test "$(git rev-parse HEAD)" = "${{ github.sha }}"
+              git rev-parse "HEAD^{tree}"
+              export BK_NONET=YES DO_REMOTE=NO DISPLAY=:99
+              export TCLSH=/usr/local/bin/tclsh${{ matrix.series }}
+              export WISH=/usr/local/bin/wish${{ matrix.series }}
+              ./configure --prefix=/usr/local --with-deps=system
+              gmake -j2
+              timeout -k 5 60 sh scripts/test-source-citool-startup.sh "$PWD/src/bk" --gui
+              timeout -k 5 90 sh scripts/test-citool-scope.sh "$PWD/src/bk" --gui
+              timeout -k 5 90 sh scripts/test-cli-repo-scope.sh "$PWD/src/bk"
+              gmake install DESTDIR="$PWD/build/gui-stage"
+              TCLSH="$TCLSH" sh scripts/test-manpage-rendering.sh
+              "$TCLSH" scripts/test-gui-event-lifecycle.tcl
+              timeout 30 "$TCLSH" scripts/test-gui-event-lifecycle.tcl gui
+              timeout 180 sh scripts/smoke-installed.sh "$PWD/build/gui-stage/usr/local/bin/bk" gui
+              echo "BK_FREEBSD_GUI_DIALOG_PARENTS_OK Tcl/Tk ${{ matrix.series }}"
+            '

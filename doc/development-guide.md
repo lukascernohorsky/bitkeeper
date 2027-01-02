@@ -152,3 +152,131 @@ For reproducibility, compare builds using identical toolchains and dependencies,
 - Update installation or developer documentation when interfaces change.
 - Preserve third-party license notices and record unresolved portability limitations.
 - Report tests not run explicitly.
+
+### Empty Diff Tool responsiveness
+
+An argument-free Diff Tool can initially map two empty text panes while
+enumerating repository changes. Scrollbar callbacks must be axis-specific
+and must not move a peer already at the requested position; such redundant
+moves can feed Tk callbacks back into one another. Configure handlers must
+not call the nested `update` event loop: derive the row count from the
+actual text widget's Configure event and retain its baseline before map.
+The Diff Tool's window-manager close handler exits just like Quit, and
+the input channel unregisters its callback at EOF. File-dependent controls
+remain disabled until a file is selected.
+
+The original master source fails the headless no-op scroll regression;
+the corrected source passes the ordinary model. Native GUI qualification
+must also verify real empty panes, resizing, idle callbacks, clean
+repository startup and the actual close action. No claim is made about
+physical FreeBSD/Tk behavior until it is independently exercised.
+
+### Follow-up audit of GUI event loops
+
+The broad master CI 16 for the first Diff Tool correction reported 28
+passing GUI test rows, one intentional macOS-only skip, and no failure.
+The active packaging inventory was then inspected, including Diff Tool,
+Rename Tool, ChangeSet Tool, Review Tool, merge tools, check-in/editor,
+Help, Message, Output, Setup/Install, Bug and Support forms.
+
+Rename Tool had its own recursive `update` in a Configure callback;
+that callback now uses the real text geometry and retains a positive
+pre-map baseline. The shared text-size overlay used to replace a tool's
+Configure binding at first map, undoing the geometry callbacks in the
+diff/merge tools; it now appends once and cancels its own timer on widget
+destruction. Geometry restoration drains idle work only. Setup/Install
+wizard label resizing coalesces pending requests and skips unchanged or
+destroyed widgets. The check-in editor uses nonblocking output and removes
+the callback at EOF, and Output Tool also unregisters its reader before
+closing. These are concrete normal GUI lifecycle corrections, not proof
+that every tool independently exhibited the same reported freeze.
+
+The original Rename Tool geometry body fails a bounded headless callback
+regression. Both the existing Diff Tool model and new lifecycle model
+pass locally, including partial ordinary pipe output, repeated resize,
+preserving tool bindings and cancellation. The targeted hosted lane must
+run the real Tk lifecycle test; broad GUI regression remains required
+before promotion. No physical FreeBSD display is claimed.
+
+Citool was also reported to show the same symptom. Its top-level
+FocusIn binding received descendant events and redirected focus even
+from the Quit button or file tree; focus is now assigned to an editable
+comments widget only when the actual Citool toplevel receives it.
+Repeated empty selections no longer reset the editor and its focus
+after initialization. Opening a clean repository reports an ordinary
+informational result parented to Citool (and exits normally in the
+top-level Unix invocation), instead of opening an error box on a
+hidden root. The hosted installed test covers the actual argument-free
+clean Citool and verifies native X11 focus on Quit and the file tree;
+the headless model verifies both the no-op empty selection and focus
+conditions. The physical user's environment still needs confirmation.
+
+
+### Citool startup outside a repository
+
+A clean initialized repository is distinct from a directory with no
+BitKeeper repository at all. The latter was previously routed through
+`bk_dieError` into a modal message box before `.citool` is created; the
+packaged script has already withdrawn the Tk root. The root lookup now
+reports its diagnostic once without starting a second repository check.
+A normal Unix terminal invocation exits with status 1 and a clear
+stderr message. Genuine GUI launches before `.citool` exists have an
+independent visible error window; OK, Escape and the window-manager close
+exit with status 1. An explicit repository directory is resolved from
+that directory, not the unrelated working directory.
+
+The headless test selects the actual startup bodies and uses ordinary
+root lookup stubs. The installed qualification must run `bk citool`
+without arguments or regression mode from a proven non-repository,
+check the exact exit and diagnostic, and verify a live GUI error window
+with its OK and close callbacks. The original source fails the headless
+startup check; native hosted and physical FreeBSD/Tk validation remain
+separate evidence. No repository is initialized by the error handling.
+
+
+### Shared startup failure audit
+
+The active GUI inventory also exposed early repository/file errors in
+Revision Tool and the standalone ChangeSet and Diff tools. Root discovery
+now reports a fatal error instead of falling through to a repository-only
+operation; the ordinary terminal path exits nonzero and the genuine GUI
+path uses the same independent error presenter as Citool. FMtool and
+FM3tool also route startup failures through this presenter. A valid
+plain-file Diff Tool comparison outside a repository remains supported.
+
+Rename Tool previously read stdin synchronously before its main window
+could respond. It now processes bounded batches of complete lines in
+nonblocking callbacks, unregisters at EOF, and retains functional Quit and
+window-manager close before the producer finishes. Partial input cannot
+enable mutation controls. The local headless ordinary pipe test checks
+partial lines, split file lists, and EOF; the installed GUI suite must
+also verify the real open input channel, error exits for both root lookup
+modes, missing merge inputs, and a successful plain-file comparison.
+Setup/Install/Help/Message/Output and Bug/Support form entry points were
+reviewed; no identical repository discovery startup path was identified
+in those tools. Actual cross-platform completion remains a separate gate.
+
+
+### Regression guard for invisible dialog owners
+
+The GUI qualification now traces every Tk message box, dialog and native
+file/directory/color chooser in the historical GUI driver and installed
+GUI driver. At invocation, the requested parent must exist and its real
+toplevel must be viewable. A mapped transient must also have a viewable
+owner. A deliberately withdrawn toplevel verifies that the check rejects
+the call before showing a modal; a mapped toplevel serves as the positive
+control. Tests fail rather than suppressing the actual native dialog. A
+shared popup geometry defect was also corrected: a withdrawn ordinary
+root must not cause a query of a nonexistent `.citool`, nor should a
+visible Citool derive geometry from the withdrawn root.
+
+The installed suite starts all 14 packaged GUI entry points in relevant
+ordinary local cases. Repository tools get a proven outside-repository
+fixture and normal repository checks, merge tools receive missing input,
+local Diff Tool still compares two real files, and Rename Tool closes
+while stdin remains open. Help/Setup/Install/Message/Output/Bug/Support
+receive startup visibility checks only; no setup, installation, report
+submission or external command other than a local printf is executed by
+the test. GUI child error windows are closed through their actual handlers.
+This coverage is not a proof of every possible runtime dialog or of
+physical FreeBSD/Tk behavior; the new live guard must pass native CI.

@@ -58,14 +58,23 @@ echo OK
 
 echo $N Make sure that nfiles are accurate after new files ..........$NL
 cd "$HERE/prod"
-WANT=`bk nfiles`
-WANT=`expr $WANT + 2`
+BEFORE=`bk nfiles` || fail
+WANT=`expr "$BEFORE" + 2` || fail
 touch foo bar
-bk new $Q foo bar
-bk commit $Q -f
-GOT=`bk nfiles`
-test $WANT -eq $GOT && fail fix test
-echo "failed (bug - commit does not update nfiles cache)"
+bk new $Q foo bar || fail
+bk commit $Q -f || fail
+GOT=`bk nfiles` || fail
+if test "$WANT" -eq "$GOT"; then
+    echo OK
+else
+    # Keep the historical known-failure visible only for the precise stale
+    # cache result. An arbitrary count is a real test failure.
+    test "$BEFORE" -eq "$GOT" || fail "unexpected count $GOT; expected $WANT or stale $BEFORE"
+    bk -e sfiles > $DEV_NULL || fail
+    GOT=`bk nfiles` || fail
+    test "$WANT" -eq "$GOT" || fail "refreshed count $GOT; expected $WANT"
+    echo "failed (bug - commit does not update nfiles cache)"
+fi
 
 echo $N Make sure that nfiles are accurate after a clone ............$NL
 cd "$HERE/prod"

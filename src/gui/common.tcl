@@ -160,9 +160,20 @@ proc cd2product {{path ""}} {
 	set cmd [list exec bk root]
 	if {$path ne ""} { lappend cmd $path }
 	if {[catch { cd [{*}$cmd] } err]} {
-		puts "Could not change directory to product root."
-		exit 1
+		error "Cannot find a BitKeeper repository.\n$err"
 	}
+}
+
+# Only implicit repository selections use this check. Explicit file/directory
+# selection and user-requested navigation retain their historical behavior.
+proc cd2implicitRoot {{standalone 0}} {
+    set cmd [list exec bk root --gui-implicit]
+    if {$standalone} { lappend cmd -S }
+    if {[catch {{*}$cmd 2>@1} detail options]} {
+        regsub {\n?child process exited abnormally$} $detail {} detail
+        return -options $options $detail
+    }
+    cd $detail
 }
 
 proc resolveSymlink {filename} {
@@ -194,6 +205,13 @@ proc displayMessage {msg {exit {}}} \
 	}
 }
 
+# Keep console diagnostics consistent for ordinary top-level CLI launches.
+# GUI children and Windows still get a visible error presentation.
+proc bk_message_console {} {
+    return [expr {[info exists ::env(BK_REGRESSION)] ||
+        ($::env(BK_GUI_LEVEL) == 1 && $::tcl_platform(platform) ne "windows")}]
+}
+
 proc message {message args} \
 {
 	if {[dict exists $args -exit]} {
@@ -211,9 +229,7 @@ proc message {message args} \
 	    dict unset args -gui
 	}
 
-	if {!$forceGui && ([info exists ::env(BK_REGRESSION)]
-	    || ($::env(BK_GUI_LEVEL) == 1
-		&& $::tcl_platform(platform) ne "windows"))} {
+	if {!$forceGui && [bk_message_console]} {
 		if {[info exists ::env(BK_REGRESSION)]
 		    && $::env(BK_GUI_LEVEL) > 1} {
 			append message " (LEVEL: $::env(BK_GUI_LEVEL))"
@@ -226,6 +242,30 @@ proc message {message args} \
 	if {[info exists exit]} {
 		exit $exit
 	}
+}
+
+# Fatal startup failures occur before the staged tool's withdrawn root is
+# visible. Return to the top-level Tk event loop with an independent error
+# window, or print an ordinary terminal diagnostic and exit immediately.
+proc bk_startupFailure {detail {parent .} {dialog .bkStartupError}} {
+    if {[bk_message_console]} {
+        message $detail -title "BitKeeper Error" -icon error -parent . -exit 1
+        return
+    }
+    if {[winfo exists $parent] && [winfo viewable $parent]} {
+        message $detail -title "BitKeeper Error" -icon error -parent $parent -exit 1
+        return
+    }
+    toplevel $dialog
+    wm title $dialog "BitKeeper Error"
+    wm protocol $dialog WM_DELETE_WINDOW {exit 1}
+    ttk::label $dialog.detail -text $detail -wraplength 420 -justify left
+    ttk::button $dialog.ok -text OK -command {exit 1}
+    pack $dialog.detail -padx 16 -pady 12 -fill x
+    pack $dialog.ok -padx 16 -pady {0 12}
+    bind $dialog <Escape> {exit 1}
+    bind $dialog <Return> {exit 1}
+    focus $dialog.ok
 }
 
 # usage: centerWindow pathName ?width height?
@@ -697,9 +737,10 @@ proc popupMessage {args} \
 
 	# export BK_MSG_GEOM so the popup will show in the right
 	# place...
-	if {[winfo viewable .] || [winfo viewable .citool]} {
-		set x [expr {[winfo rootx .] + 40}]
-		set y [expr {[winfo rooty .] + 40}]
+	set parent [bk_toplevel]
+	if {[winfo exists $parent] && [winfo viewable $parent]} {
+		set x [expr {[winfo rootx $parent] + 40}]
+		set y [expr {[winfo rooty $parent] + 40}]
 		set ::env(BK_MSG_GEOM) "+${x}+${y}"
 	}
 

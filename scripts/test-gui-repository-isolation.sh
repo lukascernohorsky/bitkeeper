@@ -26,15 +26,32 @@ test "$BK_TMP" = "$fixture/tmp" && test "$TMPDIR" = "$BK_TMP"
 test -d "$BK_DOTBK" && test -d "$_BK_UNIQ_DIR" && test -d "$BK_TMP"
 printf '%s\n' "$1" >> "$FAKE_AUDIT"
 case "$1" in
+    root) test -d BitKeeper ;;
     setup) mkdir -p repository/BitKeeper; echo first > "$BK_DOTBK/state";;
     new|commit|edit|check) :;;
-    difftool)
-        test "$#" -eq 1 && test "${BK_REGRESSION:-}" = YES
-        echo 'No files found with differences';;
+    revtool|csettool|difftool)
+        if [ -d BitKeeper ]; then
+            test "$1" = difftool && test "$#" -eq 1 && test "${BK_REGRESSION:-}" = YES
+            echo 'No files found with differences'
+        else
+            test "$#" -eq 1 || { test "$#" -eq 2 && test "$2" = -S; }
+            echo 'Cannot find a BitKeeper repository'
+            exit 1
+        fi;;
+    fmtool) echo 'does not exist or is not readable'; exit 1;;
+    fm3tool) echo 'absent-merge'; exit 1;;
     citool)
-        test "$#" -eq 1 && test "${BK_GUI_LEVEL:-}" = 0
         test -z "${BK_REGRESSION:-}"
-        echo 'No files found to checkin';;
+        if [ -d BitKeeper ]; then
+            test "$#" -eq 1 && test "${BK_GUI_LEVEL:-}" = 0
+            echo 'No files found to checkin'
+        elif [ "$#" -eq 2 ] && [ -d "$2/BitKeeper" ]; then
+            echo 'No files found to checkin'
+        else
+            test "$#" -eq 1
+            echo 'Cannot find a BitKeeper repository'
+            exit 1
+        fi;;
     prs)
         state=$(cat "$BK_DOTBK/state")
         case "$2" in
@@ -45,6 +62,11 @@ case "$1" in
         esac;;
     wish)
         case "$3" in
+            startup-*) echo "BK_GUI_STARTUP_ERROR_VISIBLE_${3#startup-}"; exit 1;;
+            smoke-*) echo "BK_GUI_STARTUP_VISIBLE_${3#smoke-}";;
+            citool-error-*) echo "BK_GUI_CITOOL_STARTUP_${3#citool-error-}_OK"; exit 1;;
+            renametool-wait) echo BK_GUI_RENAMETOOL_WAIT_CLOSE_OK;;
+            difftool-local) echo BK_GUI_DIFFTOOL_LOCAL_OK;;
             difftool) echo BK_GUI_REPO_DIFF_OK;;
             difftool-close) echo BK_GUI_REPO_DIFF_CLOSE_OK;;
             citool)

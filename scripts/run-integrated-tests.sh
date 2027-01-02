@@ -121,6 +121,9 @@ else
 fi
 capture build.log make -C "$build" -j2
 capture help-documentation.log tclsh "$root/scripts/check-documentation.tcl" --help-file "$build/src/bkhelp.txt"
+if [ "$lane" = in-tree ] || [ "$lane" = object ]; then
+    capture cli-repo-scope.log timeout -k 5 90 sh "$root/scripts/test-cli-repo-scope.sh" "$build/src/bk"
+fi
 case "$lane" in
   defensive-*)
     readelf -W -d "$build/src/bk" > "$results/needed.log"
@@ -139,6 +142,12 @@ if [ "$lane" = gui ] || [ "$lane" = defensive-gui ]; then
     capture gui-event-lifecycle-model.log tclsh "$root/scripts/test-gui-event-lifecycle.tcl"
     capture difftool-idle-tk.log timeout 30 xvfb-run -a tclsh "$root/scripts/test-difftool-idle.tcl" gui
     capture gui-event-lifecycle-tk.log timeout 30 xvfb-run -a tclsh "$root/scripts/test-gui-event-lifecycle.tcl" gui
+    if [ "$lane" = gui ]; then
+        capture manpage-rendering.log sh "$root/scripts/test-manpage-rendering.sh"
+        capture source-citool-startup.log timeout -k 5 60 xvfb-run -a sh \
+          "$root/scripts/test-source-citool-startup.sh" "$build/src/bk" --gui
+        capture gui-repo-scope.log timeout -k 5 90 xvfb-run -a sh "$root/scripts/test-citool-scope.sh" "$build/src/bk" --gui
+    fi
     git -C "$root" ls-files "src/t/g.*" | sed "s|^src/t/||" | LC_ALL=C sort > "$results/gui-expected.txt"
     # Each selected real GUI script has an independent Xvfb and transcript.
     # A timeout, missing log or any failed script is not counted as passed.

@@ -44,7 +44,21 @@ proc pauseEvents {} {
 }
 if {$argv eq {gui}} {
     package require Tk 8.6-
+    source [file join $root src t gui-dialog-guard.tcl]
+    ::bkDialogGuard::install
     proc bgerror {msg} {puts stderr "GUI callback failed: $msg"; exit 1}
+    # Verify the observer against actual Tk visibility. The hidden-parent
+    # invocation is stopped at the trace, before any native modal opens.
+    toplevel .hiddenForGuard
+    wm withdraw .hiddenForGuard
+    set ::bkDialogGuard::strict 0
+    check [expr {[catch {tk_messageBox -parent .hiddenForGuard -message "ordinary guard fixture"} detail] &&
+        [string match {BK_GUI_HIDDEN_DIALOG_PARENT:*} $detail]}] "hidden modal parent was not detected"
+    set ::bkDialogGuard::strict 1
+    destroy .hiddenForGuard
+    pauseEvents
+    ::bkDialogGuard::checkParent . "visible root control"
+    puts "PASS: actual Tk modal parent guard detects withdrawn and accepts visible toplevels"
     frame .diffs
     set gc(rename.diffHeight) 20
     trace add execution text leave traceTextWidget
@@ -189,4 +203,149 @@ eat $r
 close $w
 eat $r
 check [expr {$edit_busy==0 && [lsearch -exact [chan names] $r]<0}] "editor EOF did not release wait"
+# No actual repository or GUI is required to exercise the exact startup
+# control flow. Stub only the external root lookup and the final presenter.
+loadProc [file join $root src gui citool.tcl] citool::parse
+namespace eval ::citool {
+    variable root
+    variable directory ""
+    variable paths {}
+    variable scopes {}
+    variable partial 0
+    variable resolve 0
+    variable extras 1
+    variable includeRoot 1
+    variable calls {}
+}
+proc citool::bk {dir args} {
+    lappend ::citool::calls [list $dir {*}$args]
+    if {$dir eq $::fixtureDir && $args eq {root -R}} {return $dir}
+    return -code error -errorcode {CHILDSTATUS 1 1} "Cannot find a BitKeeper repository for $dir.\nroot: cannot find package root."
+}
+set ch [file tempfile fixtureDir]
+close $ch
+file delete $fixtureDir
+file mkdir $fixtureDir
+# Tcl can return a path through a symlink (for example a platform's
+# temporary directory). Production parses the canonical directory, so
+# keep the original argument and model the same canonical repository.
+set fixtureArg $fixtureDir
+set fixtureDir [file normalize $fixtureDir]
+try {
+    set rc [catch {citool::parse} detail]
+    check [expr {$rc==1 && [string match {*Cannot find a BitKeeper repository*} $detail]}] "missing repository not diagnosed"
+    check [expr {$::citool::calls eq [list [list [pwd] root --citool-implicit]]}] "startup failure executed another repository command"
+    set ::citool::calls {}
+    check [expr {![citool::parse $fixtureArg] && $::citool::root eq $fixtureDir}] "explicit directory did not select its own repository"
+    check [expr {$::citool::calls eq [list [list $fixtureDir root -R]]}] "explicit directory inspected unrelated current directory"
+    set pathAlias [file join $fixtureDir .. [file tail $fixtureDir]]
+    set ::citool::calls {}
+    check [expr {![citool::parse $pathAlias] && $::citool::root eq $fixtureDir}] "explicit directory alias was not normalized"
+    check [expr {$::citool::calls eq [list [list $fixtureDir root -R]]}] "alias did not use only its canonical repository"
+} finally {file delete $fixtureDir}
+loadProc [file join $root src gui common.tcl] bk_message_console
+loadProc [file join $root src gui common.tcl] bk_startupFailure
+loadProc [file join $root src gui citool.tcl] citool::reportFailure
+unset -nocomplain ::env(BK_REGRESSION)
+set ::env(BK_GUI_LEVEL) 1
+set ::tcl_platform(platform) unix
+set ::unlocked 0
+proc citool::unlock {} {incr ::unlocked}
+proc message {detail args} {set ::presented [list $detail {*}$args]}
+proc winfo {args} {error "console-only early failure attempted to open a window"}
+citool::reportFailure "outside repository"
+check [expr {$unlocked==1 && $presented eq [list "outside repository" -title "BitKeeper Error" -icon error -parent . -exit 1]}] "console startup failure was not terminal"
+puts "PASS: Citool missing root, explicit directory and CLI error routing"
+# The standalone Revtool path must stop on failed root lookup rather than
+# continue into repository inspection or construct an invisible modal box.
+loadProc [file join $root src gui revtool.tcl] revtool_cd2root
+proc cd2root {args} {return -1}
+set dashs 1
+check [expr {[catch revtool_cd2root detail]==1 &&
+    [string match {*Cannot find a BitKeeper repository*} $detail]}] "standalone Revtool ignored failed root lookup"
+
+# All default-repository GUI tools share the native guarded lookup.
+# No change of working directory is allowed on refusal, and the
+# standalone variant must request the physical component explicitly.
+loadProc [file join $root src gui common.tcl] cd2implicitRoot
+rename exec ::scopeFixtureExec
+rename cd ::scopeFixtureCd
+proc exec {args} {
+    lappend ::scopeCalls $args
+    if {$::scopeReject} {
+        return -code error -errorcode {CHILDSTATUS 1 1}             "BitKeeper GUI refuses to scan ancestor across Git checkout.\nchild process exited abnormally"
+    }
+    return /ordinary/repository
+}
+proc cd {path} {lappend ::scopeDirs $path}
+try {
+    set ::scopeCalls {}; set ::scopeDirs {}; set ::scopeReject 1
+    check [expr {[catch {cd2implicitRoot} detail] &&
+        $detail eq "BitKeeper GUI refuses to scan ancestor across Git checkout." &&
+        $::scopeDirs eq {}}] "implicit guard did not stop directory change"
+    check [expr {$::scopeCalls eq [list [list bk root --gui-implicit 2>@1]]}] "implicit root lookup changed"
+    set ::scopeCalls {}; set ::scopeReject 0
+    cd2implicitRoot 1
+    check [expr {$::scopeCalls eq [list [list bk root --gui-implicit -S 2>@1]] &&
+        $::scopeDirs eq {/ordinary/repository}}] "standalone guarded root lookup changed"
+} finally {
+    rename exec {}; rename ::scopeFixtureExec exec
+    rename cd {}; rename ::scopeFixtureCd cd
+}
+puts "PASS: shared guarded GUI lookup refuses before directory change and preserves standalone scope"
+
+# Observe the production reader with ordinary partial and split input.
+loadProc [file join $root src gui renametool.tcl] readRenameInput
+set leftCount 0; set rightCount 0
+set renameInputLeft 1; set renameInputDone 0
+set leftLines {}; set rightLines {}
+proc .files.l {op where line} {lappend ::leftLines $line}
+proc .files.r {op where line} {lappend ::rightLines $line}
+lassign [chan pipe] r w
+fconfigure $r -blocking 0
+fconfigure $w -buffering none
+fileevent $r readable [list readRenameInput $r]
+puts -nonewline $w "left"
+pauseEvents
+check [expr {$leftCount==0 && !$renameInputDone}] "Rename Tool treated partial input as EOF"
+puts $w " file"
+puts $w ""
+puts $w "right file"
+pauseEvents
+check [expr {$leftCount==1 && $rightCount==1 && !$renameInputDone &&
+    $leftLines eq [list "left file\n"] && $rightLines eq [list "right file\n"]}] "Rename Tool did not retain ordinary split input"
+close $w
+pauseEvents
+check [expr {$renameInputDone && [fileevent $r readable] eq ""}] "Rename Tool reader survived EOF"
+close $r
+puts "PASS: Rename Tool nonblocking partial input and EOF, shared startup error routing"
+# The shared popup was also asking about a nonexistent .citool widget
+# when the ordinary root was withdrawn. The external Msgtool is separate;
+# only compute geometry from the real visible parent that exists.
+loadProc [file join $root src gui common.tcl] bk_toplevel
+loadProc [file join $root src gui common.tcl] bk_toolname
+loadProc [file join $root src gui common.tcl] popupMessage
+proc winfo {op w} {
+    if {$w ne "."} {error "popup inspected unrelated toplevel $w"}
+    if {$op eq "exists"} {return 1}
+    if {$op eq "viewable"} {return 0}
+    error "popup derived geometry from withdrawn parent"
+}
+proc tmpfile {name} {
+    set ch [file tempfile ::popupFile]
+    close $ch
+    return $::popupFile
+}
+set ::tool_name helptool
+set ::env(BK_REGRESSION) YES
+try {
+    popupMessage "ordinary popup receipt"
+    set ch [open $::popupFile]
+    set detail [read $ch]
+    close $ch
+    check [expr {[string trim $detail] eq "ordinary popup receipt"}] "popup did not retain diagnostic"
+} finally {file delete $::popupFile; unset ::env(BK_REGRESSION)}
+puts "PASS: popup never queries nonexistent Citool or hidden-root geometry"
+
+
 puts "PASS: Rename Tool geometry, preserved text bindings, coalesced wizard resize, Citool focus/empty selection and editor EOF"

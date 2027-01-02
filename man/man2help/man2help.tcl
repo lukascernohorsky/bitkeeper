@@ -96,7 +96,7 @@ proc man2help {page macros prefix bkver debug} {
     if {[info exists ::env(HELP_INCLUDE)]} {
         set includedir $::env(HELP_INCLUDE)
     }
-    set formatted [exec groff -I$includedir -dBKVER=$bkver -rhelpdoc=1 -rNESTED=1 \
+    set formatted [exec groff -w escape -I$includedir -dBKVER=$bkver -rhelpdoc=1 -rNESTED=1 \
         -P-u -P-b -Tascii << $input 2>@ stderr]
     if {[string trim $formatted "\n"] eq ""} {
         file delete -- $output

@@ -76,7 +76,7 @@ proc summary {section} {
     if {[info exists ::env(HELP_INCLUDE)]} {
         set includedir $::env(HELP_INCLUDE)
     }
-    set formatted [exec groff -rhelpdoc=1 -I$includedir -P-u -P-b -Tascii < $roff 2>@ stderr]
+    set formatted [exec groff -w escape -rhelpdoc=1 -I$includedir -P-u -P-b -Tascii < $roff 2>@ stderr]
     set done [open "$section.done" w]
     puts $done "help://$section"
     puts $done "help://$section.sum"

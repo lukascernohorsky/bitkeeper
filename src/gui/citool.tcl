@@ -101,26 +101,27 @@ proc citool::parse {args} {
     }
 
     set cwd [pwd]
-    if {$resolve} {
-        set root $cwd
-    } elseif {[llength $args]} {
-        set root [file normalize [bk $cwd root -R]]
-    } else {
-        if {[catch {bk $cwd root} path options]} {
-            # Use the same repository diagnostics as the command line.
-            bk $cwd -P sane
-            return -options $options $path
-        }
-        set root [file normalize $path]
-    }
-
-    if {![llength $args]} { return $quit }
+    # An explicit directory is the repository search origin, even when
+    # Citool was launched from a directory outside any repository.
     if {[llength $args] == 1 && [file isdirectory [lindex $args 0]]} {
         if {[llength $scopes]} { error "Cannot specify -s together with a directory." }
         set directory [file normalize [lindex $args 0]]
         set root [file normalize [bk $directory root -R]]
         return $quit
     }
+    if {$resolve} {
+        set root $cwd
+    } elseif {[llength $args]} {
+        set root [file normalize [bk $cwd root -R]]
+    } else {
+        # The native check rejects a missing root or an unrelated Git
+        # checkout before the whole-repository scan can start. It uses
+        # the same nearest-root boundary as the bare launcher, including
+        # for nested GUI invocations and options such as --no-extras.
+        set root [file normalize [bk $cwd root --citool-implicit]]
+    }
+
+    if {![llength $args]} { return $quit }
     if {[llength $args] == 1 && [lindex $args 0] eq "-"} {
         if {[bk $cwd repotype] ne "traditional"} {
             error "Reading files from stdin not supported in a nested repository."
@@ -1136,6 +1137,15 @@ proc citool::main {args} {
     message "No files found to checkin" -title "Check In Tool" -icon info -parent .citool -exit 0
 }
 
+# Startup can fail before gui creates .citool. The packaged script starts
+# with a withdrawn root, so do not open a modal message box over it.
+# The ordinary CLI path exits on stderr; a true GUI launch gets a real,
+# independently closeable error window with no recursive event loop.
+proc citool::reportFailure {detail} {
+    unlock
+    bk_startupFailure $detail .citool .citoolError
+}
+
 # These actions are also used by the existing GUI regression scripts.
 proc test_getFiles {} { return "[join [$::citool::tree children {}] \n]\n" }
 proc test_getComments {} { return [$::citool::editor get 1.0 end-1c] }
@@ -1190,6 +1200,5 @@ proc test_ignorePattern {pattern} { citool::queueIgnore $::citool::selected $pat
 
 trace add execution exit enter {apply {{args} {::citool::unlock}}}
 if {[catch {citool::main {*}$argv} message]} {
-    citool::unlock
-    bk_dieError $message 1
+    citool::reportFailure $message
 }

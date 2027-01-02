@@ -8,22 +8,96 @@ proc bgerror {message} {
 }
 
 if {[llength $argv] != 4} {
-    puts stderr "usage: test-gui-repository.tcl difftool|difftool-close|citool FILE OLD NEW"
+    puts stderr "usage: test-gui-repository.tcl difftool|difftool-close|citool|citool-error-button|citool-error-close FILE OLD NEW"
     exit 2
 }
 lassign $argv tool file old new
-if {$tool ni {difftool difftool-close citool}} { error "unknown GUI repo test: $tool" }
-set launch [expr {$tool eq "difftool-close" ? "difftool" : $tool}]
+set earlyTools {difftool revtool csettool fmtool fm3tool}
+set smokeTools {helptool setuptool installtool msgtool outputtool bugform supportform revtool csettool}
+if {[string match startup-* $tool]} {
+    set launch [string range $tool 8 end]
+    set bare [string match bare-* $launch]
+    if {$bare} {set launch [string range $launch 5 end]}
+    if {$launch ni $earlyTools} {error "unknown startup test: $tool"}
+    switch -- $launch {
+        difftool - revtool - csettool {set argv [expr {$bare ? {} : {-S}}]}
+        fmtool {set argv {absent-left absent-right absent-output}}
+        fm3tool {set argv {absent-merge}}
+    }
+} elseif {[string match smoke-* $tool]} {
+    set launch [string range $tool 6 end]
+    if {$launch ni $smokeTools} {error "unknown startup smoke: $tool"}
+    switch -- $launch {
+        installtool {set argv [list [file join [pwd] unused-install-destination]]}
+        msgtool {set argv {"ordinary startup message"}}
+        outputtool {set argv {printf "ordinary startup output"}}
+        revtool - csettool {set argv [list $file]}
+        default {set argv {}}
+    }
+} else {
+    if {$tool ni {difftool difftool-close difftool-local citool citool-error-button citool-error-close renametool-wait}} { error "unknown GUI repo test: $tool" }
+    set launch [expr {[string match difftool-* $tool] ? "difftool" : [string match citool-error-* $tool] ? "citool" : $tool eq "renametool-wait" ? "renametool" : $tool}]
+    set argv [expr {$tool eq "difftool-local" ? [list $file local-right.txt] : $launch eq "difftool" ? [list $file] : {}}]
+}
 set argv0 [file join $env(BK_DATA) gui lib $launch]
-set argv [expr {$launch eq "difftool" ? [list $file] : {}}]
 set argc [llength $argv]
 
 if {[catch {
     package require Tk 8.6-
+    source [file join [file dirname [file normalize [info script]]] .. src t gui-dialog-guard.tcl]
+    ::bkDialogGuard::install
+    if {[string match smoke-* $tool]} {
+        # Startup only, no submit/setup/install actions. For an installer
+        # that enters its own event loop, this observer runs from there.
+        proc observeStartup {deadline} {
+            if {[winfo viewable .]} {
+                puts "BK_GUI_STARTUP_VISIBLE_$::launch"
+                flush stdout
+                exit 0
+            }
+            if {[clock milliseconds] >= $deadline} {error "Startup did not show a window: $::launch"}
+            after 50 [list observeStartup $deadline]
+        }
+        after 50 [list observeStartup [expr {[clock milliseconds]+5000}]]
+    }
+    if {$tool eq "renametool-wait"} {
+        after 250 {
+            if {![winfo viewable .] || $::renameInputDone ||
+                [.menu.deleteAll cget -state] ne "disabled" ||
+                [.menu.createAll cget -state] ne "disabled"} {
+                error "Rename Tool did not wait responsively with mutation controls disabled"
+            }
+            set closeCommand [wm protocol . WM_DELETE_WINDOW]
+            if {$closeCommand eq ""} {error "Rename Tool lacks a close handler"}
+            puts "BK_GUI_RENAMETOOL_WAIT_CLOSE_OK"
+            flush stdout
+            uplevel #0 $closeCommand
+            error "Rename Tool close did not exit while stdin remained open"
+        }
+    }
     source $argv0
     update
+    if {[string match smoke-* $tool]} {
+        # The scheduled observer needs the normal event loop when source
+        # returned before it fired. It exits after visibility or timeout.
+        vwait ::startupDone
+    }
+    if {[string match startup-* $tool]} {
+        if {![winfo exists .bkStartupError] || ![winfo viewable .bkStartupError] ||
+            [wm state .] ne "withdrawn"} {error "Hidden-root startup error for $launch"}
+        if {$old eq "expect-scope-boundary" &&
+            ![string match {*across Git checkout*} [.bkStartupError.detail cget -text]]} {
+            error "Startup error did not diagnose the checkout boundary: $launch"
+        }
+        set closeCommand [wm protocol .bkStartupError WM_DELETE_WINDOW]
+        if {$closeCommand eq ""} {error "Startup window cannot be closed: $launch"}
+        puts "BK_GUI_STARTUP_ERROR_VISIBLE_$launch"
+        flush stdout
+        uplevel #0 $closeCommand
+        error "Startup error did not exit: $launch"
+    }
     switch -- $tool {
-        difftool - difftool-close {
+        difftool - difftool-close - difftool-local {
             if {![winfo viewable .]} { error "Diff Tool window is not visible" }
             test_diffCount 1
             set left [test_getLeftDiffs]
@@ -40,10 +114,37 @@ if {[catch {
                 uplevel #0 $closeCommand
                 error "Diff Tool window-manager close did not exit"
             }
-            puts "BK_GUI_REPO_DIFF_OK"
+            if {$tool eq "difftool-local"} {
+                puts "BK_GUI_DIFFTOOL_LOCAL_OK"
+            } else {
+                puts "BK_GUI_REPO_DIFF_OK"
+            }
             flush stdout
             .menu.quit invoke
             error "Diff Tool Quit did not exit"
+        }
+        citool-error-button - citool-error-close {
+            if {[winfo exists .citool] || ![winfo exists .citoolError] ||
+                ![winfo viewable .citoolError] || [wm state .] ne "withdrawn"} {
+                error "Startup error did not create an independent visible window"
+            }
+            if {![string match {*Cannot find a BitKeeper repository*} [.citoolError.detail cget -text]]} {
+                error "Startup error did not explain repository discovery failure"
+            }
+            if {$tool eq "citool-error-button"} {
+                set closeCommand [list .citoolError.ok invoke]
+            } else {
+                set closeCommand [wm protocol .citoolError WM_DELETE_WINDOW]
+                if {$closeCommand eq ""} { error "No window-manager close handler" }
+            }
+            # The callback must run through the normal Tk event loop.
+            set ::heartbeat 0
+            after 25 {set ::heartbeat 1}
+            vwait ::heartbeat
+            puts "BK_GUI_CITOOL_STARTUP_[string range $tool 13 end]_OK"
+            flush stdout
+            uplevel #0 $closeCommand
+            error "Startup error window did not exit"
         }
         citool {
             if {![winfo viewable .citool]} { error "Check In Tool window is not visible" }
