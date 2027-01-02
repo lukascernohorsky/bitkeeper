@@ -28,6 +28,7 @@ setup_main(int ac, char **av)
 {
 	int	c;
 	char	*package_path = 0, *config_path = 0;
+	char	*created_root = 0;
 	char	buf[MAXLINE];
 	char	here[MAXPATH];
 	char 	s_config[] = "BitKeeper/etc/SCCS/s.config";
@@ -92,6 +93,14 @@ setup_main(int ac, char **av)
 
 	if (streq(package_path, "") || streq(package_path, "-")) {
 		usage();
+		return (1);
+	}
+	/* Reject the same invalid host as commit/sane, before a new root or
+	 * its first delta can start the uniq daemon. The print-only path above
+	 * must remain usable while fixing the host configuration. */
+	if (chk_host()) {
+		free(config_path);
+		if (flist) mdbm_close(flist);
 		return (1);
 	}
 	unless (getenv("BK_REGRESSION")) sccs_compat = 0;
@@ -259,9 +268,22 @@ setup_main(int ac, char **av)
 		}
 		nf.tot = NFILES_COMP;
 	}
+	/* Save the component's root before repo_nfilesUpdate can move to
+	 * the product. Keep captured output (notably setuptool) silent. */
+	if (!getenv("BK_GUI") && !getenv("BK_NOTTY") &&
+	    isatty(0) && isatty(1) && isatty(2)) {
+		char	*root = proj_cwd();
+
+		if (root && *root) created_root = strdup(root);
+	}
 	proj_reset(0);	/* acts as proj_free(proj) */
 	repo_nfilesUpdate(&nf);	/* update product level nfiles */
 	if (config_path) free(config_path);
+	if (created_root) {
+		fprintf(stderr, "setup: repository successfully created: %s\n",
+		    created_root);
+		free(created_root);
+	}
 	return (0);
 err:	unlink("BitKeeper/etc/config");
 	unlink("BitKeeper/log/cmd_log");

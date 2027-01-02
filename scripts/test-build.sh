@@ -218,4 +218,8 @@ test ! -e "$tmp/dll rejected"
 # Exercise mandatory dependency notices using the real build script.
 sh "$root/scripts/test-dependency-licenses.sh"
 sh "$root/scripts/test-master-memory-fixes.sh" 0
+CC="${BUILD_CC:-cc}" sh "$root/scripts/test-uniqdb-lock-diagnostic-native.sh"
+CC="${BUILD_CC:-cc}" sh "$root/scripts/test-setup-host-preflight-native.sh"
+CC="${BUILD_CC:-cc}" sh "$root/scripts/test-setup-receipt-native.sh"
+"$tcl" "$root/scripts/test-setuptool-native.tcl" "$tmp/setuptool-fixture"
 echo "Offline build infrastructure tests passed."

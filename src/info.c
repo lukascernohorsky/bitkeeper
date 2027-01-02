@@ -819,6 +819,42 @@ uniqdb_backup_path(void)
 	}
 }
 
+/* Report why PID information cannot identify an ambiguous legacy owner.
+ * This is diagnostic only: stale-lock decisions remain in sccs_lockfile(). */
+private void
+uniqdb_lock_warning(Opts *opts, char *lock)
+{
+	char	*host = 0;
+	char	*real = sccs_realhost();
+	const char *detail;
+	pid_t	pid = 0, found;
+	time_t	t;
+
+	if (sccs_readlockf(lock, &pid, &host, &t) || !host || !*host) {
+		detail = "owner record unavailable; verify the lock before recovery";
+	} else if (isLocalHost(host)) {
+		detail = "ambiguous loopback hostname; owner PID not checked";
+	} else if (!streq(host, real)) {
+		detail = "recorded hostname differs; local PID cannot identify owner";
+	} else if (pid <= 0) {
+		detail = "invalid owner PID; owner PID not checked";
+	} else {
+		found = findpid(pid);
+		if (found > 0) {
+			detail = "hostname matches; local PID is present";
+		} else if (!found) {
+			detail = "hostname matches; local PID is absent";
+		} else {
+			detail = "hostname matches; local PID status unknown";
+		}
+	}
+	startsock_printf(opts,
+	    "WARNING-waiting for lock %s (pid %ld getpid %ld real %s host %s; %s)\n",
+	    lock, (long)pid, (long)getpid(), real,
+	    host && *host ? host : "(unknown)", detail);
+	free(host);
+}
+
 /*
  * Acquire the pre-bk7 uniqdb lock. Timeout the lock a few times while
  * surfacing that info to the startsock (so the client can tell the
@@ -828,9 +864,7 @@ private int
 uniqdb_lock(Opts *opts)
 {
 	int	timeout = 5, tries_left = 3;
-	char    *host, *lock;
-	pid_t	pid;
-	time_t	t;
+	char	*lock;
 
 	lock = uniqdb_lock_path();
 	mkdirf(lock);
@@ -839,14 +873,7 @@ uniqdb_lock(Opts *opts)
 			free(lock);
 			return (0);
 		}
-		host = 0; pid = 0;
-		sccs_readlockf(lock, &pid, &host, &t);
-		startsock_printf(opts,
-		    "WARNING-waiting for lock %s "
-		    "(pid %d getpid %d findpid %d real %s host %s local %d)\n",
-		    lock, pid, getpid(), findpid(pid), sccs_realhost(),
-		    host ? host : "(unk)", isLocalHost(host));
-		if (host) free(host);
+		uniqdb_lock_warning(opts, lock);
 		timeout *= 2;
 	}
 	free(lock);

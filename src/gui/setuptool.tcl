@@ -79,8 +79,11 @@ proc main {} \
 			. configure -state normal
 			break
 		} else {
-			popupMessage -I \
-			    "The repository was successfully created."
+			set createdMessage "The repository was successfully created."
+			if {[string trim $errorMessage] ne ""} {
+				append createdMessage "\n\n" $errorMessage
+			}
+			popupMessage -I $createdMessage
 
 			if {$::wizData(closeOnCreate)} {
 				exit 0
@@ -162,7 +165,9 @@ proc app_init {} \
 	# If we want to modify this code to not only create repos but
 	# to also edit existing repos, here's where we might read
 	# in the config file of an existing repo
-	array set wizData [readConfig template]
+	set template [readConfig template]
+	set repositorySpecified [dict exists $template repository]
+	array set wizData $template
 
 	# this list contains the names of the config variables which
 	# may be defined on the command line with -F.  The reason only
@@ -199,6 +204,7 @@ proc app_init {} \
 					exit 1
 				}
 				set wizData($name) $value
+				if {$name eq "repository"} {set repositorySpecified 1}
 				set readonly($name) 1
 			}
 			-S {
@@ -207,6 +213,7 @@ proc app_init {} \
 				set name ""; set value ""
 				regexp {^([^:]+):(.*)} $tmp -> name value
 				set wizData($name) $value
+				if {$name eq "repository"} {set repositorySpecified 1}
 			}
 			default {
 				popupMessage -W "Unknown option \"$arg\""
@@ -226,13 +233,112 @@ proc app_init {} \
 
 	} elseif {$argc == 1} {
 		set wizData(repository) [lindex $argv 0]
-
+		set repositorySpecified 1
+	}
+	if {!$repositorySpecified} {
+		set wizData(repository) [setupDefaultPath]
 	}
 
 	computeSize width height
 	wm geometry  . ${width}x${height}
 	centerWindow . $width $height
 
+}
+
+# Preview only: never replace an explicitly supplied or typed path with
+# this value. A literal leading tilde is not shell-expanded by bk setup.
+proc setupAbsolutePath {path} \
+{
+	if {$path eq ""} {return ""}
+	if {[string index $path 0] eq "~"} {set path "./$path"}
+	if {[catch {file normalize $path} normalized]} {return ""}
+	return $normalized
+}
+
+# Offer the current directory only if it is an empty, writable directory
+# outside existing repositories. In particular do not default to HOME,
+# a filesystem root, or an ancestor checkout. Keep '.' as the literal
+# setup argument so setup's existing in-place semantics are preserved.
+proc setupDefaultPath {} \
+{
+	if {[catch {
+		set cwd [file normalize [pwd]]
+		if {[file dirname $cwd] eq $cwd || ![file isdirectory $cwd] ||
+		    ![file readable $cwd] || ![file writable $cwd]} {return ""}
+		if {![catch {file normalize ~} home] && $cwd eq $home} {return ""}
+		set probe $cwd
+		while {1} {
+			if {[file exists [file join $probe BitKeeper]] ||
+			    [file exists [file join $probe .git]]} {return ""}
+			set parent [file dirname $probe]
+			if {$parent eq $probe} break
+			set probe $parent
+		}
+		foreach item [glob -nocomplain -directory $cwd -tails * .*] {
+			if {$item ni {. ..}} {return ""}
+		}
+	}]} {return ""}
+	return .
+}
+
+proc setupExistingAncestor {path} \
+{
+	if {$path eq ""} {return ""}
+	if {[catch {
+		while {![file exists $path]} {
+			set parent [file dirname $path]
+			if {$parent eq $path} {break}
+			set path $parent
+		}
+	}]} {return ""}
+	return $path
+}
+
+# Advisory only: Tcl access checks cannot replace setup's own permission
+# and repository validation, especially on ACLs and shared filesystems.
+proc setupDestinationText {path} \
+{
+	if {$path eq ""} {return "Current directory: [pwd]\nEnter a repository path or browse for a directory."}
+	set resolved [setupAbsolutePath $path]
+	if {$resolved eq ""} {return "Destination: $path\nCannot resolve destination for preview; setup will check it."}
+	set text "Destination: $resolved"
+	set ancestor [setupExistingAncestor $resolved]
+	if {$ancestor ne ""} {
+		catch {
+			if {[file exists $ancestor] && ![file isdirectory $ancestor]} {
+				append text "\nExisting path is not a directory: $ancestor"
+			} elseif {[file isdirectory $ancestor] && ![file writable $ancestor]} {
+				append text "\nDirectory may not be writable: $ancestor (setup will check)."
+			}
+		}
+	}
+	return $text
+}
+
+proc setupBrowse {} \
+{
+	global wizData readonly
+	if {[info exists readonly(repository)]} {return}
+	set initial [setupExistingAncestor [setupAbsolutePath $wizData(repository)]]
+	if {$initial eq ""} {set initial [pwd]}
+	if {![file isdirectory $initial]} {set initial [file dirname $initial]}
+	if {[catch {tk_chooseDirectory -parent . -initialdir $initial \
+	    -mustexist 1 -title "Choose repository destination or parent"} selected]} {
+		popupMessage -E $selected
+		return
+	}
+	if {$selected ne ""} {set wizData(repository) $selected}
+}
+
+# Tcl exec recognizes standalone redirection/pipeline words, even in a
+# list. Prefix only such relative names with './'; the filesystem meaning
+# is unchanged and ordinary typed paths (especially '.') remain literal.
+proc setupPathArgument {path} \
+{
+	if {[regexp {^([|<>]|[0-9]+[<>])} $path] || $path eq "&"} {
+		return "./$path"
+	}
+	return $path
 }
 
 proc computeSize {wvar hvar} \
@@ -374,6 +480,7 @@ proc widgets {} \
 		set w [$this info workarea]
 		set ::widgets(RepoInfo) $w
 
+		catch {trace remove variable ::wizData(repository) write {validate repoInfo}}
 		trace add variable ::wizData(repository) write {validate repoInfo}
 
 		ttk::label $w.repoPathLabel -text "Repository Path:"
@@ -381,6 +488,8 @@ proc widgets {} \
 		ttk::label $w.emailLabel    -text "Contact email address:"
 		ttk::entry $w.repoPathEntry \
 		    -textvariable ::wizData(repository)
+		ttk::button $w.repoBrowse -text "Browse..." -command setupBrowse
+		ttk::label $w.repoPathPreview -wraplength 440 -justify left
 		ttk::entry $w.descEntry     \
 		    -textvariable ::wizData(description)
 		ttk::entry $w.emailEntry    \
@@ -390,15 +499,16 @@ proc widgets {} \
 		    -command [list moreInfo repoinfo "CONTACT INFORMATION"]
 
 		grid $w.repoPathLabel -row 0 -column 0 -sticky e -pady 2
-		grid $w.repoPathEntry -row 0 -column 1 -sticky ew -pady 2 \
-		    -columnspan 2 
-		grid $w.descLabel     -row 1 -column 0 -sticky e -pady 2
-		grid $w.descEntry     -row 1 -column 1 -sticky ew -pady 2 \
-		    -columnspan 2 
-		grid $w.emailLabel    -row 2 -column 0 -sticky e -pady 2
-		grid $w.emailEntry    -row 2 -column 1 -sticky ew -pady 2 \
-		    -columnspan 2 
-		grid $w.moreInfoRepoInfo -row 3 -column 0 -sticky e -pady 8
+		grid $w.repoPathEntry -row 0 -column 1 -sticky ew -pady 2
+		grid $w.repoBrowse -row 0 -column 2 -sticky w -padx 4
+		grid $w.repoPathPreview -row 1 -column 1 -columnspan 2 -sticky ew
+		grid $w.descLabel     -row 2 -column 0 -sticky e -pady 2
+		grid $w.descEntry     -row 2 -column 1 -sticky ew -pady 2 \
+		    -columnspan 2
+		grid $w.emailLabel    -row 3 -column 0 -sticky e -pady 2
+		grid $w.emailEntry    -row 3 -column 1 -sticky ew -pady 2 \
+		    -columnspan 2
+		grid $w.moreInfoRepoInfo -row 4 -column 0 -sticky e -pady 8
 
 		grid columnconfigure $w 0 -weight 0
 		grid columnconfigure $w 1 -weight 1
@@ -411,10 +521,12 @@ proc widgets {} \
 		grid rowconfigure    $w 1 -weight 0
 		grid rowconfigure    $w 2 -weight 0
 		grid rowconfigure    $w 3 -weight 0
-		grid rowconfigure    $w 4 -weight 1
+		grid rowconfigure    $w 4 -weight 0
+		grid rowconfigure    $w 5 -weight 1
 
 		if {[info exists ::readonly(repository)]} {
 			$w.repoPathEntry configure -state disabled
+			$w.repoBrowse configure -state disabled
 			after idle [list focusEntry $w.descEntry]
 		} else {
 			after idle [list focusEntry $w.repoPathEntry]
@@ -553,6 +665,7 @@ proc widgets {} \
 		# (path, whatever). So to give the user some piece of
 		# mind we'll manually insert it. 
 		$w.text insert end "repository: $::wizData(repository)\n"
+		$w.text insert end "[setupDestinationText $::wizData(repository)]\n\n"
 		$w.text insert end [createConfigData]
 		$w.text configure -state disabled
 	}
@@ -568,6 +681,11 @@ proc validate {which args} \
 
 	switch $which {
 		"repoInfo" {
+			if {[info exists ::widgets(RepoInfo)] &&
+			    [winfo exists $::widgets(RepoInfo).repoPathPreview]} {
+				$::widgets(RepoInfo).repoPathPreview configure \
+				    -text [setupDestinationText $wizData(repository)]
+			}
 			if {$wizData(repository) eq ""} {
 				. configure -state pending
 			} else {
@@ -610,31 +728,41 @@ proc createConfigData {} \
 
 proc createRepo {errorVar} \
 {
-	global wizData option eflag env
+	global wizData eflag
 	upvar $errorVar message
 
-	set pid [pid]
-	set filename [tmpfile setuptool]
-	set f [open $filename w]
-	puts -nonewline $f [createConfigData]
-	close $f
+	set filename ""
+	set f ""
+	set err [catch {
+		set filename [tmpfile setuptool]
+		set f [open $filename w]
+		puts -nonewline $f [createConfigData]
+		close $f
+		set f ""
 
-	set command [list bk setup -a]
-	if {$eflag}  {lappend command -e}
-	lappend command -f -c$filename $wizData(repository)
-	set err [catch { eval exec $command} message]
+		set command [list bk setup -a]
+		if {$eflag} {lappend command -e}
+		lappend command -f -c$filename -- [setupPathArgument $wizData(repository)]
+		# A successful child may emit ordinary output or warnings. Merge
+		# its streams and use the actual exit status, not message content.
+		exec -- {*}$command 2>@1
+	} message options]
 
-	catch {file delete $filename}
+	if {$f ne ""} {catch {close $f}}
+	if {$filename ne ""} {catch {file delete $filename}}
+	if {!$err} {return 1}
 
-	if {$message != ""} {
-		# It's annoying this gets appended to the real message.
-		# Oh well. 
-		regsub -all "\n*\[Cc\]hild process exited.*" \
-		    $message {} message
-		return 0
+	set status "Repository creation failed."
+	if {[dict exists $options -errorcode]} {
+		set code [dict get $options -errorcode]
+		if {[lindex $code 0] eq "CHILDSTATUS"} {
+			set status "Repository creation failed (exit status [lindex $code 2])."
+		}
 	}
-
-	return 1
+	regsub {(?i)\n*child process exited abnormally[[:space:]]*$} $message {} detail
+	set message "$status\n[setupDestinationText $wizData(repository)]"
+	if {[string trim $detail] ne ""} {append message "\n\n" $detail}
+	return 0
 }
 
 proc popupMessage {args} \
