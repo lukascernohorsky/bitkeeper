@@ -182,3 +182,33 @@ nadřazeném adresáři stav 2 bez spuštění slučování. Původní zdroj lok
 reprodukoval přesně chybu překladu; opravený přísný optimalizovaný překlad
 s `_FORTIFY_SOURCE=2` i UBSan prošel. Žádné varování ani kontrola
 sanitizéru nejsou potlačeny.
+
+## CI #47 – vlastnictví argumentů a hledání v nápovědě
+
+Přesný běh 53268743976 pro `cc5088e0e5dadc0fe2939c8e640c6aeb5ebd902b`
+prošel všemi třemi běžnými CLI/GUI úlohami, avšak čtyři instrumentované
+části zůstávají neověřené: 227 PASS, 114 FAIL, 20 PARTIAL, 16 SKIP,
+pět NO_ASSERTIONS a žádný chybějící skript. Čtyři ověřené archivy obsahují
+1477 procesových hlášení LeakSanitizeru, tedy o 65 méně než CI #45 (1542).
+CI #46 testy nespustilo a nelze je porovnávat. Pět dalších hlášení není
+součástí počtu úniků; čtyři souvisejí s běžnými dotazy na nápovědu.
+Počty představují hlášení procesů, nikoliv různé samostatné závady.
+
+Opravené hledání v nápovědě zachovává běžná pravidla celých slov a
+správnou klasifikaci znaků. Kompatibilní příkazy `deledit`, `delget` a
+`val` zachovávají všechny předávané parametry, argumenty volajícího a
+návratové stavy, ale uvolňují dočasný vektor jak při běžném návratu,
+tak při ukončení delegovaného příkazu již existujícím `bk_exit` v rámci
+úklidu hlavního procesu. `debugargs` po výpisu uvolňuje dočasný řetězec
+argumentu; výstup a chování se nemění. V přesných artefaktech CI #47 je
+24 procesových úniků pro každý ze tří SCCS příkazů a 25 pro `debugargs`;
+jejich odstranění musí potvrdit navazující CI.
+
+Lokální test skutečných těl funkcí ověřil 3456 běžných předání argumentů
+(včetně modelu existujícího ukončení a neúspěšné alokace), 128 místních
+výpisů a 64 opakování úspěšného běžného vyhledávání v nápovědě. Běžné testy
+a UBSan prošly. LeakSanitizer se zde nemůže dokončit kvůli omezení ptrace;
+v CI zůstávají explicitně vyžadovány ASan, UBSan i LeakSanitizer bez
+vypnutí kterékoliv kontroly. Bez síťových, poškozených repozitářových či
+exploitových scénářů. Stable ani master tímto výsledkem neoznačujeme za
+plně kvalifikované.

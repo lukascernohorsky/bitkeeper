@@ -263,3 +263,37 @@ intact. Further startup coverage from master must be synchronized after
 qualification and this fixture extended accordingly. Full sanitizer and
 ordinary qualification are not yet green; master/stable not promoted from
 this integration branch.
+
+### Integrated CI #47: compatibility argument lifetime and help search
+
+Exact run 53268743976 at `cc5088e0e5dadc0fe2939c8e640c6aeb5ebd902b`
+passed the three ordinary CLI/GUI jobs. All four defensive jobs remain
+unqualified: 227 PASS, 114 FAIL, 20 PARTIAL, 16 SKIP and 5 NO_ASSERTIONS
+(no missing rows). Independently verified four archives contain 1477
+LeakSanitizer process reports, 65 fewer than CI #45 (1542); CI #46 did not
+execute the suite, so its counts cannot be compared. Five other sanitizer
+reports are separate from the leak count, four of which concern the normal
+help-search cases. Counts refer to process reports, not distinct defects.
+
+The ordinary help-search check now respects whole-word boundaries and
+unsigned character classification, backed by normal successful short and
+long search output tests. The SCCS compatibility commands `deledit`,
+`delget` and `val` retain their exact delegated options, caller argument
+strings and return status. Their temporary owned pointer vectors are
+released on command return and by the existing main cleanup on a delegated
+`bk_exit`; no repository/authorization checks or command semantics change.
+`debugargs` releases each temporary quoted display string after printing,
+without altering its output or behavior. The exact CI artifacts showed 24
+LSan process reports for each of the three SCCS wrappers and 25 for
+`debugargs`; their removal must be confirmed by the next hosted run.
+
+Actual wrapper and command-cleanup function fragments were exercised in
+3456 inert argument dispatches (normal returns, ordinary allocation failure
+and modeled existing command exit), 128 local diagnostic output calls and
+64 positive ordinary help-search repetitions. Corrected normal and UBSan
+runs passed. Local ASan/LSan could not finish because LeakSanitizer's
+process inspection is blocked under ptrace; no sanitizer was disabled.
+Hosted defensive fixtures explicitly require ASan, UBSan and LeakSanitizer
+with the normal verification paths maintained. No network, malformed
+repository or exploitation test was run locally, and no release promotion
+is asserted.

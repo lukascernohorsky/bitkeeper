@@ -1226,6 +1226,7 @@ bk_cleanup(int ret)
 #endif
 	bktmpcleanup();
 	trace_free();
+	sccs_compat_cleanup();
 	return (ret);
 }
 

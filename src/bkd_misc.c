@@ -469,7 +469,9 @@ debugargs_main(int ac, char **av)
 	char	*t;
 
 	for (i = 0; av[i]; i++) {
-		printf("%d: %s\n", i, shellquote(av[i]));
+		t = shellquote(av[i]);
+		printf("%d: %s\n", i, t);
+		free(t);
 	}
 	printf("cwd: %s\n", proj_cwd());
 	if (start_cwd) printf("start_cwd: %s\n", start_cwd);

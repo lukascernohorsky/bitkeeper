@@ -731,6 +731,7 @@ extern	jmp_buf	exit_buf;
 extern	char *upgrade_msg;
 
 void	bk_exit(const char *file, int line, int ret) __attribute__((noreturn));
+void	sccs_compat_cleanup(void);
 #define	exit(e)	bk_exit(__FILE__, __LINE__, e)
 
 #define	READER_LOCK_DIR	"BitKeeper/readers"
