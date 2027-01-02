@@ -275,6 +275,13 @@ jobs:
               export WISH=/usr/local/bin/wish${{ matrix.series }}
               ./configure --prefix=/usr/local --with-deps=system
               gmake -j2
+              sh scripts/test-setup-host-preflight-native.sh
+              sh scripts/test-uniqdb-lock-diagnostic-native.sh
+              setupwork=$(mktemp -d /tmp/bk-setup-preflight.XXXXXXXX)
+              (cd src/t && MAKE=gmake ./doit -i -j1 -t "$setupwork" t.setup)
+              test -s src/t/output/OUT.t.setup
+              test ! -e src/t/output/BAD.t.setup
+              grep -Fx "All requested tests passed, must be my lucky day" src/t/output/OUT.t.setup
               timeout -k 5 60 sh scripts/test-source-citool-startup.sh "$PWD/src/bk" --gui
               timeout -k 5 90 sh scripts/test-citool-scope.sh "$PWD/src/bk" --gui
               timeout -k 5 90 sh scripts/test-cli-repo-scope.sh "$PWD/src/bk"

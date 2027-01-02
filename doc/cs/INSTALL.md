@@ -74,3 +74,72 @@ Poslední příkaz vyžaduje GUI. Solaris, macOS a další historické platformy
 
 - https://github.com/lukascernohorsky/bitkeeper/blob/master/README.md
 - https://github.com/lukascernohorsky/bitkeeper/blob/master/doc/windows-native-preview.md
+
+## `bk setup` čeká na zámek uniqdb
+
+Při zakládání repozitáře `bk setup` nyní používá stejnou kontrolu hostname
+jako `sane` a `commit` ještě před kontrolou a inicializací cíle a před
+vytvořením první revize, jež jinak spouští démon uniqdb. Nepovolený krátký
+název či localhost proto skončí dříve, než setup zapíše stav repozitáře
+nebo uniqdb. Jde o prevenci, nikoliv automatické odstraňování zámku po
+starší verzi. Pravidla hostname se nemění (včetně platného `BK_HOST`
+a dříve pouze varovných případů); pouze čtecí `bk setup -p` a nápověda
+zůstávají dostupné i při opravách hostname.
+
+Démon uniqdb musí po celou dobu používání databáze držet kompatibilní
+historický zámek. Zápis vlastníka obsahuje pouze PID, název stroje a čas.
+Při odlišném `real` (současném) a `host` (zapsaném) názvu, a to i při
+zdánlivě odpovídajícím krátkém názvu a FQDN, lokální výpis procesů není
+důkazem ukončení vlastníka. DNS a nastavení hostname se mohou měnit a
+`/tmp` může být sdílený s jiným strojem nebo jailem. Diagnostika proto
+nepoužívá cizí či nejednoznačný hostname k rozhodnutí o nepřítomnosti PID.
+Získávání zámku, pravidla jeho zastarání a intervaly opakování se nemění.
+
+Na FreeBSD zkontrolujte stejnou binárku (například `./src/bk` ve zdrojovém
+stromu). V posledních příkazech pro proces a soubor dosaďte **skutečné PID
+a cestu ze zobrazeného varování**:
+
+```sh
+./src/bk gethost -r
+hostname
+hostname -s
+ps -p ZAPSANE_PID -o pid,command
+ls -l CESTA_ZAMKU
+cat CESTA_ZAMKU
+df -T /tmp
+mount -p
+```
+
+Při krátkém názvu může `bk gethost -r` vypsat hodnotu a vrátit nenulový
+stav. S administrátorem ověřte, zda jsou adresář zámku i uniqdb soukromé,
+zda starý hostname patří skutečně tomuto stroji a zda v prostředí vlastníka
+neběží BitKeeper. PID se ověřuje v tomto prostředí, nikoli pouze na jiném
+stroji či v jiném jailu. Nemažte zámek ani databázi na základě toho, že
+lokální PID chybí nebo souhlasí začátek názvu. Živý proces nechte dokončit;
+o ruční obnovu požádejte až po ověření výhradního vlastnictví a ukončení
+procesu. Sjednoťte nastavení hostname a DNS, aby se kanonický název neměnil.
+
+### Nová identita lokálního zámku uniqdb (pouze návrh)
+
+Historický záznam `PID HOST TIME` i získání pevným odkazem zůstávají
+kompatibilní; starý parser očekává přesně dvě mezery. Verzi v2 lze přidat
+jako vedlejší metadata nejprve **pouze pro diagnostiku**: identita stroje,
+bootu, prostoru viditelnosti procesů, PID a generace startu procesu a přesná
+vazba na původní záznam. Zapisovat až po získání historického zámku v nezávisle
+ověřeném privátním adresáři vlastníka; ověřovat obsah a identitu souboru,
+vlastnictví, typ a původ metadat. Chybějící či nejednoznačný důkaz neopravňuje
+automatické odstranění, ani po pádu během zápisu metadat.
+
+Budoucí lokální protokol v2 by měl používat kernelový zámek držící démon po
+celou dobu běhu. Automatické odstranění vlastního zastaralého záznamu lze
+zavést teprve při ověřeném používání této brány všemi účastníky, skutečně
+privátním úložišti a prostoru viditelnosti PID a ověřené nepřítomnosti nebo
+odlišné generaci přesného procesu v jednoznačné identitě. Pouhý hostname,
+IP, identifikátor stroje, čas bootu nebo znovupoužitelný JID/PID nestačí.
+Linuxový boot ID a PID namespace a zařízení FreeBSD/jail potřebují nezávisle
+ověřené adaptéry; při neznámých údajích se zámek ponechá. Nutné jsou zkoušky
+restartu, opakovaného PID, klonovaných identit, viditelnosti jailu, souběhu,
+starého klienta, přerušeného zápisu a výměny zámku. Staré verze novou bránu
+neznají, takže vedlejší metadata v kombinovaném provozu nezmocňují k odstranění
+historického zámku. Historickou bránu je nutné zachovat a změnu aktivovat až
+po řízené migraci. Tento návrh zatím nemění rozhodování o zámcích.

@@ -204,3 +204,83 @@ Use `make config-summary` to inspect dependency providers and `make test-build` 
 If configure fails, check dependency versions and compiler diagnostics rather than forcing incompatible libraries. If a staged executable cannot find data, retain the private runtime and relative compatibility links. Report the revision, OS, architecture, configure arguments and complete failing command.
 
 See [packaging](../packaging/README.md) for package metadata and licensing limitations. The project is Apache-2.0; third-party components have separate terms.
+
+## `bk setup` waits for the uniqdb lock
+
+When creating a repository, `bk setup` now uses the same hostname check as
+`sane` and `commit` before probing or initializing the destination or
+creating its first delta, which would otherwise start the uniq daemon.
+A disallowed short/localhost name fails before setup writes repository or
+uniqdb state. This is a preventive fix, not automatic recovery of a lock
+left by a previous version. The hostname rules are unchanged (including
+valid explicit `BK_HOST` and existing warning-only cases); the read-only
+`bk setup -p` and help remain usable during hostname troubleshooting.
+
+The uniq daemon must hold the legacy uniqdb lock while it uses the database.
+The current owner record contains only a PID, hostname and time. If the
+warning shows different `real` (current) and `host` (recorded) names,
+including a short name and its apparent fully qualified counterpart, a
+local process lookup cannot establish whether the recorded owner is gone.
+Hostnames can change with DNS and hostname configuration, and `/tmp` can be
+shared with another machine or jail. The diagnostic deliberately does not
+use a foreign/ambiguous hostname to decide that an owner PID no longer
+exists. Lock acquisition, stale-lock checks and retry times are unchanged.
+
+To investigate on FreeBSD, use the same `bk` binary (for example `./src/bk`
+from a source tree). Substitute the **actual lock path and recorded PID**
+from the warning in the last two commands:
+
+```sh
+./src/bk gethost -r
+hostname
+hostname -s
+ps -p RECORDED_PID -o pid,command
+ls -l ACTUAL_LOCK_PATH
+cat ACTUAL_LOCK_PATH
+df -T /tmp
+mount -p
+```
+
+A short hostname may be printed by `bk gethost -r` with a nonzero exit
+status. Check with the machine/jail administrator whether the directory
+containing the lock and the uniqdb are private or shared, whether the
+recorded hostname denotes this machine, and whether any BitKeeper process
+in the owning environment is active. The recorded PID must be checked in
+that environment, not merely in another host/jail's process list. Do not
+remove locks or database files based on a missing local PID or matching
+hostname prefix. If the owner is alive, let it finish; request manual
+recovery only after exclusive ownership and process termination have been
+established. Correct inconsistent hostname/DNS configuration to reduce
+future changes in the canonical name.
+
+### Future local uniqdb lock identity (design only)
+
+The legacy `PID HOST TIME` record and its hard-link acquisition must remain
+unchanged until all interoperating clients can understand a new protocol.
+Do not append fields: the legacy parser expects exactly two spaces. A v2
+identity sidecar can initially add **diagnostic evidence only**, with a
+version marker, machine identity, boot identity, process-visibility
+namespace, PID/start generation and a binding to the precise legacy record.
+Publish it only after successful legacy acquisition in an independently
+verified private owner-controlled directory; verify the exact record and
+file identity, ownership, regular-file type and sidecar provenance. Missing,
+changed, unknown or ambiguous metadata is not evidence that a lock is stale.
+A crash before sidecar publication therefore leaves a legacy lock, not a
+lock that can be automatically removed.
+
+A future local-only v2 acquisition gate should use a kernel-maintained
+per-user lock held by the daemon for its full lifetime. It may make automatic
+stale reclamation of a v2 record possible only after independently proving
+that all participants obey the gate, that the storage and PID namespace are
+not shared with other participants, and that the exact owner process is
+absent or has a different start generation within the proven same identity.
+A host identifier alone, an address, a boot timestamp, a short name, or a
+reusable jail/namespace/PID number is not adequate. Linux boot ID and PID
+namespace identity and FreeBSD host/jail facilities need separately validated
+platform adapters; unavailable or uncertain evidence must fail closed.
+Reboot/PID-reuse, cloned machine IDs, jail visibility, simultaneous contenders,
+legacy writers, interrupted sidecar creation and replacement races must be
+covered before changing any stale decisions. Old readers do not honor a new
+gate, so a sidecar cannot authorize automatic legacy-lock unlinking in mixed
+versions. Retaining the legacy gate and explicit opt-in after migration is
+required; remove neither gate while a participant may still rely on it.

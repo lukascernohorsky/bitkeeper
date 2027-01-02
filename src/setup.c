@@ -94,6 +94,14 @@ setup_main(int ac, char **av)
 		usage();
 		return (1);
 	}
+	/* Reject the same invalid host as commit/sane, before a new root or
+	 * its first delta can start the uniq daemon. The print-only path above
+	 * must remain usable while fixing the host configuration. */
+	if (chk_host()) {
+		free(config_path);
+		if (flist) mdbm_close(flist);
+		return (1);
+	}
 	unless (getenv("BK_REGRESSION")) sccs_compat = 0;
 
 	/*

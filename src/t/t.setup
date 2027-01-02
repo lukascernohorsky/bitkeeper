@@ -21,11 +21,50 @@ email: nobody@nowhere.bk
 eoln: unix
 keyword: sccs
 EOF
-BK_HOST=localhost bk setup -f -cc project 2>ERR && {
-	echo "failed"
-	exit 1
-}
-grep -q 'bad host name' ERR || fail -f ERR
+# Use a private uniqdb/compatibility lock so this verifies startup order,
+# not the state of a daemon used by the surrounding test harness.
+(
+	BK_DOTBK="$HERE/host-setup-dotbk"
+	_BK_UNIQ_DIR="$HERE/host-setup-uniq"
+	export BK_DOTBK _BK_UNIQ_DIR
+	mkdir "$BK_DOTBK" || fail
+	cleanup_host_setup() {
+		if test -f "$_BK_UNIQ_DIR/port"; then
+			BK_HOST=bk_regression.bk bk uniq_server --quit >/dev/null 2>&1 || :
+		fi
+	}
+	trap cleanup_host_setup 0
+	BK_HOST=localhost bk setup -f -cc project 2>ERR && fail
+	grep -q 'bad host name' ERR || fail -f ERR
+	test ! -e project || fail "invalid hostname created target"
+	# Verify a short hostname, explicit fields, and an existing destination.
+	mkdir host-existing || fail
+	echo retained > host-existing/keep
+	BK_HOST=freelen bk setup -Fcheckout=get host-existing 2>ERR && fail
+	grep -q 'requires a fully qualified hostname' ERR || fail -f ERR
+	test ! -e host-existing/BitKeeper || fail "invalid hostname created repository"
+	test ! -e host-existing/SCCS || fail "invalid hostname created history"
+	grep -Fx retained host-existing/keep || fail
+	BK_HOST=freelen bk setup -p > host-print || fail
+	test -s host-print || fail
+	BK_HOST=freelen bk setup --help > host-help || fail
+	test ! -e "$_BK_UNIQ_DIR" || fail "invalid hostname started uniqdb"
+	test ! -e "$BK_DOTBK/bk-keys" || fail "invalid hostname created uniqdb lock"
+	# Valid override must still create a real repository using uniqdb.
+	BK_HOST=fixture-host.example.invalid
+	export BK_HOST
+	bk setup host-valid || fail
+	test -f "$_BK_UNIQ_DIR/port" || fail "valid setup did not initialize uniqdb"
+	(
+		cd host-valid || exit 1
+		bk repocheck -q || exit 1
+		expected_root=$(pwd -P) || exit 1
+		actual_root=$(bk root) || exit 1
+		test "$actual_root" = "$expected_root" || exit 1
+		actual_root=$(bk root -S .) || exit 1
+		test "$actual_root" = "$expected_root" || exit 1
+	) || fail "valid setup did not report its root"
+) || fail
 echo OK
 
 echo $N Check defaults from setup -p ................................$NL
