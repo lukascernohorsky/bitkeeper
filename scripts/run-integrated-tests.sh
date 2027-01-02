@@ -121,7 +121,9 @@ else
 fi
 capture build.log make -C "$build" -j2
 capture help-documentation.log tclsh "$root/scripts/check-documentation.tcl" --help-file "$build/src/bkhelp.txt"
-if [ "$lane" = in-tree ] || [ "$lane" = object ]; then
+# Source-tree runtime data is already available here. The object binary
+# needs the image and data-path prepared by test-regression below.
+if [ "$lane" = in-tree ]; then
     capture cli-repo-scope.log timeout -k 5 90 sh "$root/scripts/test-cli-repo-scope.sh" "$build/src/bk"
 fi
 case "$lane" in
@@ -260,4 +262,13 @@ case "$lane" in
         printf 'sanitizer_exit\t%s\n' "$sanitizer" >> "$results/regression-status.tsv"
         ;;
 esac
-test "$rc" -eq 0 && test "$check" -eq 0 && test "$memcheck" -eq 0 && test "$sanitizer" -eq 0
+# test-regression has now generated the complete object install image and
+# set src/.bk-data-path. Exercise the original object executable, not an
+# installed copy or a new source binary. Retain the regression evidence
+# even if the scope test fails, and make its exit status part of the gate.
+scope=0
+if [ "$lane" = object ]; then
+    capture cli-repo-scope.log timeout -k 5 90 sh "$root/scripts/test-cli-repo-scope.sh" "$build/src/bk" || scope=$?
+    printf 'scope_exit\t%s\n' "$scope" >> "$results/regression-status.tsv"
+fi
+test "$rc" -eq 0 && test "$check" -eq 0 && test "$memcheck" -eq 0 && test "$sanitizer" -eq 0 && test "$scope" -eq 0

@@ -51,7 +51,8 @@ int
 sccs_mv(char	*name, char *dest,
 	int	isDir, int isDelete, int isUnDelete, int force, MDBM *idDB)
 {
-	char 	*t, *destfile, *oldpath, *newpath, *rev;
+	char 	*t, *oldpath, *newpath, *rev;
+	char	*destfile = 0;
 	char	*sname = 0, *gfile = 0, *sfile = 0, *ogfile = 0, *osfile = 0;
 	sccs	*s = 0;
 	ser_t	d;
@@ -64,7 +65,8 @@ sccs_mv(char	*name, char *dest,
 	T_SCCS("(%s, %s, %d, %d, %d)", name, dest, isDir, isDelete,force);
 	sname = name2sccs(name);
 	unless (s = sccs_init(sname, INIT_NOCKSUM)) {
-err:		if (sname) free(sname);
+err:		if (destfile) free(destfile);
+		if (sname) free(sname);
 		if (sfile) free(sfile);
 		if (gfile) free(gfile);
 		if (s) sccs_free(s);

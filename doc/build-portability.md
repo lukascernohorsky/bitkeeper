@@ -245,8 +245,12 @@ regression does not run BitKeeper or qualify the actual legacy test suite.
 The C sources and developer Tcl generators are read directly from the
 original source via BK_TEST_SOURCE. No source C files are copied or
 symlinked into the object directory. The test binary uses the generated
-image for runtime data and the ordinary test harness. The CI matrix runs
-the same full legacy suite for both layouts. The object variant marks the
+image for runtime data and the ordinary test harness. In the object lane,
+the CLI repository-scope regression also uses this prepared binary
+after the historical run; a plain object build alone has not yet staged
+the runtime data (such as dspec-changes). Its exit status is recorded
+separately and remains mandatory alongside the legacy receipt.
+The CI matrix runs the same full legacy suite for both layouts. The object variant marks the
 original checkout read-only. Both CLI regression layouts passed in the validation snapshot above.
 
 ## Private dependencies in direct object builds
@@ -965,3 +969,15 @@ formatted conflict count is released immediately after output.
 The local-project `bk names` step is an inert checked stub in this
 host ownership fixture, not an actual subprocess; this also keeps the
 fortified host compiler's unused-result checks intact.
+
+### Integrated qualification follow-up
+
+CI #41 stopped its four instrumented shards before selected regression
+execution: the inert Wish launcher fixture lacked the new scope guard
+model. The corrected extracted production launcher fixture passes strict
+C17 and UBSan controls; real scope regressions remain required. CI #40
+also recorded a 34-byte `name2sccs` allocation leak in the ordinary
+`t.mv2` destination collision path. The existing error cleanup now
+releases its owned `destfile`. Actual native move and rejection controls
+passed locally, including UBSan in the changed translation unit. Full
+LeakSanitizer qualification remains a hosted CI requirement.

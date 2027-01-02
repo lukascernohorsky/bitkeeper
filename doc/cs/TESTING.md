@@ -26,6 +26,11 @@ výstupů. Starší neoznačený `src/t` se nepřepisuje; zachovejte jej a použ
 stromu (zámek chrání pouze přípravu). Historii odstraňte výslovně až po
 uchování potřebných důkazů. Offline test `scripts/test-prepare-object-tests.sh`
 ověřuje tuto přípravu na inertních datech, nikoli spuštění BitKeeperu.
+Kontrola implicitního rozsahu CLI v objektové větvi CI probíhá až po
+přípravě úplného runtime obrazu a souboru `src/.bk-data-path` v rámci
+historické regrese. Samotné sestavení objektů ještě neobsahuje například
+datový soubor `dspec-changes`. Výsledek kontroly rozsahu je samostatně
+zaznamenán a jeho selhání znamená selhání celé úlohy.
 
 Na FreeBSD použijte gmake. Běžící jádro i instalovaný userland musí mít
 15.2-RELEASE nebo novější RELEASE. Obě varianty `test-regression`,

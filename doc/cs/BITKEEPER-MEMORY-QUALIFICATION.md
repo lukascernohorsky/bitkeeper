@@ -90,3 +90,18 @@ Třetí report z delta (10 791 B v 18 alokacích) zůstává otevřený, zejmén
 proto, že předchozí clone mohl selhat kvůli úniku. Test nyní ukončí běh
 přímo při selhání clone/get/delta/commit; další CI musí potvrdit, zda
 report zůstává. Skutečné chyby nejsou přeskočeny ani potlačeny.
+
+CI #40: 222 PASS, 119 FAIL, 20 částečných, 16 přeskočených a 5 bez
+asercí z celkových 382. Počet reportů LeakSanitizeru není počet různých
+úniků. CI #41 skončilo ve všech čtyřech instrumentovaných částech před
+spuštěním vybraných testů kvůli neúplnému lokálnímu modelu spouštěče Wish;
+nejde tedy o nové výsledky měření úniků. Model byl opraven a přísné C17
+s UBSan prošlo; skutečné regresní testy rozsahu zůstaly zachovány.
+CI #40 v `t.mv2` zaznamenalo únik 34 B z `name2sccs` v `sccs_mv` při
+odmítnutí existujícího cíle. Ukazatel `destfile` je nyní inicializován
+a uvolněn stávající chybovou větví. Skutečný běžný přesun a kolize
+cíle prošly v běžném sestavení i s UBSan v upravené jednotce. Plné
+ověření LeakSanitizeru musí následovat v CI, kontroly se nevypínají.
+Skutečný historický objektový test `t.mv2` po opravě prošel celý:
+regresní kontrola explicitně zpřístupňuje pracovní soubory i při
+konfiguraci checkout:none, bez změny ověřování kolize nebo obsahu.

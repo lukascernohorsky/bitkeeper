@@ -112,3 +112,21 @@ bk mv BitKeeper/triggers/bar BitKeeper/log 2>ERR && {
 	exit 1
 }
 echo OK
+
+echo $N Reject an existing ordinary destination without changing files ...$NL
+printf 'source\n' > move-source
+printf 'destination\n' > move-existing
+bk new $Q move-source move-existing || fail
+bk commit $Q -y"move fixtures" || fail
+# The historical harness may use checkout:none. Materialize the committed
+# fixtures explicitly before checking working-file contents.
+bk get $Q move-source move-existing || fail
+bk mv move-source move-existing > OUT 2>&1 && fail
+grep -q 'destination .* exists' OUT || fail -f OUT
+test "$(cat move-source)" = source || fail
+test "$(cat move-existing)" = destination || fail
+bk mv move-source move-relocated || fail
+bk get $Q move-relocated || fail
+test "$(cat move-relocated)" = source || fail
+test ! -f move-source || fail
+echo OK
