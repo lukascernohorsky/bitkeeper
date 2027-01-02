@@ -75,6 +75,28 @@ Poslední příkaz vyžaduje GUI. Solaris, macOS a další historické platformy
 - https://github.com/lukascernohorsky/bitkeeper/blob/master/README.md
 - https://github.com/lukascernohorsky/bitkeeper/blob/master/doc/windows-native-preview.md
 
+## Vytvoření repozitáře
+
+Použijte `bk setup adresar` v terminálu nebo `bk setuptool adresar` pro
+grafického průvodce. Pokud jsou standardní vstup, výstup a chybový výstup
+připojeny k terminálu, vypíše úspěšný CLI setup na stderr
+`setup: repository successfully created: /plna/cesta/repozitare`. Hláška
+se objeví až po počátečním commitu a případném dokončeném připojení
+komponenty, s cestou ke skutečně novému repozitáři, nikoli k nadřazenému
+produktu. Neúspěšný setup ji nevypíše. Přesměrované výstupy, `bk setup -p`,
+nápověda i grafický průvodce se nadále chovají stejně. Skripty běžící
+s terminálem mohou hlášku vypnout nastavením `BK_NOTTY=1`.
+
+Grafický průvodce zachová zadanou nebo explicitně předanou cílovou cestu a
+zobrazí její absolutní náhled. Tlačítko Browse vybere existující adresář,
+ke kterému lze připsat název nového repozitáře. Automaticky nabídne aktuální
+adresář pouze tehdy, je-li vhodný, prázdný a mimo existující repozitáře.
+Například `/home/cerluk/Projekty/bkTest` a `/home/Projekty/bkTest` jsou
+odlišné cíle. Průvodce předem upozorní na možný nezapisovatelný existující
+nadřazený adresář; definitivní kontrolu práv a cíle nadále provádí `setup`.
+Výsledek se určuje podle skutečného návratového stavu procesu, včetně
+jeho chybového výstupu, nikoliv podle pouhé přítomnosti textu.
+
 ## `bk setup` čeká na zámek uniqdb
 
 Při zakládání repozitáře `bk setup` nyní používá stejnou kontrolu hostname

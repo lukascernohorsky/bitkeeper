@@ -27,6 +27,7 @@ EOF
 	BK_DOTBK="$HERE/host-setup-dotbk"
 	_BK_UNIQ_DIR="$HERE/host-setup-uniq"
 	export BK_DOTBK _BK_UNIQ_DIR
+	unset BK_GUI BK_NOTTY
 	mkdir "$BK_DOTBK" || fail
 	cleanup_host_setup() {
 		if test -f "$_BK_UNIQ_DIR/port"; then
@@ -34,7 +35,11 @@ EOF
 		fi
 	}
 	trap cleanup_host_setup 0
-	BK_HOST=localhost bk setup -f -cc project 2>ERR && fail
+	BK_HOST=localhost BK_ISATTY0=1 BK_ISATTY1=1 BK_ISATTY2=1 \
+	    bk setup -f -cc project > host-fail.stdout 2>ERR && fail
+	if grep -F "setup: repository successfully created:" host-fail.stdout ERR; then
+		fail "failed setup printed a receipt"
+	fi
 	grep -q 'bad host name' ERR || fail -f ERR
 	test ! -e project || fail "invalid hostname created target"
 	# Verify a short hostname, explicit fields, and an existing destination.
@@ -44,16 +49,25 @@ EOF
 	grep -q 'requires a fully qualified hostname' ERR || fail -f ERR
 	test ! -e host-existing/BitKeeper || fail "invalid hostname created repository"
 	test ! -e host-existing/SCCS || fail "invalid hostname created history"
-	grep -Fx retained host-existing/keep || fail
-	BK_HOST=freelen bk setup -p > host-print || fail
+	grep -Fqx retained host-existing/keep || fail
+	BK_HOST=freelen BK_ISATTY0=1 BK_ISATTY1=1 BK_ISATTY2=1 \
+	    bk setup -p > host-print 2> host-print.stderr || fail
 	test -s host-print || fail
-	BK_HOST=freelen bk setup --help > host-help || fail
+	BK_HOST=freelen BK_ISATTY0=1 BK_ISATTY1=1 BK_ISATTY2=1 \
+	    bk setup --help > host-help 2> host-help.stderr || fail
+	if grep -F "setup: repository successfully created:" host-print host-print.stderr host-help host-help.stderr; then
+		fail "read-only setup mode printed a receipt"
+	fi
 	test ! -e "$_BK_UNIQ_DIR" || fail "invalid hostname started uniqdb"
 	test ! -e "$BK_DOTBK/bk-keys" || fail "invalid hostname created uniqdb lock"
 	# Valid override must still create a real repository using uniqdb.
 	BK_HOST=fixture-host.example.invalid
 	export BK_HOST
-	bk setup host-valid || fail
+	BK_ISATTY0=0 BK_ISATTY1=0 BK_ISATTY2=0 \
+	    bk setup host-valid > host-valid.stdout 2> host-valid.stderr || fail -f host-valid.stderr
+	if grep -F "setup: repository successfully created:" host-valid.stdout host-valid.stderr; then
+		fail "captured setup printed a receipt"
+	fi
 	test -f "$_BK_UNIQ_DIR/port" || fail "valid setup did not initialize uniqdb"
 	(
 		cd host-valid || exit 1
@@ -64,6 +78,14 @@ EOF
 		actual_root=$(bk root -S .) || exit 1
 		test "$actual_root" = "$expected_root" || exit 1
 	) || fail "valid setup did not report its root"
+	# Exercise the existing native isatty override with all three streams.
+	BK_ISATTY0=1 BK_ISATTY1=1 BK_ISATTY2=1 \
+	    bk setup host-receipt > host-receipt.stdout 2> host-receipt.stderr || fail -f host-receipt.stderr
+	expected_root=$(cd host-receipt && pwd -P) || fail
+	grep -Fqx "setup: repository successfully created: $expected_root" host-receipt.stderr || fail -f host-receipt.stderr
+	if grep -F "setup: repository successfully created:" host-receipt.stdout; then
+		fail "receipt changed stdout"
+	fi
 ) || fail
 echo OK
 

@@ -205,6 +205,29 @@ If configure fails, check dependency versions and compiler diagnostics rather th
 
 See [packaging](../packaging/README.md) for package metadata and licensing limitations. The project is Apache-2.0; third-party components have separate terms.
 
+## Create a repository
+
+Use `bk setup directory` from a terminal or `bk setuptool directory` to open
+the graphical setup wizard. When standard input, output and error are
+terminals, successful CLI setup reports
+`setup: repository successfully created: /full/repository/path` on stderr.
+The receipt is emitted after the initial commit and any requested component
+attachment have completed, and refers to the newly created repository (not
+its product). A failed setup does not print it. Captured/redirected output,
+`bk setup -p`, help and the graphical wizard retain their existing behavior.
+Scripts that run with a terminal may set `BK_NOTTY=1` to omit the receipt.
+
+The graphical wizard accepts a typed or explicitly supplied destination and
+shows its absolute preview without rewriting it. Browse selects an existing
+folder; append a new repository name if needed. Only an appropriate empty
+current directory outside existing repositories is offered automatically.
+For example, `/home/cerluk/Projekty/bkTest` and `/home/Projekty/bkTest` are
+separate destinations. A possibly unwritable existing ancestor is shown as
+an advisory before creation; the native setup command still decides if it
+can create the requested path. The wizard reports the actual child exit
+status and diagnostic (including permission errors), and ordinary output
+from a successful creation is not classified as an error.
+
 ## `bk setup` waits for the uniqdb lock
 
 When creating a repository, `bk setup` now uses the same hostname check as

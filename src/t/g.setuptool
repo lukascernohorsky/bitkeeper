@@ -41,9 +41,22 @@ bk guitest setuptool >"$OUT" 2>&1 <<'EOF' || fail -f "$OUT"
     focus -force .
     test_buttonPress "Next >"
     set form [. info workarea]
+    if {![winfo exists $form.repoBrowse] ||
+        ![winfo exists $form.repoPathPreview]} {puts stderr "setup destination widgets missing"; exit 97}
+    # The native chooser is tested without opening a modal in this scripted run.
+    rename tk_chooseDirectory testOriginalChooseDirectory
+    proc tk_chooseDirectory {args} {return $::env(HERE)}
+    $form.repoBrowse invoke
+    rename tk_chooseDirectory {}
+    rename testOriginalChooseDirectory tk_chooseDirectory
+    if {[$form.repoPathEntry get] ne $::env(HERE)} {puts stderr "setup browse selection incorrect"; exit 97}
     $form.repoPathEntry delete 0 end
-    set path [file join $::env(HERE) repo]
+    test_inputString [test_escapeInput {relative target}] $form.repoPathEntry
+    if {[string first [file normalize {relative target}] [$form.repoPathPreview cget -text]] < 0} {puts stderr "relative destination preview incorrect"; exit 97}
+    $form.repoPathEntry delete 0 end
+    set path [file join $::env(HERE) {repo with spaces}]
     test_inputString [test_escapeInput $path] $form.repoPathEntry
+    if {[string first [file normalize $path] [$form.repoPathPreview cget -text]] < 0} {puts stderr "absolute destination preview incorrect"; exit 97}
     test_inputString "this is the description" $form.descEntry
     test_inputString nobody@nowhere.bk $form.emailEntry
     test_buttonPress "Next >"  ;# takes us to checkout mode
@@ -66,7 +79,7 @@ checkout: edit
 clock_skew: on
 partial_check: on
 EOF
-CONFIG="$HERE/repo/BitKeeper/etc/config"
+CONFIG="$HERE/repo with spaces/BitKeeper/etc/config"
 test -f "$CONFIG" || {
 	echo "failed to make config file" 
 	exit 1 

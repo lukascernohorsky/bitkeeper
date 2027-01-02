@@ -50,9 +50,14 @@ then create a project hierarchy rooted at
 The config file with the data you entered is in 
 .BR /projects/helloworld/BitKeeper/etc/config .
 .LP
-You do not need to include the name of a directory on the command line. If
-you do not include it you will be required to enter a name during one
-of the configuration steps.
+You do not need to include the name of a directory on the command line.
+An appropriate empty current directory outside existing repositories may
+be offered as the in-place default. Otherwise enter a destination, or use
+the Browse button to select an existing directory and append an optional
+new repository name. An explicitly supplied path remains unchanged.
+The wizard shows the resolved destination before creation and warns if an
+existing ancestor may not be writable. The setup command makes the final
+permission and repository checks.
 .SH BINDINGS
 .LP
 .TP \fBENTER\fP
