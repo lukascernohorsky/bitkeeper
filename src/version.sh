@@ -16,7 +16,12 @@
 
 # generate the `bk bin`/version file for the current directory
 
-if [ ! -d ../BitKeeper/etc ] && [ ! -d ../.bk ]; then
+legacy=0
+if [ ! -e ../.git ] && { [ -d ../BitKeeper/etc ] || [ -d ../.bk ]; }; then
+    legacy=1
+fi
+bk=${BK_VERSION_COMMAND:-./bk}
+if [ "$legacy" -eq 0 ]; then
 	if [ -f bkvers.txt ]; then
 		cat bkvers.txt
 	else
@@ -24,7 +29,9 @@ if [ ! -d ../BitKeeper/etc ] && [ ! -d ../.bk ]; then
 		if [ -z "$stamp" ] && [ -f ../.bk-source-epoch ]; then
 		    stamp=$(cat ../.bk-source-epoch)
 		fi
-		stamp=${stamp:-$(git log -1 --format=%ct 2>/dev/null)}
+        if [ -z "$stamp" ] && [ -e ../.git ]; then
+            stamp=$(git log -1 --format=%ct 2>/dev/null)
+        fi
 		stamp=${stamp:-$(date +%s)}
 		utc=$(BK_BUILD_EPOCH="$stamp" "${BUILD_TCLSH:-${TCLSH:-tclsh}}" <<'EOF'
 puts [clock format $::env(BK_BUILD_EPOCH) -gmt 1 -format %Y%m%d%H%M%S]
@@ -34,24 +41,27 @@ EOF
 	fi
 
 else
-	echo @VERS
-	./bk changes -r+ -nd'$if(:TAGGED:){:TAGGED:}$else{:UTC:}'
-
-	echo @UTC
-	./bk changes -r+ -nd':UTC:'
-
-	echo @TIME
-	./bk changes -r+ -nd:TIME_T:
-
-	echo @TAG
-	./bk describe
+    if [ ! -x "$bk" ]; then
+        printf '%s\n' 'Legacy source version requires the newly built bk executable.' >&2
+        exit 1
+    fi
+    echo @VERS
+    "$bk" changes -r+ -nd'$if(:TAGGED:){:TAGGED:}$else{:UTC:}' || exit 1
+    echo @UTC
+    "$bk" changes -r+ -nd':UTC:' || exit 1
+    echo @TIME
+    "$bk" changes -r+ -nd:TIME_T: || exit 1
+    echo @TAG
+    "$bk" describe || exit 1
 fi
 
 echo @BUILD_USER
 if [ -n "${SOURCE_DATE_EPOCH:-}" ]; then
     printf '%s\n' 'reproducible@build'
-elif [ -d ../BitKeeper/etc ] || [ -d ../.bk ]; then
-    echo `./bk getuser -r`@`./bk gethost -r`
+elif [ "$legacy" -eq 1 ]; then
+    user=$("$bk" getuser -r) || exit 1
+    host=$("$bk" gethost -r) || exit 1
+    printf '%s@%s\n' "$user" "$host"
 else
     printf '%s@%s\n' "$(id -un)" "$(hostname)"
 fi

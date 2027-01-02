@@ -107,7 +107,10 @@ jobs:
           else
             make -j2 2>&1 | tee "$RUNNER_TEMP/memory-evidence/build.log"
           fi
-          if [ "$LANE" = ordinary ]; then sh scripts/test-manpage-rendering.sh; fi
+          if [ "$LANE" = ordinary ]; then
+            sh scripts/test-source-bootstrap.sh "$PWD/src/bk"
+            sh scripts/test-manpage-rendering.sh
+          fi
           if [ "$LANE" = defensive ]; then
             readelf -Wd src/bk > "$RUNNER_TEMP/memory-evidence/needed.log"
             grep -Eq 'NEEDED.*libasan\.so' "$RUNNER_TEMP/memory-evidence/needed.log"
@@ -286,6 +289,7 @@ jobs:
               export WISH=/usr/local/bin/wish${{ matrix.series }}
               ./configure --prefix=/usr/local --with-deps=system
               gmake -j2 NATIVE_CURSOR=yes
+              MAKE=gmake BUILD_TCLSH="$TCLSH" sh scripts/test-source-bootstrap.sh "$PWD/src/bk"
               test -s src/gui/lib/nativeui/nativecursor.so
               sh scripts/test-setup-host-preflight-native.sh
               sh scripts/test-uniqdb-lock-diagnostic-native.sh

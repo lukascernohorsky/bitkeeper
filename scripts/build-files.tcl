@@ -7,7 +7,7 @@ foreach path [lrange $argv 1 end] {
         mkdir {file mkdir $path}
         touch {
             # This updates a tracked header, not a generated empty file.
-            if {![file isfile $path]} {error "not an existing file: $path"}
+            if {![file isfile $path] || [file size $path] == 0} {error "missing materialized nonempty source file: $path"}
             file mtime $path [clock seconds]
         }
         delete {

@@ -295,8 +295,8 @@ L-doc L-docs: bkhelp.txt
 
 # Git and plain source distributions do not need a target bk for generators.
 # Keep the historical checkout mechanism for real BitKeeper repositories.
-ifneq ($(wildcard ../BitKeeper/etc ../.bk),)
-NATIVE_LEGACY_BK = $(BK)
+ifneq ($(call bk_legacy_source,..),)
+NATIVE_LEGACY_BK = $(BK) bkmsg.txt
 endif
 bkhelp.txt: $(NATIVE_LEGACY_BK) version FORCE
 	$(MAKE) -C ../man/man2help BK="$(HERE)/bk$(EXE)" BK_VERSION_FILE="$(HERE)/version" helptxt
@@ -326,7 +326,7 @@ version: ../scripts/gen-version.tcl FORCE
 	$(Q)"$(BUILD_TCLSH)" ../scripts/gen-version.tcl "$@"
 else
 version: version.sh $(NATIVE_LEGACY_BK) FORCE
-	$(SHELL) version.sh > $@
+	$(SHELL) version.sh > "$@.tmp" && mv -f "$@.tmp" "$@"
 endif
 
 %: %.sh

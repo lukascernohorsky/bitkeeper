@@ -157,6 +157,8 @@ printf 'fixture' > "$dllsrc/scc/lib/bkscc.dll"
 rm "$dllsrc/shellx/lib/Icons/test icon.ico"
 if PATH= "$stage_tcl" "$stage_helper" "$dllsrc" "$tmp/dll rejected" > "$tmp/dll.log" 2>&1; then exit 1; fi
 test ! -e "$tmp/dll rejected"
+# Actual no-installed-bk bootstrap on POSIX host builds.
+case $(uname -s) in Linux|FreeBSD|NetBSD|OpenBSD|Darwin) BUILD_TCLSH="$tcl" sh "$root/scripts/test-source-bootstrap.sh";; esac
 # Exercise mandatory dependency notices using the real build script.
 sh "$root/scripts/test-dependency-licenses.sh"
 sh "$root/scripts/test-master-memory-fixes.sh" 0

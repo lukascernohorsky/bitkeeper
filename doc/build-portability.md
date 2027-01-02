@@ -814,3 +814,49 @@ Implement a native PowerShell 7 per-user installer in the GUI archive. Stage a c
 ## W09b-01: native bootstrap and private Tcl/Tk graphical setup
 
 W09a passed all seven workflows at cbad725e, including all 23 [Windows jobs](https://github.com/lukascernohorsky/bitkeeper/actions/runs/50233505250); independent consumer logs confirm install/update/uninstall and GUI_RUNTIME_OK for AMD64/i686/ARM64 (210 staged files, first_install=False). W09b-01 precedes shell/registry integration so the setup frontend can be tested independently. Compile setup.exe with the existing target LLVM-MinGW UCRT toolchain. Stage it in each GUI archive, verify its machine and classify its imports separately from downstream Wish (no direct private Tcl/Tk or VC Redistributable imports by setup itself). Launch absolute private Wish with environment isolation and correct UTF-16 argument quoting; report loader errors using a Win32 dialog before relying on Tk. The Tk setup window calls the same W09a PowerShell 7 backend and keeps the safe inventory/transaction checks, including old W09a installations. It opens without system Tcl/Tk and does not require PowerShell to display the window, but installation operations use native PowerShell 7. A missing shared VC prerequisite still prevents Wish startup; no DLL is redistributed or downloaded implicitly. Consumer jobs trace the isolated bootstrap, verify actual private modules, reject incomplete packages and exercise the real GUI buttons. Native Windows compilation and execution remain CI-gated; clean-desktop first-install, Start menu and installed-apps registry integration remain open.
+
+## Clean source bootstrap without an installed BitKeeper
+
+The normal GNU make build from a materialized Git checkout or linked Git
+worktree does not require an installed `bk`. Source-layout decisions use
+markers at that source root, not an ancestor: a `.git` directory or file
+wins even when a separate `.bk` or `BitKeeper/etc` directory is present.
+This prevents unrelated legacy checkout commands or metadata queries
+from being run while building Git sources. The existing source epoch and
+version-file generation remain the plain/Git path.
+
+The tracked `src/libc/system.h` is a dependency timestamp target, not a
+new header generator. `bk get -qS` is only necessary for a genuinely
+missing working file in a BitKeeper-only checkout, using an available
+real installed `bk` (or `INSTALLED_BK`). For a materialized nonempty
+header, it is never called. If the header is missing and cannot be
+restored through the historical checkout mechanism, the build prints a
+clear materialized-source error and does not create an empty file. On
+native Windows, a nonempty materialized header is required. Legacy
+repository version metadata and manual checkout still use the real BK
+path, but the in-tree version recipe orders any needed executable and
+runtime message data after the link. Object builds still require materialized
+Git or plain release sources; a Git checkout with other root markers is
+accepted there and does not execute legacy commands.
+
+`sh scripts/test-source-bootstrap.sh` exercises the actual fslayer and C
+string generators, header byte preservation, both Git marker forms,
+materialized BK-only layout, missing-source failure and version generation
+with no `bk` on PATH. With the optional absolute newly built executable,
+it also creates a private ordinary BK-only repository and verifies the
+historical missing-header checkout and real ChangeSet metadata. The
+existing Linux/FreeBSD GUI qualification invokes that real binary fixture;
+no fake `bk`, global install, or network access is required by the test.
+The historical tags, release maintenance and vendored SCCS-only targets
+are not dependencies of the default GNU make build.
+
+Local validation of this repair used a real Git linked worktree with an
+additional `.bk` directory, no installed `bk`, and the repository's
+checksum-verified libtommath 1.3.0, libtomcrypt 1.18.2 and LZ4 1.11.1
+archives because host development packages were unavailable. The actual
+source CLI and version linked/generated successfully, the no-legacy
+manual checkout target passed, and the separated object version target
+completed without an object-tree executable. The actual BK-only fixture
+passed with the newly built CLI. The full offline build suite and native
+Windows configuration/version fixtures passed. Actual FreeBSD default
+build and full documentation/GUI generation still require hosted CI.

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Version metadata for plain source trees; native Windows needs no shell.
 if {$argc != 1} {error "usage: gen-version.tcl output"}
-if {[file isdirectory ../.bk] || [file isdirectory ../BitKeeper/etc]} {
+if {![file exists ../.git] && ([file isdirectory ../.bk] || [file isdirectory ../BitKeeper/etc])} {
     error "Native version generation requires a plain source tree"
 }
 proc readText {path} {

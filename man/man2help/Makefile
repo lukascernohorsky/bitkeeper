@@ -7,7 +7,7 @@ include $(MAN_SRCDIR)/../src/host.mk
 ifeq ($(CURDIR),$(HELP_SRCDIR))
 HELP_MACRO_FILE := ../bkver-macro
 HELP_INCLUDE := ..
-LEGACY_GET := $(wildcard ../../.bk)
+LEGACY_GET := $(call bk_legacy_source,../..)
 else
 HELP_MACRO_FILE := bkver-macro
 HELP_INCLUDE := $(MAN_SRCDIR)
