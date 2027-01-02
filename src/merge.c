@@ -78,7 +78,11 @@ merge_main(int ac, char **av)
 		}
 		unless (av[optind + 3] && !av[optind + 4]) usage();
 		/* redirect stdout to file */
-		freopen(av[optind + 3], "w", stdout);
+		unless (freopen(av[optind + 3], "w", stdout)) {
+			fprintf(stderr, "merge: can't open output %s: %s\n",
+			    av[optind + 3], strerror(errno));
+			return (2);
+		}
 	}
 	if (opts->hashmerge) {
 		ret = do_hashmerge(opts, files);

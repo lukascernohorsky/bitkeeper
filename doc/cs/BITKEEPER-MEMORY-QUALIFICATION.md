@@ -167,3 +167,18 @@ těla funkcí prošla 64 cykly běžných lokálních modelů vlastnictví včet
 tří variant přípravy sloučení. Každá z původních zdrojových variant selhala
 na odpovídající kontrole vlastnictví. Běžný test i UBSan prošly; celková
 instrumentovaná kvalifikace teprve čeká na CI, žádnou kontrolu nevypínáme.
+
+V CI #46 prošly úlohy object a GUI, avšak in-tree a všechny čtyři
+instrumentované části skončily před vybranými CLI testy: kontrola
+`-Werror=unused-result` odhalila ignorovaný návrat volání `freopen` ve
+skutečném těle `merge_main`. Nebyl spuštěn žádný instrumentovaný skript,
+proto nelze porovnávat počty úniků. Varianta `merge` se čtyřmi soubory nyní
+ověří otevření požadovaného samostatného výstupu, na stderr oznámí cestu a
+chybu a bez spuštění slučování vrátí již dokumentovaný chybový stav 2.
+Varianta z historie na stdout i úspěšné přesměrování zůstávají beze změny.
+Lokální test ve všech třech variantách otevřel skutečné samostatné místní
+výstupy, ověřil přesný obsah, původní návratový stav a při chybějícím
+nadřazeném adresáři stav 2 bez spuštění slučování. Původní zdroj lokálně
+reprodukoval přesně chybu překladu; opravený přísný optimalizovaný překlad
+s `_FORTIFY_SOURCE=2` i UBSan prošel. Žádné varování ani kontrola
+sanitizéru nejsou potlačeny.

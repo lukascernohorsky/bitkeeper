@@ -1060,3 +1060,20 @@ methods. Each of the original source variants failed its ownership check.
 These are local normal and UBSan controls, not evidence that the whole
 instrumented suite is clean. Hosted native qualification remains required;
 no sanitizer check is disabled.
+
+CI #46 completed its object and GUI jobs, but its in-tree and four
+defensive jobs stopped before the selected CLI suites. The new extracted
+`merge_main` fixture exposed an ignored `freopen` result under the hosted
+compiler's fortified `-Werror=unused-result` rule. No defensive scripts were
+executed in that run, so there is no new comparative leak count. The
+four-file merge form now checks that its requested separate output can
+actually be opened, reports the path and error on stderr, and returns the
+already documented error status 2 without invoking merge processing. The
+history-based stdout form and successful output redirection retain their
+original behavior. The same fixture now opens real separate local output
+files for all three inert merge dispatch paths, checks the exact output
+and original downstream status, and verifies a missing destination parent
+returns 2 without dispatch. The original source reproduced the exact
+fortified build error locally; the corrected strict optimized build with
+`_FORTIFY_SOURCE=2` and its UBSan variant passed. No warning or sanitizer
+check was suppressed.

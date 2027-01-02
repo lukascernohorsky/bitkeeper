@@ -58,7 +58,8 @@ It is up to the caller to edit the
 file and resolve any conflicts.
 For the four-file form, the output file is opened for writing before
 the merge is performed.  Use a separate output path, never one of
-the three inputs.
+the three inputs.  If the output cannot be opened, the command reports
+an error and returns 2 without performing the merge.
 .SH OPTIONS
 .TP
 .B \-s

@@ -119,7 +119,7 @@ typedef unsigned ser_t;
 typedef uint32_t u32;
 typedef struct {u32 setmerge:1;u32 hashmerge:1;} Opts;
 typedef struct {int initialized;} sccs;
-static int history_state, mode, unlink_count;
+static int history_state, mode, unlink_count, explicit_output;
 static char *name2sccs(char *name){assert(streq(name,"file"));return copy("SCCS/s.file");}
 static sccs *sccs_init(char *sname,int flags){assert(streq(sname,"SCCS/s.file")&&!flags);if(history_state<0)return NULL;sccs *s=own(sizeof(*s));s->initialized=1;return s;}
 static void sccs_free(sccs *s){assert(s&&s->initialized);release(s);}
@@ -128,7 +128,7 @@ static ser_t sccs_gca(sccs *s,ser_t l,ser_t r,char **inc,char **exc){assert(s->i
 static char *rev(sccs *s,ser_t n){assert(s->initialized&&n>=1&&n<=3);return n==1?"left":n==2?"right":"base";}
 #define REV(s,n) rev(s,n)
 static char *getgfile(sccs *s,char *r){assert(s->initialized);reads++;return copy(r);}
-static int do_merge(char *files[3]){assert(streq(files[0],"left")&&streq(files[1],"base")&&streq(files[2],"right"));mode=1;return 4;}
+static int do_merge(char *files[3]){assert(streq(files[0],"left")&&streq(files[1],"base")&&streq(files[2],"right"));mode=1;if(explicit_output)assert(fputs("merged fixture\n",stdout)>=0);return 4;}
 static int do_hashmerge(Opts *o,char *files[3]){assert(o->hashmerge);int rc=do_merge(files);mode=2;return rc;}
 static int do_setmerge(char *files[3]){int rc=do_merge(files);mode=3;return rc;}
 static int unlink_fixture(const char *name){assert(streq(name,"left")||streq(name,"base")||streq(name,"right"));unlink_count++;return 0;}
@@ -144,7 +144,23 @@ static int unlink_fixture(const char *name){assert(streq(name,"left")||streq(nam
 #undef exit
 static void reset(void){assert(!live&&!streams);output[0]=0;acquisitions=reads=0;mode=unlink_count=0;optind=1;}
 static int invoke(int (*fn)(int,char **),int ac,char **av){int jumped=setjmp(command_exit);return jumped?jumped-1:fn(ac,av);}
-int main(void){
+int main(int argc,char **argv){
+ /* Real freopen on a separate local output path. Stub downstream merge methods
+  * retain their exact return code and emit only this inert fixture's marker. */
+ if(argc==4){
+  int fail=streq(argv[1],"missing"), expected_mode=1;
+  char *args[]={"merge",NULL,"left","base","right",argv[3],NULL};
+  int ac=6;
+  if(streq(argv[2],"hash")){args[1]="-h";expected_mode=2;}
+  else if(streq(argv[2],"set")){args[1]="-s";expected_mode=3;}
+  else {assert(streq(argv[2],"plain"));for(int i=1;i<6;i++)args[i]=args[i+1];ac--;}
+  reset();explicit_output=1;
+  int rc=invoke(merge_main,ac,args);
+  assert(rc==(fail?2:4)&&mode==(fail?0:expected_mode));
+  assert(!live&&!streams&&!reads&&!unlink_count);
+  return 0;
+ }
+ assert(argc==1);
  char *topics[]={"helptopics",NULL};char word[]="needle";char *search[]={"helpsearch","-a",word,NULL};
  char *missingword[]={"helpsearch",NULL};char *comps[]={"comps",NULL};char *extraneous[]={"comps","component",NULL};char *unknownopt[]={"comps","-s","ordinary","-z",NULL};char *citool[]={"comps","-c",NULL};
  char *merge[]={"merge","file",NULL};char *mergehash[]={"merge","-h","file",NULL};char *mergeset[]={"merge","-s","file",NULL};
@@ -176,4 +192,12 @@ case ${CLI_PREFLIGHT_SANITIZE:-0} in
 esac
 "${CC:-cc}" -std=gnu99 -O2 -Wall -Wextra -Werror "$@" "$work/fixture.c" -o "$work/fixture"
 "$work/fixture" >/dev/null 2>"$work/diag" || { tail -20 "$work/diag" >&2; exit 1; }
-echo 'PASS: actual help, component listings, and merge preflight resource ownership'
+printf 'merged fixture\n' > "$work/expected"
+for mode in plain hash set; do
+    "$work/fixture" output "$mode" "$work/out-$mode" 2>"$work/diag" || { tail -20 "$work/diag" >&2; exit 1; }
+    cmp "$work/expected" "$work/out-$mode"
+    "$work/fixture" missing "$mode" "$work/no-directory/out-$mode" 2>"$work/diag" || { tail -20 "$work/diag" >&2; exit 1; }
+    grep -F "merge: can't open output $work/no-directory/out-$mode:" "$work/diag" >/dev/null
+    test ! -e "$work/no-directory"
+done
+echo 'PASS: actual help, component listings, and merge preflight resource ownership and explicit output destinations'
