@@ -1783,11 +1783,11 @@ proc busy {busy} \
 	set currentBusyState $busy
 
 	if {$busy == 1} {
-		. configure -cursor watch
+		::bkappearance::rootBusy
 		$w(graph) configure -cursor watch
 		$w(aptext) configure -cursor watch
 	} else {
-		. configure -cursor left_ptr
+		::bkappearance::rootIdle
 		$w(graph) configure -cursor left_ptr
 		$w(aptext) configure -cursor left_ptr
 	}

@@ -51,6 +51,9 @@ proc bk_toplevel {} {
 proc bk_initTheme {} \
 {
 	set bg [ttk::style lookup . -background]
+	if {[llength [info commands ::bkappearance::classicBackground]]} {
+		set bg [::bkappearance::classicBackground $bg]
+	}
 	if {[tk windowingsystem] eq "aqua"} {
 		set bg systemSheetBackground
 	}

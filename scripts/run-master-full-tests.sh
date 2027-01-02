@@ -52,6 +52,7 @@ capture help-documentation.log tclsh "$root/scripts/check-documentation.tcl" --h
 # backend. Do not mix the integrated libcrypto migration into this run.
 readelf -W -d "$build/src/bk" > "$results/needed.log"
 if [ "$lane" = gui ]; then
+    capture appearance-gui.log timeout 30 xvfb-run -a tclsh "$root/scripts/test-bk-appearance-gui.tcl"
     git -C "$root" ls-files 'src/t/g.*' | sed 's|^src/t/||' | LC_ALL=C sort > "$results/gui-expected.txt"
     cd "$build/src/t"
     set -- g.*

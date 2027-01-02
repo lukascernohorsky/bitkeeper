@@ -75,6 +75,10 @@ Poslední příkaz vyžaduje GUI. Solaris, macOS a další historické platformy
 - https://github.com/lukascernohorsky/bitkeeper/blob/master/README.md
 - https://github.com/lukascernohorsky/bitkeeper/blob/master/doc/windows-native-preview.md
 
+## Vzhled grafických nástrojů
+
+Viz [adaptivní nativní vzhled a současný fallback](DOC-83-NATIVE-GUI.md).
+
 ## Vytvoření repozitáře
 
 Použijte `bk setup adresar` v terminálu nebo `bk setuptool adresar` pro

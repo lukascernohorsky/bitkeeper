@@ -1,0 +1,63 @@
+# Adaptivní nativní vzhled grafických nástrojů BitKeeperu
+
+Cíl je společná znovupoužitelná infrastruktura vzhledu pro BitKeeper, IDE a
+Agent, avšak každá aplikace se sestavuje a spouští samostatně. Libai ani CLI
+nezískají žádnou grafickou závislost. Nepřidáváme povinné GTK ani Qt.
+
+## První etapa
+
+Všechny grafické nástroje mají společnou inicializaci ještě před zobrazením
+hlavního okna. Na Windows/macOS zůstává aktivní nativní motiv Tk. V XFCE,
+prostředích GNOME a KDE/Plasma se podle skutečně dostupných volitelných
+čtecích nástrojů zjišťuje nastavení motivu a systémového písma. Čtení je
+časově omezené a nemění žádné systémové nastavení. Samotné jméno desktopu
+není důkaz dostupnosti nativního vzhledu.
+
+Při úspěšném ověření barev se přizpůsobí světlý/tmavý vzhled Ttk prvků
+(včetně kontrastního výběru). Při ověření písma se použijí systémové
+výchozí hodnoty. KDE čte nastavení barevného schématu a běžný popis
+písma QFont. Již zvolený vlastní motiv Ttk se nepřepisuje. Nejde zatím o
+skutečné vykreslování ovládacích prvků GTK nebo Qt. Klasické obsahové
+plochy, sémantické barvy diffu/merge a hledání, uživatelská konfigurace i
+uložená velikost písma zůstávají zachovány. Změny barev Ttk se sledují jen
+při ověřené dostupnosti motivu; chybné následné čtení ponechá poslední
+ověřené nastavení a při ukončení okna se časovač odstraní.
+
+V potvrzeném nativním režimu hlavní okno/podřízená okna dědí systémový
+kurzor. Po operaci s čekacím kurzorem hlavní okno obnoví původní hodnotu.
+Explicitní kurzory a nativní dialogy Tk zůstávají nedotčeny. Přesná velikost
+a motiv Xcursor vyžaduje další nativní kvalifikaci; volitelný nativní modul
+v této etapě není dodáván.
+
+Při nedostupnosti adaptéru zůstává současný vzhled jako fallback. Všechny
+změny vzhledu lze vypnout explicitně:
+
+```sh
+BK_GUI_THEME=legacy bk difftool
+```
+
+## Další dlouhodobý plán (UI-N01 až UI-N09)
+
+- **UI-N01:** přesná detekce desktopu, XSettings a Wayland/portal; bez
+  spoléhání na pouhé jméno prostředí.
+- **UI-N02:** skutečné volitelné adaptéry GTK/Qt a systémové dialogy;
+  zachovat rodiče dialogu, zrušení, fokus a fallback Tk.
+- **UI-N03:** systémové barvy, písma a ikony, vlastní konfigurace a
+  bezpečná čitelnost všech sémantických barev.
+- **UI-N04:** plný světlý/tmavý režim včetně klasických kontrol a dialogů.
+- **UI-N05:** DPI všech ikon, geometrie a škálování na více monitorech;
+  1920×1080 a běžná vysoká DPI.
+- **UI-N06:** skutečný nativní kurzor včetně velikosti a motivu, při
+  otevření hlavního/dialogového okna, textu, změně rozměrů a čekání.
+- **UI-N07:** živé změny motivu/písma/ikon/DPI/kurzoru bez přepsání
+  uživatelských hodnot, zoomu a fokusu.
+- **UI-N08:** samostatná kvalifikace Tcl/Tk 8.6 a 9.x.
+- **UI-N09:** multiplatformní GUI regrese (Linux, FreeBSD, Windows,
+  macOS; XFCE/KDE/GNOME), nativní i zdrojové sestavení, dialogy a fokus.
+
+První etapa je otestována hlavně na skutečných Tcl procedurách bez displeje
+včetně sestavení všech 14 grafických nástrojů pro Unix i Windows. Pro
+skutečné Tk jsou přidány regresní testy v existujících Linux/FreeBSD CI
+branách. Nativní GTK/Qt kreslení, fyzické desktopy a výsledná vizuální
+shoda musí být prokázány samostatně. Identita převzatých modulů, přesné
+kontrolní součty a podrobnější stav požadavků jsou v [anglické dokumentaci](../gui-native-appearance.md).

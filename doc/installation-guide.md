@@ -205,6 +205,11 @@ If configure fails, check dependency versions and compiler diagnostics rather th
 
 See [packaging](../packaging/README.md) for package metadata and licensing limitations. The project is Apache-2.0; third-party components have separate terms.
 
+## Desktop appearance
+
+See [adaptive native GUI appearance and legacy fallback](gui-native-appearance.md)
+for optional desktop preferences and current qualification.
+
 ## Create a repository
 
 Use `bk setup directory` from a terminal or `bk setuptool directory` to open

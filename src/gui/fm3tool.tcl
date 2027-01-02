@@ -1137,7 +1137,7 @@ proc readFile {} \
 		$t tag delete [$t tag names]
 	}
 
-	. configure -cursor watch
+	::bkappearance::rootBusy
 	update
 	set undo 0
 	array set click {}
@@ -1148,7 +1148,7 @@ proc readFile {} \
 	set lastDiff 0
 	readSmerge 
 
-	. configure -cursor left_ptr
+	::bkappearance::rootIdle
 	.diffs.left configure -cursor xterm
 	.diffs.right configure -cursor xterm
 

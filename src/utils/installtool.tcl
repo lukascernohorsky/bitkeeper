@@ -45,7 +45,8 @@ proc main {} \
 
 	set fixedFont TkFixedFont
 	option add *font TkDefaultFont
-	if {[tk windowingsystem] eq "x11"} {
+	if {[tk windowingsystem] eq "x11" &&
+	    (![info exists ::bkappearance::nativeFont] || !$::bkappearance::nativeFont)} {
 	    font configure TkDefaultFont -size -14
 	}
 

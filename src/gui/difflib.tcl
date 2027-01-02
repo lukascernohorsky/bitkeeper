@@ -432,7 +432,7 @@ proc readFiles {L R {O {}}} \
 		.diffs.status.middle configure -text "... Diffing ..."
 	}
 
-	. configure -cursor watch
+	::bkappearance::rootBusy
 	update idletasks
 
 	set d [sdiff $L $R]
@@ -452,7 +452,7 @@ proc readFiles {L R {O {}}} \
 		.diffs.right tag configure warn -background $gc($app.warnColor)
 		.diffs.left insert end "Binary Files Differ\n" {warn junk}
 		.diffs.right insert end "Binary Files Differ\n" {warn junk}
-		. configure -cursor left_ptr
+		::bkappearance::rootIdle
 		.diffs.status.middle configure -text "Differences"
 		return
 	}
@@ -523,7 +523,7 @@ proc readFiles {L R {O {}}} \
 	catch {close $r}
 	catch {close $l}
 
-	. configure -cursor left_ptr
+	::bkappearance::rootIdle
 	.diffs.left configure -cursor left_ptr
 	.diffs.right configure -cursor left_ptr
 

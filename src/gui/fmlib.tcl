@@ -63,7 +63,7 @@ proc readFiles {L R {O {}}} \
 		    .diffs.right delete 1.0 end
 	}; #end fmtool stuff
 
-	. configure -cursor watch
+	::bkappearance::rootBusy
 	update idletasks
 	set lineNo 1; set diffCount 0; set nextDiff 1; set saved 0
 	array set DiffsEnd {}
@@ -82,7 +82,7 @@ proc readFiles {L R {O {}}} \
 		.diffs.right tag configure warn -background $gc($app.warnColor)
 		.diffs.left insert end "Binary Files Differ\n" warn
 		.diffs.right insert end "Binary Files Differ\n" warn
-		. configure -cursor left_ptr
+		::bkappearance::rootIdle
 		set lastDiff 0
 		set done 0
 		.diffs.status.middle configure -text "Differences"
@@ -149,7 +149,7 @@ proc readFiles {L R {O {}}} \
 	set maxDiff [expr {[llength $rDiff] - 2}]
 	set maxBoth [expr {[llength $rBoth] - 2}]
 
-	. configure -cursor left_ptr
+	::bkappearance::rootIdle
 	.diffs.left configure -cursor left_ptr
 	.diffs.right configure -cursor left_ptr
 

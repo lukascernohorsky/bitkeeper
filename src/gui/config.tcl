@@ -490,14 +490,16 @@ proc initFonts {app var} \
 {
 	upvar 1 $var _d
 
-	## Twiddle the default Tk fonts more to our liking.
-	switch -- [tk windowingsystem] {
-		"x11" {
-			font configure TkTextFont -size -14
-			font configure TkDefaultFont -size -14
-		}
-		"win32" {
-			font configure TkFixedFont -size 8
+	## Keep historical fonts when no verified system adapter is available.
+	if {![info exists ::bkappearance::nativeFont] || !$::bkappearance::nativeFont} {
+		switch -- [tk windowingsystem] {
+			"x11" {
+				font configure TkTextFont -size -14
+				font configure TkDefaultFont -size -14
+			}
+			"win32" {
+				font configure TkFixedFont -size 8
+			}
 		}
 	}
 
@@ -644,6 +646,9 @@ proc defineSymbolicColors {} \
 			set SYSTEMBUTTONFACE $WHITE
 		} else {
 			set SYSTEMBUTTONFACE [ttk::style lookup . -background]
+			if {[llength [info commands ::bkappearance::classicBackground]]} {
+				set SYSTEMBUTTONFACE [::bkappearance::classicBackground $SYSTEMBUTTONFACE]
+			}
 		}
 
 		# these are other colors for which no official name exists;

@@ -13,7 +13,8 @@ if {$target eq ""} { set target all }
 set src [file normalize $src]
 set out [file normalize $out]
 set pf ../port/${platform}_platform.tcl
-set common [list $pf config.tcl bktheme.tcl tooltip.tcl common.tcl]
+set appearance [list nativeui/cursor.tcl nativeui/appearance.tcl bkappearance.tcl]
+set common [concat [list $pf config.tcl bktheme.tcl tooltip.tcl] $appearance common.tcl]
 set tools [dict create \
     bugform     {search.tcl appState.tcl buglib.tcl bugform.tcl} \
     supportform {search.tcl appState.tcl supportlib.tcl supportform.tcl} \
@@ -68,7 +69,7 @@ foreach tool [expr {$target eq "all" ? [dict keys $tools] : [list $target]}] {
     set tmp $dest.[pid].tmp
     set inputs [concat $common [dict get $tools $tool]]
     if {$tool eq "installtool"} {
-        set inputs [list $pf ../utils/installtool.tcl tkwizard.tcl bktheme.tcl common.tcl]
+        set inputs [concat [list $pf ../utils/installtool.tcl tkwizard.tcl bktheme.tcl] $appearance common.tcl]
     }
     try {
         set ch [open $tmp {WRONLY CREAT EXCL}]
@@ -80,6 +81,7 @@ foreach tool [expr {$target eq "all" ? [dict keys $tools] : [list $target]}] {
             }
             foreach input $inputs {
                 puts -nonewline $ch [readBytes [file join $src $input]]
+                if {$input eq "common.tcl"} {puts $ch {::bkappearance::start}}
             }
             if {$tool eq "installtool"} {
                 set logo [binary encode base64 [readBytes [file join $src imgsrc bklogo.gif]]]
