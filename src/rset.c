@@ -100,6 +100,7 @@ rset_main(int ac, char **av)
 	char	s_cset[] = CHANGESET;
 	sccs	*s = 0;
 	int	rc = 1;
+	int	bad_option = 0;
 	rset	*data = 0;
 	Opts	*opts;
 	longopt	lopts[] = {
@@ -137,18 +138,18 @@ rset_main(int ac, char **av)
 				opts->hide_cset = 1; /* hide ChangeSet file */
 				opts->hide_comp = 1; /* hide components  */
 				break;
-		case 'l':	if (opts->rargs.rstart) usage();
+		case 'l':	if (opts->rargs.rstart) goto bad_usage;
 				goto range;
 		case 'P':	break;			/* old, compat */
 		case 'r':	if (opts->rargs.rstart && !opts->show_diffs) {
-					usage();
+					goto bad_usage;
 				}
 				opts->show_diffs = 1;		/* doc 2.0 */
 range:				if (range_addArg(&opts->rargs, optarg, 0)) {
-					usage();
+					goto bad_usage;
 				}
 				break;
-		case 'R':	if (opts->rargs.rstart) usage();
+		case 'R':	if (opts->rargs.rstart) goto bad_usage;
 				opts->show_diffs = 1;
 				goto range;
 	        case 'S':	opts->standalone = 1; break;
@@ -184,11 +185,12 @@ range:				if (range_addArg(&opts->rargs, optarg, 0)) {
 		case 390: // --subdirs
 				opts->subdirs = 1;
 				break;
-		default:        bk_badArg(c, av);
+		default:	bad_option = 1;
+				goto bad_usage;
 		}
 	}
 	/* must have either a -l or -r */
-	unless (opts->rargs.rstart) usage();
+	unless (opts->rargs.rstart) goto bad_usage;
 	if (opts->show_diffs) {
 		/* compat: only lower bound and has 1 comma: really a range */
 		if (!opts->rargs.rstop &&
@@ -198,7 +200,7 @@ range:				if (range_addArg(&opts->rargs, optarg, 0)) {
 		}
 	} else if (opts->rargs.rstop) {
 		/* -l (!show_diffs) and range (stop defined) is illegal */
-		usage();
+		goto bad_usage;
 	}
 	unless (opts->rargs.rstop) {
 		/* for -l and -r single arg, make it the upper bound */
@@ -207,10 +209,10 @@ range:				if (range_addArg(&opts->rargs, optarg, 0)) {
 	}
 	/* weed out illegal upper bound; must be single rev */
 	if (opts->rargs.rstop && strchr(opts->rargs.rstop, ',')) {
-		usage();
+		goto bad_usage;
 	}
-	if (opts->subdirs && !opts->limit_dir) usage();
-	if (opts->standalone && opts->aliases) usage();
+	if (opts->subdirs && !opts->limit_dir) goto bad_usage;
+	if (opts->standalone && opts->aliases) goto bad_usage;
 	opts->nested = bk_nested2root(opts->standalone);
 	if (opts->nested && opts->limit_dir) {
 		// If you know what directory you want, then running over
@@ -320,6 +322,14 @@ out:
 	if (opts->n) nested_free(opts->n);
 	free(opts);
 	return (rc);
+
+bad_usage:
+	freeLines(opts->aliases, free);
+	freeLines(opts->nav, free);
+	free(opts);
+	if (bad_option) bk_badArg(c, av);
+	else usage();
+	return (3);
 }
 
 /*

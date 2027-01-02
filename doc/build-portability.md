@@ -981,3 +981,25 @@ also recorded a 34-byte `name2sccs` allocation leak in the ordinary
 releases its owned `destfile`. Actual native move and rejection controls
 passed locally, including UBSan in the changed translation unit. Full
 LeakSanitizer qualification remains a hosted CI requirement.
+
+CI #42 identified a recipient-list allocation retained by `mail_main`
+when no mail proxy is configured (64 direct and 4 indirect bytes in one
+observed process report). The command now checks the proxy before copying
+recipient strings, preserving its diagnostic, status and normal send path.
+The extracted production entry point passed 64 cycles with missing,
+explicit and configured proxy settings and both normal return statuses,
+without any actual mail transmission; the old allocation order failed the
+ownership assertion. The same test also passed UBSan. Hosted full leak
+qualification is still required.
+
+CI #42 completed all 382 selected instrumented regressions: 225 passed,
+116 failed, 20 partial, 16 skipped and 5 without assertions. The ordinary
+object and in-tree ledgers both had 321 passes and no failures or missing
+scripts. Allocation reports in the ordinary command-interface tests also
+identified option-state ownership on the `rset` and `partition` usage paths.
+The early diagnostic branches now free their own option state and, for
+`rset`, the separately copied option and alias lists before the existing
+usage exit. The actual pre-repository source paths passed 512 inert
+ownership checks in ordinary and UBSan modes. No repository operation or
+permission behavior is changed. Hosted instrumented qualification remains
+required.

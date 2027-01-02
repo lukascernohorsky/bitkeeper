@@ -21,17 +21,11 @@ int
 mail_main(int ac, char **av)
 {
 	int	c;
-	char	*name;
 	char	*url = 0;
 	char	*subject = "no subject";
 	char	**to = 0;
 	int	ret;
 
-	if (name = strrchr(av[0], '/')) {
-		name++;
-	} else {
-		name = av[0];
-	}
 	while ((c = getopt(ac, av, "s:u:", 0)) != -1) {
 		switch (c) {
 		    case 's': subject = optarg; break;
@@ -40,12 +34,11 @@ mail_main(int ac, char **av)
 		}
 	}
 	unless (av[optind]) usage();
-	for (c = optind; av[c]; c++) to = addLine(to, strdup(av[c]));
-
 	unless (url || (url = config_str(0, CONFIG_MAIL_PROXY))) {
 		fprintf(stderr, "mail: failed must provide mail proxy\n");
 		return (1);
 	}
+	for (c = optind; av[c]; c++) to = addLine(to, strdup(av[c]));
 	ret = bkmail(url, to, subject, "-"); /* send via email */
 	freeLines(to, free);
 	return (ret);

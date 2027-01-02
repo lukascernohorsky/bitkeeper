@@ -10,6 +10,7 @@ awk '/^freeStuff\(opts \*opts\)/ {print "static void";p=1;n++} p {print} p&&/^}/
 awk '/fprintf\(stderr, "Aborting\\n"\);/ {p=1;n++} p {print} p&&/longjmp\(cleanup_jmp, 1000\+1\)/ {exit} END{if(n!=1)exit 1}' src/resolve.c > "$work/abort.h"
 awk '/proj_restoreAllCO\(0, opts->idDB, 0, 0\);/ {prev=$0; p=1; next} p&&/rc = WIFEXITED\(rc\)/ {print prev;print; emit=1;n++;next} emit {print} emit&&/longjmp\(cleanup_jmp, 1000\+rc\)/ {exit} p {p=0} END{if(n!=1)exit 1}' src/resolve.c > "$work/manual.h"
 awk '/See how many csets we ported/ {p=1;n++} p&&/csets_in = file2Lines/ {exit} p&&!/See how many csets we ported|\*\// {print} END{if(n!=1)exit 1}' src/pull.c > "$work/port.h"
+awk '/^mail_main\(int ac, char \*\*av\)/ {print "int";p=1;n++} p {print} p&&/^}/ {exit} END{if(n!=1)exit 1}' src/mail.c > "$work/mail.h"
 cat > "$work/test.c" <<'C'
 #define _GNU_SOURCE
 #include <assert.h>
@@ -18,6 +19,7 @@ cat > "$work/test.c" <<'C'
 #include <stdlib.h>
 #include <string.h>
 #include <sys/wait.h>
+#include <unistd.h>
 #define unless(x) if(!(x))
 static unsigned live, unlinks, logs, dbs;
 static int caught, unlock_fail, leave, acquire_fail, wake, backtick_fail;
@@ -104,6 +106,49 @@ static int port_fixture(int expect){
     assert((backtick_fail&&rc==1)||(!backtick_fail&&merged==expect&&rc==0));return rc;
 }
 #undef free
+/* An inert mail entry point: only argument ownership, never sending mail. */
+#define CONFIG_MAIL_PROXY 1
+static unsigned mail_calls, mail_allocs;
+static int configured_proxy, mail_result;
+static char *config_str(int p,int key){assert(!p&&key==CONFIG_MAIL_PROXY);return configured_proxy?"configured":NULL;}
+static int mail_getopt(int ac,char **av,const char *options,int extra){assert(!strcmp(options,"s:u:")&&!extra);return getopt(ac,av,options);}
+static char **mail_addLine(char **v,char *s){
+    size_t n=0;if(v){while(v[n])n++;}else live++;
+    v=realloc(v,(n+2)*sizeof(*v));assert(v);v[n]=s;v[n+1]=NULL;mail_allocs++;return v;
+}
+static void mail_freeLines(char **v,void (*cleanup)(void *)){if(v){for(size_t i=0;v[i];i++)cleanup(v[i]);release(v);}}
+static int bkmail(char *url,char **to,char *subject,char *file){
+    assert(!strcmp(url,configured_proxy?"configured":"explicit"));
+    assert(!strcmp(to[0],"a@example.invalid")&&!strcmp(to[1],"b@example.invalid")&&!to[2]);
+    assert(!strcmp(subject,"no subject")&&!strcmp(file,"-"));mail_calls++;return mail_result;
+}
+#define getopt mail_getopt
+#define addLine mail_addLine
+#define freeLines mail_freeLines
+#define strdup own
+#define free release
+#define usage() abort()
+#define bk_badArg(c,av) abort()
+#include "mail.h"
+#undef bk_badArg
+#undef usage
+#undef free
+#undef strdup
+#undef freeLines
+#undef addLine
+#undef getopt
+static void mail_tests(void){
+    char *missing[]={"mail","a@example.invalid","b@example.invalid",NULL};
+    char *explicit[]={"mail","-u","explicit","a@example.invalid","b@example.invalid",NULL};
+    configured_proxy=0;mail_calls=mail_allocs=0;optind=1;
+    assert(mail_main(3,missing)==1&&!mail_calls&&!mail_allocs&&!live);
+    for(mail_result=0;mail_result<2;mail_result++){
+        optind=1;assert(mail_main(5,explicit)==mail_result&&!live);
+        configured_proxy=1;optind=1;assert(mail_main(3,missing)==mail_result&&!live);
+        configured_proxy=0;
+    }
+    assert(mail_calls==4&&mail_allocs==8);
+}
 static opts state;
 static void setup_dbs(void){memset(&state,0,sizeof(state));state.idDB=newdb();state.rootDB=newdb();state.goneDB=newdb();state.log=tmpfile();assert(state.log);logs++;}
 static void resolve_tests(void){
@@ -134,10 +179,11 @@ int main(void){
         for(const char *c="rRwW";*c;c++)assert(lock_fixture(*c,1,0)==1&&!live);
         acquire_fail=0;
         resolve_tests();
+        mail_tests();
         backtick_fail=0;assert(port_fixture(12)==0&&!live);
         backtick_fail=1;assert(port_fixture(12)==1&&!live);
     }
-    puts("PASS: actual lock identifiers, direct resolve exits and port merge-count ownership");
+    puts("PASS: actual lock identifiers, direct resolve exits, port merge-count and mail recipient ownership");
     return 0;
 }
 C
@@ -147,4 +193,4 @@ case ${CLI_EXIT_SANITIZE:-0} in
 esac
 "${CC:-cc}" -std=gnu99 -O2 -Wall -Wextra -Werror "$@" "$work/test.c" -o "$work/test"
 "$work/test" >/dev/null 2>"$work/diag" || { tail -20 "$work/diag" >&2; exit 1; }
-echo 'PASS: actual lock identifiers, direct resolve exits and port merge-count ownership'
+echo 'PASS: actual lock identifiers, direct resolve exits, port merge-count and mail recipient ownership'

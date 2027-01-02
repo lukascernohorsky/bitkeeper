@@ -105,3 +105,19 @@ ověření LeakSanitizeru musí následovat v CI, kontroly se nevypínají.
 Skutečný historický objektový test `t.mv2` po opravě prošel celý:
 regresní kontrola explicitně zpřístupňuje pracovní soubory i při
 konfiguraci checkout:none, bez změny ověřování kolize nebo obsahu.
+
+CI #42 zaznamenalo únik seznamu adresátů v `mail_main` bez nastaveného
+mail proxy (64 B přímo a 4 B nepřímo v jednom reportu procesu). Kontrola
+proxy nyní předchází kopírování seznamu, diagnostika a návratový kód jsou
+zachovány. Skutečná funkce prošla 64 cykly kontrol dostupnosti proxy a
+návratových hodnot v izolovaném modelu, bez odeslání pošty. Původní pořadí
+alokace neprošlo vlastnickou asercí, opravená verze prošla i UBSan.
+
+CI #42 dokončilo 382 instrumentovaných testů: 225 PASS, 116 FAIL,
+20 částečných, 16 přeskočených a 5 bez asercí. Běžné CLI v obou
+sestaveních mělo 321 úspěchů, žádné selhání ani chybějící test.
+Další oprava uvolňuje stav voleb `rset` a `partition` před stávající
+nápovědou při chybném použití; u `rset` také kopie seznamů argumentů a
+aliasů. Skutečné fragmenty před přístupem k repozitáři prošly 512
+kontrolami vlastnictví v běžném režimu i s UBSan. Plná instrumentovaná
+kvalifikace zůstává podmínkou.

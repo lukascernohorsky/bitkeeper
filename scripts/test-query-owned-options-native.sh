@@ -466,3 +466,67 @@ C
 "${CC:-cc}" -std=gnu99 -O2 -Wall -Wextra -Werror -Wno-parentheses -Wno-error=implicit-fallthrough "$@" "$work/component.c" -o "$work/component"
 "$work/component"
 echo 'PASS: actual changes component exclusion releases key paths (256 ordinary fixture invocations)'
+
+# Actual option ownership before either command begins repository work.
+awk '/^rset_main\(int ac, char \*\*av\)/{f=1} f&&/opts = new\(Opts\);/{p=1;n++} p&&/opts->nested = bk_nested2root/{p=0;exit} p{print} END{if(n!=1)exit 1}' src/rset.c > "$work/rset-parse.h"
+awk '/^bad_usage:/{p=1;n++} p{print} p&&/^}/{exit} END{if(n!=1)exit 1}' src/rset.c > "$work/rset-bad.h"
+awk '/^partition_main\(int ac, char \*\*av\)/{f=1} f&&/opts = new\(Opts\);/{p=1;n++} p&&/if \(opts->referenceurl &&/{p=0;exit} p{print} END{if(n!=1)exit 1}' src/partition.c > "$work/partition-parse.h"
+cat > "$work/early.c" <<'C'
+#define _GNU_SOURCE
+#include <assert.h>
+#include <setjmp.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#define unless(x) if(!(x))
+#define SILENT 1
+static unsigned live,position;
+static int scenario,phase,optind,exit_status;
+static char rev[]="1.1", *optarg,*prog="partition";
+static jmp_buf done;
+typedef struct {char *rstart,*rstop;} RANGE;
+typedef struct {
+    int BAM,show_all,show_path,hide_cset,hide_comp,show_diffs,standalone;
+    int hide_bk,chksum,elide,compat,prefix,show_gone,stats,no_print,subdirs;
+    RANGE rargs;char **aliases,**nav,*limit_dir;
+    char *quiet,*keepdelopt,*pver,*referenceurl,*compsfile,*prunefile,*from,*to;
+    int parallel,flags;
+} Opts;
+static void *own(size_t n){void *p=calloc(1,n);assert(p);live++;return p;}
+#define new(type) (type*)own(sizeof(type))
+static void release(void *p){if(p){assert(live);live--;free(p);}}
+static char *copy(const char *s){char *p=own(strlen(s)+1);strcpy(p,s);return p;}
+static char **addLine(char **v,char *a){size_t n=1;if(v){while(v[n])n++;}else v=own(16*sizeof(*v));assert(n<15);v[n]=a;v[n+1]=0;return v;}
+static void freeLines(char **v,void (*f)(void *)){if(v){for(size_t n=1;v[n];n++)f(v[n]);release(v);}}
+static char **bk_saveArg(char **v,char **av,int c){(void)av;(void)c;return addLine(v,copy("saved ordinary argument"));}
+static int range_addArg(RANGE *r,char *arg,int date){assert(!date);if(r->rstop)return -1;if(r->rstart)r->rstop=arg;else r->rstart=arg;return 0;}
+static int fixture_getopt(int n,char **v,const char *s,void *l){(void)n;(void)v;(void)s;(void)l;optind=1;optarg=rev;unsigned i=position++;
+ if(phase==0){if(scenario==1&&i==0)return 'h';if(scenario==2&&i==0)return 's';if(scenario==3&&i==0)return 'l';if(scenario==3&&i==1)return 'R';if(scenario==4&&i==0)return 'h';if(scenario==4&&i==1)return -2;if(scenario==5&&i==0)return 'S';if(scenario==5&&i==1)return 's';if(scenario==5&&i==2)return 'l';}
+ else if(scenario==1&&i==0)return -2;
+ return -1;
+}
+#define getopt fixture_getopt
+#define strdup copy
+#define free release
+static __attribute__((noreturn)) void usage(void){exit_status=3;longjmp(done,1);}
+static __attribute__((noreturn)) void bk_badArg(int c,char **v){assert(c==-2&&v);exit_status=3;longjmp(done,1);}
+static int rset_fixture(int ac,char **av){int c,bad_option=0;char *p;Opts *opts;void *lopts=0;
+#include "rset-parse.h"
+ abort();
+#include "rset-bad.h"
+static int partition_fixture(int ac,char **av){int c,flags;Opts *opts;void *lopts=0;
+#include "partition-parse.h"
+ (void)flags;abort();}
+#undef strdup
+#undef free
+static void check(int which,int s){char *args[]={"ordinary",NULL,NULL,NULL};scenario=s;phase=which;position=0;exit_status=0;
+ if(!setjmp(done)){if(which)partition_fixture(1,args);else rset_fixture(1,args);abort();}
+ assert(exit_status==3&&live==0);}
+int main(void){for(unsigned i=0;i<64;i++){for(int s=0;s<6;s++)check(0,s);for(int s=0;s<2;s++)check(1,s);}return 0;}
+C
+case ${QUERY_OPTIONS_SANITIZE:-0} in
+ 0) set --;; 1) set -- -fsanitize=undefined -fno-sanitize-recover=all;; 2) set -- -fsanitize=address,undefined -fno-sanitize-recover=all;; *) exit 2;;
+esac
+"${CC:-cc}" -std=gnu99 -O2 -Wall -Wextra -Werror "$@" "$work/early.c" -o "$work/early"
+"$work/early" 2>"$work/early.log" || { tail -20 "$work/early.log" >&2; exit 1; }
+echo 'PASS: actual rset and partition pre-repository usage ownership (512 invocations)'

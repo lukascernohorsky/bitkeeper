@@ -132,7 +132,10 @@ partition_main(int ac, char **av)
 		    case 320: /* --keep-deleted */
 			opts->keepdelopt = "--keep-deleted";
 			break;
-		    default: bk_badArg(c, av);
+		    default:
+			free(opts);
+			bk_badArg(c, av);
+			return (3);
 		}
 	}
 	flags = opts->flags;
@@ -140,7 +143,9 @@ partition_main(int ac, char **av)
 	    (opts->to = av[optind+1]) && !av[optind+2]) {
 		fprintf(stderr,
 		    "%s: must list source and destination\n", prog);
+		free(opts);
 		usage();
+		return (3);
 	}
 	if (opts->referenceurl && (opts->compsfile || opts->prunefile)) {
 		fprintf(stderr,
