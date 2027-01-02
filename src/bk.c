@@ -1719,24 +1719,16 @@ launch_wish(char *script, char **av)
 
 #ifndef WIN32
 	/*
-	 * A bare top-level citool has no useful GUI outside a repository.
-	 * Reject it before Wish can withdraw its root window or signals are
-	 * ignored.  Nested GUI launches and explicit arguments still go
+	 * A bare top-level citool has no useful GUI outside a repository
+	 * or across an unrelated Git checkout boundary. Reject it before
+	 * Wish can withdraw its root window or signals are ignored.  Nested GUI launches and explicit arguments still go
 	 * through citool's normal parser and dialog handling.
 	 */
 	if (streq(script, "citool") && !av[0]) {
 		char *level = getenv("BK_GUI_LEVEL");
 
 		if ((!level || !*level || streq(level, "0")) &&
-		    !proj_root(0)) {
-			char cwd[MAXPATH];
-
-			fprintf(stderr,
-			    "Cannot find a BitKeeper repository for %s.\n"
-			    "root: cannot find package root.\n",
-			    getcwd(cwd, sizeof(cwd)) ? cwd : ".");
-			return (1);
-		}
+		    citool_root_guard()) return (1);
 	}
 #endif
 	path = systemWish = bk_findInterpreter(1);

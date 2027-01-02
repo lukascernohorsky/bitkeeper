@@ -220,7 +220,7 @@ namespace eval ::citool {
 proc citool::bk {dir args} {
     lappend ::citool::calls [list $dir {*}$args]
     if {$dir eq $::fixtureDir && $args eq {root -R}} {return $dir}
-    return -code error -errorcode {CHILDSTATUS 1 1} "root: cannot find package root."
+    return -code error -errorcode {CHILDSTATUS 1 1} "Cannot find a BitKeeper repository for $dir.\nroot: cannot find package root."
 }
 set ch [file tempfile fixtureDir]
 close $ch
@@ -234,7 +234,7 @@ set fixtureDir [file normalize $fixtureDir]
 try {
     set rc [catch {citool::parse} detail]
     check [expr {$rc==1 && [string match {*Cannot find a BitKeeper repository*} $detail]}] "missing repository not diagnosed"
-    check [expr {$::citool::calls eq [list [list [pwd] root]]}] "startup failure executed another repository command"
+    check [expr {$::citool::calls eq [list [list [pwd] root --citool-implicit]]}] "startup failure executed another repository command"
     set ::citool::calls {}
     check [expr {![citool::parse $fixtureArg] && $::citool::root eq $fixtureDir}] "explicit directory did not select its own repository"
     check [expr {$::citool::calls eq [list [list $fixtureDir root -R]]}] "explicit directory inspected unrelated current directory"

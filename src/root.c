@@ -17,19 +17,77 @@
 #include "system.h"
 #include "sccs.h"
 
+/*
+ * Citool's default scope is the whole BitKeeper repository. A different
+ * Git checkout below that root is not an implicit request to scan the
+ * ancestor. Inspect only ancestor marker paths, never the tree contents.
+ * Stop at the nearest physical BitKeeper root (not its product), so a
+ * valid component or a dual Git/BitKeeper root remains usable.
+ */
+int
+citool_root_guard(void)
+{
+	char	cwd[MAXPATH], probe[MAXPATH], marker[MAXPATH];
+	char	*root, *end;
+	size_t	len;
+	int	n;
+
+	unless (getcwd(cwd, sizeof(cwd))) {
+		perror("citool: cannot determine working directory");
+		return (1);
+	}
+	unless (root = proj_root(0)) {
+		fprintf(stderr, "Cannot find a BitKeeper repository for %s.\n"
+		    "root: cannot find package root.\n", cwd);
+		return (1);
+	}
+	len = strlen(root);
+	if (!len || !pathneq(cwd, root, len) ||
+	    (cwd[len] && (cwd[len] != '/'))) {
+		fprintf(stderr, "Citool: cannot verify repository %s contains %s.\n",
+		    root, cwd);
+		return (1);
+	}
+	strcpy(probe, cwd);
+	while (strlen(probe) > len) {
+		n = snprintf(marker, sizeof(marker), "%s/.git", probe);
+		if ((n < 0) || (n >= sizeof(marker))) {
+			fprintf(stderr, "Citool: cannot inspect checkout boundary for %s.\n",
+			    cwd);
+			return (1);
+		}
+		/* The marker is either a directory or a worktree file. */
+		if (exists(marker)) {
+			fprintf(stderr,
+			    "Cannot find a BitKeeper repository for %s.\n"
+			    "Citool refuses to scan ancestor BitKeeper repository %s "
+			    "across Git checkout %s.\n"
+			    "Use an explicit directory if this ancestor is intended.\n",
+			    cwd, root, probe);
+			return (1);
+		}
+		end = strrchr(probe, '/');
+		if (!end || (end <= probe + len)) break;
+		*end = 0;
+	}
+	return (0);
+}
+
 int
 root_main(int ac, char **av)
 {
 	char	*p;
 	int	c;
-	int	standalone = 0;
+	int	standalone = 0, citool = 0;
 	longopt	lopts[] = {
+		{ "citool-implicit", 'C' }, /* internal Citool root check */
 		{ "standalone", 'S' },		/* treat comps as standalone */
 		{ 0, 0 }
 	};
 
 	while ((c = getopt(ac, av, "PRS", lopts)) != -1) {
 		switch (c) {
+		    case 'C':	citool = 1; break;
 		    case 'P':	break;			// do not doc
 		    case 'R':				// do not doc
 		    case 'S':	standalone = 1; break;
@@ -43,6 +101,7 @@ root_main(int ac, char **av)
 			return(1);
 		}
 	}
+	if (citool && citool_root_guard()) return (1);
 	bk_nested2root(standalone);
 	printf("%s\n", proj_cwd());
 	return(0);

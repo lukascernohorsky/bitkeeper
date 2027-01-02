@@ -30,3 +30,34 @@ práce s čistým repozitářem. Původní stav neprošel regresí bez DISPLAY;
 opravený skutečný zdrojový binární soubor touto regresí prošel. Nové
 nativní testy kontrolují zdrojový spouštěč samostatně vedle stávajících
 testů instalovaného BitKeeperu; skutečný X server ověří CI.
+
+
+### Git checkout inside an ancestor repository
+
+A source checkout can be a Git repository without being a BitKeeper
+repository. If an ancestor (for example the user's home directory)
+contains `BitKeeper/etc`, ordinary `bk root` discovers that ancestor,
+and a default Citool scan would otherwise cover the entire repository.
+Citool now refuses implicit discovery across a separate Git checkout
+marker (`.git` directory or worktree file), before launching Wish for a
+bare command and before creating any GUI or scanning for other implicit
+launches. The diagnostic names the checkout and the ancestor. A
+BitKeeper root that also has a Git marker, regular BitKeeper subdirectories,
+and actual nested components retain their existing scope. Pass an
+explicit directory to select an intended ancestor. Ordinary `bk root`
+behavior is unchanged.
+
+
+### Git pracovní strom uvnitř nadřazeného BitKeeper repozitáře
+
+Zdrojový strom může patřit pouze do Gitu, ale nadřazený adresář
+(například domovský adresář) může obsahovat `BitKeeper/etc`.
+Příkaz `bk root` pak podle dosavadních pravidel vrátí nadřazený
+repozitář. Citool již automaticky nepřechází přes hranici samostatného
+Git pracovního stromu (`.git` jako adresář nebo soubor worktree);
+místo prohledávání celého nadřazeného repozitáře oznámí obě cesty.
+Bezargumentové spuštění se zastaví ještě před inicializací Tk.
+Běžné podadresáře repozitáře BitKeeper, skutečné komponenty i společný
+kořen Git a BitKeeper zůstávají podporovány. Jestliže chce uživatel
+skutečně vybrat nadřazený adresář, může jej zadat explicitně.
+Chování samostatného příkazu `bk root` se nemění.

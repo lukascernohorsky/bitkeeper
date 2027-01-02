@@ -114,12 +114,11 @@ proc citool::parse {args} {
     } elseif {[llength $args]} {
         set root [file normalize [bk $cwd root -R]]
     } else {
-        if {[catch {bk $cwd root} path options]} {
-            # The root command already reports why discovery failed.
-            # Do not run a second repository check when no root exists.
-            return -options $options "Cannot find a BitKeeper repository for $cwd.\n$path"
-        }
-        set root [file normalize $path]
+        # The native check rejects a missing root or an unrelated Git
+        # checkout before the whole-repository scan can start. It uses
+        # the same nearest-root boundary as the bare launcher, including
+        # for nested GUI invocations and options such as --no-extras.
+        set root [file normalize [bk $cwd root --citool-implicit]]
     }
 
     if {![llength $args]} { return $quit }

@@ -1545,6 +1545,7 @@ int	db_sort(char *gfile_in, char *gfile_out);
 int	db_store(char *gfile, MDBM *m);
 char	**getParkComment(int *err);
 int	launch_wish(char *script, char **av);
+int	citool_root_guard(void);
 void	converge_hash_files(void);
 int	isConvergeFile(char *file);
 int	getMsg(char *msg_name, char *bkarg, char b, FILE *outf);
