@@ -251,7 +251,7 @@ helpsearch_main(int ac, char **av)
 		exit(1);
 	}
 	printed = mdbm_mem();
-	for (c = 0; word[c]; c++) word[c] = tolower(word[c]);
+	for (c = 0; word[c]; c++) word[c] = tolower((unsigned char)word[c]);
 	name[0] = 0;
 	while (fgets(buf, sizeof(buf), f)) {
 		chop(buf);
@@ -263,16 +263,16 @@ helpsearch_main(int ac, char **av)
 			name[0] = 0;
 			continue;
 		}
-		for (c = 0; buf[c]; c++) lower[c] = tolower(buf[c]);
+		for (c = 0; buf[c]; c++) lower[c] = tolower((unsigned char)buf[c]);
 		lower[c] = 0;
 		unless (str = strstr(lower, word)) continue;
 		unless (substrings) {	/* otherwise whole words only */
-			unless ((str == buf) || isspace(str[-1])) {
+			unless ((str == lower) || isspace((unsigned char)str[-1])) {
 				if (Debug) printf("SKIP1 %s\n", buf);
 				continue;
 			}
-			unless (isspace(str[len]) ||
-			    !str[len] || ispunct(str[len])) {
+			unless (isspace((unsigned char)str[len]) ||
+			    !str[len] || ispunct((unsigned char)str[len])) {
 				if (Debug) printf("SKIP2 %s\n", buf);
 				continue;
 			}

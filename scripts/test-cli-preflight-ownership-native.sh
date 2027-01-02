@@ -61,7 +61,7 @@ static kvpair mdbm_next(MDBM *d){d->index++;return mdbm_at(d);}
 static char *bk_data="fixture";
 static int missing_help;
 static void chop(char *s){s[strcspn(s,"\r\n")]=0;}
-static FILE *open_help(const char *path,const char *mode){assert(streq(path,"fixture/bkhelp.txt")&&streq(mode,"rt"));if(missing_help){errno=ENOENT;return NULL;}FILE *f=tmpfile();assert(f);streams++;fputs("help://topic\nhelp://alias\n ordinary needle \n$\nhelp://second\n other line \n$\n",f);rewind(f);return f;}
+static FILE *open_help(const char *path,const char *mode){assert(streq(path,"fixture/bkhelp.txt")&&streq(mode,"rt"));if(missing_help){errno=ENOENT;return NULL;}FILE *f=tmpfile();assert(f);streams++;fputs("help://topic\nhelp://alias\n ordinary needle \nNeedle ordinary documentation.\n$\nhelp://second\n other line \n$\n",f);rewind(f);return f;}
 static int close_fixture(FILE *f){assert(f&&streams);streams--;return fclose(f);}
 #define fopen open_help
 #define fclose close_fixture
@@ -162,11 +162,14 @@ int main(int argc,char **argv){
  }
  assert(argc==1);
  char *topics[]={"helptopics",NULL};char word[]="needle";char *search[]={"helpsearch","-a",word,NULL};
+ char *whole[]={"helpsearch",word,NULL};char *longhelp[]={"helpsearch","-l",word,NULL};
  char *missingword[]={"helpsearch",NULL};char *comps[]={"comps",NULL};char *extraneous[]={"comps","component",NULL};char *unknownopt[]={"comps","-s","ordinary","-z",NULL};char *citool[]={"comps","-c",NULL};
  char *merge[]={"merge","file",NULL};char *mergehash[]={"merge","-h","file",NULL};char *mergeset[]={"merge","-s","file",NULL};
  for(unsigned i=0;i<64;i++){
   missing_help=0;reset();assert(invoke(helptopics_main,1,topics)==0&&streq(output,"Summaries\n topic\n second\nAliases\nalias\ttopic\n"));
   reset();assert(invoke(helpsearch_main,3,search)==0&&streq(output,"topic\n"));
+  reset();assert(invoke(helpsearch_main,2,whole)==0&&streq(output,"topic\n"));
+  reset();assert(invoke(helpsearch_main,3,longhelp)==0&&streq(output,"topic\t ordinary needle \ntopic\tNeedle ordinary documentation.\n"));
   missing_help=1;reset();assert(invoke(helptopics_main,1,topics)==1&&!acquisitions);
   reset();assert(invoke(helpsearch_main,3,search)==1&&!acquisitions);
   reset();assert(invoke(helpsearch_main,1,missingword)==3&&!acquisitions);
