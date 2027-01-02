@@ -17,6 +17,7 @@
 #include "../bkd.h"
 
 private	void	argv_save(int ac, char **av, char **nav, int j);
+private	void	argv_release(char **nav, int first);
 
 private	void
 reap(int sig)
@@ -146,6 +147,7 @@ next:			--tries;
 	if (Opts.kill_ok) {
 		if ((killsock = tcp_server("127.0.0.1", 0, 0)) < 0) {
 			fprintf(stderr, "bkd: failed to start killsock.\n");
+			argv_release(nav, i);
 			exit(1);
 		}
 		safe_putenv("_KILLSOCK=%d\n", sockport(killsock));
@@ -209,6 +211,7 @@ next:			--tries;
 		closesocket(nsock);
 	}
 	closesocket(killsock);
+	argv_release(nav, i);
 }
 
 extern	char	*bkd_getopt;
@@ -228,7 +231,7 @@ argv_save(int ac, char **av, char **nav, int j)
 		 * skip all options which don't make sense for a short lived bkd
 		 */
 		if (strchr("acdeEgpPRtu", c)) continue;
-		if (p = strchr(bkd_getopt, c)) {
+		if ((p = strchr(bkd_getopt, c))) {
 			if ((p[1] == ':') || (p[1] == '|')) {
 				p = optarg ? optarg : "";
 			} else {
@@ -238,4 +241,14 @@ argv_save(int ac, char **av, char **nav, int j)
 		}
 	}
 	nav[j] = 0;
+}
+
+/* argv_save owns only the generated child arguments, not the prefix. */
+private void
+argv_release(char **nav, int first)
+{
+	while (nav[first]) {
+		free(nav[first]);
+		nav[first++] = 0;
+	}
 }

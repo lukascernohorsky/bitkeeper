@@ -212,3 +212,31 @@ v CI zůstávají explicitně vyžadovány ASan, UBSan i LeakSanitizer bez
 vypnutí kterékoliv kontroly. Bez síťových, poškozených repozitářových či
 exploitových scénářů. Stable ani master tímto výsledkem neoznačujeme za
 plně kvalifikované.
+
+## CI #48 – běžné vlastnictví argumentů a seznamu rodičů
+
+Integrovaný základ `8d2ea5dd80fcd51f58c215028d559a2389696ece` prošel
+všemi třemi běžnými CLI/GUI úlohami. Čtyři instrumentované části
+zaznamenaly 227 PASS, 114 FAIL, 20 PARTIAL, 16 SKIP a pět NO_ASSERTIONS
+(celkem 382 testů). Archivy obsahují 1381 procesových hlášení
+LeakSanitizeru proti 1477 v CI #47, žádná neúniková hlášení ASan a jedno
+selhání infrastruktury LeakSanitizeru (ptrace). Nejde o počet jednotlivých
+závad. Velkou skupinu přímých alokací check_main zatím nelze připsat
+běžným návratovým cestám.
+
+Při běžném ukončení démonu nebo neúspěšném založení volitelného
+ukončovacího socketu se uvolní pouze vytvořené kopie argumentů, nikoli
+dva vypůjčené úvodní řetězce. Nemění se signály, přenos, spuštění ani
+výběr argumentů. Úspěšně vytvořený seznam rodičů příkazu check a jeho
+řetězce uvolňuje jediná funkce při předčasném i běžném návratu; podmínky
+oprav ani kontrol integrity se nemění.
+
+Lokální test skutečných těl funkcí s inertními hodnotami ověřil 544
+průchodů inicializací check a hranicí běžného pokračování (samotná
+operace s repozitářem je modelovaná) a 384 předání argumentů se
+skutečným parserem a oběma místy úklidu. Testy nespouštějí procesy,
+nepoužívají repozitáře ani síťová spojení. Běžný běh i UBSan prošly,
+stejně jako stávající kontrolní scénáře. Plná instrumentovaná CI je
+nadále nutná; asynchronní ukončení a velkou skupinu alokací z testu
+integrity nelze zatím připsat těmto změnám. Žádné kontroly sanitizérů
+nejsou oslabeny.

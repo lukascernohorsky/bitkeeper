@@ -165,6 +165,14 @@ check_release_delta_map(void)
 	r2deltas = 0;
 }
 
+/* Both bk_urlArg() and parent_allp() supply owned parent strings. */
+private void
+check_release_parents(void)
+{
+	freeLines(parent, free);
+	parent = 0;
+}
+
 /* Early validation never reaches the post-check completion path. */
 private int
 check_early_exit(int rc, char **bp_missing)
@@ -174,6 +182,7 @@ check_early_exit(int rc, char **bp_missing)
 	freeLines(bp_missing, free);
 	freeLines(doMarks, free);
 	doMarks = 0;
+	check_release_parents();
 	return (rc);
 }
 
@@ -215,7 +224,6 @@ check_main(int ac, char **av)
 	timestamps = 0;
 	while ((c = getopt(ac, av, "@|aBcdefgpMN;RsTuvw", lopts)) != -1) {
 		switch (c) {
-			/* XXX: leak - free parent freeLines(parent, 0) */
 		    case '@':
 			if (bk_urlArg(&parent, optarg)) {
 				return (check_early_exit(1, bp_missing));
@@ -785,6 +793,7 @@ out:
 	if (errors && pull_inProgress) {
 		getMsg("pull_in_progress", 0, 0, stderr);
 	}
+	check_release_parents();
 	return (errors);
 }
 

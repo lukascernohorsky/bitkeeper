@@ -297,3 +297,33 @@ Hosted defensive fixtures explicitly require ASan, UBSan and LeakSanitizer
 with the normal verification paths maintained. No network, malformed
 repository or exploitation test was run locally, and no release promotion
 is asserted.
+
+## CI #48 – ordinary argument and parent-list ownership
+
+The integrated base `8d2ea5dd80fcd51f58c215028d559a2389696ece` passed
+all three ordinary CLI/GUI jobs. Its four instrumented shards recorded
+227 PASS, 114 FAIL, 20 PARTIAL, 16 SKIP and five NO_ASSERTIONS (382 tests).
+The archives contain 1,381 per-process LeakSanitizer reports versus
+1,477 in CI #47, zero non-leak ASan reports, and one LeakSanitizer
+infrastructure failure (ptrace). These are not distinct defects.
+The large check_main direct-allocation groups remain unattributed to
+ordinary return paths.
+
+The existing daemon argument builder owns the generated copies but not
+the two borrowed prefix strings. Ordinary shutdown or failure to create
+the optional stop socket now frees only those copies. No signal,
+transport, dispatch, or argument-selection semantics are changed.
+Check's successfully collected parent strings and containing list now
+have a single release helper on both early and normal return. No repair
+or integrity control is changed.
+
+The local extracted-source fixtures exercise ordinary options and
+allocation ownership without launching processes, accessing repositories
+or making network connections: 544 check prefix/continuation invocations
+(the continuation models the scan boundary) and 384 forwarded-argument
+invocations covering both cleanup call sites, using the actual option
+parser. Both normal and UBSan runs passed, together with the existing
+ordinary cleanup fixture controls. Full instrumented CI is still
+required; asynchronous exits and the high-volume integrity-test
+allocation cluster have not been attributed to these changes. No
+sanitizer checks or failure classifications are weakened.
