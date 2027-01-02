@@ -142,6 +142,18 @@ try {
     set commitEpoch [exec git -C .. show -s --format=%ct HEAD]
     shellVersion shell-version
     check "local Git fallback maintained" {[string first "@TIME\n$commitEpoch\n" [get shell-version]] >= 0}
+    file mkdir ../.bk
+    shellVersion shell-version
+    check "Git root precedence over BK marker" {[string first "@TIME\n$commitEpoch\n" [get shell-version]] >= 0}
+    set nested [file join $work source nested-release src]
+    file mkdir $nested [file join $work source nested-release scripts]
+    file copy -- [file join $root scripts gen-version.tcl] [file join $work source nested-release scripts]
+    file copy -- [file join $root src version.sh] $nested
+    set previous [pwd]
+    cd $nested
+    shellVersion shell-version
+    check "plain source does not use ancestor Git epoch" {[string first "@TIME\n$commitEpoch\n" [get shell-version]] < 0}
+    cd $previous
     # Check actual extracted Make recipe in both layouts, including failed
     # generation preserving previous complete metadata and removing temp.
     set source [pwd]

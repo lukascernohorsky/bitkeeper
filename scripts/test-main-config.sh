@@ -32,6 +32,13 @@ mkdir "$work/.bk"
 PATH= native BINDIR=D:/bk EXPECT_BINDIR=D:/bk EXPECT_INREPO=true
 common BK_HOST_OS="$(uname -s)" INSTALLED_BK= EXPECT_SYS=unix EXPECT_INSTALL=install EXPECT_BINDIR=/usr/local/bitkeeper EXPECT_INREPO=true
 common BK_HOST_OS=MINGW64_NT-10.0 TCLSH="$tcl" INSTALLED_BK= EXPECT_SYS=win32 EXPECT_EXE=.exe EXPECT_INSTALL=installdir 'EXPECT_BINDIR="C:/PROGRA~1/BITKEE~1"' EXPECT_INREPO=true
+# Both Git repository directory and linked worktree file take precedence.
+mkdir "$work/.git"
+PATH= native BINDIR=D:/bk EXPECT_BINDIR=D:/bk EXPECT_INREPO=false
+rmdir "$work/.git"
+printf '%s\n' 'gitdir: fixture' > "$work/.git"
+PATH= native BINDIR=D:/bk EXPECT_BINDIR=D:/bk EXPECT_INREPO=false
+rm "$work/.git"
 # Tcl remains a hard prerequisite for ordinary builds, but not clean.
 if native BUILD_TCLSH=/nonexistent/tclsh BINDIR=D:/bk EXPECT_BINDIR=D:/bk EXPECT_INREPO=true > "$work/reject.log" 2>&1; then
     echo 'Missing Tcl was accepted' >&2; exit 1

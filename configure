@@ -121,8 +121,9 @@ case "$legacy_digest" in
 esac
 if [ -n "$objectdir" ]; then
     case "$(uname -s)" in Linux|FreeBSD|NetBSD|OpenBSD|DragonFly|Darwin) ;; *) die "unsupported object build platform";; esac
-    [ ! -d "$source_root/.bk" ] && [ ! -d "$source_root/BitKeeper/etc" ] ||
+    if [ ! -e "$source_root/.git" ] && { [ -d "$source_root/.bk" ] || [ -d "$source_root/BitKeeper/etc" ]; }; then
         die "object builds require Git or plain release sources"
+    fi
     case "$objectdir" in /*) ;; *) objectdir="$caller/$objectdir";; esac
     for path in "$source_root" "$objectdir"; do
         case "$path" in *[!A-Za-z0-9_./+-]*) die "unsupported object/source path: $path";; esac

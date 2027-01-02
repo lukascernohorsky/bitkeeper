@@ -13,6 +13,11 @@ BK_HOST_OS ?= $(shell uname -s)
 BK_NATIVE_WINDOWS := $(filter Windows_NT,$(BK_HOST_OS))
 BK_WINDOWS := $(filter Windows_NT MSYS% MINGW% CYGWIN%,$(BK_HOST_OS))
 
+# Source layout, not an ancestor repository discovered from cwd. A Git
+# checkout/worktree has materialized sources even if a separate .bk marker
+# is present. Only a BK-only root can need historical checkout operations.
+bk_legacy_source = $(if $(wildcard $(1)/.git),,$(wildcard $(1)/.bk/. $(1)/BitKeeper/etc/.))
+
 BK_SRC_ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 BK_CONFIG_FILE ?= $(BK_SRC_ROOT)/../build/config.mk
 -include $(BK_CONFIG_FILE)

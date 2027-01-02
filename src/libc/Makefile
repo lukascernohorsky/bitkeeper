@@ -99,11 +99,16 @@ srcs: $(SRCS) $(LIBC_HEADERS)
 ifeq ($(CURDIR),$(LIBC_SRCDIR))
 system.h: $(filter-out system.h,$(HDRS))
 ifneq ($(BK_NATIVE_WINDOWS),)
-	$(if $(wildcard ../../.bk ../../BitKeeper/etc),$(error Native Windows requires a plain source tree))
+	$(if $(call bk_legacy_source,../..),$(error Native Windows requires a materialized plain or Git source tree))
 	$(Q)$(LIBC_FILE_TOOL) touch "$@"
 else
-	@if test -d ../../.bk; then bk get -qS $@; fi
-	touch $@
+	@if test ! -f "$@" || test ! -s "$@"; then \
+	    if test -n "$(call bk_legacy_source,../..)" && command -v "$(if $(strip $(INSTALLED_BK)),$(INSTALLED_BK),bk)" >/dev/null 2>&1; then \
+	        "$(if $(strip $(INSTALLED_BK)),$(INSTALLED_BK),bk)" get -qS "$@" || exit $$?; \
+	    fi; \
+	    { test -f "$@" && test -s "$@"; } || { printf '%s\n' 'Missing materialized libc/system.h; restore the source checkout (legacy BK-only checkouts need an installed bk).' >&2; exit 1; }; \
+	fi
+	touch "$@"
 endif
 else
 # The external object build must not touch the tracked system.h.

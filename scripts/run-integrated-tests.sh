@@ -134,6 +134,7 @@ capture help-documentation.log tclsh "$root/scripts/check-documentation.tcl" --h
 # Source-tree runtime data is already available here. The object binary
 # needs the image and data-path prepared by test-regression below.
 if [ "$lane" = in-tree ]; then
+    capture source-bootstrap.log timeout -k 5 90 sh "$root/scripts/test-source-bootstrap.sh" "$build/src/bk"
     capture cli-repo-scope.log timeout -k 5 90 sh "$root/scripts/test-cli-repo-scope.sh" "$build/src/bk"
 fi
 case "$lane" in

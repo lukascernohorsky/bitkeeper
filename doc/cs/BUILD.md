@@ -77,3 +77,59 @@ Lokální offline fixture používá výhradně umělé textové generátory:
 ```sh
 tclsh scripts/test-run-generator.tcl scripts/run-generator.tcl
 ```
+
+## Čisté sestavení bez nainstalovaného BitKeeperu
+
+`gmake` z úplného Git checkoutu nebo Git worktree nepotřebuje nainstalované
+`bk`. Při určení typu zdrojů má adresář či soubor `.git` v přesném kořeni
+přednost i v případě, že existuje další `.bk` nebo `BitKeeper/etc`. Nehledá
+se nadřazený repozitář a při sestavení Git zdrojů se nevolají historické
+checkout příkazy ani metadata z BitKeeperu.
+
+Soubor `src/libc/system.h` je součástí úplných zdrojů, nikoli nově
+generovaná hlavička. Starý `bk get -qS` má smysl jen při skutečně chybějícím
+pracovním souboru v čistém BitKeeper repozitáři, s dostupným reálným `bk`
+(nebo `INSTALLED_BK`). U existující neprázdné hlavičky se nevolá. Pokud
+hlavička chybí a nelze ji standardně obnovit, sestavení oznámí přesnou
+chybu, nevytvoří prázdný soubor. Při nativním Windows se vyžadují úplné
+zdroje. Metadata skutečného BK repozitáře se získají až po sestavení
+nového spustitelného souboru a jeho potřebných dat. Oddělené objektové
+sestavení nadále vyžaduje úplné Git nebo release zdroje, Git checkout
+s dalším markerem je přijat a používá dosavadní reprodukovatelná metadata
+Git/zdrojového archivu.
+
+`sh scripts/test-source-bootstrap.sh` ověřuje skutečné generátory
+fslayer a C řetězců, shodu bajtů hlavičky, Git adresář/worktree soubor,
+úplné BK-only zdroje, odmítnutí chybějící hlavičky a verzi bez `bk` v PATH.
+Volitelná absolutní cesta k nově sestavenému `bk` ověřuje také skutečný
+lokální BK repozitář, obnovení chybějící sledované hlavičky a reálná
+metadata ChangeSet. Test je součástí stávajících Linux/FreeBSD CI bran;
+nevytváří falešný příkaz `bk`, nic se nemusí globálně instalovat a test
+nepotřebuje síť.
+
+Místní ověření opravilo skutečný Git worktree s dalším adresářem `.bk`
+bez nainstalovaného `bk`; chybějící systémové vývojové knihovny byly
+nahrazeny kontrolním součtem ověřenými existujícími archivy libtommath
+1.3.0, libtomcrypt 1.18.2 a LZ4 1.11.1. Skutečné sestavení CLI a verze
+prošlo, stejně jako manuálový checkout bez legacy příkazu a oddělené
+vytvoření verze ještě před vznikem objektového `bk`. Skutečný BK-only
+fixture s novou binárkou prošel, stejně jako úplné offline testy a
+konfigurační/verzovací testy nativního Windows. Výchozí sestavení na
+FreeBSD a plná dokumentace/GUI musí ještě potvrdit hostovaná CI.
+
+Předchozí doklad závislostí patří kvalifikované opravě masteru. Integrovaná
+větev dále vyžaduje nativní libcrypto a skutečnou digest hlavičku, kterou
+bootstrap fixture také přenáší. Sloučení zachovává kvalifikovaný kanonický
+Tcl parser verze, archivní metadata, transakční publikaci a všechny přísné
+kontroly. Git má přednost pouze v přesném kořeni; nevlastní Git historie
+se nepoužije u obyčejných release zdrojů. Integrovaná běžná in-tree úloha
+navíc používá skutečnou novou binárku pro lokální legacy fixture.
+
+Na sloučeném integrovaném kandidátovi prošlo 50 kontrol metadat verze,
+včetně přednosti Git markeru a odmítnutí historie nadřazeného repozitáře.
+Skutečná CLI binárka se slinkovala s libcrypto, bez Tcl/Tk/X11 i starých
+kryptografických knihoven. V reálném Git checkoutu s dalším `.bk` a bez
+nainstalovaného bk prošel generátor hlavičky, CLI/verze, manuálový get i
+skutečný BK-only fixture. Oddělený objektový cíl vygeneroval kanonickou
+epochu 123 z `000123` ještě před vznikem objektového bk. Jde o místní
+výsledky, úplná hostovaná přísná a GUI kvalifikace zůstává povinná.

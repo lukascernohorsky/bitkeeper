@@ -1077,3 +1077,69 @@ returns 2 without dispatch. The original source reproduced the exact
 fortified build error locally; the corrected strict optimized build with
 `_FORTIFY_SOURCE=2` and its UBSan variant passed. No warning or sanitizer
 check was suppressed.
+
+## Clean source bootstrap without an installed BitKeeper
+
+The normal GNU make build from a materialized Git checkout or linked Git
+worktree does not require an installed `bk`. Source-layout decisions use
+markers at that source root, not an ancestor: a `.git` directory or file
+wins even when a separate `.bk` or `BitKeeper/etc` directory is present.
+This prevents unrelated legacy checkout commands or metadata queries
+from being run while building Git sources. The existing source epoch and
+version-file generation remain the plain/Git path.
+
+The tracked `src/libc/system.h` is a dependency timestamp target, not a
+new header generator. `bk get -qS` is only necessary for a genuinely
+missing working file in a BitKeeper-only checkout, using an available
+real installed `bk` (or `INSTALLED_BK`). For a materialized nonempty
+header, it is never called. If the header is missing and cannot be
+restored through the historical checkout mechanism, the build prints a
+clear materialized-source error and does not create an empty file. On
+native Windows, a nonempty materialized header is required. Legacy
+repository version metadata and manual checkout still use the real BK
+path, but the in-tree version recipe orders any needed executable and
+runtime message data after the link. Object builds still require materialized
+Git or plain release sources; a Git checkout with other root markers is
+accepted there and does not execute legacy commands.
+
+`sh scripts/test-source-bootstrap.sh` exercises the actual fslayer and C
+string generators, header byte preservation, both Git marker forms,
+materialized BK-only layout, missing-source failure and version generation
+with no `bk` on PATH. With the optional absolute newly built executable,
+it also creates a private ordinary BK-only repository and verifies the
+historical missing-header checkout and real ChangeSet metadata. The
+existing Linux/FreeBSD GUI qualification invokes that real binary fixture;
+no fake `bk`, global install, or network access is required by the test.
+The historical tags, release maintenance and vendored SCCS-only targets
+are not dependencies of the default GNU make build.
+
+Local validation of this repair used a real Git linked worktree with an
+additional `.bk` directory, no installed `bk`, and the repository's
+checksum-verified libtommath 1.3.0, libtomcrypt 1.18.2 and LZ4 1.11.1
+archives because host development packages were unavailable. The actual
+source CLI and version linked/generated successfully, the no-legacy
+manual checkout target passed, and the separated object version target
+completed without an object-tree executable. The actual BK-only fixture
+passed with the newly built CLI. The full offline build suite and native
+Windows configuration/version fixtures passed. Actual FreeBSD default
+build and full documentation/GUI generation still require hosted CI.
+
+The preceding local dependency receipt is for the qualified master
+bootstrap fix. On the integrated line the native libcrypto provider and
+its digest header remain required; the actual bootstrap fixture also
+copies that header. The merge retains the already qualified canonical
+Tcl version parser, archived metadata preservation, transactional version
+publication and all strict defensive gates, while adding exact source-root
+Git precedence and excluding ancestor Git history from plain-source
+metadata. The integrated ordinary in-tree lane runs the real-binary
+legacy checkout fixture after its link and runtime data preparation.
+
+On the merged integrated candidate the original qualified version metadata
+suite passed 50 checks, including Git marker precedence and no ancestor
+Git timestamp; the actual native-libcrypto CLI linked without Tcl/Tk/X11
+or the legacy crypto libraries. In a real Git checkout with another `.bk`
+marker, no installed bk, the actual in-tree header generator, CLI/version,
+manual get and newly built BK-only fixture passed. The separate object
+version target also produced canonical epoch 123 from `000123`, before
+an object executable existed. These are local results; hosted strict and
+GUI qualification is still mandatory.

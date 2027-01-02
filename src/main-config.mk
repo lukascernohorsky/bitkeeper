@@ -6,7 +6,7 @@ INSTALLED_BK ?=
 else
 INSTALLED_BK ?= $(shell cd / && command -v bk)
 endif
-INREPO ?= $(if $(wildcard ../.bk/.),true,false)
+INREPO ?= $(if $(call bk_legacy_source,..),true,false)
 HERE := $(CURDIR)
 ROOT := $(abspath ..)
 REPO := $(notdir $(ROOT))

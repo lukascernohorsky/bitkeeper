@@ -16,30 +16,38 @@
 
 # generate the `bk bin`/version file for the current directory
 
-if [ ! -d ../BitKeeper/etc ] && [ ! -d ../.bk ]; then
-    # Same checked plain-source generator as native Windows. In particular,
-    # invoke a script file so a Tcl error cannot be masked by stdin mode.
+legacy=0
+if [ ! -e ../.git ] && { [ -d ../BitKeeper/etc ] || [ -d ../.bk ]; }; then
+    legacy=1
+fi
+bk=${BK_VERSION_COMMAND:-./bk}
+if [ "$legacy" -eq 0 ]; then
+    # Same checked plain-source generator as native Windows; Tcl errors
+    # propagate and no ancestor repository is queried.
     exec "${BUILD_TCLSH:-${TCLSH:-tclsh}}" ../scripts/gen-version.tcl --stdout --git-fallback
 
 else
-	echo @VERS
-	./bk changes -r+ -nd'$if(:TAGGED:){:TAGGED:}$else{:UTC:}'
-
-	echo @UTC
-	./bk changes -r+ -nd':UTC:'
-
-	echo @TIME
-	./bk changes -r+ -nd:TIME_T:
-
-	echo @TAG
-	./bk describe
+    if [ ! -x "$bk" ]; then
+        printf '%s\n' 'Legacy source version requires the newly built bk executable.' >&2
+        exit 1
+    fi
+    echo @VERS
+    "$bk" changes -r+ -nd'$if(:TAGGED:){:TAGGED:}$else{:UTC:}' || exit 1
+    echo @UTC
+    "$bk" changes -r+ -nd':UTC:' || exit 1
+    echo @TIME
+    "$bk" changes -r+ -nd:TIME_T: || exit 1
+    echo @TAG
+    "$bk" describe || exit 1
 fi
 
 echo @BUILD_USER
 if [ -n "${SOURCE_DATE_EPOCH:-}" ]; then
     printf '%s\n' 'reproducible@build'
-elif [ -d ../BitKeeper/etc ] || [ -d ../.bk ]; then
-    echo `./bk getuser -r`@`./bk gethost -r`
+elif [ "$legacy" -eq 1 ]; then
+    user=$("$bk" getuser -r) || exit 1
+    host=$("$bk" gethost -r) || exit 1
+    printf '%s@%s\n' "$user" "$host"
 else
     printf '%s@%s\n' "$(id -un)" "$(hostname)"
 fi

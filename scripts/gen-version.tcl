@@ -4,7 +4,7 @@
 if {$argc < 1 || $argc > 2 || ($argc == 2 && [lindex $argv 1] ne "--git-fallback")} {
     error "usage: gen-version.tcl output|--stdout ?--git-fallback?"
 }
-if {[file isdirectory ../.bk] || [file isdirectory ../BitKeeper/etc]} {
+if {![file exists ../.git] && ([file isdirectory ../.bk] || [file isdirectory ../BitKeeper/etc])} {
     error "Native version generation requires a plain source tree"
 }
 proc readBytes {path} {
@@ -66,7 +66,7 @@ if {[file isfile bkvers.txt]} {
     if {!$reproducible} {
         if {[file isfile ../.bk-source-epoch]} {
             set candidate [string trim [readBytes ../.bk-source-epoch]]
-        } elseif {$argc == 2 && ![catch {exec git log -1 --format=%ct} candidate] && $candidate ne ""} {
+        } elseif {$argc == 2 && [file exists ../.git] && ![catch {exec git log -1 --format=%ct} candidate] && $candidate ne ""} {
             # No network access: only the local Git history is read.
         } else {
             set candidate [clock seconds]

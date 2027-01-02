@@ -19,7 +19,7 @@ PS4:
 	a2ps -4 -o PS4 < PS
 
 get:
-	@if test -d ../.bk; then $(BK) -r. get -Sq; fi
+	@if test -n "$(call bk_legacy_source,..)"; then $(BK) -r. get -Sq; fi
 
 manball: get
 	rm -rf bk-man; mkdir -p bk-man/man1
