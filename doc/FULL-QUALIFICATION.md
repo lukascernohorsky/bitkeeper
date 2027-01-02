@@ -327,3 +327,37 @@ ordinary cleanup fixture controls. Full instrumented CI is still
 required; asynchronous exits and the high-volume integrity-test
 allocation cluster have not been attributed to these changes. No
 sanitizer checks or failure classifications are weakened.
+
+## CI #49 – ordinary revision-read resource cleanup
+
+The four exact shard archives from run 53290885399, commit
+`f317b2161343a7da7f5a60875d7d5cb03597fde7`, match the published
+SHA-256 digests. The three ordinary CLI/GUI jobs passed. The strict
+classification is 236 PASS (+9), 103 FAIL (-11), 22 PARTIAL (+2),
+16 SKIP and five NO_ASSERTIONS, none missing (382 total). There are
+1,311 actual LeakSanitizer leak reports (CI #48: 1,381), one non-leak
+LeakSanitizer infrastructure report and no separate ASan reports. These
+counts are per-process files, not counts of distinct defects. Six of the
+reports contain `get_main`; the high-volume integrity-test cluster is not
+attributed to this ordinary cleanup change.
+
+Ordinary fatal I/O or missing BAM data now releases the current SCCS
+object, iterator, optional name cache, retained project, queued file/key
+lists and progress ticker at their existing cleanup boundaries. Failed
+fetches retain their error status and diagnostic and do not retry or
+enter the recursive read path; normal results and previously accumulated
+errors are preserved. No fetch, validation, authorization or repository
+integrity behavior changes. Actual production continuation fixtures
+exercise 1,024 ordinary local cases with inert fetch/iterator dependencies,
+including 384 exact fetch-failure diagnostic lines, both normal and UBSan
+builds, and all prior output-ownership fixtures. Hosted ASan/UBSan and
+LeakSanitizer checks remain mandatory; full qualification is still open.
+
+The local system-dependency CLI build (locked bundled LZ4 1.11.1 because
+host headers were absent) compiled and linked the actual `bk`. Isolated
+ordinary repositories with networking disabled passed setup/new/commit
+and byte-identical `get -p` for both text and a 128 KiB local BAM revision.
+The complete offline `make test-build` passed. The local mandatory
+ASan/UBSan+LSan invocation was blocked by the host's ptrace restriction
+(LSan fatal infrastructure diagnostic); no checks were disabled. The
+instrumented hosted CI is the remaining proof of leak reduction.

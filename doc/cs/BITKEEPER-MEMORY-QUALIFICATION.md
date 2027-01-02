@@ -240,3 +240,33 @@ stejně jako stávající kontrolní scénáře. Plná instrumentovaná CI je
 nadále nutná; asynchronní ukončení a velkou skupinu alokací z testu
 integrity nelze zatím připsat těmto změnám. Žádné kontroly sanitizérů
 nejsou oslabeny.
+
+## CI #49 – běžné uvolnění zdrojů při čtení revizí
+
+Všechny čtyři archivy běhu 53290885399, commit
+`f317b2161343a7da7f5a60875d7d5cb03597fde7`, mají ověřené SHA-256.
+Tři běžné CLI/GUI úlohy prošly. Přísná klasifikace: 236 PASS (+9),
+103 FAIL (-11), 22 PARTIAL (+2), 16 SKIP, 5 NO_ASSERTIONS, žádný chybějící
+(celkem 382). Skutečná hlášení LeakSanitizeru klesla z 1 381 na 1 311,
+jedno další hlášení infrastruktury není únikem, samostatné hlášení ASan
+není. Jde o procesová hlášení, nikoli počty rozdílných chyb. Šest hlášení
+obsahuje `get_main`; velká skupina testu integrity není připsána této opravě.
+
+Při běžné fatální I/O chybě nebo nedostupnosti dat BAM se nyní uvolní
+aktuální SCCS objekt, iterátor, volitelná cache názvů, referencovaný projekt,
+fronty klíčů/souborů a indikátor postupu. Původní návratový kód a hláška
+zůstávají, nevzniká automatický opakovaný fetch ani rekurzivní čtení po
+chybě. Úspěšné výsledky a dřívější chyby jsou zachovány. Kontroly,
+autorizace a integrita se nemění. Skutečné části produkčního kódu jsou
+ověřeny 1 024 lokálními běžnými scénáři s modelovaným fetch/iterátorem,
+384 přesnými hláškami chyby, normálně i s UBSan. Dosavadní testy výstupu
+get zůstávají, ASan/UBSan/LeakSanitizer v CI je nadále povinný. Úplná
+kvalifikace stále není uzavřena.
+
+Místní CLI se sestavilo a slinkovalo s ověřeným LZ4 1.11.1
+(chyběly systémové hlavičky). Skutečné `bk setup/new/commit/get -p`
+v izolovaných lokálních repozitářích s vypnutou sítí ověřilo shodné
+bajty textu i řádné 128KiB lokální BAM revize. Kompletní `make test-build`
+prošel. Místní povinný běh ASan/UBSan+LSan byl blokován omezením ptrace
+hostitele (chyba infrastruktury LSan), žádná kontrola se nevypnula.
+Skutečný pokles úniků musí doložit instrumentovaná CI.

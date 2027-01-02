@@ -364,7 +364,7 @@ err:			sccs_free(s);
 						fprintf(stderr,
 						    "%s: failed to fetch "
 						    "BAM data\n", prog);
-						return (1);
+						goto fatal_current;
 					}
 					proj_free(bp_proj);
 					bp_proj = 0;
@@ -382,7 +382,7 @@ err:			sccs_free(s);
 				bp_todo += ADDED(s, d);	// XXX - not all of it
 				goto next;
 			}
-			if (s->io_error) return (1);
+			if (s->io_error) goto fatal_current;
 			unless (BEEN_WARNED(s)) {
 				verbose((stderr,
 				    "%s of %s failed, skipping it.\n",
@@ -409,9 +409,11 @@ next:		sccs_free(s);
 		if (bp_fetchkeys(prog, bp_proj,
 			(flags & SILENT) ? 0 : 1, bp_keys, bp_todo)) {
 			fprintf(stderr, "%s: failed to fetch BAM data\n", prog);
-			return (1);
+			errors = 1;
+			goto done;
 		}
 		proj_free(bp_proj);
+		bp_proj = 0;
 		freeLines(bp_keys, free);
 		bp_keys = 0;
 		bp_todo = 0;
@@ -421,14 +423,29 @@ next:		sccs_free(s);
 		/* If we already had an error don't let this turn that
 		 * into a non-error.
 		 */
-		if (c = bam(prog, (flags & SILENT), bp_files, ac_optend, av)) {
+		if ((c = bam(prog, (flags & SILENT), bp_files, ac_optend, av))) {
 		    	errors = c;
 	    	}
 	}
+done:
+	if (bp_proj) proj_free(bp_proj);
 	if (tick) progress_done(tick, errors ? "errors" : "OK");
 	freeLines(bp_files, free);
 	freeLines(bp_keys, free);
 	return (errors);
+
+fatal_current:
+	/* No retry after a fatal read/fetch failure. Release the current
+	 * file and iterator before abandoning the queued BAM work. */
+	sccs_free(s);
+	if (rollback) {
+		FREE(iLst);
+		FREE(xLst);
+	}
+	sfileDone();
+	if (realNameCache) mdbm_close(realNameCache);
+	errors = 1;
+	goto done;
 }
 
 private int
