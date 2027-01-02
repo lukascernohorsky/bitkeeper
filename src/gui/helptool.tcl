@@ -565,11 +565,11 @@ proc widgets {} \
 proc busy {busy} \
 {
 	if {$busy != 0} {
-		. configure -cursor watch
+		::bkappearance::rootBusy
 		.text.help configure -cursor watch
 		.ctrl.topics configure -cursor watch
 	} else {
-		. configure -cursor left_ptr
+		::bkappearance::rootIdle
 		.text.help configure -cursor left_ptr
 		.ctrl.topics configure -cursor left_ptr
 	}

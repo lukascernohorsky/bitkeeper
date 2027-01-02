@@ -38,6 +38,7 @@ setup_main(int ac, char **av)
 	sccs	*s;
 	MDBM	*m = 0, *flist = 0;
 	int	status;
+	size_t	failed;
 	int	print = 0, product = 0, noCommit = 0,
 		sccs_compat = 0, verbose = 0;
 	filecnt	nf;
@@ -163,8 +164,18 @@ setup_main(int ac, char **av)
 		}
 	}
 	strcpy(here, proj_cwd());
-	if (mkdirp(package_path)) {
-		perror(package_path);
+	if (mkdirp_path(package_path, &failed)) {
+		int saved = errno;
+
+		if (failed && (failed < strlen(package_path))) {
+			fprintf(stderr,
+			    "setup: cannot create directory '%.*s' for repository '%s': %s\n",
+			    (int)failed, package_path, package_path, strerror(saved));
+		} else {
+			fprintf(stderr, "setup: cannot create directory '%s': %s\n",
+			    package_path, strerror(saved));
+		}
+		errno = saved;
 		exit(1);
 	}
 	/*

@@ -341,13 +341,13 @@ proc busy {busy} \
 {
 	set oldCursor [. cget -cursor]
 	if {$busy == 1} {
-		. configure -cursor watch
+		::bkappearance::rootBusy
 		.l.filelist.t configure -cursor watch
 		.l.sccslog.t configure -cursor watch
 		.diffs.left configure -cursor watch
 		.diffs.right configure -cursor watch
 	} else {
-		. configure -cursor left_ptr
+		::bkappearance::rootIdle
 		.l.filelist.t configure -cursor left_ptr
 		.l.sccslog.t configure -cursor left_ptr
 		.diffs.left configure -cursor left_ptr
@@ -557,7 +557,7 @@ proc widgets {} \
 	.l.sccslog.t tag configure cset -background $gc(cset.selectColor) 
 	.l.sccslog.t tag configure file_tag -background $gc(cset.selectColor) 
 	.l.sccslog.t tag raise sel
-	. configure -cursor left_ptr
+	::bkappearance::rootIdle
 	.l.sccslog.t configure -cursor left_ptr
 	.l.filelist.t configure -cursor left_ptr
 	.diffs.left configure -cursor left_ptr

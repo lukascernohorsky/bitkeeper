@@ -78,7 +78,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends \
             build-essential pkgconf gperf groff ghostscript bison flex \
-            tcl tk tcl-dev tk-dev libssl-dev libpcre2-dev \
+            tcl tk tcl-dev tk-dev libx11-dev libxcursor1 libxfixes3 adwaita-icon-theme breeze-cursor-theme python3 libssl-dev libpcre2-dev \
             liblz4-dev zlib1g-dev file perl rcs git diffutils patch gzip xvfb xauth
       - name: Build and verify the actual changed CLI paths
         shell: bash
@@ -102,7 +102,11 @@ jobs:
             export UBSAN_OPTIONS="halt_on_error=1:print_stacktrace=1:log_path=$RUNNER_TEMP/memory-evidence/ubsan"
           fi
           ./configure --prefix=/usr --libexecdir=/usr/lib/bitkeeper --with-deps=system
-          make -j2 2>&1 | tee "$RUNNER_TEMP/memory-evidence/build.log"
+          if [ "$LANE" = ordinary ]; then
+            make -j2 NATIVE_CURSOR=yes 2>&1 | tee "$RUNNER_TEMP/memory-evidence/build.log"
+          else
+            make -j2 2>&1 | tee "$RUNNER_TEMP/memory-evidence/build.log"
+          fi
           if [ "$LANE" = ordinary ]; then sh scripts/test-manpage-rendering.sh; fi
           if [ "$LANE" = defensive ]; then
             readelf -Wd src/bk > "$RUNNER_TEMP/memory-evidence/needed.log"
@@ -148,10 +152,17 @@ jobs:
             timeout 30 xvfb-run -a tclsh scripts/test-difftool-idle.tcl gui
             tclsh scripts/test-gui-event-lifecycle.tcl
             timeout 30 xvfb-run -a tclsh scripts/test-gui-event-lifecycle.tcl gui
+            timeout 30 xvfb-run -a tclsh scripts/test-bk-appearance-gui.tcl
             timeout -k 5 60 xvfb-run -a sh scripts/test-source-citool-startup.sh "$PWD/src/bk" --gui
             timeout -k 5 90 xvfb-run -a sh scripts/test-citool-scope.sh "$PWD/src/bk" --gui
             timeout -k 5 90 sh scripts/test-cli-repo-scope.sh "$PWD/src/bk"
-            make install DESTDIR="$RUNNER_TEMP/memory-stage"
+            make install DESTDIR="$RUNNER_TEMP/memory-stage" NATIVE_CURSOR=yes
+            installed_gui="$RUNNER_TEMP/memory-stage/usr/share/bitkeeper/gui/lib"
+            test -L "$installed_gui/nativeui/nativecursor.so"
+            cmp "$RUNNER_TEMP/memory-stage/usr/lib/bitkeeper/nativeui/nativecursor.so" "$installed_gui/nativeui/nativecursor.so"
+            timeout 60 xvfb-run -a -s '-screen 0 1920x1080x24' env BK_NONET=YES \
+              XCURSOR_THEME=Adwaita XCURSOR_SIZE=48 XCURSOR_PATH=/usr/share/icons BK_NATIVE_CURSOR_TEST_IMAGE=1 \
+              BK_NATIVE_CURSOR_SECOND_THEME=breeze_cursors tclsh scripts/test-bk-nativecursor-gui.tcl "$installed_gui"
             timeout 180 xvfb-run -a sh scripts/smoke-installed.sh "$RUNNER_TEMP/memory-stage/usr/bin/bk" gui \
               2>&1 | tee "$RUNNER_TEMP/memory-evidence/gui.log"
             grep -Fx 'BK_POSIX_GUI_REPO_OK' "$RUNNER_TEMP/memory-evidence/gui.log"
@@ -188,7 +199,7 @@ jobs:
           test "$VERSION_ID" = 24.04
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends build-essential pkgconf gperf groff ghostscript bison flex \
-            tcl tk tcl-dev tk-dev libssl-dev libpcre2-dev liblz4-dev zlib1g-dev \
+            tcl tk tcl-dev tk-dev libx11-dev libxcursor1 libxfixes3 adwaita-icon-theme breeze-cursor-theme python3 libssl-dev libpcre2-dev liblz4-dev zlib1g-dev \
             git file perl ruby rcs openssl openssh-client openssh-server netcat-openbsd net-tools iproute2 tini gdb \
             diffutils patch gzip xvfb xauth fonts-dejavu-core binutils
       - name: Prove source identity and run isolated full ordinary regressions
@@ -254,7 +265,7 @@ jobs:
             printf '%s\n' 'FreeBSD-ports: { url: "pkg+https://pkg.FreeBSD.org/${ABI}/latest" }' > /usr/local/etc/pkg/repos/FreeBSD-ports.conf
             pkg update -f
             pkg install -y gmake pkgconf gperf groff ghostscript10 bison flex \
-              pcre2 liblz4 ${{ matrix.tcl }} ${{ matrix.tk }} git xorg-vfbserver xauth
+              pcre2 liblz4 ${{ matrix.tcl }} ${{ matrix.tk }} git xorg-vfbserver xauth libX11 libXcursor xcursor-themes
           run: |
             set -eu
             uname -a
@@ -274,7 +285,8 @@ jobs:
               export TCLSH=/usr/local/bin/tclsh${{ matrix.series }}
               export WISH=/usr/local/bin/wish${{ matrix.series }}
               ./configure --prefix=/usr/local --with-deps=system
-              gmake -j2
+              gmake -j2 NATIVE_CURSOR=yes
+              test -s src/gui/lib/nativeui/nativecursor.so
               sh scripts/test-setup-host-preflight-native.sh
               sh scripts/test-uniqdb-lock-diagnostic-native.sh
               setupwork=$(mktemp -d /tmp/bk-setup-preflight.XXXXXXXX)
@@ -285,10 +297,20 @@ jobs:
               timeout -k 5 60 sh scripts/test-source-citool-startup.sh "$PWD/src/bk" --gui
               timeout -k 5 90 sh scripts/test-citool-scope.sh "$PWD/src/bk" --gui
               timeout -k 5 90 sh scripts/test-cli-repo-scope.sh "$PWD/src/bk"
-              gmake install DESTDIR="$PWD/build/gui-stage"
+              gmake install DESTDIR="$PWD/build/gui-stage" NATIVE_CURSOR=yes
+              installed_gui="$PWD/build/gui-stage/usr/local/share/bitkeeper/gui/lib"
+              test -L "$installed_gui/nativeui/nativecursor.so"
+              cmp "$PWD/build/gui-stage/usr/local/libexec/bitkeeper/nativeui/nativecursor.so" "$installed_gui/nativeui/nativecursor.so"
               TCLSH="$TCLSH" sh scripts/test-manpage-rendering.sh
               "$TCLSH" scripts/test-gui-event-lifecycle.tcl
               timeout 30 "$TCLSH" scripts/test-gui-event-lifecycle.tcl gui
+              appearancework=$(mktemp -d /tmp/bk-appearance.XXXXXXXX)
+              "$TCLSH" scripts/test-bk-appearance-native.tcl "$appearancework"
+              rm -rf "$appearancework"
+              timeout 30 "$TCLSH" scripts/test-bk-appearance-gui.tcl
+              "$TCLSH" scripts/test-bk-nativecursor-native.tcl
+              timeout 45 env XCURSOR_THEME=whiteglass XCURSOR_SIZE=24 XCURSOR_PATH=/usr/local/share/icons \
+                "$TCLSH" scripts/test-bk-nativecursor-gui.tcl "$installed_gui"
               timeout 180 sh scripts/smoke-installed.sh "$PWD/build/gui-stage/usr/local/bin/bk" gui
               echo "BK_FREEBSD_GUI_DIALOG_PARENTS_OK Tcl/Tk ${{ matrix.series }}"
             '

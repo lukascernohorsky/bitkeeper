@@ -703,7 +703,7 @@ proc busy {busy} \
 
 	if {$busy == 1} {
 		set isBusy 1
-		. configure -cursor watch
+		::bkappearance::rootBusy
 		.files.l configure -cursor watch
 		.files.r configure -cursor watch
 		.files.sh configure -cursor watch
@@ -711,7 +711,7 @@ proc busy {busy} \
 		.diffs.r configure -cursor watch
 		.menu configure -cursor watch
 	} else {
-		. configure -cursor left_ptr
+		::bkappearance::rootIdle
 		.menu configure -cursor left_ptr
 		.files.l configure -cursor left_ptr
 		.files.r configure -cursor left_ptr

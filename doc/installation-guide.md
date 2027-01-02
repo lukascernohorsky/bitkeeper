@@ -233,6 +233,11 @@ If configure fails, check dependency versions and compiler diagnostics rather th
 
 See [packaging](../packaging/README.md) for package metadata and licensing limitations. The project is Apache-2.0; third-party components have separate terms.
 
+## Desktop appearance
+
+See [adaptive native GUI appearance and legacy fallback](gui-native-appearance.md)
+for optional desktop preferences and current qualification.
+
 ## Create a repository
 
 Use `bk setup directory` from a terminal or `bk setuptool directory` to open
@@ -250,9 +255,14 @@ shows its absolute preview without rewriting it. Browse selects an existing
 folder; append a new repository name if needed. Only an appropriate empty
 current directory outside existing repositories is offered automatically.
 For example, `/home/cerluk/Projekty/bkTest` and `/home/Projekty/bkTest` are
-separate destinations. A possibly unwritable existing ancestor is shown as
-an advisory before creation; the native setup command still decides if it
-can create the requested path. The wizard reports the actual child exit
+separate destinations. A nonexistent destination is valid: setup attempts
+to create missing directories. The preview distinguishes a missing target,
+an existing directory, a non-directory component, and paths that cannot be
+verified; it shows the nearest existing directory when known. A possibly
+unwritable directory is advisory only. Native setup attempts to create the
+requested path; if that fails, it reports the actual attempted directory
+component where available and the original system error. It does not
+assume that every inaccessible path is nonexistent. The wizard reports the actual child exit
 status and diagnostic (including permission errors), and ordinary output
 from a successful creation is not classified as an error.
 

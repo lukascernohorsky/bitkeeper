@@ -160,6 +160,24 @@ for file in RELEASE-NOTES.md bk_refcard.pdf bk_refcard.ps; do
         regular_file_or_absent "$dest$docdir/$file" "existing reference documentation"
     fi
 done
+# The optional native cursor module is architecture-specific, not shareable
+# GUI data. Installation exposes it through a relocatable, checked link
+# next to the generated scripts; never load a module from another prefix.
+native_source="$img/nativeui/nativecursor.so"
+native_data_dir="$dest$datadir/gui/lib/nativeui"
+native_link="$native_data_dir/nativecursor.so"
+native_private_dir="$dest$bkdir/nativeui"
+native_relative=$(relative "$datadir/gui/lib/nativeui" "$bkdir/nativeui/nativecursor.so")
+if [ -e "$native_source" ] || [ -L "$native_source" ]; then
+    [ -f "$native_source" ] && [ ! -L "$native_source" ] && [ ! -L "$img/nativeui" ] && [ -d "$img/gui/lib" ] || die 'invalid optional native cursor image'
+fi
+if [ -L "$native_data_dir" ] || [ -L "$native_private_dir" ] || [ -L "$native_private_dir/nativecursor.so" ]; then
+    die 'refusing unexpected native cursor installation symlink'
+fi
+for dir in "$native_data_dir" "$native_private_dir"; do
+    if [ -e "$dir" ] && [ ! -d "$dir" ]; then die "invalid native cursor directory: $dir"; fi
+done
+if [ -e "$native_link" ] || [ -L "$native_link" ]; then check_link "$native_link" "$native_relative"; fi
 mkdir -p "$dest$bkdir" "$dest$bindir" "$dest$datadir" "$dest$mandir/man1" "$dest$docdir"
 for entry in "$img"/*; do
     name=$(basename -- "$entry")
@@ -174,6 +192,14 @@ for entry in "$img"/*; do
         cp -R -P "$entry" "$dest$bkdir/"
     fi
 done
+if [ -f "$native_source" ]; then
+    mkdir -p "$native_data_dir"
+    ln -sfn "$native_relative" "$native_link"
+elif [ -L "$native_link" ]; then
+    # Unlink only our exact compatibility link. An old private module is
+    # no longer reachable; do not delete arbitrary manually installed files.
+    rm "$native_link"
+fi
 # A single relative descriptor allows data lookup after relocating DESTDIR.
 tmp=$(mktemp "$dest$bkdir/.data-path.XXXXXX")
 trap 'rm -f "$tmp"' 0

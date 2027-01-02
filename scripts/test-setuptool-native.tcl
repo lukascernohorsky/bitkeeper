@@ -82,10 +82,21 @@ check {[setupAbsolutePath ~literal] eq "[pwd]/~literal"} "literal tilde path cha
 check {[setupPathArgument .] eq "."} "in-place path changed"
 check {[setupPathArgument {space path}] eq {space path}} "ordinary path argument changed"
 check {[setupPathArgument {|directory}] eq {./|directory}} "relative path escaped incorrectly"
+check {[string match {*Destination directory exists.*} [setupDestinationText [pwd]]]} "existing destination not identified"
+set missingPath [file join [pwd] {new folder} child]
+set preview [setupDestinationText $missingPath]
+check {[string match {*Destination does not exist*} $preview] && [string match "*Nearest existing directory: [pwd]*" $preview]} "missing target or nearest parent not identified"
+set plain [file join $work {plain file}]
+set f [open $plain w]; close $f
+check {[string match "*Existing path is not a directory: $plain*" [setupDestinationText [file join $plain child]]]} "non-directory parent not identified"
 set ancestor [file join $work blocked]
 file mkdir $ancestor
 rename file nativeFile
 proc file {sub args} {
+    if {$sub eq "stat" && [lindex $args 0] eq [nativeFile join $::ancestor child] && [info exists ::uncertain]} {
+        return -code error -errorcode {POSIX EACCES {permission denied}} "permission denied"
+    }
+    if {$sub eq "stat"} {tailcall nativeFile $sub {*}$args}
     if {$sub eq "writable" && [lindex $args 0] eq $::ancestor} {
         if {[info exists ::uncertain]} {error "ordinary uncertain access fixture"}
         return 0
@@ -102,7 +113,8 @@ set ::wizData(repository) ""
 validate repoInfo
 check {$wizardState eq "pending"} "empty path did not block the wizard"
 set uncertain 1
-check {[string match {Destination:*} [setupDestinationText $path]]} "uncertain access lost preview"
+set preview [setupDestinationText $path]
+check {[string match {*Cannot verify path*} $preview] && ![string match {*Destination does not exist*} $preview]} "uncertain access mistaken for missing target"
 rename file {};rename nativeFile file
 unset uncertain
 # Native directory chooser invocation modeled without opening a dialog.

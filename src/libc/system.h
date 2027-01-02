@@ -264,6 +264,7 @@ int	match_one(u8 *string, u8 *glob, int ignorecase);
 
 /* mkdir.c */
 int	mkdirp(char *dir);
+int	mkdirp_path(char *dir, size_t *failed);
 int	test_mkdirp(char *dir);
 int	mkdirf(char *file);
 

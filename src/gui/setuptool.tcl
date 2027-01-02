@@ -302,14 +302,37 @@ proc setupDestinationText {path} \
 	set resolved [setupAbsolutePath $path]
 	if {$resolved eq ""} {return "Destination: $path\nCannot resolve destination for preview; setup will check it."}
 	set text "Destination: $resolved"
-	set ancestor [setupExistingAncestor $resolved]
-	if {$ancestor ne ""} {
-		catch {
-			if {[file exists $ancestor] && ![file isdirectory $ancestor]} {
-				append text "\nExisting path is not a directory: $ancestor"
-			} elseif {[file isdirectory $ancestor] && ![file writable $ancestor]} {
-				append text "\nDirectory may not be writable: $ancestor (setup will check)."
-			}
+	set ancestor $resolved
+	set missing 0
+	while {[catch {file stat $ancestor info} msg options]} {
+		set reason [lindex [dict get $options -errorcode] 1]
+		if {$reason ni {ENOENT ENOTDIR}} {
+			append text "\nCannot verify path: $ancestor (setup will check)."
+			return $text
+		}
+		if {$reason eq "ENOENT"} {set missing 1}
+		set parent [file dirname $ancestor]
+		if {$parent eq $ancestor} {
+			append text "\nCannot verify path: $ancestor (setup will check)."
+			return $text
+		}
+		set ancestor $parent
+	}
+	if {$info(type) ne "directory"} {
+		append text "\nExisting path is not a directory: $ancestor"
+		return $text
+	}
+	if {$ancestor eq $resolved} {
+		append text "\nDestination directory exists."
+	} elseif {$missing} {
+		append text "\nDestination does not exist; setup will try to create it."
+		append text "\nNearest existing directory: $ancestor"
+	} else {
+		append text "\nCannot verify path (setup will check)."
+	}
+	catch {
+		if {![file writable $ancestor]} {
+			append text "\nDirectory may not be writable: $ancestor (setup will check)."
 		}
 	}
 	return $text

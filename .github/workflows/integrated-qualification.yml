@@ -42,6 +42,7 @@ jobs:
             rcs openssh-client openssh-server netcat-openbsd net-tools iproute2 tini gdb \
             diffutils patch gzip xvfb xauth fonts-dejavu-core binutils
           case "$LANE" in
+            gui) sudo apt-get install -y --no-install-recommends tcl-dev tk-dev libx11-dev libxcursor1 libxfixes3 adwaita-icon-theme breeze-cursor-theme python3;;
             memcheck-*) sudo apt-get install -y --no-install-recommends valgrind libc6-dbg python3;;
           esac
       - name: Run exact candidate with isolated local test network

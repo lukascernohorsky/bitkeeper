@@ -22,6 +22,9 @@ argument is supplied, the
 command will create a mostly empty package tree containing a
 few files and directories that are used by \*(BK. Otherwise, a new
 \*(BK package will be created in place.
+A missing destination is valid; setup attempts to create missing directories.
+If creation fails, setup reports the attempted directory path and the
+original system error, including the requested repository path if different.
 .LP
 When run interactively with standard input, output and error attached to a
 terminal, successful setup reports the full repository path on standard

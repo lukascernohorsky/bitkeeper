@@ -75,6 +75,10 @@ Poslední příkaz vyžaduje GUI. Solaris, macOS a další historické platformy
 - https://github.com/lukascernohorsky/bitkeeper/blob/master/README.md
 - https://github.com/lukascernohorsky/bitkeeper/blob/master/doc/windows-native-preview.md
 
+## Vzhled grafických nástrojů
+
+Viz [adaptivní nativní vzhled a současný fallback](DOC-83-NATIVE-GUI.md).
+
 ## Vytvoření repozitáře
 
 Použijte `bk setup adresar` v terminálu nebo `bk setuptool adresar` pro
@@ -92,8 +96,14 @@ zobrazí její absolutní náhled. Tlačítko Browse vybere existující adresá
 ke kterému lze připsat název nového repozitáře. Automaticky nabídne aktuální
 adresář pouze tehdy, je-li vhodný, prázdný a mimo existující repozitáře.
 Například `/home/cerluk/Projekty/bkTest` a `/home/Projekty/bkTest` jsou
-odlišné cíle. Průvodce předem upozorní na možný nezapisovatelný existující
-nadřazený adresář; definitivní kontrolu práv a cíle nadále provádí `setup`.
+odlišné cíle. Neexistující cílový adresář je platný: `setup` se pokusí
+chybějící adresáře vytvořit. Náhled rozlišuje neexistující cíl, existující
+adresář, komponentu cesty, která není adresářem, a cestu, kterou nelze
+ověřit. Pokud je známý nejbližší existující adresář, zobrazí jej. Varování
+před možným nezapisovatelným adresářem je informativní. Definitivní kontrolu
+provádí `setup`, jenž při neúspěšném vytvoření vypíše skutečně zkoušenou
+komponentu cesty, pokud je známá, a původní systémovou chybu. Nepřístupnou
+cestu automaticky nepovažuje za neexistující.
 Výsledek se určuje podle skutečného návratového stavu procesu, včetně
 jeho chybového výstupu, nikoliv podle pouhé přítomnosti textu.
 

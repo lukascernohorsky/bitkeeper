@@ -102,6 +102,32 @@ test -f "$tmp/direct/usr/share/bitkeeper/gui/lib/citool"
 test "$(cat "$tmp/direct/usr/lib/bitkeeper/.bk-data-path")" = ../../share/bitkeeper
 cmp "$root/LICENSE" "$tmp/direct/usr/share/doc/bitkeeper/LICENSE"
 cmp "$root/NOTICE" "$tmp/direct/usr/share/doc/bitkeeper/NOTICE"
+# A native cursor extension belongs in the architecture-dependent private
+# runtime. Both data-link layouts survive relocation and explicit fallback.
+cp -R "$tmp/image" "$tmp/cursor-image"
+mkdir -p "$tmp/cursor-image/gui/lib/nativeui"
+printf 'ordinary module fixture\n' > "$tmp/cursor-image/gui/lib/nativeui/nativecursor.so"
+sh "$root/scripts/stage-nativecursor.sh" "$tmp/cursor-image"
+test ! -e "$tmp/cursor-image/gui/lib/nativeui/nativecursor.so"
+test -f "$tmp/cursor-image/nativeui/nativecursor.so"
+for compat in yes no; do
+    cstage="$tmp/cursor-stage-$compat"
+    sh "$tmp/scripts/install.sh" "$tmp/cursor-image" "$cstage" /usr/bin /usr/lib/bitkeeper /usr/share/bitkeeper /usr/share/man /usr/share/doc/bitkeeper "$compat"
+    test -f "$cstage/usr/lib/bitkeeper/nativeui/nativecursor.so"
+    test -L "$cstage/usr/share/bitkeeper/gui/lib/nativeui/nativecursor.so"
+    cmp "$tmp/cursor-image/nativeui/nativecursor.so" "$cstage/usr/share/bitkeeper/gui/lib/nativeui/nativecursor.so"
+    mv "$cstage" "$cstage-relocated"
+    cmp "$tmp/cursor-image/nativeui/nativecursor.so" "$cstage-relocated/usr/share/bitkeeper/gui/lib/nativeui/nativecursor.so"
+    sh "$tmp/scripts/install.sh" "$tmp/image" "$cstage-relocated" /usr/bin /usr/lib/bitkeeper /usr/share/bitkeeper /usr/share/man /usr/share/doc/bitkeeper "$compat"
+    test ! -e "$cstage-relocated/usr/share/bitkeeper/gui/lib/nativeui/nativecursor.so"
+    test ! -L "$cstage-relocated/usr/share/bitkeeper/gui/lib/nativeui/nativecursor.so"
+done
+badcursor="$tmp/cursor-wrong-link"
+mkdir -p "$badcursor/usr/share/bitkeeper/gui/lib/nativeui"
+ln -s unrelated.so "$badcursor/usr/share/bitkeeper/gui/lib/nativeui/nativecursor.so"
+if sh "$tmp/scripts/install.sh" "$tmp/cursor-image" "$badcursor" /usr/bin /usr/lib/bitkeeper /usr/share/bitkeeper /usr/share/man /usr/share/doc/bitkeeper; then exit 1; fi
+test "$(readlink "$badcursor/usr/share/bitkeeper/gui/lib/nativeui/nativecursor.so")" = unrelated.so
+test ! -e "$badcursor/usr/lib/bitkeeper/bk"
 # Private dependency notices must survive both installation layouts.
 mkdir -p "$tmp/image/runtime/licenses/tcl" "$tmp/image/licenses/lz4"
 printf '%s\n' 'fixture Tcl notice' > "$tmp/image/runtime/licenses/tcl/license.terms"
@@ -221,5 +247,9 @@ sh "$root/scripts/test-master-memory-fixes.sh" 0
 CC="${BUILD_CC:-cc}" sh "$root/scripts/test-uniqdb-lock-diagnostic-native.sh"
 CC="${BUILD_CC:-cc}" sh "$root/scripts/test-setup-host-preflight-native.sh"
 CC="${BUILD_CC:-cc}" sh "$root/scripts/test-setup-receipt-native.sh"
+CC="${BUILD_CC:-cc}" sh "$root/scripts/test-setup-directory-native.sh"
 "$tcl" "$root/scripts/test-setuptool-native.tcl" "$tmp/setuptool-fixture"
+"$tcl" "$root/scripts/test-bk-appearance-native.tcl" "$tmp/appearance-stage"
+sh "$root/scripts/test-nativecursor-build.sh"
+"$tcl" "$root/scripts/test-bk-nativecursor-native.tcl"
 echo "Offline build infrastructure tests passed."

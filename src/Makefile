@@ -361,6 +361,7 @@ installdir: all utils/registry.tcl
 ifeq ($(GUI_ENABLED),yes)
 	mkdir -p "$(IMGDIR)/gui"
 	cp -R -P gui/lib gui/images "$(IMGDIR)/gui/"
+	sh ../scripts/stage-nativecursor.sh "$(IMGDIR)"
 endif
 ifeq ($(TCL_ORIGIN),bundled)
 	sh ../scripts/stage-runtime.sh "$(IMGDIR)/runtime" "$(GUI_ENABLED)"

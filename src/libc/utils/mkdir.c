@@ -22,14 +22,21 @@
 int
 mkdirp(char *dir)
 {
+	return (mkdirp_path(dir, 0));
+}
+
+/* On failure, return the length of the actual attempted pathname before
+ * restoring the caller's full path. No speculative stat/access checks. */
+int
+mkdirp_path(char *dir, size_t *failed)
+{
 	char	*t = 0;
+
+	if (failed) *failed = 0;
 
 	while (1) {
 		unless (mkdir(dir, 0777)) break;
-		if (errno != ENOENT) {
-			if (t) *t = '/';
-			return (-1);
-		}
+		if (errno != ENOENT) goto fail;
 
 		/*
 		 * some component in the pathname doesn't exist
@@ -37,11 +44,13 @@ mkdirp(char *dir)
 		 * for any other errno, we can just quit
 		 */
 		if (t) {
+			if (failed) *failed = strlen(dir);
 			*t-- = '/';
 			while ((t > dir) && (*t != '/')) --t;
 			if (t == dir) return (-1);
 		} else {
 			unless ((t = strrchr(dir, '/')) && (t > dir)) {
+				if (failed) *failed = strlen(dir);
 				return (-1);
 			}
 		}
@@ -59,12 +68,14 @@ mkdirp(char *dir)
 		} else {
 			t = 0;
 		}
-		if (mkdir(dir, 0777)) {
-			if (t) *t = '/';
-			return (-1);
-		}
+		if (mkdir(dir, 0777)) goto fail;
 	}
+	if (failed) *failed = 0;
 	return (0);
+fail:
+	if (failed) *failed = strlen(dir);
+	if (t) *t = '/';
+	return (-1);
 }
 
 /*

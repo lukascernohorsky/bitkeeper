@@ -46,7 +46,11 @@ if [ "$layout" = object ]; then
 else
     capture configure.log ./configure --with-deps=system
 fi
-capture build.log make -C "$build" -j2
+if [ "$lane" = gui ]; then
+    capture build.log make -C "$build" -j2 NATIVE_CURSOR=yes
+else
+    capture build.log make -C "$build" -j2
+fi
 capture help-documentation.log tclsh "$root/scripts/check-documentation.tcl" --help-file "$build/src/bkhelp.txt"
 # Verify the selected integrated system libcrypto provider as well as
 # ordinary functional regression results.
@@ -54,6 +58,21 @@ readelf -W -d "$build/src/bk" > "$results/needed.log"
 grep -Eq 'NEEDED.*libcrypto\.so' "$results/needed.log"
 if grep -Ei 'NEEDED.*(libssl\.so|libtomcrypt|libtommath)' "$results/needed.log"; then exit 1; fi
 if [ "$lane" = gui ]; then
+    capture appearance-gui.log timeout 30 xvfb-run -a tclsh "$root/scripts/test-bk-appearance-gui.tcl"
+    module="$build/src/gui/lib/nativeui/nativecursor.so"
+    test -s "$module"
+    readelf -Wd "$module" > "$results/nativecursor-needed.log"
+    if grep -Ei 'NEEDED.*lib(tcl|tk)' "$results/nativecursor-needed.log"; then exit 1; fi
+    if grep -Ei 'NEEDED.*lib(tcl|tk|X11|Xcursor)' "$results/needed.log"; then exit 1; fi
+    capture nativecursor-install.log make -C "$build" install DESTDIR="$work/nativecursor-installed" NATIVE_CURSOR=yes
+    installed_gui="$work/nativecursor-installed/usr/local/share/bitkeeper/gui/lib"
+    installed_module="$work/nativecursor-installed/usr/local/libexec/bitkeeper/nativeui/nativecursor.so"
+    test -L "$installed_gui/nativeui/nativecursor.so"
+    cmp "$installed_module" "$installed_gui/nativeui/nativecursor.so"
+    capture nativecursor-reference.log python3 "$root/scripts/test-nativecursor-image.py" --reference Adwaita 48
+    capture nativecursor-gui.log timeout 60 xvfb-run -a -s '-screen 0 1920x1080x24' env \
+        XCURSOR_THEME=Adwaita XCURSOR_SIZE=48 XCURSOR_PATH=/usr/share/icons BK_NATIVE_CURSOR_TEST_IMAGE=1 \
+        BK_NATIVE_CURSOR_SECOND_THEME=breeze_cursors tclsh "$root/scripts/test-bk-nativecursor-gui.tcl" "$installed_gui"
     git -C "$root" ls-files 'src/t/g.*' | sed 's|^src/t/||' | LC_ALL=C sort > "$results/gui-expected.txt"
     cd "$build/src/t"
     set -- g.*
