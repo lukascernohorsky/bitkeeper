@@ -33,10 +33,12 @@ proc font {sub args} {
             dict for {k v} [lrange $args 1 end] {dict set ::fonts $name $k $v}
         }
         create {dict set ::fonts [lindex $args 0] [lrange $args 1 end]}
+        actual {return [dict get $::fonts [lindex $args 0]]}
         default {error "unsupported font command $sub"}
     }
 }
 proc bind {args} {}
+proc getScreenSize {} {return 1920x1080}
 proc winfo {sub window} {check {$sub eq "exists" && $window eq "."} "unexpected winfo";return 1}
 proc option {sub args} {
     if {$sub eq "get"} {return $::resourceCursor}
@@ -62,7 +64,9 @@ proc ::bkappearance::query {args} {
 proc reset {{windowing x11} {desktop {}} {initial default}} {
     ::nativeui::appearance::stop_monitor ::bkappearance
     foreach var {started nativeCursor nativeFont} {set ::bkappearance::$var 0}
-    foreach var {activeProfile lastDesktop settingsValues monitorTimer} {set ::bkappearance::$var {}}
+    foreach var {activeProfile lastDesktop settingsValues monitorTimer ownTkFonts ownBkFonts appliedFontSpec chromePalette} {set ::bkappearance::$var {}}
+    set ::bkappearance::chromeStarted 0
+    unset -nocomplain ::gc ::usergc ::State
     unset -nocomplain ::bkappearance::savedCursor ::env(BK_GUI_THEME) ::env(DESKTOP_SESSION)
     set ::env(XDG_CURRENT_DESKTOP) $desktop
     set ::ws $windowing; set ::theme $initial
@@ -102,6 +106,14 @@ check {[dict get $styles . -background] eq "#303030" && [dict get $styles TEntry
 check {[dict get $fonts TkTextFont -family] eq "Noto Sans" && [dict get $fonts TkTextFont -size] == 13 && [dict get $fonts TkFixedFont -size] == 12} "system font or content font changed unexpectedly"
 initFonts fixture defaults
 check {[dict get $fonts bkButtonFont -size] == 13 && [dict get $fonts bkFixedFont -size] == 12} "initFonts overwrote verified system font"
+array set gc [array get defaults]
+# Tool-specific explicit config, fixed font saved zoom, manual Tk customization.
+set usergc(buttonFont) {-family Sans -size 15 -weight normal -slant roman -underline 0 -overstrike 0}
+set usergc(fixture.buttonFont) {-family Sans -size 16 -weight normal -slant roman -underline 0 -overstrike 0}
+set ::State(fixedFont@1920x1080) {-family Mono -size 19 -weight normal -slant roman -underline 0 -overstrike 0}
+configureFonts fixture
+font configure TkMenuFont -size 18
+check {[dict get $fonts bkButtonFont -size] == 16 && [dict get $fonts bkFixedFont -size] == 19} "explicit/saved font precedence changed"
 check {[::bkappearance::classicBackground red] eq "#eeeeee"} "mixed legacy surfaces lost contrast pair"
 check {$cursor eq {} && [lindex $optionWrites 0] eq {*Toplevel.cursor {} widgetDefault}} "root inherited cursor not initialized"
 ::bkappearance::rootBusy;::bkappearance::rootBusy;::bkappearance::rootIdle
@@ -116,7 +128,9 @@ check {$new eq $previous} "failed live reads reset theme"
 check {[::bkappearance::remember_values $plan [dict create theme {Unknown Custom Theme}]] eq $previous} "unknown live theme lost verified palette"
 set n [::bkappearance::remember_values $plan [dict create theme Adwaita font {Noto Sans 20}]]
 ::bkappearance::monitor_changed $n
-check {[dict get $styles . -foreground] eq "#202020" && [dict get $styles . -background] eq "#f0f0f0" && [dict get $fonts TkTextFont -size] == 13} "live color update overwrote saved font"
+check {[dict get $styles . -foreground] eq "#202020" && [dict get $styles . -background] eq "#f0f0f0" && [dict get $fonts TkTextFont -size] == 20} "live color/font update did not apply"
+check {[dict get $fonts bkButtonFont -size] == 16 && [dict get $fonts bkFixedFont -size] == 19 && [dict get $fonts TkMenuFont -size] == 18} "explicit or manual font was overwritten"
+check {[dict get $fonts bkBoldFont -size] == 20 && [dict get $fonts bkBoldFont -weight] eq "bold" && [dict get $fonts bkNoticeFont -size] == 20} "owned UI font not updated"
 set timer $::bkappearance::monitorTimer
 ::nativeui::appearance::schedule_monitor ::bkappearance
 check {$timer ne {} && $::bkappearance::monitorTimer eq $timer} "duplicate timer"
@@ -133,7 +147,13 @@ check {[dict get $styles . -background] eq "#303030" && !$::bkappearance::native
 reset x11 KDE
 set queryValues [dict create {kreadconfig6 --file kdeglobals --group General --key font} {Noto Sans,11,-1,5,50,0,0,0,0,0}]
 ::bkappearance::start
-check {$theme eq "default" && $::bkappearance::nativeFont && [dict get $fonts TkDefaultFont -size] == 11} "KDE font-only capability changed fallback theme or lost font"
+check {$theme eq "default" && $::bkappearance::nativeFont && [dict get $fonts TkDefaultFont -size] == 11 && $::bkappearance::monitorTimer ne {}} "KDE font-only capability changed fallback theme or lost monitor/font"
+set plan [::bkappearance::probe_plan]
+set previous $::bkappearance::activeProfile
+set next [::bkappearance::remember_values $plan [dict create scheme6 Breeze]]
+check {$next ne $previous && [dict get $next palette] eq [dict get $previous palette] && [dict get $next verifiedColor]} "newly verified light preference was not observed"
+::bkappearance::monitor_changed $next
+check {$theme eq "bkAdaptive"} "font-only monitor ignored newly verified theme"
 check {[::bkappearance::qtFont {Noto Sans,-1,16,5,50}] eq {} && [::bkappearance::qtFont {Noto Sans,99,-1,5,50}] eq {}} "invalid QFont was accepted"
 reset x11 KDE gtkbridge
 set queryValues [dict create {kreadconfig5 --file kdeglobals --group General --key ColorScheme} {Breeze Dark}]
