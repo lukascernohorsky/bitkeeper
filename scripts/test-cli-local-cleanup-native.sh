@@ -169,3 +169,41 @@ C
 # treat those intentional unused locals as fixture compilation failures.
 "${CC:-cc}" -std=gnu99 -O2 -g -D_FORTIFY_SOURCE=2 -Wall -Wextra -Werror -Wno-parentheses -Wno-unused-variable -Wno-unused-but-set-variable "$@" "$work/check-early.c" -o "$work/check-early"
 if ! "$work/check-early" 2>"$work/check-diagnostics"; then cat "$work/check-diagnostics" >&2; exit 1; fi
+
+awk '/^check_release_delta_map\(void\)/{print "static void";p=1;n++} p{print} p&&/^}/{exit} END{if(n!=1)exit 1}' src/check.c > "$work/check-map.h"
+awk '/^rset_main\(int ac, char \*\*av\)/{f=1} f&&/^out:/{p=1;n++;next} p{print} p&&/return \(rc\);/{print "}";exit} END{if(n!=1)exit 1}' src/rset.c > "$work/rset-out.h"
+cat > "$work/containers.c" <<'C'
+#include <assert.h>
+#include <stdlib.h>
+#define unless(x) if(!(x))
+static unsigned live,maps;
+static void *own(size_t n){void *p=calloc(1,n);assert(p);live++;return p;}
+static void release(void *p){if(p){assert(live);live--;free(p);}}
+static void freeLines(char **v,void (*f)(void *)){if(v){for(int i=1;v[i];i++)f(v[i]);release(v);}}
+static char **lines(void){char **v=own(3*sizeof(*v));v[1]=own(1);return v;}
+typedef struct {void *keys;struct{void *buf;} kbuf;void *dmasks;char **missing;void *pathname,*gca,*gcamask;char **poly;} rkdata;
+typedef struct {void *vptr;rkdata entries[3];int count;} hash;
+#define EACH_HASH(h) for(int i=0;i<(h)->count&&((h)->vptr=&(h)->entries[i]);i++)
+static void hash_free(hash *h){assert(h&&maps);maps--;release(h);}
+static hash *r2deltas;
+#define free release
+#include "check-map.h"
+typedef struct {void *s;char **aliases,**nav;void *n;hash *seen_dir;} Opts;
+static void freeRset(void *p){release(p);} static void sccs_free(void *p){release(p);} static void nested_free(void *p){release(p);}
+static int rset_done(Opts *opts,void *freeme,void *data,int rc){
+#include "rset-out.h"
+#undef free
+int main(void){for(int j=0;j<64;j++){
+    r2deltas=own(sizeof(*r2deltas));maps++;r2deltas->count=3;
+    for(int i=0;i<3;i++){rkdata *r=&r2deltas->entries[i];r->keys=own(1);r->kbuf.buf=own(1);r->dmasks=own(1);r->pathname=own(1);r->gca=own(1);r->gcamask=own(1);r->missing=lines();r->poly=lines();}
+    check_release_delta_map();assert(!live&&!maps&&!r2deltas);check_release_delta_map();
+    for(int rc=0;rc<2;rc++){Opts *o=own(sizeof(*o));o->s=own(1);o->n=own(1);o->aliases=lines();o->nav=lines();o->seen_dir=own(sizeof(hash));maps++;assert(rset_done(o,own(1),own(1),rc)==rc&&!live&&!maps);}
+    Opts *o=own(sizeof(*o));assert(rset_done(o,NULL,NULL,0)==0&&!live&&!maps);
+}return 0;}
+C
+case "${CLI_LOCAL_CLEANUP_SANITIZE:-0}" in
+  0) set --;; 1) set -- -fsanitize=undefined -fno-sanitize-recover=all;; 2) set -- -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer;;
+esac
+"${CC:-cc}" -std=gnu99 -O2 -Wall -Wextra -Werror "$@" "$work/containers.c" -o "$work/containers"
+"$work/containers"
+echo 'PASS: actual rset directory cache and check delta-map release (64 cycles)'

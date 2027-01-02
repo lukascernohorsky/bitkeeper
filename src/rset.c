@@ -320,6 +320,7 @@ out:
 	if (opts->aliases) freeLines(opts->aliases, free);
 	freeLines(opts->nav, free);
 	if (opts->n) nested_free(opts->n);
+	if (opts->seen_dir) hash_free(opts->seen_dir);
 	free(opts);
 	return (rc);
 

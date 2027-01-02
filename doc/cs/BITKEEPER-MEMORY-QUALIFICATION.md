@@ -121,3 +121,13 @@ nápovědou při chybném použití; u `rset` také kopie seznamů argumentů a
 aliasů. Skutečné fragmenty před přístupem k repozitáři prošly 512
 kontrolami vlastnictví v běžném režimu i s UBSan. Plná instrumentovaná
 kvalifikace zůstává podmínkou.
+
+CI #43 zachovalo 225 úplně úspěšných a 116 neúspěšných instrumentovaných
+skriptů; počet procesových reportů LeakSanitizeru klesl z 1651 na 1581.
+Dřívější alokační zásobníky `mail` a `partition` se v archivech již
+neobjevují. Zůstává mj. hash adresářů v běžném výpisu `rset`; nyní se
+uvolní ve stávající závěrečné větvi. Mapa delt `check` má společnou
+opakovatelnou vlastnickou úklidovou funkci pro normální i ukončený průchod.
+Nejde o tvrzení, že jsou všechny reporty `check` vyřešeny. Skutečné
+fragmenty prošly 64 cykly kontrol včetně prázdného a opakovaného úklidu,
+v běžném režimu i UBSan, původní úklid `rset` testem neprošel.

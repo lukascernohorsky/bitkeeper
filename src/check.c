@@ -144,6 +144,27 @@ private	int	bp_fullcheck;	/* do bam CRC */
 private	char	**subrepos = 0;
 private	int	lock_csets = 0;	/* --parallel */
 
+/* Release the per-check key map on both completed and aborted scans. */
+private void
+check_release_delta_map(void)
+{
+	unless (r2deltas) return;
+	EACH_HASH(r2deltas) {
+		rkdata	*rkd = r2deltas->vptr;
+
+		free(rkd->keys);
+		free(rkd->kbuf.buf);
+		free(rkd->dmasks);
+		freeLines(rkd->missing, free);
+		free(rkd->pathname);
+		free(rkd->gca);
+		free(rkd->gcamask);
+		freeLines(rkd->poly, free);
+	}
+	hash_free(r2deltas);
+	r2deltas = 0;
+}
+
 /* Early validation never reaches the post-check completion path. */
 private int
 check_early_exit(int rc, char **bp_missing)
@@ -683,19 +704,7 @@ check_main(int ac, char **av)
 			goto out;
 		}
 	}
-	EACH_HASH(r2deltas) {
-		rkdata	*rkd = r2deltas->vptr;
-
-		free(rkd->keys);
-		free(rkd->kbuf.buf);
-		free(rkd->dmasks);
-		freeLines(rkd->missing, free);
-		free(rkd->pathname);
-		free(rkd->gca);
-		free(rkd->gcamask);
-		freeLines(rkd->poly, free);
-	}
-	hash_free(r2deltas);
+	check_release_delta_map();
 
 	/* fix up repository features */
 	unless (errors) {
@@ -721,6 +730,7 @@ check_main(int ac, char **av)
 	}
 	/* The normal path may already have released these objects. */
 out:
+	check_release_delta_map();
 	if (idDB) mdbm_close(idDB);
 	if (pathDB) mdbm_close(pathDB);
 	if (goneDB) mdbm_close(goneDB);

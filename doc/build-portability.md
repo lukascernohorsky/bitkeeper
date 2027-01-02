@@ -1003,3 +1003,17 @@ usage exit. The actual pre-repository source paths passed 512 inert
 ownership checks in ordinary and UBSan modes. No repository operation or
 permission behavior is changed. Hosted instrumented qualification remains
 required.
+
+CI #43 retained the same 225 complete / 116 failed selected script counts
+as CI #42, with 1,581 rather than 1,651 LeakSanitizer process reports.
+No mail or partition allocation stack from the earlier fix remained in
+those archives; five processes still referenced `rset_main`, including
+an owned directory-deduplication hash in an ordinary nested listing.
+That hash is now released in the existing command completion path.
+Separately, the check command's per-scan delta map is released through an
+idempotent helper on both normal completion and the common cleanup path.
+The map improvement is source-level ownership hardening, not a claim that
+the large check-related report category is solved. Inert actual-source
+container controls passed 64 cycles (including empty and repeated
+cleanup) in normal and UBSan modes; the original rset release fails the
+same assertion. Existing check statuses and validation remain unchanged.
