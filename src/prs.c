@@ -27,6 +27,7 @@ typedef struct {
 	char	**begin;
 	char	*end;
 	RANGE	rargs;
+	char	*baseline;	/* owned parent revision for -L */
 } Opts;
 
 private	void	doLog(Opts *opts, sccs *s);
@@ -42,6 +43,7 @@ prs_main(int ac, char **av)
 private void
 log_options_release(Opts *opts)
 {
+	free(opts->baseline);
 	free(opts->dspec);
 	freeLines(opts->begin, free);
 	free(opts->end);
@@ -187,7 +189,7 @@ log_main(int ac, char **av)
 		free(specf);
 	}
 	if (local) {
-		if (range_urlArg(&opts->rargs, url, standalone) ||
+		if (range_urlArg(&opts->rargs, url, standalone, &opts->baseline) ||
 		    range_addArg(&opts->rargs, "+", 0)) {
 			rc = 1;
 			goto out;

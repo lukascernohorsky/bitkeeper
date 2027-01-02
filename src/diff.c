@@ -107,6 +107,7 @@ diff_main(int ac, char **av)
                 { 0, 0 }
         };
         RANGE   rargs = {0};
+        char    *baseline = 0;
 
         unless (getenv("_BK_OLDSTYLE_DIFFS")) dop.out_unified = 1;
         dop.out_header = 1;
@@ -191,7 +192,10 @@ diff_main(int ac, char **av)
         }
 
         if (local) {
-                if (range_urlArg(&rargs, url, standalone)) return (1);
+                if (range_urlArg(&rargs, url, standalone, &baseline)) {
+                        free(baseline);
+                        return (1);
+                }
         } else if (standalone) {
                 fprintf(stderr,
                     "%s: -S only can be used if -L is also used\n", prog);
@@ -201,6 +205,7 @@ diff_main(int ac, char **av)
         if (dop.out_show_c_func && pattern) {
                 fprintf(stderr, "diffs: only one of -p or -F allowed\n");
 err:            FREE(pattern);
+                free(baseline);
                 pcre2_code_free(dop.pattern);
                 return (1);
         }
@@ -213,7 +218,10 @@ err:            FREE(pattern);
                 goto err;
         }
 
-        unless (diff_cleanOpts(&dop)) usage();
+        unless (diff_cleanOpts(&dop)) {
+                free(baseline);
+                usage();
+        }
 
         if ((rargs.rstart && (boundaries || Rev)) || (boundaries && Rev)) {
                 fprintf(stderr, "%s: -R must be alone\n", av[0]);
@@ -416,6 +424,7 @@ next:           if (s) {
                 FREE(data);
         }
 out:    if (sfileDone()) errors |= 4;
+        free(baseline);
         FREE(pattern);
         pcre2_code_free(dop.pattern);
         return (errors);

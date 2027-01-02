@@ -70,6 +70,7 @@ sccslog_main(int ac, char **av)
 	char	*url = 0;
 	int	c, flags = SILENT;
 	RANGE	rargs = {0};
+	char	*baseline = 0;
 	longopt	lopts[] = {
 		{ "dspecf;", 300 },		/* let user pass in dspec */
 		{ "standalone", 'S' },		/* alias */
@@ -123,8 +124,9 @@ sccslog_main(int ac, char **av)
 	if (local && opts.changeset) usage();
 	if (local) {
 		if (opts.changeset) usage();
-		if (range_urlArg(&rargs, url, standalone) ||
+		if (range_urlArg(&rargs, url, standalone, &baseline) ||
 		    range_addArg(&rargs, "+", 0)) {
+			free(baseline);
 			return (1);
 		}
 	} else if (standalone) {
@@ -186,6 +188,7 @@ next:			sccs_free(s);
 		freelog();
 		if (pid > 0) waitpid(pid, 0, 0);
 	}
+	free(baseline);
 	return (errors);
 }
 

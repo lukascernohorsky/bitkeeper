@@ -114,7 +114,7 @@ cat > "$work/log.c" <<'C'
 #define TREE(s) ((void)(s),1u)
 typedef unsigned ser_t;
 typedef struct {char *rstart,*rstop;} RANGE;
-typedef struct {int flags,doheader,reverse,nrevs;char *dspec,**begin,*end;RANGE rargs;} Opts;
+typedef struct {int flags,doheader,reverse,nrevs;char *dspec,**begin,*end;RANGE rargs;char *baseline;} Opts;
 typedef struct {char *sfile,*gfile;int graph;ser_t rstart,rstop;unsigned flags[3];} sccs;
 typedef struct {const char *name;int n;} longopt;
 static unsigned live,logged,scanned,scandone,pagers,waits;
@@ -143,6 +143,7 @@ static int fixture_getopt(int n,char **v,const char *s,longopt *l){(void)n;(void
     if(p==2&&scenario==8)return 'C';
     if(p==0&&scenario==9)return 'd';
     if(p==1&&scenario==9)return -2;
+    if(p==0&&scenario>=13&&scenario<=15){optarg="/private/local-parent";return 'L';}
     return -1;
 }
 #define getopt fixture_getopt
@@ -152,10 +153,10 @@ static __attribute__((noreturn)) void bk_badArg(int c,char **v){assert(c==-2&&v)
 static char *loadfile(const char *p,int n){assert(p&&!n);if(scenario==1||scenario==2)return 0;return copy("ordinary format");}
 static char *bk_searchFile(const char *p){assert(!strcmp(p,"dspec-prs")||!strcmp(p,"dspec-log"));return scenario==3?0:copy("ordinary default path");}
 static void dspec_collapse(char **p,char **begin,char **end){assert(p&&*p);if(begin){assert(!*begin&&end&&!*end);*begin=copy("begin");*end=copy("end");}}
-static int range_addArg(RANGE *r,char *p,int date){assert(r&&p&&!date);r->rstart=p;return 0;}
-static int range_urlArg(RANGE *r,char *url,int standalone){(void)r;(void)url;(void)standalone;abort();}
+static int range_addArg(RANGE *r,char *p,int date){assert(r&&p&&!date);if(r->rstart)r->rstop=p;else r->rstart=p;return 0;}
+static int range_urlArg(RANGE *r,char *url,int standalone,char **owned){assert(r&&url&&!strcmp(url,"/private/local-parent")&&!standalone&&owned&&!*owned&&scenario>=13&&scenario<=15);if(scenario==14)return -1;*owned=copy("@1.2");r->rstart=*owned;return scenario==15?-1:0;}
 static int mkpager(void){pagers++;return 0;}
-static char *sfiles_local(char *r,char *s){(void)r;(void)s;abort();}
+static char *sfiles_local(char *r,char *s){assert(scenario==13&&r&&!strcmp(r,"@1.2")&&!strcmp(s,"rm"));scanned++;return "ordinary file";}
 static char *sfileFirst(char *p,char **v,int n){assert(p&&v&&!n);scanned++;return scenario==10?0:"ordinary file";}
 static char *sfileNext(void){return 0;}
 static char *sfileRev(void){return 0;}
@@ -183,15 +184,15 @@ static void run(void){
     unsigned before_scan=scanned,before_done=scandone,before_log=logged,before_pager=pagers;
     position=0;exit_status=0;
     int fatal=setjmp(done);
-    if(!fatal){int rc=log_main(1,av);assert(rc==(scenario>=1&&scenario<=4||scenario==11?1:0));assert(scenario<5||scenario>=10);}
+    if(!fatal){int rc=log_main(1,av);assert(rc==(scenario>=1&&scenario<=4||scenario==11||scenario>=14?1:0));assert(scenario<5||scenario>=10);}
     else{assert(scenario>=5&&scenario<=9);assert(exit_status==(scenario==9?2:1));}
     assert(!live&&!waits);
-    int ordinary=scenario==0||scenario>=10;
+    int ordinary=scenario==0||(scenario>=10&&scenario<=13);
     assert(scanned==before_scan+(unsigned)ordinary&&scandone==before_done+(unsigned)ordinary);
     assert(logged==before_log+(unsigned)(ordinary&&scenario!=10));
     assert(pagers==before_pager+(unsigned)(scenario==12));
 }
-int main(void){for(int rep=0;rep<32;rep++)for(scenario=0;scenario<13;scenario++)run();puts("PASS: actual log/prs ordinary and usage exit ownership across 416 fixture invocations");return 0;}
+int main(void){for(int rep=0;rep<32;rep++)for(scenario=0;scenario<16;scenario++)run();puts("PASS: actual log/prs ordinary and parent-baseline exit ownership across 512 fixture invocations");return 0;}
 C
 "${CC:-cc}" -std=gnu99 -O2 -Wall -Wextra -Werror -Wno-parentheses "$@" "$work/log.c" -o "$work/log"
 if ! "$work/log" 2>"$work/log-diagnostics"; then cat "$work/log-diagnostics" >&2; exit 1; fi
@@ -530,3 +531,72 @@ esac
 "${CC:-cc}" -std=gnu99 -O2 -Wall -Wextra -Werror "$@" "$work/early.c" -o "$work/early"
 "$work/early" 2>"$work/early.log" || { tail -20 "$work/early.log" >&2; exit 1; }
 echo 'PASS: actual rset and partition pre-repository usage ownership (512 invocations)'
+# Actual generated local-parent revision and parent-list selection prefix.
+# Parent lookup is an inert local revision result; no repository connection
+# or process launch is performed by this counted owner fixture.
+awk '/^range_addArg\(RANGE / {print "int";p=1;n++} /^range_urlArg\(RANGE / {print "int";p=1;n++} p {print} p&&/^}/ {p=0} END{if(n!=2)exit 1}' src/librange.c > "$work/range-owner.h"
+awk '/^repogca\(char \*\*urls/ {f=1} f&&/nav = addLine\(0, strdup\("bk"\)\)/ {p=1;n++} p {print} p&&/nav = addLine\(nav, 0\)/ {exit} END{if(n!=1)exit 1}' src/repogca.c > "$work/parent-prefix.h"
+cat > "$work/baseline.c" <<'C'
+#define _GNU_SOURCE
+#include <assert.h>
+#include <stdarg.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#define unless(x) if(!(x))
+#define EACH(v) for(i=1;i<=nLines(v);i++)
+#define verbose(x) ((void)0)
+#define RGCA_ONLYONE 1
+#define RGCA_STANDALONE 2
+typedef uint32_t u32;
+typedef struct {char *rstart,*rstop;unsigned isdate,isrev;} RANGE;
+static unsigned live, streams;
+static int remoteFail, wantStandalone, parentCount, pullCount;
+static void *own(size_t n){void *p=calloc(1,n);assert(p);live++;return p;}
+static void release(void *p){if(p){assert(live);live--;free(p);}}
+static char *copy(const char *s){size_t n=strlen(s)+1;char *p=own(n);memcpy(p,s,n);return p;}
+static char *aprintf(const char *fmt,...){char *p;va_list ap;va_start(ap,fmt);int n=vasprintf(&p,fmt,ap);va_end(ap);assert(n>=0);live++;return p;}
+static int nLines(char **v){return v?(int)(uintptr_t)v[0]:0;}
+static char **addLine(char **v,char *s){int n=nLines(v);if(!v)live++;v=realloc(v,(n+2)*sizeof(*v));assert(v);v[0]=(void*)(uintptr_t)(n+1);v[n+1]=s;return v;}
+static void freeLines(char **v,void(*fn)(void*)){if(v){if(fn)for(int i=1;i<=nLines(v);i++)fn(v[i]);release(v);}}
+static FILE *fmem(void){FILE *f=tmpfile();assert(f);streams++;return f;}
+static char *fgetline(FILE *f){static char line[64];assert(fgets(line,sizeof(line),f));line[strcspn(line,"\n")]=0;return line;}
+static int close_fixture(FILE *f){assert(f&&streams);streams--;return fclose(f);}
+static int repogca(char **urls,char *spec,u32 flags,FILE *f){assert(f&&streams==1&&!strcmp(spec,":REV:\\n")&&flags==(u32)(RGCA_ONLYONE|(wantStandalone?RGCA_STANDALONE:0)));if(urls)assert(nLines(urls)==1&&!strcmp(urls[1],"/private/local-parent"));if(remoteFail)return 2;fputs("1.2\n",f);return 0;}
+static int remote_valid(char *url){return !strcmp(url,"/private/local-parent");}
+static char **parent_pushp(void){char **v=NULL;for(int i=0;i<parentCount;i++)v=addLine(v,copy("/private/local-parent"));return v;}
+static char **parent_pullp(void){char **v=NULL;for(int i=0;i<pullCount;i++)v=addLine(v,copy("/private/local-parent"));return v;}
+#define free release
+#define strdup copy
+#define fclose close_fixture
+#include "range-owner.h"
+static int parent_prefix(char **urls,u32 flags,int expected){char **nav;int i,rc=1;
+#include "parent-prefix.h"
+ assert(nLines(nav)==expected&&!nav[nLines(nav)]);rc=0;
+out:freeLines(nav,free);return rc;}
+#undef fclose
+#undef free
+#undef strdup
+static void check_range(int fail,int standalone,int conflict,int explicitUrl){
+ RANGE r={0};char *baseline=NULL;char date[]="20261231";char *url=explicitUrl?"/private/local-parent":NULL;
+ remoteFail=fail;wantStandalone=standalone;
+ if(conflict)assert(range_addArg(&r,date,1)==0);
+ int rc=range_urlArg(&r,url,standalone,&baseline);
+ if(fail){assert(rc==-1&&!baseline&&!live);}
+ else {assert(baseline&&!strcmp(baseline,standalone?"@@1.2":"@1.2")&&live==1);
+  if(conflict){assert(rc==-1&&r.rstart==date);}
+  else {assert(rc==0&&r.rstart==baseline);assert(range_addArg(&r,"+",0)==0&&!strcmp(r.rstop,"+"));}
+  release(baseline);}
+ assert(!live&&!streams);
+}
+int main(void){for(int i=0;i<64;i++){
+ for(int fail=0;fail<2;fail++)for(int standalone=0;standalone<2;standalone++)for(int conflict=0;conflict<2;conflict++)for(int url=0;url<2;url++)check_range(fail,standalone,conflict,url);
+ for(parentCount=0;parentCount<3;parentCount++){assert(parent_prefix(NULL,RGCA_ONLYONE,parentCount>1?0:5)==(parentCount>1));assert(!live);}
+ for(pullCount=0;pullCount<3;pullCount++){assert(parent_prefix(NULL,0,5+pullCount)==0&&!live);}
+ char **explicit=addLine(NULL,"/private/local-parent");assert(parent_prefix(explicit,RGCA_STANDALONE,7)==0&&live==1);freeLines(explicit,NULL);assert(!live);
+ }return 0;}
+C
+"${CC:-cc}" -std=gnu99 -O2 -Wall -Wextra -Werror "$@" "$work/baseline.c" -o "$work/baseline"
+"$work/baseline"
+echo 'PASS: actual range baseline ownership and parent list selection/count cleanup (1472 ordinary cases)'

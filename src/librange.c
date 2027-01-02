@@ -107,13 +107,12 @@ range_addArg(RANGE *rargs, char *arg, int isdate)
 }
 
 /*
- * XXX range_addArg saves 'rev' in rargs->rstart and such, so we cannot
- * free the 'rev' mem here as it lives on.  The rargs are a stack struct
- * and have no rargs_free() function to do the free'ing of dynamic
- * elements.  So it will be leaked.
+ * range_addArg borrows the generated baseline revision until the caller
+ * finishes its range work. Return that allocation explicitly, including
+ * a failed range_addArg, so the caller can release it at its usual exit.
  */
 int
-range_urlArg(RANGE *rargs, char *url, int standalone)
+range_urlArg(RANGE *rargs, char *url, int standalone, char **owned)
 {
 	FILE	*f;
 	char	*rev;
@@ -121,13 +120,14 @@ range_urlArg(RANGE *rargs, char *url, int standalone)
 	u32	rgca_flags = RGCA_ONLYONE;
 	char	**urls = 0;
 
+	assert(owned && !*owned);
 	f = fmem();
 	if (standalone) rgca_flags |= RGCA_STANDALONE;
 	if (url) urls = addLine(urls, url);
 	if (repogca(urls, ":REV:\\n", rgca_flags, f)) goto out;
 	rewind(f);
-	/* intentional leak in rev (see above) */
 	rev = aprintf("@%s%s", standalone ? "@" : "", fgetline(f));
+	*owned = rev;
 	rc = range_addArg(rargs, rev, 0);
 out:	fclose(f);
 	freeLines(urls, 0);

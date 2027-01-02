@@ -34,6 +34,7 @@ range_main(int ac, char **av)
 	int	endpoints = 0;
 	u32	rflags = 0;
 	RANGE	rargs = {0};
+	char	*baseline = 0;
 	longopt	lopts[] = {
 		{ "lattice", 310 },		/* range is a lattice */
 		{ "longest", 320 },		/* longest line */
@@ -70,12 +71,14 @@ range_main(int ac, char **av)
 		}
 	}
 	if (local) {
-		if (range_urlArg(&rargs, url, standalone) ||
+		if (range_urlArg(&rargs, url, standalone, &baseline) ||
 		    range_addArg(&rargs, "+", 0)) {
+			free(baseline);
 			return (1);
 		}
 	}
 	if (endpoints) {
+		free(baseline);
 		if (av[optind]) {
 			if (av[optind + 1] || !streq(av[optind], "-")) {
 				/* Undocumented option, so state here */
@@ -133,6 +136,7 @@ range_main(int ac, char **av)
 next:		;
 	}
 	if (s) sccs_free(s);
+	free(baseline);
 	return (0);
 }
 

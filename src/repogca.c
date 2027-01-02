@@ -111,7 +111,10 @@ repogca(char **urls, char *dspec, u32 flags, FILE *out)
 		 * regression.
 		 */
 		urls = parent_pushp();
-		if (nLines(urls) > 1) {
+		i = nLines(urls);
+		freeLines(urls, free);
+		urls = 0;
+		if (i > 1) {
 			verbose((stderr,
 			    "%s: multiple parents, -L requires a url\n", prog));
 			goto out;

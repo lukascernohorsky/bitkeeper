@@ -14575,7 +14575,9 @@ set_comments(sccs *s, ser_t d)
 	    "$each(:C:){   (:C:)\n}");
 	if (buf &&
 	    (p = strchr(buf, '\n')) && !streq(p, "\n   Auto merged\n")) {
-		h = addLine(h, strdup(buf));
+		h = addLine(h, buf);
+	} else {
+		free(buf);
 	}
 }
 

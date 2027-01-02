@@ -428,3 +428,50 @@ actual open-failure cleanup is covered by the counted fixture. Complete
 `make test-build` passed. The local mandatory ASan/UBSan+LSan attempt was
 blocked by the host's ptrace restriction, not disabled. Full hosted
 instrumented qualification remains required.
+
+## CI #52 – ordinary local revision-comparison ownership
+
+All four exact archives of run 53314388607 at integrated commit
+`20863c395e98c4038f3d184230e237a2bbdba908` match their published SHA-256
+digests. The three ordinary jobs passed. The strict classification is
+unchanged: 236 PASS, 103 FAIL, 22 PARTIAL, 16 SKIP and five NO_ASSERTIONS
+(382, none missing). There are 1,265 actual LeakSanitizer leak reports
+(CI #51: 1,271), one infrastructure report and no separate ASan reports.
+The earlier `what_main` and `key2rev_main` report groups are absent. These
+counts are per-process files, not counts of distinct defects. Eleven
+files contain the generated `range_urlArg` allocation; five contain the
+configured push-parent count in `repogca` (overlapping reports), and two
+contain the diff comment buffer allocation.
+
+The generated comparison baseline revision now has an explicit caller
+owner in diff, range, log/prs and sccslog. Its storage remains alive for
+range processing and is released on the existing normal and applicable
+early exits, including range resolution failure. An owned configured
+push-parent list used only for counting is released after that count;
+explicit caller URLs are still borrowed and parent selection unchanged.
+The ordinary diff-comment callback transfers the allocated formatting
+buffer to its existing list or frees it when filtered, preserving exact
+comment output including auto-merge filtering. No authorization, revision
+selection, connection, parsing or output policy is changed.
+
+Locally, the actual owner/parent prefix fixture passed 1,472 counted
+ordinary cases; actual comment collection passed 128 ranges; the existing
+actual log/prs entry fixture now covers 512 invocations including local
+baseline success and both failure ownership outcomes. Normal and UBSan
+runs passed. The actual native-libcrypto CLI built with verified LZ4
+1.11.1. In two valid private repositories joined by a local filesystem
+clone, with networking disabled, real `bk diffs -L`, `bk diffs -H`,
+`bk range -L`, `bk prs -L`, `bk log -L` and `bk sccslog -L` preserved the
+ordinary revision, added line and comment output. No malformed repository
+or exploitation test and no external contact is used. Hosted ASan/UBSan
+and LeakSanitizer checks remain mandatory.
+
+A second actual local-repository check compared implicit configured and
+explicit local-parent `bk diffs -L` output byte for byte, and exercised
+repository-wide diff, range, prs, log and sccslog with no file argument.
+All completed with the expected added line/revision/comment. Complete
+`make test-build` passed. The CLI's ELF dependencies remain pcre2, zlib,
+libcrypto and libc, with no GUI or legacy crypto dependencies. A mandatory
+local ASan/UBSan+LSan attempt reported the host ptrace infrastructure
+restriction; checks were not disabled. Hosted strict qualification is
+still open.

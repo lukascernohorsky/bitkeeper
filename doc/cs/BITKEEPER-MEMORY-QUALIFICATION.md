@@ -333,3 +333,43 @@ selhání otevření se ověřuje počítaným fixture. Kompletní `make test-bu
 prošel. Povinný ASan/UBSan+LSan byl místně blokován omezením ptrace
 hostitele, kontrola se nevypnula. Úplná hostovaná instrumentovaná
 kvalifikace je nadále nutná.
+
+## CI #52 – běžné vlastnictví lokálního porovnání revizí
+
+Všechny čtyři archivy běhu 53314388607, commit
+`20863c395e98c4038f3d184230e237a2bbdba908`, mají ověřené SHA-256.
+Tři běžné úlohy prošly. Přísná klasifikace se nemění: 236 PASS,
+103 FAIL, 22 PARTIAL, 16 SKIP a 5 NO_ASSERTIONS (382, žádný chybějící).
+Skutečných hlášení LeakSanitizeru je 1 265 proti 1 271 v CI #51,
+jedno samostatné hlášení infrastruktury a žádné další ASan. Původní skupiny
+`what_main` a `key2rev_main` se nevyskytují. Jde o procesová hlášení,
+nikoli počty rozdílných chyb. Jedenáct souborů obsahuje generovanou alokaci
+`range_urlArg`, pět počet konfigurovaných rodičů v `repogca` (překrývající
+se reporty) a dva alokaci komentáře diffu.
+
+Generovaná výchozí revize má nyní výslovného vlastníka v diff, range,
+log/prs a sccslog. Zůstává platná při výběru rozsahu a uvolní se na
+stávajících návratech i při selhání určení rozsahu. Vlastněný seznam
+konfigurovaných rodičů se uvolní po spočtení, explicitně předané URL
+zůstávají půjčené a výběr rodiče se nemění. Běžný callback komentářů diffu
+předá vlastněný buffer do dosavadního seznamu nebo jej uvolní při filtrování.
+Výběr revizí, autorizace, spojení, formát a stavy výstupu se nemění.
+
+Skutečné části produkčního kódu ověřují 1 472 běžných scénářů vlastnictví
+revize/rodičů, 128 rozsahů komentářů a 512 scénářů vstupu log/prs, včetně
+úspěchu a obou chybových cest. Normální i UBSan běh prošly. Skutečné nativní
+CLI s libcrypto a ověřeným LZ4 1.11.1 se sestavilo. Dva platné privátní
+repozitáře propojené lokálním clone, s vypnutou sítí, ověřily výstup příkazů
+`bk diffs -L`, `bk diffs -H`, `bk range -L`, `bk prs -L`, `bk log -L`
+a `bk sccslog -L`: očekávaná revize, přidaný řádek a komentář zůstaly.
+Nepoužívají se poškozené repozitáře, zneužití ani externí kontakt.
+ASan/UBSan a LeakSanitizer v CI zůstávají povinné.
+
+Druhé skutečné ověření porovnalo bajt po bajtu výstup implicitního
+konfigurovaného a explicitního lokálního rodiče `bk diffs -L` a provedlo
+porovnání, range, prs, log i sccslog celého repozitáře bez argumentu
+souboru. Očekávaný přidaný řádek, revize a komentář byly zachovány.
+Kompletní `make test-build` prošel. ELF závislosti CLI zůstávají pcre2,
+zlib, libcrypto a libc, bez GUI či staré kryptografie. Místní povinný běh
+ASan/UBSan+LSan skončil omezením ptrace hostitele, žádná kontrola se
+nevypnula. Hostovaná přísná kvalifikace stále není uzavřena.
