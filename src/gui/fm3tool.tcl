@@ -257,10 +257,8 @@ proc search_widgets {w s} \
 
 	search_init $w $s
 
-	set prevImage [image create photo \
-			   -file $env(BK_DATA)/gui/images/previous.gif]
-	set nextImage [image create photo \
-			   -file $env(BK_DATA)/gui/images/next.gif]
+	set prevImage [::bkappearance::controlImage $env(BK_DATA)/gui/images/previous.gif]
+	set nextImage [::bkappearance::controlImage $env(BK_DATA)/gui/images/next.gif]
 
 	ttk::label $search(plabel) -textvariable search(prompt)
 
@@ -1339,10 +1337,8 @@ proc widgets {} \
 
 	ttk::panedwindow .panes -orient vertical
 
-	set prevImage [image create photo \
-			   -file $env(BK_DATA)/gui/images/previous.gif]
-	set nextImage [image create photo \
-			   -file $env(BK_DATA)/gui/images/next.gif]
+	set prevImage [::bkappearance::controlImage $env(BK_DATA)/gui/images/previous.gif]
+	set nextImage [::bkappearance::controlImage $env(BK_DATA)/gui/images/next.gif]
 	ttk::frame .menu
 	    set m .menu.diffs.m
 	    ttk::menubutton .menu.diffs -text "Goto" -menu $m

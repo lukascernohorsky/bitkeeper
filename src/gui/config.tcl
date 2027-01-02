@@ -494,8 +494,13 @@ proc initFonts {app var} \
 	if {![info exists ::bkappearance::nativeFont] || !$::bkappearance::nativeFont} {
 		switch -- [tk windowingsystem] {
 			"x11" {
-				font configure TkTextFont -size -14
-				font configure TkDefaultFont -size -14
+				if {[llength [info commands ::bkappearance::legacyFontSize]]} {
+					::bkappearance::legacyFontSize TkTextFont -14
+					::bkappearance::legacyFontSize TkDefaultFont -14
+				} else {
+					font configure TkTextFont -size -14
+					font configure TkDefaultFont -size -14
+				}
 			}
 			"win32" {
 				font configure TkFixedFont -size 8
@@ -562,15 +567,30 @@ proc configureFonts {app} \
 		## If they have a saved state for this font, use it.
 		## Otherwise we use whatever is configured either from
 		## initFonts or potentially from config-gui.
-		if {[info exists usergc($font)]} {
+		set owned 0
+		if {[info exists usergc($app.$font)]} {
+			set f $usergc($app.$font)
+		} elseif {[info exists usergc($font)]} {
 			set f $usergc($font)
 		} elseif {[info exists ::State($font@$res)]} {
 			set f $::State($font@$res)
 		} else {
 			set f $gc($font)
+			set owned [expr {$f eq $name}]
+		}
+		# Explicit aliases have their documented semantic role, including
+		# when saved in the user-specific config before gc normalization.
+		switch -- $f {
+			"default" {set f bkButtonFont}
+			"default bold" {set f bkBoldFont}
+			"fixed" {set f bkFixedFont}
+			"fixed bold" {set f bkFixedBoldFont}
 		}
 		if {[string index $f 0] ne "-"} { set f [font actual $f] }
 		font configure $name {*}$f
+		if {[llength [info commands ::bkappearance::trackConfiguredFont]]} {
+			::bkappearance::trackConfiguredFont $font $name $owned
+		}
 		set gc($font) $name
 		set gc($app.$font) $name
 	}

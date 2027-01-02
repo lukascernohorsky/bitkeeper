@@ -75,7 +75,50 @@ Existující Linux GUI brána nyní vyžaduje Xvfb 1920×1080 a porovnání skut
 pixelů kurzoru, rozměrů a hotspotu při otevření okna a změně velikosti/motivu;
 FreeBSD 8.6/9.1 vyžaduje skutečné načtení modulu a použití před zobrazením.
 Fyzické desktopy XFCE/KDE, nativní Wayland a GTK/Qt dialogy zůstávají k
-samostatné kvalifikaci.
+samostatné kvalifikaci. Druhá etapa následně prošla CI #39 (všech pět úloh,
+šest skutečných porovnání obrazů XFixes na Linuxu, první mapování okna na
+FreeBSD Tcl/Tk 8.6 a 9.1).
+
+## Třetí etapa: živá písma, DPI a klasické nabídky
+
+Od ověřeného masteru `fe33224ae89bb7d0a699f679e36196c683e6bd72` se
+stávající jeden časově omezený monitor přizpůsobuje i skutečně ověřenému
+systémovému písmu bez dostupného barevného adaptéru. Aktualizuje pouze
+vlastněná výchozí Tk písma a výchozí pojmenovaná písma BitKeeperu pro tlačítka,
+tučné popisky a oznámení. Každý parametr původní hodnoty se porovnává s
+aktuálním stavem; explicitní globální nebo nástrojová konfigurace, uložené
+písmo a ruční změna vypnou další automatické přepisování dané role.
+Nástrojové nastavení má při současném explicitním globálním požadavku
+přednost. Pevná písma pro kód, diff/merge a uložený zoom se nemění. Neplatné
+nebo neúspěšně přečtené nastavení ponechá poslední ověřenou hodnotu. Pokud
+se mění jen písmo, nepřestavuje se styl Ttk ani klasické nabídky.
+
+Malé dodávané navigační a zavírací ikony při vytvoření využívají měřítko
+`tk scaling` a společný výpočet nativeui. Používají omezené celočíselné
+zvětšení 1–4×, bez další knihovny, při zachování původních pixelů a průhlednosti.
+Zvětšení se nepoužije u log, sémantických obrázků historie/merge ani
+uživatelského obsahu. Jde o první podporu DPI pro tyto rastrové ikony,
+nikoli již načítání celého systému ikon nebo přepočet existujících obrázků
+na každém monitoru. Při explicitním legacy fallbacku či nedostupnosti
+ověřeného systémového vzhledu zůstávají původní rozměry.
+
+Klasické výchozí nabídky používají kontrastní pár pozadí/popředí, stav
+přejetí, zakázané popisky a indikátor zaškrtnutí. Výslovně stylované
+nabídky, položky a uživatelské resources se nepřebírají; u vlastněné
+nabídky se sleduje její aktuální dvojice barev. Při pozdějším explicitním
+nastavení se automatické vlastnictví vzdá a obnoví pouze stále vlastněné
+původní hodnoty. Nové návrhy ani živé změny motivu tak nepřepisují explicitní
+nastavení. Ostatní klasické prvky a sémantické barvy diffu/merge/hledání
+zůstávají na dosavadních čitelných plochách. Při zavření okna nebo kořene
+se odstraňují naplánované callbacky a stopy vytvoření nabídky.
+
+Skutečné Tcl procedury jsou lokálně ověřeny na modelech vlastnictví písem,
+nabídek, resources, explicitních položek a DPI obrázků; normální sestavení
+GUI skriptů pro Unix i Windows a celkový `make test-build` proběhly. Pro
+živé vlastnosti Tk jsou rozšířeny existující Linux/FreeBSD GUI brány. Místní
+hostitel nepovoluje izolovaný X11 displej, takže skutečný Tk výsledek této
+etapy musí potvrdit CI. Plný nativní GTK/Qt vzhled, fyzické desktopy a
+skutečné dialogy i změna DPI mezi monitory zůstávají samostatným cílem.
 
 ## Další dlouhodobý plán (UI-N01 až UI-N09)
 

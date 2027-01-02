@@ -27,8 +27,8 @@ an actual GTK theme engine or Qt widget renderer. Classic content,
 semantic diff/merge/search colors, font overrides in BitKeeper's config and
 saved zoom remain unchanged. Live color monitoring is private to the
 adaptive Ttk theme; failed later reads retain the last successful values.
-The single monitor is cancelled when the root closes. Live content font
-changes are not yet enabled, to avoid overriding explicit preferences.
+The single monitor is cancelled when the root closes. The third milestone
+below extends it only to owned UI font roles, not content fonts.
 
 For confirmed native appearance, root/toplevels inherit the platform
 pointer instead of being assigned a new fixed X11 arrow, and busy root
@@ -118,6 +118,58 @@ its own display. Runtime installation and architecture separation are
 also tested. Physical XFCE/KDE desktop windows, window-manager decorations,
 native Wayland and full GTK/Qt dialogs remain independent qualifications.
 
+## Third milestone: owned live UI fonts, DPI icons and classic menu contrast
+
+The optional appearance monitor now follows a verified system UI font even
+when no color adapter is available. It updates only the default Tk UI font
+roles and BitKeeper's default button/bold/notice fonts. Full font snapshots
+are compared before each change: an explicit global or tool-specific
+`config-gui` font, saved per-screen font, or manually changed named font is
+not overwritten. Tool-specific font values take precedence over a global
+font preference. Fixed/proportional content choices deliberately made in
+configuration, fixed diff/merge fonts and saved zoom are unchanged. Invalid
+or unsuccessful later settings reads retain the last verified profile.
+A newly verified color preference is recognized even if its light palette
+matches the generic fallback; a font-only change does not recreate Ttk
+styles. No extra polling occurs when the desktop capabilities are unknown.
+
+Small bundled previous/next navigation and close controls now use the
+shared nativeui DPI calculation from Tk's measured `tk scaling`, when a
+native appearance capability has been confirmed. They use a bounded
+integer nearest-pixel enlargement (1–4×, rounded from the native scale),
+so their original image pixels/transparency and button bindings remain
+intact. The images are sampled at creation; logos, history/merge semantic
+images, arbitrary custom content, and live per-monitor raster resampling
+are outside this milestone. Exact original asset sizes remain in legacy
+or unavailable-adapter fallback. This is DPI-aware bundled icon rendering,
+not an assertion that the system's GTK/Qt icon theme is loaded.
+
+Classic default menus now use a paired frame/foreground, hover/foreground,
+and disabled-label contrast with a matching check/radio indicator. To
+avoid unreadable custom or semantic content, only menus with the original
+unchanged colors and no explicit constructor, resource or entry colors
+are adopted. The app's own existing classic default background is the sole
+recognized background resource; every other resource remains explicit.
+Menu ownership is checked after ordinary construction and on live palette
+changes. If a widget or entry later receives explicit colors, the adapter
+releases ownership and restores only the still-owned original defaults,
+never overriding the newly requested options. Menu idle callbacks and
+creation traces are cancelled on window/root destruction. Other classic
+controls and diff, merge and search surfaces retain their existing paired
+legacy colors, so an incomplete dark-content conversion cannot make them
+unreadable. Native Windows/macOS Ttk themes and explicit third-party
+styles are not recolored or replaced by this menu adapter.
+
+This change starts at master
+`fe33224ae89bb7d0a699f679e36196c683e6bd72` (CI #39, five successful jobs:
+Linux XFixes six image matches and real FreeBSD Tcl/Tk 8.6/9.1 native
+first-map). Third-milestone local headless tests exercise the production
+font ownership, menu traces/entry styles and bounded image helpers, and
+both staging layouts retain all fourteen GUI tools. Actual widget
+behavior is required in the existing Linux and FreeBSD real Tk gates;
+physical desktop font/DPI and full GTK/Qt rendering remain to be verified.
+No external font or icon library is mandatory.
+
 ## Shared source and update policy
 
 `src/gui/nativeui/appearance.tcl` and `cursor.tcl` are an unchanged
@@ -151,11 +203,11 @@ CI-only image comparison method, never a product runtime dependency.
 | --- | --- | --- |
 | UI-N01 desktop detection | Windowing system; optional desktop-specific settings reads | XSettings/portal and Wayland detection without shell probing, tested on physical desktops |
 | UI-N02 widgets/dialogs | Confirmed native Tk themes on Windows/macOS; adaptive Ttk chrome on Unix | Optional capability-tested GTK/Qt renderer/theme adapter and platform file/directory dialogs; parent, cancellation, modal focus and failure behavior preserved |
-| UI-N03 fonts/colors/icons | Validated UI font hints, adaptive chrome colors/contrast; existing semantic content and overrides kept | Actual GTK/Qt palette roles, themed system icons with bundled fallback, all classic control pairs and readable diff/merge/search surfaces |
-| UI-N04 light/dark | Ttk chrome light/dark with explicit current-look fallback | Complete dark classic controls, dialogs and physical platform contrast checks |
-| UI-N05 DPI | Tk-native font scaling used where valid | DPI-aware images, geometry and per-monitor scaling, 1920x1080 and common high-DPI cases |
+| UI-N03 fonts/colors/icons | Validated live owned UI font hints, adaptive Ttk/default classic menu colors/contrast, DPI-scaled bundled navigation icons; semantic content and overrides kept | Actual GTK/Qt palette roles, themed system icons with bundled fallback, all classic control pairs and readable diff/merge/search surfaces |
+| UI-N04 light/dark | Ttk chrome and default classic menus light/dark with explicit current-look fallback | Complete dark classic controls, dialogs and physical platform contrast checks |
+| UI-N05 DPI | Tk-native font scaling and bounded integer enlargement of bundled navigation/close icons | DPI-aware remaining images, geometry and live per-monitor scaling, 1920x1080 and common high-DPI cases |
 | UI-N06 cursors | Optional shared native Xcursor client-window bridge, validated theme/size, pre-map root/dialog and busy restoration | Hosted actual image verification, physical X11/Wayland/macOS/Windows windows and system dialogs; resize/drag/text roles across platforms |
-| UI-N07 adaptation | Bounded/cancellable Ttk color and native cursor monitors, explicit overrides protected | Live fonts, palette, icons, scaling and physical desktop cursor changes without affecting user config/zoom or focus |
+| UI-N07 adaptation | Bounded/cancellable Ttk/default menu color, owned UI font and native cursor monitors, explicit overrides protected | Live remaining palette, icons, scaling and physical desktop cursor changes without affecting user config/zoom or focus |
 | UI-N08 Tcl/Tk versions | Pure Tcl 8.6+ and existing Tk native theme mechanisms | Real Tk 8.6 and 9.x hosted and native OS tests for optional adapters |
 | UI-N09 regression tests | Headless actual procedures, all 14 GUI bundles on both staging paths, actual Tk fixture wired into current Linux and FreeBSD GUI gates | Windows/macOS desktop runs; XFCE, KDE/Plasma and real GTK/Qt environments; installed/source builds; screen size, keyboard, focus, selection, menu and modal regressions |
 

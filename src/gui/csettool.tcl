@@ -458,10 +458,8 @@ proc widgets {} \
 
 	    createDiffWidgets .diffs
 
-	set prevImage [image create photo \
-			   -file $env(BK_DATA)/gui/images/previous.gif]
-	set nextImage [image create photo \
-			   -file $env(BK_DATA)/gui/images/next.gif]
+	set prevImage [::bkappearance::controlImage $env(BK_DATA)/gui/images/previous.gif]
+	set nextImage [::bkappearance::controlImage $env(BK_DATA)/gui/images/next.gif]
 
 	ttk::frame .menu
 	    ttk::button .menu.prevCset -text "<< Cset" -command prevCset

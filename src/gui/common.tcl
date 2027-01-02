@@ -60,6 +60,9 @@ proc bk_initTheme {} \
 
 	. configure -background $bg
 	option add *background	$bg
+	if {[info exists ::bkappearance::classicOptionBackground]} {
+		set ::bkappearance::classicOptionBackground $bg
+	}
 
 	option add *Frame.background	$bg
 	option add *Label.background	$bg

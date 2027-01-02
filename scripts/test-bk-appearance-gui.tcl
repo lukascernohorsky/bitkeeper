@@ -32,7 +32,36 @@ if {$ws eq "x11"} {
     check {[ttk::style lookup . -foreground] eq "#eeeeee" && [ttk::style lookup TEntry -fieldbackground] eq "#242424"} "real Tk dark palette missing"
     initFonts smoke defaults
     check {[font configure TkDefaultFont -size] == 13 && [font configure bkButtonFont -size] == 13} "real Tk system font lost"
+    array set gc [array get defaults]
+    set usergc(smoke.buttonFont) {-family Sans -size 17 -weight normal -slant roman -underline 0 -overstrike 0}
+    set ::State(fixedFont@[getScreenSize]) {-family Monospace -size 19 -weight normal -slant roman -underline 0 -overstrike 0}
+    configureFonts smoke
+    font configure TkMenuFont -size 22
     bk_initTheme
+    menu .defaultMenu -tearoff 0
+    .defaultMenu add command -label Ordinary
+    .defaultMenu add checkbutton -label Check -variable ::checked
+    menu .explicitMenu -background #ffeeaa -foreground black
+    menu .entryMenu
+    .entryMenu add command -label Special -background #ffeeaa -foreground black
+    option add *resourceMenu.background #ffeeaa interactive
+    menu .resourceMenu
+    menu .lateMenu
+    .lateMenu configure -background #ffeeaa
+    # An actual Tk photo and the process-local Tk scale, not a physical
+    # desktop measurement. Keep the existing raster asset and test fallback.
+    set oldScaling [tk scaling]
+    tk scaling 2.666667
+    set file [file join $gui imgsrc previous.gif]
+    set baseline [image create photo -file $file]
+    set scaled [::bkappearance::controlImage $file]
+    check {[image width $scaled] == 2*[image width $baseline] && [image height $scaled] == 2*[image height $baseline]} "real Tk DPI icon size wrong"
+    set ::env(BK_GUI_THEME) legacy
+    set unscaled [::bkappearance::controlImage $file]
+    unset ::env(BK_GUI_THEME)
+    check {[image width $unscaled] == [image width $baseline]} "legacy icon size changed"
+    image delete $baseline $scaled $unscaled
+    tk scaling $oldScaling
     ttk::button .button -text "OK"
     ttk::entry .entry
     ttk::treeview .tree
@@ -48,6 +77,8 @@ if {$ws eq "x11"} {
     update
     check {[winfo viewable .] && [winfo viewable .dialog] && [winfo viewable .body]} "widgets or dialog not mapped"
     check {[string equal -nocase [.body cget -background] "#FFFFFF"] && [.body tag cget changed -foreground] eq "black"} "legacy diff content palette changed"
+    check {[.defaultMenu cget -background] eq "#303030" && [.defaultMenu cget -foreground] eq "#eeeeee" && [.defaultMenu cget -activebackground] eq "#414141"} "real default menu contrast not applied"
+    check {[.explicitMenu cget -background] eq "#ffeeaa" && [.entryMenu entrycget 0 -background] eq "#ffeeaa" && [.resourceMenu cget -background] eq "#ffeeaa" && [.lateMenu cget -background] eq "#ffeeaa"} "explicit menu/resource colors overwritten"
     # Busy root restores inherited or explicit cursor; explicit dialog
     # cursor is left alone. Cursor pixel appearance needs physical desktop.
     set previous [. cget -cursor]
@@ -58,14 +89,19 @@ if {$ws eq "x11"} {
     ::bkappearance::rootBusy;::bkappearance::rootIdle
     check {[. cget -cursor] eq "crosshair"} "explicit root cursor lost"
     set plan [::bkappearance::probe_plan]
-    ::bkappearance::monitor_changed [::bkappearance::remember_values $plan [dict create theme Adwaita]]
+    ::bkappearance::monitor_changed [::bkappearance::remember_values $plan [dict create theme Adwaita font {Sans 20}]]
     update idletasks
     check {[ttk::style lookup . -foreground] eq "#202020" && [ttk::style lookup TEntry -fieldbackground] eq "#ffffff"} "real Tk live switch failed"
-    check {[string equal -nocase [.body tag cget changed -background] "#C8A0FF"] && [font configure bkButtonFont -size] == 13} "theme switch changed semantic colors/font"
+    check {[string equal -nocase [.body tag cget changed -background] "#C8A0FF"] && [font configure bkButtonFont -size] == 17 && [font configure bkFixedFont -size] == 19 && [font configure TkMenuFont -size] == 22} "theme/font switch changed explicit or semantic content"
+    check {[font configure TkTextFont -size] == 20 && [font configure bkBoldFont -size] == 20 && [font configure bkNoticeFont -size] == 20} "owned UI font not changed on real Tk"
+    check {[.defaultMenu cget -background] eq "#f0f0f0" && [.defaultMenu cget -foreground] eq "#202020"} "owned real Tk menu did not follow live palette"
+    .defaultMenu configure -background #ffeeaa
+    check {[.defaultMenu cget -background] eq "#ffeeaa" && ![dict exists $::bkappearance::ownedMenus .defaultMenu]} "explicit post-creation menu style not honored"
     destroy .dialog
     set timer $::bkappearance::monitorTimer
     destroy .
     check {$::bkappearance::monitorTimer eq {} && $timer ni [after info]} "root destroy left live theme timer"
+    check {$::bkappearance::pendingMenus eq {} && $::bkappearance::ownedMenus eq {}} "root destroy left menu ownership"
 } else {
     ::bkappearance::start
     check {[ttk::style theme use] eq $oldTheme} "native platform theme replaced"
