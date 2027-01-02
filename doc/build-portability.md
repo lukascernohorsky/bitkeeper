@@ -1017,3 +1017,24 @@ the large check-related report category is solved. Inert actual-source
 container controls passed 64 cycles (including empty and repeated
 cleanup) in normal and UBSan modes; the original rset release fails the
 same assertion. Existing check statuses and validation remain unchanged.
+
+CI #44's exact candidate passed all three ordinary jobs; its four defensive
+shards had 226 complete passes, 115 failures, 20 partial, 16 skips and five
+without assertions, with no missing scripts. The four archived sanitizer
+ledgers contain 1,577 LeakSanitizer process reports (previously 1,581), not
+1,577 distinct leaks. Ordinary read-only entry points are one remaining
+ownership category: `getdir` now frees its directory listing, `key2path`
+closes every database it opened even if a subsequent lookup fails, and
+`cmdlog` keeps option state on the stack and releases its compiled search,
+pattern, component state, pending log streams and the owning list through
+one completion path. Existing output, lookup return values and root checks
+remain unchanged. The actual command bodies were compiled with inert local
+resource providers; 64 repetitions checked empty and populated directory
+listings, lookup hit/miss and lazy cache ownership, standalone and nested
+logs, empty and missing streams and an open failure after a first stream.
+Each original ownership path failed its corresponding assertion. Ordinary
+and UBSan fixtures and the offline build test passed; full hosted native
+qualification remains required. Local LeakSanitizer cannot run under the
+executor's ptrace restriction, and production configure lacks compatible
+system Tcl/Tk development files in this environment. No sanitizer category
+or existing test is disabled.

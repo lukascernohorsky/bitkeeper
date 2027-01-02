@@ -31,6 +31,7 @@ key2path_main(int ac, char **av)
 	char	key[MAXKEY];
 	MDBM	*idDB, *goneDB;
 	MDBM	*m2k = 0;
+	int	rc = 0;
 
 	if (proj_cd2root()) {
 		fprintf(stderr, "key2path: cannot find package root.\n");
@@ -47,8 +48,8 @@ key2path_main(int ac, char **av)
 		chomp(key);
 		unless (path = key2path(key, idDB, goneDB, &m2k)) {
 			fprintf(stderr, "Can't find path for key %s\n",key);
-			mdbm_close(idDB);
-			return (1);
+			rc = 1;
+			break;
 		}
 		printf("%s\n", path);
 		free(path);
@@ -56,7 +57,7 @@ key2path_main(int ac, char **av)
 	if (m2k) mdbm_close(m2k);
 	mdbm_close(idDB);
 	mdbm_close(goneDB);
-	return (0);
+	return (rc);
 }
 
 /*

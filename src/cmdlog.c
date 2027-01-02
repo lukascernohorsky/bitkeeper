@@ -45,11 +45,11 @@ private void	logmux_free(void *lmp);
 int
 cmdlog_main(int ac, char **av)
 {
-	Opts	*opts;
+	Opts	options = {0}, *opts = &options;
 	FILE	*f;
-	nested	*n;
+	nested	*n = 0;
 	comp	*cp;
-	int	c, i, nested;
+	int	c, i, nested, rc = 0;
 	char	*t, *log;
 	logmux	*lmp;
 	char	**lmlist = 0;
@@ -59,7 +59,6 @@ cmdlog_main(int ac, char **av)
 		{ 0, 0 }
 	};
 
-	opts = new(Opts);
 	while ((c = getopt(ac, av, "Sac;rv", lopts)) != -1) {
 		switch (c) {
 		    case 'S': opts->standalone = 1; break;
@@ -89,11 +88,13 @@ cmdlog_main(int ac, char **av)
 	unless (nested) {
 		concat_path(buf, proj_root(0), "/BitKeeper/log/");
 		concat_path(buf, buf, log);
-		unless (f = fopen(buf, "r")) return (1);
+		unless (f = fopen(buf, "r")) {
+			rc = 1;
+			goto out;
+		}
 		while (t = fgetline(f)) parsePrint(opts, 0, t);
 		fclose(f);
-		if (opts->pattern) free(opts->pattern);
-		return (0);
+		goto out;
 	}
 
 	n = nested_init(0, 0, 0, NESTED_PENDING);
@@ -112,7 +113,9 @@ cmdlog_main(int ac, char **av)
 		}
 		unless (lmp->fp = fopen(buf, "r")) {
 			perror("fopen");
-			return (1);
+			logmux_free(lmp);
+			rc = 1;
+			goto out;
 		}
 		/* grab the first line, if any */
 		unless (lmp->buf = fgetline(lmp->fp)) {
@@ -123,6 +126,7 @@ cmdlog_main(int ac, char **av)
 		lmlist = addLine(lmlist, lmp);
 	}
 	nested_free(n);
+	n = 0;
 
 	while (i = logmux_oldest(lmlist)) {
 		lmp = (logmux *)lmlist[i];
@@ -133,8 +137,11 @@ cmdlog_main(int ac, char **av)
 		}
 		parseTimestamp(lmp);
 	}
-	free(opts);
-	return (0);
+out:	if (n) nested_free(n);
+	freeLines(lmlist, logmux_free);
+	search_free(opts->search);
+	free(opts->pattern);
+	return (rc);
 }
 
 private void

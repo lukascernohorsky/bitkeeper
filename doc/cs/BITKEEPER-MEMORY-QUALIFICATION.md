@@ -131,3 +131,21 @@ opakovatelnou vlastnickou úklidovou funkci pro normální i ukončený průchod
 Nejde o tvrzení, že jsou všechny reporty `check` vyřešeny. Skutečné
 fragmenty prošly 64 cykly kontrol včetně prázdného a opakovaného úklidu,
 v běžném režimu i UBSan, původní úklid `rset` testem neprošel.
+
+CI #44 prošly všechny tři běžné úlohy. Čtyři instrumentované části měly
+226 úplných úspěchů, 115 neúspěchů, 20 částečných výsledků, 16 přeskočení
+a pět bez kontrol, žádný chybějící skript. Čtyři archivy obsahují 1577
+procesových reportů LeakSanitizeru (dříve 1581), nikoli 1577 různých úniků.
+Další ucelená oprava běžných příkazů pouze pro čtení uvolňuje výpis adresáře
+v `getdir`, zavírá všechny otevřené databáze v `key2path` i po neúspěšném
+vyhledání a v `cmdlog` používá stav voleb na zásobníku a společný úklid
+vyhledávacího vzoru, kompilovaného vyhledávání, stavu komponenty, již
+otevřených logů a jejich seznamu. Výstup, návratové hodnoty a kontroly
+kořene zůstávají stejné. Skutečná těla příkazů prošla 64 cykly běžných
+lokálních modelů vlastnictví včetně prázdných výpisů, vyhledání a jeho
+neúspěchu, volitelné cache, samostatných i komponentových logů, prázdných
+logů a selhání otevření druhého logu. Původní cesty neprošly odpovídající
+kontrolou. Běžný test, UBSan a offline sestavovací test prošly. Produkční
+konfigurace lokálně nenalezla kompatibilní systémové vývojové soubory
+Tcl/Tk a LeakSanitizer nelze v tomto prostředí spustit kvůli ptrace;
+plná nativní kvalifikace proto zůstává na CI. Kontroly se nevypínají.

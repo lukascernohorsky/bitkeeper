@@ -188,5 +188,6 @@ getdir_main(int ac, char **av)
 	EACH(dir) {
 		printf("%s|%s\n", dir[i], dir[i] + strlen(dir[i]) + 1);
 	}
+	freeLines(dir, free);
 	return (0);
 }
